@@ -73,7 +73,7 @@ columns:
     derivation: LB_RAW.LBSTRESN
 
   # The result's own standard unit, as collected, whether or not the test
-  # has a reference entry; missing when the result was not collected.
+  # has a reference entry; missing when the source unit is missing.
   - name: LBSTRESU
     type: str
     label: Standard Units

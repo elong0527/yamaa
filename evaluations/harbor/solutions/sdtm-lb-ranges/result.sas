@@ -22,8 +22,20 @@ run;
 
 /* The result keeps its own standard unit; the range entry gives the limits. */
 proc sql;
-create table joined as select a.*,c.NRLO as LBSTNRLO,c.NRHI as LBSTNRHI from lb_raw a left join dm b on a.STUDYID=b.STUDYID and a.USUBJID=b.USUBJID left join lbrange c on a.LBTESTCD=c.LBTESTCD and b.SEX=c.SEX; quit;
-data result; set joined; length DOMAIN $2 LBNRIND $8; DOMAIN='LB'; LBNRIND=''; if not missing(LBSTRESN) and not missing(LBSTNRLO) and not missing(LBSTNRHI) then do; if LBSTRESN<LBSTNRLO then LBNRIND='LOW'; else if LBSTRESN>LBSTNRHI then LBNRIND='HIGH'; else LBNRIND='NORMAL'; end; run;
+create table joined as select a.*,c.UNIT as REFUNIT,c.NRLO as LBSTNRLO,c.NRHI as LBSTNRHI from lb_raw a left join dm b on a.STUDYID=b.STUDYID and a.USUBJID=b.USUBJID left join lbrange c on a.LBTESTCD=c.LBTESTCD and b.SEX=c.SEX; quit;
+data result;
+  set joined;
+  length DOMAIN $2 LBNRIND $8;
+  if not missing(LBSTRESU) and not missing(REFUNIT)
+      and LBSTRESU ne REFUNIT then abort return 1;
+  DOMAIN='LB'; LBNRIND='';
+  if not missing(LBSTRESN) and not missing(LBSTNRLO)
+      and not missing(LBSTNRHI) then do;
+    if LBSTRESN<LBSTNRLO then LBNRIND='LOW';
+    else if LBSTRESN>LBSTNRHI then LBNRIND='HIGH';
+    else LBNRIND='NORMAL';
+  end;
+run;
 proc sql;
   create table final as select STUDYID, DOMAIN, USUBJID, LBSEQ, LBTESTCD, LBTEST, LBSTRESN, LBSTRESU, LBSTNRLO, LBSTNRHI, LBNRIND from result;
 quit;

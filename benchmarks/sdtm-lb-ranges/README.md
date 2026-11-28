@@ -20,8 +20,8 @@ and the lower and upper limits.
 - `LBSTRESN` is the numeric result in standard units as collected;
   missing when the result was not collected.
 - `LBSTRESU` is the result's standard unit as collected, whether or
-  not the test has a reference entry; missing when the result was
-  not collected.
+  not the test has a reference entry; missing when the source unit
+  is missing.
 - `LBSTNRLO` is the lower reference limit in standard units.
 - `LBSTNRHI` is the upper reference limit in standard units.
 - `LBNRIND` is `LOW` when the result is below the lower limit,
@@ -32,5 +32,5 @@ and the lower and upper limits.
 stops the run, and so does a result whose unit is not the unit of
 its reference entry. A combination with no entry leaves both limits
 blank, and its range indicator stays blank, while the result keeps
-its unit. A record whose result is missing has no unit but still
-carries its limits.
+its unit. A record whose result is missing keeps its collected unit,
+when present, and its reference limits.

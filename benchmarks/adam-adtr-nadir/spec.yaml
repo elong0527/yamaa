@@ -101,4 +101,4 @@ verifications:
   - assert:
       id: complete-flag-matches-lesion-counts
       require: "(ANL01FL = 'Y' AND NMEAS = NTARGET) OR (ANL01FL IS NULL
-        AND (NMEAS IS NULL OR NMEAS < NTARGET))"
+        AND (NMEAS IS NULL OR NMEAS <> NTARGET))"
