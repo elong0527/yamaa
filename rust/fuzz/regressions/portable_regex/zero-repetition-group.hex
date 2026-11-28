@@ -1,0 +1,5 @@
+# The pattern `(a|)(a|){0}3,b`, then a NUL byte and the subject
+# `\0\x02?:0ab`. The regex crate drops a repetition of at most zero
+# iterations with the group inside it, so its program counted one group fewer
+# than the parser and compilation failed its debug assertion (#5123).
+28617c2928617c297b307d332c620000023f3a306162
