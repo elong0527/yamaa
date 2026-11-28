@@ -93,7 +93,12 @@ impl Pattern {
         debug_assert!(lowered.nesting <= Limits::SEMANTIC_DEPTH);
         let search = build(&lowered.pattern)?;
         let full = build(&format!(r"\A(?:{})\z", lowered.pattern))?;
-        debug_assert_eq!(search.captures_len(), lowered.groups + 1);
+        // The crate numbers groups by opening parenthesis, as the parser does,
+        // but drops a repetition of at most zero iterations, such as `(a){0}`,
+        // with the groups inside it: it keeps the number of a dropped group
+        // that a later group follows, as an empty slot, and counts no dropped
+        // group after its last kept one. Either kind is never entered (#5123).
+        debug_assert!(search.captures_len() <= lowered.groups + 1);
         Ok(Self {
             source: source.into(),
             groups: lowered.groups,
@@ -118,12 +123,13 @@ impl Pattern {
     /// The leftmost-first match and all of its groups.
     pub fn search<'s>(&self, subject: &'s str) -> Option<Match<'s>> {
         let found = self.search.captures(subject)?;
-        Some(Match {
-            groups: found
-                .iter()
-                .map(|group| group.map(|group| group.as_str()))
-                .collect(),
-        })
+        let mut groups: Vec<_> = found
+            .iter()
+            .map(|group| group.map(|group| group.as_str()))
+            .collect();
+        // The groups the crate does not count were never entered.
+        groups.resize(self.groups + 1, None);
+        Some(Match { groups })
     }
     /// Every match of a left-to-right scan that resumes where the previous
     /// match ended, or one scalar later after an empty match (ECMA-262 global

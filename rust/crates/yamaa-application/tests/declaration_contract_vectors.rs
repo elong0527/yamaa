@@ -595,7 +595,7 @@ mod declaration {
             for [id, pattern, subject, expected] in crate::support::tsv::cases(
                 include_str!("fixtures/regex_contract.tsv"),
                 ["id", "pattern", "subject", "expected"],
-                12,
+                17,
             ) {
                 let pattern: String = serde_json::from_str(pattern).unwrap();
                 let subject: String = serde_json::from_str(subject).unwrap();

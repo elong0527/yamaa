@@ -11,3 +11,8 @@ negated-empty-class	"[^]"	"\n"	{"accepted":true,"group_count":0,"full_match":tru
 invalid-identity-escape	"\\!"	"!"	{"accepted":false}
 class-escape-range	"[\\d-a]"	"5"	{"accepted":false}
 repeated-capture-keeps-last-entry	"(a|(b))+"	"aba"	{"accepted":true,"group_count":2,"full_match":true,"match":["aba","a","b"]}
+zero-repetition-group-after-the-last-group	"(a|)(a|){0}3,b"	"\u0000\u0002?:0ab"	{"accepted":true,"group_count":2,"full_match":false,"match":null}
+zero-repetition-keeps-its-trailing-group-unentered	"(a)(b){0}"	"ab"	{"accepted":true,"group_count":2,"full_match":false,"match":["a","a",null]}
+zero-zero-repetition-keeps-its-trailing-group-unentered	"(a)(b){0,0}"	"a"	{"accepted":true,"group_count":2,"full_match":true,"match":["a","a",null]}
+zero-repetition-keeps-the-numbers-after-it	"(a){0}(b)"	"b"	{"accepted":true,"group_count":2,"full_match":true,"match":["b",null,"b"]}
+zero-repetition-keeps-every-nested-group-unentered	"((?:(a)(b)){0})c"	"c"	{"accepted":true,"group_count":3,"full_match":true,"match":["c","",null,null]}
