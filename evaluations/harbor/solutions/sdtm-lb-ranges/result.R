@@ -20,12 +20,16 @@ lbrange <- read_csv(
   col_types = cols(.default = col_character())
 )
 
+# The result keeps its own standard unit; the range entry gives the limits,
+# which are stated in the same unit.
 lb <- lb_raw |>
   left_join(dm |> select(USUBJID, SEX), by = "USUBJID") |>
-  left_join(lbrange, by = c("LBTESTCD", "SEX")) |>
+  left_join(lbrange, by = c("LBTESTCD", "SEX"))
+stopifnot(with(lb, all(is.na(LBSTRESU) | is.na(UNIT) | LBSTRESU == UNIT)))
+
+lb <- lb |>
   mutate(
     DOMAIN = "LB",
-    LBSTRESU = UNIT,
     LBSTNRLO = NRLO,
     LBSTNRHI = NRHI,
     LBSTRESN = as.character(LBSTRESN),
@@ -43,7 +47,7 @@ lb <- lb_raw |>
   ) |>
   arrange(USUBJID, LBSEQ) |>
   select(
-    STUDYID, DOMAIN, USUBJID, LBSEQ, LBTESTCD, LBSTRESN, LBSTRESU,
+    STUDYID, DOMAIN, USUBJID, LBSEQ, LBTESTCD, LBTEST, LBSTRESN, LBSTRESU,
     LBSTNRLO, LBSTNRHI, LBNRIND
   )
 

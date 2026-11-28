@@ -26,8 +26,9 @@ entry-selected count (`NTARGET`), and completeness flag
 - `NTARGET`: number of target lesions selected at study entry,
   carried from the input.
 - `ANL01FL`: completeness of the assessment, carried from the
-  input; `Y` when every target lesion was measured, blank
-  otherwise.
+  input; `Y` when every target lesion was measured (`NMEAS`
+  equals `NTARGET`), blank otherwise. A flag that disagrees with
+  the lesion counts stops the run.
 - `NADIR`: lowest `AVAL` among complete assessments (`ANL01FL` is
   `Y`) for the same subject dated on or before the current `ADT`,
   including the current assessment itself. Blank when the current

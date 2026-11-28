@@ -135,11 +135,20 @@ columns:
             OR DEATHDT <= CENSORRSNDT)"
           then: DEATHDT
 
+  # The subject's last assessment with a score; a scoreless row is not an
+  # evaluable assessment and cannot set the censoring date.
+  - name: LASTQS
+    type: date
+    label: Last Scored Assessment
+    derivation:
+      aggregate:
+        filter: "QS.ADT IS NOT NULL AND QS.AVAL IS NOT NULL"
+        group_by: [QS.STUDYID, QS.USUBJID]
+        expr: "MAX(QS.ADT)"
+
   # The last assessment with a score dated on or before the censoring
-  # reason; a scoreless row is not an evaluable assessment and cannot
-  # set the censoring date. A missing reason date admits no assessment,
-  # so the match is empty then and the subject falls back to
-  # randomization below.
+  # reason. A missing reason date admits no assessment, so the match is
+  # empty for a subject with no reason; CENSORQS below reads LASTQS then.
   - name: LASTQSLE
     type: date
     label: Last Assessment On Or Before Censoring
@@ -150,16 +159,28 @@ columns:
         between: {value: CENSORRSNDT, lower: ADT}
         expr: "MAX(QS.ADT)"
 
+  # The assessment that sets the censoring date: the last scored one on or
+  # before the censoring reason, or the last scored one when the subject
+  # has no reason, such as a subject who completed the study.
+  - name: CENSORQS
+    type: date
+    label: Censoring Assessment Date
+    derivation:
+      case:
+        - when: "CENSORRSNDT IS NULL"
+          then: LASTQS
+        - otherwise: LASTQSLE
+
   # The sequence of that assessment: the latest sequence among the
   # scored records sharing the censoring date.
   - name: LASTQSSEQ
     type: int
-    label: Sequence of Last Assessment On Or Before Censoring
+    label: Sequence of Censoring Assessment
     derivation:
       aggregate:
         filter: "QS.ADT IS NOT NULL AND QS.AVAL IS NOT NULL"
         group_by: [QS.STUDYID, QS.USUBJID]
-        between: {value: LASTQSLE, lower: ADT, upper: ADT}
+        between: {value: CENSORQS, lower: ADT, upper: ADT}
         expr: "MAX(QS.QSSEQ)"
 
   # With no usable assessment the subject is censored at randomization.
@@ -168,7 +189,7 @@ columns:
     label: Censoring Date
     derivation:
       first_available:
-        sources: [LASTQSLE, STARTDT]
+        sources: [CENSORQS, STARTDT]
 
   - name: ADT
     type: date
@@ -236,7 +257,7 @@ columns:
         - when: "DEATHDT IS NOT NULL AND (CENSORRSNDT IS NULL
             OR DEATHDT <= CENSORRSNDT)"
           then: "'ADSL'"
-        - when: "LASTQSLE IS NULL"
+        - when: "CENSORQS IS NULL"
           then: "'ADSL'"
         - otherwise: "'QS'"
 
@@ -252,7 +273,7 @@ columns:
         - when: "DEATHDT IS NOT NULL AND (CENSORRSNDT IS NULL
             OR DEATHDT <= CENSORRSNDT)"
           then: "'DTHDT'"
-        - when: "LASTQSLE IS NULL"
+        - when: "CENSORQS IS NULL"
           then: "'RANDDT'"
         - otherwise: "'ADT'"
 
@@ -265,5 +286,5 @@ columns:
             OR DETERDT <= DEATHDT) AND (CENSORRSNDT IS NULL
             OR DETERDT <= CENSORRSNDT)"
           then: FIRSTDETER.QSSEQ
-        - when: "EVNTDESC = 'CENSORED' AND LASTQSLE IS NOT NULL"
+        - when: "EVNTDESC = 'CENSORED' AND CENSORQS IS NOT NULL"
           then: LASTQSSEQ

@@ -5,10 +5,12 @@ review:
   concerns:
     - Time to deterioration in global health status is a key PRO endpoint, with
       a drop of 10 points from baseline as the event.
-    - Six subjects cover a deterioration, a death, censoring for progression,
-      withdrawal and discontinuation, and a deterioration on the same date as
-      progression.
+    - Seven subjects cover a deterioration, a death, censoring for progression,
+      withdrawal and discontinuation, a deterioration on the same date as
+      progression, and a subject who completed the study.
     - Progression is a censoring reason, never an event, but a deterioration on
-      the day of progression still counts (subject 106), and time is counted in
-      whole calendar months, the unit the parameter name states, so subject
-      101's deterioration on 2026-05-07 is month 3.
+      the day of progression still counts (subject 106); a subject with no
+      censoring reason is censored at the last scored assessment, so subject
+      107, who completed the study, is censored at week 24, as week 32 has no
+      score; and time is counted in whole calendar months, the unit the
+      parameter name states, so 107's week 24 is month 5.

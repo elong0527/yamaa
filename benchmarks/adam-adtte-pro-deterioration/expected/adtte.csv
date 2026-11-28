@@ -5,3 +5,4 @@ YAMAA-01,YAMAA-01-103,TTDGHS,Time to Deterioration in Global Health Status (mont
 YAMAA-01,YAMAA-01-104,TTDGHS,Time to Deterioration in Global Health Status (months),2026-01-15,2026-05-07,3,1,CENSORED,WITHDRAWAL OF CONSENT,QS,ADT,3
 YAMAA-01,YAMAA-01-105,TTDGHS,Time to Deterioration in Global Health Status (months),2026-01-15,2026-01-15,0,1,CENSORED,STUDY DISCONTINUATION,QS,ADT,1
 YAMAA-01,YAMAA-01-106,TTDGHS,Time to Deterioration in Global Health Status (months),2026-01-15,2026-03-12,1,0,PRO DETERIORATION,,QS,ADT,2
+YAMAA-01,YAMAA-01-107,TTDGHS,Time to Deterioration in Global Health Status (months),2026-01-15,2026-07-02,5,1,CENSORED,STUDY COMPLETION,QS,ADT,4

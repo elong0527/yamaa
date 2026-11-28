@@ -480,7 +480,7 @@ def test_scoreless_rows_are_neither_baseline_nor_last_assessment(
         }:
             row["AVAL"] = ""
     rows = _pro_deterioration_rows(tmp_path, pro_deterioration_track, qs)
-    assert len(rows) == 6
+    assert len(rows) == 7
     by_subject = {r["USUBJID"]: r for r in rows}
 
     baseline = by_subject["YAMAA-01-101"]

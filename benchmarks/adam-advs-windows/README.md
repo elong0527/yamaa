@@ -10,7 +10,11 @@ for each planned visit whose window holds no measurement.
 collection date (`VSDTC`), the study day (`VSDY`), and the numeric
 result (`VSSTRESN`); and SDTM subject visits (`SV`) listing every
 planned visit of every subject, including planned visits that did
-not take place, alongside the unscheduled visits.
+not take place, alongside the unscheduled visits. An unscheduled
+visit has a decimal visit number after the visit before it, such as
+`2.01` and `2.02` after visit `2`. The vital signs records are sorted
+by subject, visit number, and collection date, and `VSSEQ` numbers
+them in that order.
 
 **Variables:**
 

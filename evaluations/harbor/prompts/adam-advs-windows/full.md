@@ -7,10 +7,12 @@ STUDYID, USUBJID, PARAMCD, VSSEQ, VISIT, VISITNUM, ADT, ADY, AVAL, AVISIT,
 AVISITN, ANL01FL
 
 PARAMCD is the test code from VS, ADT is the collection date, ADY is the
-study day, and AVAL is the numeric result. AVISIT is the analysis visit
-whose window holds the record's study day: "SCREENING" before day 0,
-"BASELINE" on day 1, "WEEK 2" on days 2 through 21, "WEEK 4" on days 22
-through 42, and "POST-TREATMENT" on day 43 onward with no upper bound.
+study day, and AVAL is the numeric result. VSSEQ, VISIT, and VISITNUM are
+carried from VS; an unscheduled visit has a decimal VISITNUM, such as
+2.01. AVISIT is the analysis visit whose window holds the record's
+study day: "SCREENING" before day 0, "BASELINE" on day 1, "WEEK 2" on
+days 2 through 21, "WEEK 4" on days 22 through 42, and "POST-TREATMENT"
+on day 43 onward with no upper bound.
 AVISIT has no value when the study day has no value, so such a record
 belongs to no window. Windows follow the study day rather than the
 collected visit name, so a record the site left unscheduled still

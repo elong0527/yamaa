@@ -13,11 +13,12 @@ output:
 intermediates:
   # The subject's height result. Height is collected once, so every weight
   # reads it, whatever visit collected it; a subject with more than one
-  # height result stops the run rather than choosing one.
+  # height result stops the run rather than choosing one. A height of zero
+  # or less is not a valid result, so the lookup never takes it.
   - id: HEIGHT
     dataset: ADVS_RAW
     key: [STUDYID, USUBJID]
-    filter: "ADVS_RAW.PARAMCD = 'HEIGHT' AND ADVS_RAW.AVAL IS NOT NULL"
+    filter: "ADVS_RAW.PARAMCD = 'HEIGHT' AND ADVS_RAW.AVAL > 0"
 
 columns:
   - name: STUDYID
@@ -64,9 +65,11 @@ rows:
 
   # One BSA record per weight result, at the weight's visit, from the
   # subject's height result; a subject with no height result gets none.
+  # A weight of zero or less is not a valid result, so its BSA is missing:
+  # it gets no record, like a weight with no result.
   # BSA is a parameter of its own, so it has no derivation type (DTYPE).
   - id: derived_bsa
-    filter: "ADVS_RAW.PARAMCD = 'WEIGHT' AND ADVS_RAW.AVAL IS NOT NULL
+    filter: "ADVS_RAW.PARAMCD = 'WEIGHT' AND ADVS_RAW.AVAL > 0
       AND HEIGHT_VAL IS NOT NULL"
     derivations:
       PARAMCD: "'BSA'"
@@ -76,11 +79,11 @@ rows:
       AVAL: "SQRT(ADVS_RAW.AVAL * HEIGHT_VAL / 3600)"
 
 verifications:
-  # 16 collected records plus one BSA record for each of the 7 weight
-  # results whose subject has a height result.
+  # 18 collected records plus one BSA record for each of the 6 weight
+  # results above zero whose subject has a height result above zero.
   - row_count:
-      min: 23
-      max: 23
+      min: 24
+      max: 24
   # A collected record never has the gathered height, so this fails when the
   # input already carries a BSA record.
   - assert:

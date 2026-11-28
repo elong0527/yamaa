@@ -17,16 +17,16 @@ collected <- raw |>
   transmute(STUDYID, USUBJID, PARAMCD, PARAM, AVAL, VISIT)
 
 # Height is collected once per subject, so each subject has one height
-# result, whatever visit collected it; a zero result still counts.
+# result, whatever visit collected it; zero or less is not a valid result.
 heights <- raw |>
-  filter(PARAMCD %in% "HEIGHT", !is.na(AVAL)) |>
+  filter(PARAMCD %in% "HEIGHT", !is.na(AVAL), AVAL > 0) |>
   select(STUDYID, USUBJID, HEIGHT_VAL = AVAL)
 stopifnot(!anyDuplicated(heights[c("STUDYID", "USUBJID")]))
 
-# One body surface area record for each weight result, at the weight's
-# visit, when the subject has a height result.
+# One body surface area record for each weight result above zero, at the
+# weight's visit, when the subject has a height result.
 bsa <- raw |>
-  filter(PARAMCD %in% "WEIGHT", !is.na(AVAL)) |>
+  filter(PARAMCD %in% "WEIGHT", !is.na(AVAL), AVAL > 0) |>
   inner_join(heights, by = c("STUDYID", "USUBJID")) |>
   transmute(
     STUDYID, USUBJID,

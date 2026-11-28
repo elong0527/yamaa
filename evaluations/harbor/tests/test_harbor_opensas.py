@@ -226,7 +226,7 @@ def test_relrec_opensas_refuses_unmatched_event_references(
     )
 
 
-def _edge_case(tmp_path, name, inputs, output_name):
+def _edge_case(tmp_path, name, inputs, output_name, *, rejects=False):
     if not shutil.which("opensas"):
         pytest.skip("opensas is not installed")
     source = tmp_path / "input"
@@ -242,11 +242,54 @@ def _edge_case(tmp_path, name, inputs, output_name):
         .read_text()
         .replace("/app/", f"{tmp_path.as_posix()}/")
     )
-    subprocess.run(
-        ["opensas", str(script)], cwd=tmp_path, check=True, capture_output=True
+    completed = subprocess.run(
+        ["opensas", str(script)],
+        cwd=tmp_path,
+        check=not rejects,
+        capture_output=True,
     )
+    if rejects:
+        assert {
+            "returncode": completed.returncode,
+            "csv_published": (output / output_name).exists(),
+        } == {"returncode": 1, "csv_published": False}, (
+            completed.stdout,
+            completed.stderr,
+        )
+        return []
     with (output / output_name).open(newline="") as handle:
         return list(csv.DictReader(handle))
+
+
+@pytest.mark.parametrize("result", ["0.9", ""])
+def test_opensas_lab_unit_mismatch_refuses_publication(tmp_path, result):
+    # Observe the independent process's refusal and absence of a CSV; the
+    # benchmark's host readers cannot exercise opensas process termination.
+    _edge_case(
+        tmp_path,
+        "sdtm-lb-ranges",
+        {
+            "dm.csv": [["STUDYID", "USUBJID", "SEX"], ["S", "S-1", "M"]],
+            "lb_raw.csv": [
+                [
+                    "STUDYID",
+                    "USUBJID",
+                    "LBSEQ",
+                    "LBTESTCD",
+                    "LBTEST",
+                    "LBSTRESN",
+                    "LBSTRESU",
+                ],
+                ["S", "S-1", "1", "CREAT", "Creatinine", result, "umol/L"],
+            ],
+            "lbrange.csv": [
+                ["LBTESTCD", "SEX", "UNIT", "NRLO", "NRHI"],
+                ["CREAT", "M", "mg/dL", "0.7", "1.3"],
+            ],
+        },
+        "lb.csv",
+        rejects=True,
+    )
 
 
 def test_opensas_repeated_exposures_keep_one_subject_and_first_nonmissing_treatment(

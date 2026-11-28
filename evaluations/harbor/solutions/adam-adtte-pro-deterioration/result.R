@@ -79,11 +79,14 @@ reason <- ds |>
   select(STUDYID, USUBJID, CENSORRSNDT = DSDTC, CENSORRSN = DSDECOD)
 
 # The latest assessment with a score dated on or before the censoring
-# reason, with the latest sequence breaking a tied date; a scoreless row
-# is not an evaluable assessment and cannot set the censoring date.
+# reason, or the latest one when the subject has no censoring reason, with
+# the latest sequence breaking a tied date; a scoreless row is not an
+# evaluable assessment and cannot set the censoring date.
 censor_qs <- qs_flagged |>
-  inner_join(reason, by = c("STUDYID", "USUBJID")) |>
-  filter(!is.na(ADT), !is.na(AVAL), ADT <= CENSORRSNDT) |>
+  left_join(reason, by = c("STUDYID", "USUBJID")) |>
+  filter(
+    !is.na(ADT), !is.na(AVAL), is.na(CENSORRSNDT) | ADT <= CENSORRSNDT
+  ) |>
   group_by(STUDYID, USUBJID) |>
   summarize(
     LASTQSLE = max(ADT),

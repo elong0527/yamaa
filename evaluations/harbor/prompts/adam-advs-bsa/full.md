@@ -13,7 +13,8 @@ Surface Area (m^2)". On a body surface area record, AVAL is the
 Mosteller value: the square root of (height in centimeters times weight
 in kilograms divided by 3600), and AVAL is not rounded. No body surface
 area record is added for a weight with no result, or when the subject
-has no height result.
+has no height result. A weight or height of zero or less is not a valid
+result, so no body surface area record is added for it either.
 
 Read the source datasets from /app/input and save the completed dataset as
 /app/output/advs.csv.

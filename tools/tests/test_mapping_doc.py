@@ -551,25 +551,39 @@ class LookupResolutionTests(unittest.TestCase):
         self.assertIn("VSDTM falls within SESTDTC to SEENDTC", rule)
 
     def test_range_match_states_the_declared_endpoint_closure(self):
-        # LOOKUP-9 includes each endpoint only when closed names that side.
+        # LOOKUP-9 includes each endpoint only when closed names that side,
+        # and a record missing a stated bound never matches.
+        both = ", and a record with no LOW or no HIGH never matches"
+        low = ", and a record with no LOW never matches"
+        high = ", and a record with no HIGH never matches"
         for closed, lower, upper, expected in [
-            ("both", "LOW", "HIGH", "where X falls within LOW to HIGH"),
-            ("left", "LOW", "HIGH", "where X is LOW or more and X is less than HIGH"),
-            ("right", "LOW", "HIGH", "where X is more than LOW and X is HIGH or less"),
+            ("both", "LOW", "HIGH", "where X falls within LOW to HIGH" + both),
+            (
+                "left",
+                "LOW",
+                "HIGH",
+                "where X is LOW or more and X is less than HIGH" + both,
+            ),
+            (
+                "right",
+                "LOW",
+                "HIGH",
+                "where X is more than LOW and X is HIGH or less" + both,
+            ),
             (
                 "neither",
                 "LOW",
                 "HIGH",
-                "where X is more than LOW and X is less than HIGH",
+                "where X is more than LOW and X is less than HIGH" + both,
             ),
-            ("both", 0, None, "where X is 0 or more"),
-            ("left", 0, None, "where X is 0 or more"),
-            ("right", 0, None, "where X is more than 0"),
-            ("neither", 0, None, "where X is more than 0"),
-            ("both", None, 0, "where X is 0 or less"),
-            ("left", None, 0, "where X is less than 0"),
-            ("right", None, 0, "where X is 0 or less"),
-            ("neither", None, 0, "where X is less than 0"),
+            ("both", "LOW", None, "where X is LOW or more" + low),
+            ("left", "LOW", None, "where X is LOW or more" + low),
+            ("right", "LOW", None, "where X is more than LOW" + low),
+            ("neither", "LOW", None, "where X is more than LOW" + low),
+            ("both", None, "HIGH", "where X is HIGH or less" + high),
+            ("left", None, "HIGH", "where X is less than HIGH" + high),
+            ("right", None, "HIGH", "where X is HIGH or less" + high),
+            ("neither", None, "HIGH", "where X is less than HIGH" + high),
         ]:
             with self.subTest(closed=closed, lower=lower, upper=upper):
                 node = {"value": "X", "closed": closed}
@@ -582,6 +596,16 @@ class LookupResolutionTests(unittest.TestCase):
                 )
                 self.assertEqual(mapping_doc.between_clause(node), expected)
 
+    def test_range_bound_named_like_the_value_is_the_matched_records(self):
+        # A bound is a field of the matched record; one named like the
+        # current row's value says so rather than reading "ADT is ADT".
+        rule = method_column("adam-adtr-nadir")["NADIR"]
+        self.assertIn(
+            "where ADT is the matched record's ADT or more,"
+            " and a record with no ADT never matches",
+            rule,
+        )
+
     def test_previous_dose_sheet_excludes_a_dose_at_the_samples_time(self):
         sheets = mapping_doc.mapping_sheets(load_spec("adam-adppk-relative-times"))
         [(headers, rows)] = [
@@ -589,8 +613,8 @@ class LookupResolutionTests(unittest.TestCase):
         ]
         [sample] = [row for row in rows if row[0] == "concentration"]
         dose = sample[headers.index("DOSEA")]
-        self.assertIn("where ADTM is more than ADTM", dose)
-        self.assertNotIn("ADTM is ADTM or more", dose)
+        self.assertIn("where ADTM is more than the matched record's ADTM", dose)
+        self.assertNotIn("ADTM is the matched record's ADTM or more", dose)
 
     def test_lookup_reference_inside_a_predicate_is_resolved(self):
         rule = method_column("adam-adlb-end-of-treatment")["EOTFL"]

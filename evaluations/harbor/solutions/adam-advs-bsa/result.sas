@@ -9,10 +9,11 @@ data advs;
 run;
 
 /* Height is collected once per subject, so every weight result joins the
-   subject's one height result, whatever visit collected it. */
+   subject's one height result, whatever visit collected it. A weight or
+   height of zero or less is not a valid result and gets no BSA. */
 proc sql;
   create table computed as select b.STUDYID,b.USUBJID,'BSA' as PARAMCD,'Body Surface Area (m^2)' as PARAM,sqrt(b.AVAL*a.AVAL/3600) as AVAL,b.VISIT from advs as a inner join advs as b on a.STUDYID=b.STUDYID and a.USUBJID=b.USUBJID
-  where a.PARAMCD='HEIGHT' and b.PARAMCD='WEIGHT' and not missing(a.AVAL) and not missing(b.AVAL);
+  where a.PARAMCD='HEIGHT' and b.PARAMCD='WEIGHT' and a.AVAL > 0 and b.AVAL > 0;
 quit;
 data result; set advs computed; run;
 

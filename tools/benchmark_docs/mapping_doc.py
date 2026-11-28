@@ -207,11 +207,33 @@ def split_reference(text):
 
 
 def between_clause(between):
-    """A range match with its declared open or closed endpoints (LOOKUP-9)."""
+    """A range match with its declared open or closed endpoints (LOOKUP-9).
+
+    A bound is a field of the matched record. One named like the current
+    row's value says so, or "ADT is ADT or more" reads as a tautology. A
+    record missing a stated bound never matches, and the clause says that too.
+    """
     value = str(between.get("value", ""))
-    lower = between.get("lower")
-    upper = between.get("upper")
+    _, name = split_reference(value)
+    bounds = [between.get("lower"), between.get("upper")]
+    stated = dict.fromkeys(str(bound) for bound in bounds if bound is not None)
+    lower, upper = (
+        None
+        if bound is None
+        else ("the matched record's " if str(bound) == name else "") + str(bound)
+        for bound in bounds
+    )
     closed = between.get("closed", "both")
+    return (
+        range_clause(value, lower, upper, closed)
+        + ", and a record with no "
+        + " or no ".join(stated)
+        + " never matches"
+    )
+
+
+def range_clause(value, lower, upper, closed):
+    """'where <value> ...' for the endpoints and closure stated."""
     lower_clause = (
         value
         + " is "

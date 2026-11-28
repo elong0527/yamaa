@@ -9,5 +9,6 @@ review:
       value for a man and a woman, a missing result, and a test with no
       reference entry.
     - Hemoglobin of 12.5 g/dL is LOW for subject 503, a man, but NORMAL for
-      subject 504, a woman; subject 507's missing ALT keeps its unit and limits
-      with no flag, and subject 508's glucose gets no range at all.
+      subject 504, a woman; subject 507's missing ALT has no unit but keeps its
+      limits, with no flag, and subject 508's glucose keeps its unit, mmol/L,
+      but gets no range at all.
