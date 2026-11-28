@@ -44,36 +44,36 @@ impl Causes {
 
 /// What the Arrow C stream of a streamed run's output keeps until its
 /// consumer releases it: the owner of the run's callback and causes, whose
-/// callback the release lets go once the stream it read has ended, failed
-/// or been cancelled, by its end or by the release itself.
+/// callback goes once the stream has ended, failed or been cancelled: at the
+/// pull that ends it, since a consumer may keep the reader after that, or at
+/// the release, on any interpreter thread that pulls or releases.
 pub(crate) struct StreamCauses {
     causes: Causes,
     streamed: Arc<yamaa::Streamed>,
-    /// The interpreter thread that exported the stream.
-    thread: std::thread::ThreadId,
 }
 
 impl StreamCauses {
-    /// The stream's owner, exported on the current interpreter thread.
     pub(crate) fn new(causes: Causes, streamed: Arc<yamaa::Streamed>) -> Self {
-        Self {
-            causes,
-            streamed,
-            thread: std::thread::current().id(),
-        }
+        Self { causes, streamed }
     }
-}
 
-impl Drop for StreamCauses {
-    /// A release on the thread that exported the stream, an interpreter
-    /// thread, attaches to let the callback go. A release on any other thread
-    /// never attaches: PyO3's `try_attach` cannot see an interpreter that is
-    /// finalizing under the abi3 floor, so attaching from a foreign thread
-    /// could reach one. That release only drops this owner's handle, which
-    /// PyO3 defers to the interpreter's next attachment, and the run's next
-    /// accessor lets the callback go instead.
-    fn drop(&mut self) {
-        if std::thread::current().id() != self.thread {
+    /// Let the callback go, keeping the causes, once the run is over.
+    ///
+    /// Only a thread with a Python thread state of its own attaches: the
+    /// thread that exported the stream, or any other interpreter thread,
+    /// such as a `threading.Thread` the reader moved to. Attaching there
+    /// restores that state, as any Python call on the thread does. A thread
+    /// with none, such as a native thread pool's, never attaches: PyO3's
+    /// `try_attach` cannot see an interpreter that is finalizing under the
+    /// abi3 floor, and attaching would create a thread state on one. There
+    /// this owner only drops its handle at the release, which PyO3 defers
+    /// to the interpreter's next attachment, and the run's next accessor
+    /// lets the callback go instead.
+    fn release(&self) {
+        // SAFETY: reads only this thread's own state slot, which CPython
+        // allows with no thread state, before initialization, while
+        // finalizing and after it; the pointer is compared, never read.
+        if unsafe { pyo3::ffi::PyGILState_GetThisThreadState() }.is_null() {
             return;
         }
         Python::try_attach(|py| {
@@ -81,6 +81,20 @@ impl Drop for StreamCauses {
                 error.write_unraisable(py, None);
             }
         });
+    }
+}
+
+impl yamaa::host_internal::StreamLifetime for StreamCauses {
+    /// The pull that ended the stream, whose run then reports no event.
+    fn ended(&mut self) {
+        self.release();
+    }
+}
+
+impl Drop for StreamCauses {
+    /// The release, which may come before the stream's end and cancel it.
+    fn drop(&mut self) {
+        self.release();
     }
 }
 

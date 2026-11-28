@@ -147,13 +147,24 @@ pub fn input_failure(error: TableError, specification: &str, alias: &str) -> Fai
     error.at_input(specification, alias)
 }
 
+/// What an exported stream keeps until its foreign consumer releases its
+/// reader ([`stream_with_lifetime`]), told when a pull ends the stream.
+#[cfg(feature = "arrow")]
+pub trait StreamLifetime: Send + 'static {
+    /// The pull that ended the stream, by its end or by its error, has
+    /// released the run's state; it is told once, on the pulling thread,
+    /// before the pull returns. A consumer may keep the reader after it.
+    fn ended(&mut self);
+}
+
 /// `batches` as a standard Arrow C stream, as [`crate::Batches::into_stream`]
 /// gives it, which keeps `lifetime` until the foreign consumer releases its
-/// reader: the hosts keep their callbacks and the original causes so.
+/// reader and tells it when a pull ends the stream: the hosts keep their
+/// callbacks and the original causes so, and let a callback go at the end.
 #[cfg(feature = "arrow")]
 pub fn stream_with_lifetime(
     batches: crate::Batches,
-    lifetime: impl Send + 'static,
+    lifetime: impl StreamLifetime,
 ) -> crate::FFI_ArrowArrayStream {
     batches.into_stream_with_lifetime(lifetime)
 }

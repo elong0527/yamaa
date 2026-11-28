@@ -416,28 +416,88 @@ fn a_reader_exported_as_a_c_stream_pulls_as_the_reader_does() {
     );
 }
 
+/// What an exported stream keeps: a handle whose weak side shows whether the
+/// stream still holds it, and a count of the pulls that told it the end.
+struct Owner {
+    _kept: Arc<()>,
+    told: Arc<AtomicUsize>,
+}
+
+impl yamaa::host_internal::StreamLifetime for Owner {
+    fn ended(&mut self) {
+        self.told.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
 /// The C ownership seam: moving a stream into a foreign reader transfers
-/// its external owner too, and either release path drops it exactly once.
+/// its external owner too, either release path drops it exactly once, and
+/// the pull that ends the stream, by its end or by its error, tells the
+/// still-held owner once, however often the consumer pulls again.
 #[test]
 fn an_exported_reader_retains_its_external_owner_until_release() {
-    for imported in [false, true] {
+    // Label, whether a foreign reader imports the stream, whether the run's
+    // token is cancelled first, what each of its pulls gives, and how often
+    // the owner was told while the reader stays held.
+    let cases: [(&str, bool, bool, &[&str], usize); 4] = [
+        ("released unread", false, false, &[], 0),
+        ("released after a batch", true, false, &["2"], 0),
+        (
+            "pulled past its end",
+            true,
+            false,
+            &["2", "2", "1", "end", "end"],
+            1,
+        ),
+        ("cancelled", true, true, &["error", "end"], 1),
+    ];
+    for (label, imported, cancelled, gives, told) in cases {
+        let token = CancellationToken::new();
         let streamed = engine(resolver(true), Some(2))
             .spec("spec.yaml")
+            .cancel_with(&token)
             .stream()
             .unwrap();
-        let owner = Arc::new(());
-        let watched = Arc::downgrade(&owner);
-        let stream = yamaa::host_internal::stream_with_lifetime(streamed.reader(), owner);
-        assert!(watched.upgrade().is_some());
-        if imported {
-            let mut reader = ArrowArrayStreamReader::try_new(stream).unwrap();
-            assert_eq!(reader.next().unwrap().unwrap().num_rows(), 2);
-            assert!(watched.upgrade().is_some());
-            drop(reader);
-        } else {
-            drop(stream);
+        if cancelled {
+            token.cancel();
         }
-        assert!(watched.upgrade().is_none());
+        let kept = Arc::new(());
+        let watched = Arc::downgrade(&kept);
+        let count = Arc::new(AtomicUsize::new(0));
+        let owner = Owner {
+            _kept: kept,
+            told: Arc::clone(&count),
+        };
+        let stream = yamaa::host_internal::stream_with_lifetime(streamed.reader(), owner);
+        let mut given = Vec::new();
+        let observed = if imported {
+            let mut reader = ArrowArrayStreamReader::try_new(stream).unwrap();
+            for _ in gives {
+                given.push(match reader.next() {
+                    Some(Ok(batch)) => batch.num_rows().to_string(),
+                    Some(Err(_)) => "error".to_owned(),
+                    None => "end".to_owned(),
+                });
+            }
+            let observed = (count.load(Ordering::SeqCst), watched.upgrade().is_some());
+            drop(reader);
+            observed
+        } else {
+            let observed = (count.load(Ordering::SeqCst), watched.upgrade().is_some());
+            drop(stream);
+            observed
+        };
+        assert_eq!(
+            (given, observed, watched.upgrade().is_some()),
+            (
+                gives
+                    .iter()
+                    .map(|give| give.to_string())
+                    .collect::<Vec<_>>(),
+                (told, true),
+                false
+            ),
+            "{label}: what each pull gave, the owner told and held, then released"
+        );
     }
 }
 
