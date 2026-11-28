@@ -16,7 +16,9 @@ error, prefixed as the Arrow crate's C stream export prefixes it.
 A streamed run's progress callback is let go once the run is over, as a
 built run's is when its call returns (#5108): when its stream is read to the
 end, when a released reader cancels it, when its callback fails it, and when
-it runs whole for its result, while the run itself is still held.
+it runs whole for its result, while the run itself is still held (#5121): by
+the pull that ends the stream, though its reader is kept, and by a reader
+read or released on another thread than the one that opened it.
 """
 
 import _thread
@@ -305,6 +307,46 @@ class Streaming(unittest.TestCase):
         def ask_for_its_status(run):
             return run.status
 
+        kept = []
+
+        def keep_a_reader_read_to_the_end(run):
+            reader = pa.RecordBatchReader.from_stream(run.output)
+            kept.append(reader)
+            return reader.read_all().num_rows
+
+        def keep_a_reader_of_a_failing_stream(run):
+            reader = pa.RecordBatchReader.from_stream(run.output)
+            kept.append(reader)
+            with self.assertRaises(pa.ArrowInvalid):
+                reader.read_all()
+            return "refused"
+
+        def on_another_thread(read):
+            # The reader is opened here and handed over, so the worker
+            # thread's reference is its only one: the worker reads it,
+            # closes it and drops it, and is joined before the observation.
+            def end(run):
+                handed = [pa.RecordBatchReader.from_stream(run.output)]
+                read_there = []
+
+                def work():
+                    reader = handed.pop()
+                    read_there.append(read(reader))
+                    reader.close()
+
+                worker = threading.Thread(target=work)
+                worker.start()
+                worker.join()
+                return read_there[0]
+
+            return end
+
+        def the_whole(reader):
+            return reader.read_all().num_rows
+
+        def the_first_batch(reader):
+            return reader.read_next_batch().num_rows
+
         def status_or_refusal(run):
             try:
                 return run.status
@@ -316,6 +358,36 @@ class Streaming(unittest.TestCase):
             ("a released reader", self.large, ignoring, release_after_the_first_batch),
             ("a failing callback", self.study, failing, read_a_failing_stream),
             ("run whole", self.study, ignoring, ask_for_its_status),
+            (
+                "a kept reader at its end",
+                self.study,
+                ignoring,
+                keep_a_reader_read_to_the_end,
+            ),
+            (
+                "a kept reader of a failing callback",
+                self.study,
+                failing,
+                keep_a_reader_of_a_failing_stream,
+            ),
+            (
+                "read whole on another thread",
+                self.study,
+                ignoring,
+                on_another_thread(the_whole),
+            ),
+            (
+                "its one batch read on another thread",
+                self.study,
+                ignoring,
+                on_another_thread(the_first_batch),
+            ),
+            (
+                "released on another thread",
+                self.large,
+                ignoring,
+                on_another_thread(the_first_batch),
+            ),
         ]
         observed = []
         for label, study, progress, end in cases:
@@ -329,6 +401,7 @@ class Streaming(unittest.TestCase):
             # Before the status, whose accessor would let the callback go too.
             gone = held() is None
             observed.append((label, read, status_or_refusal(run), gone))
+            kept.clear()
             shutil.rmtree(root)
         self.assertEqual(
             observed,
@@ -337,6 +410,21 @@ class Streaming(unittest.TestCase):
                 ("a released reader", LARGE["batches"][0], TRUTH["cancelled"], True),
                 ("a failing callback", "refused", "failed", True),
                 ("run whole", "succeeded", "succeeded", True),
+                ("a kept reader at its end", len(TRUTH["rows"]), "succeeded", True),
+                ("a kept reader of a failing callback", "refused", "failed", True),
+                ("read whole on another thread", len(TRUTH["rows"]), "succeeded", True),
+                (
+                    "its one batch read on another thread",
+                    len(TRUTH["rows"]),
+                    "succeeded",
+                    True,
+                ),
+                (
+                    "released on another thread",
+                    LARGE["batches"][0],
+                    TRUTH["cancelled"],
+                    True,
+                ),
             ],
             "what each run read, its status, and whether its callback is gone",
         )

@@ -76,6 +76,7 @@ use crate::api::{Run, Status};
 use crate::cancel::CancellationToken;
 use crate::engine::Engine;
 use crate::error::{Failure, FailureKind, TableError};
+use crate::host_internal::StreamLifetime;
 use crate::internal::{EngineShared, PublicBatches};
 use crate::plan::Plan;
 use crate::progress::{Measured, Reporter};
@@ -612,18 +613,20 @@ impl Batches {
     /// error whose message is D39's text of reading the run, such as
     /// `cannot read TEST: operation cancelled`, or the run's first issue.
     pub fn into_stream(self) -> FFI_ArrowArrayStream {
-        self.into_stream_with_lifetime(())
+        self.into_stream_with_lifetime(Unowned)
     }
 
-    /// Retain an external owner until the foreign consumer releases its reader.
-    /// Host bindings use this for GC-visible callbacks and original causes.
+    /// Retain an external owner until the foreign consumer releases its
+    /// reader, telling it once when a pull ends the stream. Host bindings use
+    /// this for GC-visible callbacks and original causes.
     pub(crate) fn into_stream_with_lifetime(
         self,
-        lifetime: impl Send + 'static,
+        lifetime: impl StreamLifetime,
     ) -> FFI_ArrowArrayStream {
         FFI_ArrowArrayStream::new(Box::new(Exported {
             batches: self,
-            _lifetime: lifetime,
+            lifetime,
+            told: false,
         }))
     }
 
@@ -807,13 +810,22 @@ impl Drop for Batches {
     }
 }
 
-/// A reader exported as an Arrow C stream.
-struct Exported<T> {
-    batches: Batches,
-    _lifetime: T,
+/// The owner of a stream that [`Batches::into_stream`] exports: nothing.
+struct Unowned;
+
+impl StreamLifetime for Unowned {
+    fn ended(&mut self) {}
 }
 
-impl<T> Iterator for Exported<T> {
+/// A reader exported as an Arrow C stream, and the owner it keeps.
+struct Exported<T> {
+    batches: Batches,
+    lifetime: T,
+    /// Whether a pull ended the stream and told the owner so.
+    told: bool,
+}
+
+impl<T: StreamLifetime> Iterator for Exported<T> {
     type Item = Result<RecordBatch, ArrowError>;
 
     /// One pull from the Arrow crate's `extern "C"` `get_next`. A panic
@@ -821,22 +833,32 @@ impl<T> Iterator for Exported<T> {
     /// [`FailureKind::Internal`] instead of unwinding into the C caller
     /// (#2870, section 3.4); the run, which the pull left without a result,
     /// is then cancelled.
+    ///
+    /// The pull that ends the stream, by its end or by an error that leaves
+    /// the reader done, tells the owner once, after the run's state is
+    /// released; a refusal that leaves the reader as it was does not. A
+    /// panic in the owner is contained as the pull's is, and then ignored.
     fn next(&mut self) -> Option<Self::Item> {
         let shared = Arc::clone(&self.batches.shared);
         let next = match catch_unwind(AssertUnwindSafe(|| self.batches.next())) {
-            Ok(next) => next?,
+            Ok(next) => next,
             Err(_) => {
                 self.batches.mode = Mode::Done;
-                Err(shared.refusal(FailureKind::Internal {
+                Some(Err(shared.refusal(FailureKind::Internal {
                     code: "stream_panic",
-                }))
+                })))
             }
         };
-        Some(next.map_err(|failure| ArrowError::ExternalError(Box::new(failure))))
+        if matches!(self.batches.mode, Mode::Done) && !self.told {
+            self.told = true;
+            let lifetime = &mut self.lifetime;
+            drop(catch_unwind(AssertUnwindSafe(|| lifetime.ended())));
+        }
+        Some(next?.map_err(|failure| ArrowError::ExternalError(Box::new(failure))))
     }
 }
 
-impl<T> RecordBatchReader for Exported<T> {
+impl<T: StreamLifetime> RecordBatchReader for Exported<T> {
     fn schema(&self) -> SchemaRef {
         self.batches.schema()
     }
