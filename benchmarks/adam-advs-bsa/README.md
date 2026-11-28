@@ -15,7 +15,9 @@ kilograms.
   record it is the Mosteller value: the square root of the
   subject's height in centimeters times the visit's weight in
   kilograms, divided by 3600. No record is added for a weight
-  with no result, or when the subject has no height result.
+  with no result, or when the subject has no height result. A
+  weight or height of zero or less is not a valid result, so its
+  body surface area is missing: it adds no record either.
 
 **Note:** every weight of a subject uses the same height, whatever
 visit collected it, so a visit without a height still gets a body

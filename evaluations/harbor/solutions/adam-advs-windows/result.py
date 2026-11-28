@@ -94,7 +94,8 @@ def main():
             ("PARAMCD", row["VSTESTCD"]),
             ("VSSEQ", seq),
             ("VISIT", row["VISIT"]),
-            ("VISITNUM", to_int(row["VISITNUM"])),
+            # An unscheduled visit's number is a decimal, such as 2.01.
+            ("VISITNUM", to_num_text(row["VISITNUM"])),
             ("ADT", (row["VSDTC"] or "").strip()),
             ("ADY", ady),
             ("AVAL", to_num_text(row["VSSTRESN"])),

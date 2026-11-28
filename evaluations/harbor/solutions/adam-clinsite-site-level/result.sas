@@ -8,9 +8,8 @@ data adsl;
   input STUDYID : $char1024. USUBJID : $char1024. SITENUM : $char1024. ARM : $char1024. SAFFL : $char1024.;
 run;
 
+/* One record per site and arm, with the treated and enrolled counts. */
 proc sql;
-create table counts as select STUDYID,SITENUM,count(*) as ENRLPOP,sum(case when SAFFL='Y' then 1 else 0 end) as SAFPOP from adsl group by STUDYID,SITENUM;
-create table arms as select STUDYID,SITENUM,min(ARM) as ARM from adsl where SAFFL='Y' group by STUDYID,SITENUM;
-create table result as select a.STUDYID,a.SITENUM as SITEID,b.ARM,a.SAFPOP,a.ENRLPOP from counts a left join arms b on a.STUDYID=b.STUDYID and a.SITENUM=b.SITENUM;
+create table result as select STUDYID,SITENUM as SITEID,ARM,sum(case when SAFFL='Y' then 1 else 0 end) as SAFPOP,count(*) as ENRLPOP from adsl group by STUDYID,SITENUM,ARM order by SITEID,ARM;
 quit;
 proc export data=result(keep=STUDYID SITEID ARM SAFPOP ENRLPOP) outfile="/app/output/clinsite.csv" dbms=csv replace; run;

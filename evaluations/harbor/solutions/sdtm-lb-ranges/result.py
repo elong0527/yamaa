@@ -6,9 +6,10 @@
 
 """Build the SDTM LB dataset from DM, LBRANGE, and LB_RAW.
 
-One record per collected test result in LB_RAW. The reference range
-(unit and limits) is selected by the record's test code together with
-the subject's sex from DM. LBNRIND flags the result against the limits.
+One record per collected test result in LB_RAW, which carries the test
+name and the result's own standard unit. The reference range limits are
+selected by the record's test code together with the subject's sex from
+DM. LBNRIND flags the result against the limits.
 """
 
 import csv
@@ -38,12 +39,14 @@ def main():
         sex = sex_by_subject.get(row["USUBJID"], "")
         entry = range_by_key.get((row["LBTESTCD"], sex))
 
+        unit = row["LBSTRESU"]
         if entry is None:
-            unit = ""
             nrlo = ""
             nrhi = ""
         else:
-            unit = entry["UNIT"]
+            # The limits are stated in the entry's unit, the result's own.
+            if unit and entry["UNIT"] != unit:
+                raise ValueError(f"unit {unit} differs from its range: {row}")
             nrlo = entry["NRLO"]
             nrhi = entry["NRHI"]
 
@@ -65,6 +68,7 @@ def main():
                 "USUBJID": row["USUBJID"],
                 "LBSEQ": row["LBSEQ"],
                 "LBTESTCD": row["LBTESTCD"],
+                "LBTEST": row["LBTEST"],
                 "LBSTRESN": result,
                 "LBSTRESU": unit,
                 "LBSTNRLO": nrlo,
@@ -79,6 +83,7 @@ def main():
         "USUBJID",
         "LBSEQ",
         "LBTESTCD",
+        "LBTEST",
         "LBSTRESN",
         "LBSTRESU",
         "LBSTNRLO",

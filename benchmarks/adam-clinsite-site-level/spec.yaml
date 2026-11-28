@@ -2,14 +2,14 @@ yamaa: "1.0"
 type: spec
 model: ADaM
 domain: CLINSITE
-keys: [STUDYID, SITEID]
+keys: [STUDYID, SITEID, ARM]
 input:
   SUBJ: input/adsl.csv
 
 output:
   path: clinsite.csv
   columns: [STUDYID, SITEID, ARM, SAFPOP, ENRLPOP]
-  order_by: [SITEID]
+  order_by: [SITEID, ARM]
 
 columns:
   - name: STUDYID
@@ -24,7 +24,8 @@ columns:
 
   - name: ARM
     type: str
-    label: Assigned Treatment Arm at the Site
+    label: Description of Planned Arm
+    derivation: SUBJ.ARM
 
   - name: SAFPOP_RAW
     type: int
@@ -32,7 +33,7 @@ columns:
 
   - name: SAFPOP
     type: int
-    label: Number of Treated Subjects at the Site
+    label: Number of Treated Subjects in Site Arm
     derivation:
       first_available:
         sources: [SAFPOP_RAW]
@@ -42,22 +43,17 @@ columns:
 
   - name: ENRLPOP
     type: int
-    label: Number of Enrolled Subjects at the Site
+    label: Number of Enrolled Subjects in Site Arm
     verifications:
       - not_missing
 
 rows:
-  # One record per site named by at least one subject row; a site identifier
+  # One record per site and treatment arm named by at least one subject row,
+  # as the FDA Bioresearch Monitoring site-level dataset asks; a site or arm
   # with no subject rows emits no record.
-  - id: site
-    group_by: [SUBJ.STUDYID, SUBJ.SITENUM]
+  - id: site_arm
+    group_by: [SUBJ.STUDYID, SUBJ.SITENUM, SUBJ.ARM]
     derivations:
-      # The alphabetically first arm among the site's treated subjects; a
-      # site with no treated subjects keeps no value.
-      ARM:
-        aggregate:
-          filter: "SUBJ.SAFFL = 'Y'"
-          expr: MIN(SUBJ.ARM)
       SAFPOP_RAW:
         aggregate:
           filter: "SUBJ.SAFFL = 'Y'"

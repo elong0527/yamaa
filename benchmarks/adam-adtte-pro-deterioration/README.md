@@ -10,8 +10,10 @@ Health Status (months)`, naming the unit of `AVAL`), carrying `STARTDT`,
 **Input:** subject-level randomization and death dates (`RANDDT`,
 `DTHDT`), visit-level PRO scores on a 0 to 100 scale, each with a
 sequence number (`QSSEQ`), an assessment date (`ADT`), and a score
-(`AVAL`), and disposition records naming disease progression, study
-discontinuation, or withdrawal of consent (`DSDECOD`, `DSDTC`).
+(`AVAL`), and disposition records (`DSDECOD`, `DSDTC`). Disease
+progression, study discontinuation, and withdrawal of consent are the
+censoring reasons; any other disposition, such as study completion, is
+not one.
 
 **Variables:**
 
@@ -27,8 +29,9 @@ discontinuation, or withdrawal of consent (`DSDECOD`, `DSDTC`).
   else the death date when the subject died and the death is not dated
   after the first censoring reason. A deterioration and a death on the
   same date count as deterioration. With neither, `ADT` is the last
-  assessment dated on or before the first censoring reason, or
-  randomization when no assessment qualifies.
+  scored assessment dated on or before the first censoring reason, or
+  the last scored assessment when the subject has no censoring reason,
+  or randomization when no assessment qualifies.
 - `AVAL` is the number of whole calendar months from `STARTDT` to
   `ADT`.
 - `CNSR` is `0` when the subject has a deterioration or death event

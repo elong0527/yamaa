@@ -7,8 +7,8 @@ review:
       lesion diameters so far.
     - Six subjects cover incomplete assessments, an assessment with no
       measurements, a complete assessment with no date, a single baseline, a sum
-      that rises after its low, and a sum of zero.
-    - Only assessments flagged complete set the nadir, and the flag is carried
-      as given, so subject 105's week 16 counts though 2 of 3 lesions were
-      measured, while a complete assessment with no date never counts, not even
-      for itself (subject 103).
+      that rises after its low, and an incomplete sum of zero.
+    - Only complete assessments, which measured every target lesion, set the
+      nadir, so subject 106's week 8 sum of 0, with 1 of 2 lesions measured,
+      keeps the baseline nadir of 30, while a complete assessment with no date
+      never counts, not even for itself (subject 103).

@@ -12,7 +12,8 @@ record, and adds one body surface area (BSA) record for each weight result
 collected once per subject, so every weight uses the subject's height
 result, whatever visit collected it. BSA uses the Mosteller formula,
 sqrt(height in cm * weight in kg / 3600), and is not rounded. A weight with
-no result, or a subject with no height result, gets no BSA record.
+no result, or a subject with no height result, gets no BSA record. A weight
+or height of zero or less is not a valid result, so it gets none either.
 """
 
 import csv
@@ -29,11 +30,11 @@ def main():
     with open(INPUT_PATH, newline="") as f:
         collected = list(csv.DictReader(f))
 
-    # The subject's one height result.
+    # The subject's one valid height result; zero or less is not valid.
     heights = {}
     for row in collected:
         aval = (row.get("AVAL") or "").strip()
-        if row["PARAMCD"] == "HEIGHT" and aval:
+        if row["PARAMCD"] == "HEIGHT" and aval and float(aval) > 0:
             key = (row["STUDYID"], row["USUBJID"])
             if key in heights:
                 raise ValueError(f"more than one height result for {key}")
@@ -44,6 +45,8 @@ def main():
         aval = (row.get("AVAL") or "").strip()
         key = (row["STUDYID"], row["USUBJID"])
         if row["PARAMCD"] != "WEIGHT" or not aval or key not in heights:
+            continue
+        if float(aval) <= 0:
             continue
         bsa = math.sqrt(float(aval) * heights[key] / 3600.0)
         out_rows.append(

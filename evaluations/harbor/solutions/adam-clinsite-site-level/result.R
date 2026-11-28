@@ -13,25 +13,20 @@ subj <- read_csv(
 )
 
 clinsite <- subj |>
-  # One record per site; the site key stays text so leading zeros survive.
-  group_by(STUDYID, SITENUM) |>
+  # One record per site and arm; the site key stays text so leading zeros
+  # survive.
+  group_by(STUDYID, SITENUM, ARM) |>
   summarise(
-    # The alphabetically first arm among the site's treated subjects.
-    # A blank (missing) SAFFL counts as not "Y" so it can neither enter
-    # the treated arm list nor turn the treated count missing.
-    ARM = {
-      treated <- !is.na(SAFFL) & SAFFL == "Y"
-      treated_arms <- ARM[treated]
-      if (length(treated_arms)) min(treated_arms) else NA_character_
-    },
-    # Treated subjects, then all enrolled subjects, at the site.
+    # Treated subjects, then all enrolled subjects, in the arm at the site.
+    # A blank (missing) SAFFL counts as not "Y" so it cannot turn the
+    # treated count missing.
     SAFPOP = sum(!is.na(SAFFL) & SAFFL == "Y"),
     ENRLPOP = n(),
     .groups = "drop"
   ) |>
   rename(SITEID = SITENUM) |>
   select(STUDYID, SITEID, ARM, SAFPOP, ENRLPOP) |>
-  arrange(SITEID)
+  arrange(SITEID, ARM)
 
 dir.create("/app/output", showWarnings = FALSE)
 write_csv(clinsite, "/app/output/clinsite.csv", na = "")

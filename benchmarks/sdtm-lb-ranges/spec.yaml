@@ -11,13 +11,14 @@ base: LB_RAW
 
 output:
   path: lb.csv
-  columns: [STUDYID, DOMAIN, USUBJID, LBSEQ, LBTESTCD, LBSTRESN, LBSTRESU,
-            LBSTNRLO, LBSTNRHI, LBNRIND]
+  columns: [STUDYID, DOMAIN, USUBJID, LBSEQ, LBTESTCD, LBTEST, LBSTRESN,
+            LBSTRESU, LBSTNRLO, LBSTNRHI, LBNRIND]
 
 # Sex is not an LB variable: it is read from DM by subject and used only
 # to pick the reference entry. The reference entry for the record's test
 # code and DM sex; two entries for one combination stop the run; none
-# leaves UNIT, NRLO and NRHI missing.
+# leaves UNIT, NRLO and NRHI missing. The entry gives the limits only: the
+# unit belongs to the result, and the entry's UNIT only checks it.
 intermediates:
   - id: DMSEX
     dataset: DM
@@ -54,6 +55,11 @@ columns:
     label: Lab Test or Examination Short Name
     derivation: LB_RAW.LBTESTCD
 
+  - name: LBTEST
+    type: str
+    label: Lab Test or Examination Name
+    derivation: LB_RAW.LBTEST
+
   # Read from DM by subject for the reference lookup; not an LB output
   # variable, so it stays out of output.columns.
   - name: SEX
@@ -66,9 +72,18 @@ columns:
     label: Numeric Result/Finding in Standard Units
     derivation: LB_RAW.LBSTRESN
 
+  # The result's own standard unit, as collected, whether or not the test
+  # has a reference entry; missing when the result was not collected.
   - name: LBSTRESU
     type: str
     label: Standard Units
+    derivation: LB_RAW.LBSTRESU
+
+  # The unit the reference limits are stated in. Not an LB variable, so it
+  # stays out of output.columns; the checks below compare it to LBSTRESU.
+  - name: REFUNIT
+    type: str
+    label: Reference Range Unit
     derivation: REFRANGE.UNIT
 
   - name: LBSTNRLO
@@ -102,4 +117,10 @@ verifications:
       max: 8
   - all_or_none:
       id: reference-dictionary-entry-is-complete
-      columns: [LBSTRESU, LBSTNRLO, LBSTNRHI]
+      columns: [REFUNIT, LBSTNRLO, LBSTNRHI]
+  # Limits apply only in the unit they are stated in, so a result in
+  # another unit stops the run rather than being flagged against them.
+  - assert:
+      id: result-unit-matches-reference-unit
+      when: "LBSTRESU IS NOT NULL AND REFUNIT IS NOT NULL"
+      require: "LBSTRESU = REFUNIT"

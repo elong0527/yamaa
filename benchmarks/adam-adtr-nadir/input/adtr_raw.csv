@@ -9,7 +9,7 @@ YAMAA-01,YAMAA-01-103,WEEK 8,8,,SDIAM,Sum of Target Lesion Diameters (mm),45,1,1
 YAMAA-01,YAMAA-01-104,BASELINE,0,2025-02-03,SDIAM,Sum of Target Lesion Diameters (mm),64,2,2,Y
 YAMAA-01,YAMAA-01-105,BASELINE,0,2025-01-08,SDIAM,Sum of Target Lesion Diameters (mm),70,3,3,Y
 YAMAA-01,YAMAA-01-105,WEEK 8,8,2025-03-05,SDIAM,Sum of Target Lesion Diameters (mm),45,3,3,Y
-YAMAA-01,YAMAA-01-105,WEEK 16,16,2025-04-30,SDIAM,Sum of Target Lesion Diameters (mm),45,2,3,Y
-YAMAA-01,YAMAA-01-105,WEEK 24,24,2025-06-25,SDIAM,Sum of Target Lesion Diameters (mm),58,2,3,Y
+YAMAA-01,YAMAA-01-105,WEEK 16,16,2025-04-30,SDIAM,Sum of Target Lesion Diameters (mm),45,2,3,
+YAMAA-01,YAMAA-01-105,WEEK 24,24,2025-06-25,SDIAM,Sum of Target Lesion Diameters (mm),58,3,3,Y
 YAMAA-01,YAMAA-01-106,BASELINE,0,2025-02-10,SDIAM,Sum of Target Lesion Diameters (mm),30,2,2,Y
-YAMAA-01,YAMAA-01-106,WEEK 8,8,2025-04-06,SDIAM,Sum of Target Lesion Diameters (mm),0,1,2,Y
+YAMAA-01,YAMAA-01-106,WEEK 8,8,2025-04-06,SDIAM,Sum of Target Lesion Diameters (mm),0,1,2,
