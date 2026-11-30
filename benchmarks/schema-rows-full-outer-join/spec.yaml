@@ -1,0 +1,78 @@
+yamaa: "1.0"
+type: spec
+domain: SUBJ
+keys: [USUBJID]
+input:
+  DM: {path: input/dm.csv, types: {AGE: int}, key: [USUBJID]}
+  QS: {path: input/qs.csv, types: {QSSCORE: int}, key: [USUBJID]}
+  LB: {path: input/lb.csv, types: {LBSTRESN: float}, key: [USUBJID]}
+
+output:
+  path: subj.csv
+  columns: [USUBJID, AGE, QSSCORE, LBSTRESN]
+  order_by: [USUBJID]
+
+columns:
+  - name: USUBJID
+    type: str
+    label: Unique Subject Identifier
+
+  - name: AGE
+    type: int
+    label: Age
+
+  - name: QSSCORE
+    type: int
+    label: Questionnaire Total Score
+
+  - name: LBSTRESN
+    type: float
+    label: Laboratory Result in Standard Units
+
+  # The subject identifier read back from the demographics and the
+  # questionnaire records: missing exactly when that source holds no record
+  # for the subject, since a key is never missing.
+  - name: DM_USUBJID
+    type: str
+    label: Subject Identifier in Demographics
+
+  - name: QS_USUBJID
+    type: str
+    label: Subject Identifier in the Questionnaire
+
+rows:
+  # Every subject of the demographics, with the other sources read where they
+  # hold a record.
+  - id: demographics
+    dataset: DM
+    derivations:
+      USUBJID: DM.USUBJID
+      AGE: DM.AGE
+      QSSCORE: QS.QSSCORE
+      LBSTRESN: LB.LBSTRESN
+      DM_USUBJID: DM.USUBJID
+      QS_USUBJID: QS.USUBJID
+
+  # Every subject of the questionnaire that the demographics do not hold.
+  - id: questionnaire_only
+    dataset: QS
+    filter: "DM_USUBJID IS NULL"
+    derivations:
+      USUBJID: QS.USUBJID
+      AGE: DM.AGE
+      QSSCORE: QS.QSSCORE
+      LBSTRESN: LB.LBSTRESN
+      DM_USUBJID: DM.USUBJID
+      QS_USUBJID: QS.USUBJID
+
+  # Every subject of the laboratory results that neither earlier source holds.
+  - id: laboratory_only
+    dataset: LB
+    filter: "DM_USUBJID IS NULL AND QS_USUBJID IS NULL"
+    derivations:
+      USUBJID: LB.USUBJID
+      AGE: DM.AGE
+      QSSCORE: QS.QSSCORE
+      LBSTRESN: LB.LBSTRESN
+      DM_USUBJID: DM.USUBJID
+      QS_USUBJID: QS.USUBJID
