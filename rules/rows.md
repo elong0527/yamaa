@@ -269,8 +269,11 @@ answers with missing when the relation holds no record
 ([LOOKUP-24](lookup.md#lookup-24)), and its `filter` keeps the record when
 every such read is missing. Every key then builds one row, from the first
 relation that holds it, so a missing value in a record that is present never
-repeats its key, and `output.order_by` orders the rows the same whichever
-relation the row templates read first ([OUTPUT-11](output.md#output-11)).
+repeats its key. An `output.order_by` that lists every output key orders the
+rows the same whichever relation the row templates read first
+([OUTPUT-11](output.md#output-11)); rows equal on every order term keep their
+construction order, which follows the row templates
+([VALUE-23](values.md#value-23)).
 A relation that holds two records for one key does not combine them: a lookup
 that reads it fails with `multiple_matches` ([LOOKUP-10](lookup.md#lookup-10)),
 and its own row template builds a row for each, which the output `keys`
