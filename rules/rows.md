@@ -262,14 +262,19 @@ not checked beyond the numbers its records span.
 
 One row for every key that any of several relations holds, with each
 relation's values where it holds a record, is one row template for each
-relation. Each row template after the first keeps only the driver records
-whose key no earlier row template's relation holds: it reads that relation's
-key, which a lookup answers with missing when the relation holds no record
+relation, when each relation holds at most one record for a key. Each row
+template after the first keeps only the driver records whose key no earlier
+row template's relation holds: it reads that relation's key, which a lookup
+answers with missing when the relation holds no record
 ([LOOKUP-24](lookup.md#lookup-24)), and its `filter` keeps the record when
 every such read is missing. Every key then builds one row, from the first
 relation that holds it, so a missing value in a record that is present never
 repeats its key, and `output.order_by` orders the rows the same whichever
 relation the row templates read first ([OUTPUT-11](output.md#output-11)).
+A relation that holds two records for one key does not combine them: a lookup
+that reads it fails with `multiple_matches` ([LOOKUP-10](lookup.md#lookup-10)),
+and its own row template builds a row for each, which the output `keys`
+reject ([OUTPUT-3](output.md#output-3)).
 
 The built rows must still match the `keys`: repeating a key combination fails
 at the output gate under [OUTPUT-3](output.md#output-3). A
