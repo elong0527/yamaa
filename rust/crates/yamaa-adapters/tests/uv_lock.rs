@@ -8,8 +8,10 @@
 //! nor the host fixtures reach: a real host answers from its own interpreter.
 use std::collections::BTreeMap;
 use yamaa_adapters::project_lock::{
-    verify_uv, Finding, Installed, PythonInstallation, Reason, UvFailure, VERSION_DIGITS,
+    kind, verify_uv, Error, Finding, Installed, PythonInstallation, Reason, UvFailure,
+    VERSION_DIGITS,
 };
+use yamaa_core::project_environment::LockKind;
 
 /// An installation that records each observation it is asked for.
 struct Host {
@@ -303,19 +305,58 @@ fn invalid_lock_syntax_and_shape_precede_metadata() {
     }
 }
 
+/// Syntax deeper than the toml parser's nesting bound of 80 is refused as
+/// invalid TOML, by classification and by verification: nested arrays, which
+/// the parser bounds itself, and runs of extra `=` tokens or of redundant
+/// numeric signs, on which toml_parser 1.0 recursed once a byte until the
+/// stack overflowed (#5182). The run is counted in strings too.
 #[test]
 fn deeply_nested_lock_syntax_is_an_invalid_lock() {
+    for (label, raw) in [
+        (
+            "nested arrays",
+            format!(
+                "version = 1\nx = {}{}\npackage = []\n",
+                "[".repeat(2000),
+                "]".repeat(2000)
+            ),
+        ),
+        (
+            "extra equals",
+            format!("version = 1\nx {} 1\npackage = []\n", "=".repeat(5000)),
+        ),
+        (
+            "redundant signs",
+            format!("version = 1\nx = {}1\npackage = []\n", "-+".repeat(2500)),
+        ),
+        (
+            "a string run one past the bound",
+            format!("version = 1\nx = \"{}\"\npackage = []\n", "=".repeat(81)),
+        ),
+    ] {
+        let mut host = Host::new(&[], &[]);
+        assert_eq!(
+            verify_uv(raw.as_bytes(), &["project.run"], &mut host),
+            Err(UvFailure::Lock("uv TOML")),
+            "{label}"
+        );
+        assert!(host.trace.is_empty(), "{label}");
+        assert!(
+            matches!(kind(raw.as_bytes()), Err(Error::Shape("uv TOML"))),
+            "{label}"
+        );
+    }
+}
+
+/// A string may hold a run of either kind as long as the bound.
+#[test]
+fn runs_at_the_toml_nesting_bound_read() {
     let raw = format!(
-        "version = 1\nx = {}{}\npackage = []\n",
-        "[".repeat(2000),
-        "]".repeat(2000)
+        "version = 1\npackage = []\nx = \"{}\"\ny = \"{}\"\n",
+        "=".repeat(80),
+        "+-".repeat(40)
     );
-    let mut host = Host::new(&[], &[]);
-    assert_eq!(
-        verify_uv(raw.as_bytes(), &["project.run"], &mut host),
-        Err(UvFailure::Lock("uv TOML"))
-    );
-    assert!(host.trace.is_empty());
+    assert!(matches!(kind(raw.as_bytes()), Ok(LockKind::Uv)));
 }
 
 #[test]

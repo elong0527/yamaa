@@ -86,9 +86,7 @@ pub fn kind(bytes: &[u8]) -> Result<yamaa_core::project_environment::LockKind, E
         return Ok(LockKind::Renv);
     }
     let source = std::str::from_utf8(bytes).map_err(|_| Error::Shape("lock UTF-8"))?;
-    let root = source
-        .parse::<toml::Table>()
-        .map_err(|_| Error::Shape("uv TOML"))?;
+    let root = parse_toml(source).ok_or(Error::Shape("uv TOML"))?;
     if root.get("version").and_then(toml::Value::as_integer) != Some(1) {
         return Err(Error::Shape("uv version"));
     }
@@ -227,10 +225,40 @@ fn print_version<H: PythonInstallation>(
     })
 }
 
+/// The longest run of `=` bytes, or of `+` and `-` bytes, that a lock may
+/// hold: the toml parser's own nesting bound, beyond which it refuses nested
+/// arrays and inline tables as invalid TOML.
+const TOML_RUN: usize = 80;
+
+/// Parse a lock's TOML, or `None` when it is no TOML the reader admits.
+/// toml_parser 1.0, the newest that the workspace's minimum Rust builds,
+/// recurses once for each extra `=` token of a run and once for each
+/// redundant sign of a number, so a long run overflows the stack; 1.1.1 reads
+/// both in a loop but needs Rust 1.85. Until the minimum Rust moves, a run
+/// longer than the parser's nesting bound is refused before the parser sees
+/// it, as deeper nesting is (#5182). The count also covers runs inside
+/// strings and comments, which no uv lock writes at that length.
+fn parse_toml(source: &str) -> Option<toml::Table> {
+    let mut run = 0;
+    let mut previous = 0;
+    for &byte in source.as_bytes() {
+        run = match (previous, byte) {
+            (b'=', b'=') | (b'+' | b'-', b'+' | b'-') => run + 1,
+            (_, b'=' | b'+' | b'-') => 1,
+            _ => 0,
+        };
+        if run > TOML_RUN {
+            return None;
+        }
+        previous = byte;
+    }
+    source.parse().ok()
+}
+
 fn read_uv(bytes: &[u8]) -> Result<toml::Table, &'static str> {
     yamaa_core::limits::Limits::spec_bytes(bytes.len()).map_err(|_| "lock size")?;
     let source = std::str::from_utf8(bytes).map_err(|_| "lock UTF-8")?;
-    let root = source.parse::<toml::Table>().map_err(|_| "uv TOML")?;
+    let root = parse_toml(source).ok_or("uv TOML")?;
     if root.get("version").and_then(toml::Value::as_integer) != Some(1) {
         return Err("uv version");
     }
