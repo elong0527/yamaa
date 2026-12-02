@@ -466,7 +466,10 @@ RUSTUP_TOOLCHAIN=1.82.0 python -m tools.ci.format_features
 **Dependency graphs.** The minimum lane pins each workspace registry
 dependency to its declared lower bound and each Python dependency to its
 floor; the newest lane resolves every declared range with Cargo's MSRV
-fallback. Each lane regenerates its copy's notices, builds its extension
+fallback. Both then hold the few crates that the fallback selects although
+the workspace's Rust cannot build them, `HOLDS` in
+`tools/ci/dependency_graphs.py`, until the workspace rust-version lifts
+them. Each lane regenerates its copy's notices, builds its extension
 and runs the Rust, Python and R checks, and neither touches the checkout's
 locks. Run one locally into a new directory outside the checkout:
 
