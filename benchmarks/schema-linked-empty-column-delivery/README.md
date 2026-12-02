@@ -15,10 +15,11 @@ collected.
 
 **Variables:**
 
-- `TRTSDT` is DM's first-exposure date; it stays empty while that date has
-  not been delivered;
+- `VSSEQ` is the vital-signs record's sequence number, which identifies the
+  record within its subject;
 - `ADT` is the vital-signs date, derived for every record whatever DM holds;
-  each record keeps its sequence number (`VSSEQ`), which identifies it;
+- `TRTSDT` is DM's first-exposure date, taken from ADSL; it stays empty while
+  that date has not been delivered;
 - `ADY` is the study day of `ADT` from `TRTSDT`: the first treatment day is
   day 1, the day before it is day -1, and there is no day zero; it stays
   empty while `TRTSDT` is.

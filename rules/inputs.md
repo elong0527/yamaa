@@ -251,12 +251,14 @@ A field that a stored dataset leaves out is never skipped: a `types` entry
 naming it fails here, a reference to it fails with `unknown_field` where it
 binds, and nothing is derived. A dataset delivered before a field's values
 are collected carries the field with no value in it. Each derivation that
-reads the field then answers the missing value as
-[COLUMN-10](columns.md#column-10) states: missing, unless a local handler
-supplies a literal, or a failure where the condition has no default, such as
-a missing `str_template` placeholder. The other derivations derive as usual,
-and the unchanged specification derives the values once a later delivery
-holds them.
+reads the field then answers the missing value by its operation's own rule,
+as for any missing value: a single-input verb gives missing unless a local
+handler supplies a literal ([COLUMN-10](columns.md#column-10)),
+`first_available` takes the next source that is not missing
+([EXPR-9](expressions.md#expr-9)), and a condition with no default, such as a
+missing `str_template` placeholder, fails. The other derivations derive as
+usual, and the unchanged specification derives the values once a later
+delivery holds them.
 
 <a id="input-7"></a>
 
