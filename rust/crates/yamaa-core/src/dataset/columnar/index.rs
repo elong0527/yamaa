@@ -568,6 +568,8 @@ mod tests {
             Value::Missing,
             Value::Int(i64::MAX),
             Value::float(9_223_372_036_854_775_808.0),
+            Value::Int(i64::MIN),
+            Value::float(-9_223_372_036_854_775_808.0),
         ];
         let index = keyed(&cells, ValueType::Float).unwrap();
         assert_eq!(rows(&index, &Value::Int(2)), [0, 1]);
@@ -579,6 +581,14 @@ mod tests {
         assert_eq!(
             rows(&index, &Value::float(9_223_372_036_854_775_808.0)),
             [7]
+        );
+        // The least integer is -2^63 exactly, so the two share one key: the
+        // half-open range of `Key::matching` admits its lower bound
+        // (formal/Formal/Value19.lean, keyMatching_iff_compare).
+        assert_eq!(rows(&index, &Value::Int(i64::MIN)), [8, 9]);
+        assert_eq!(
+            rows(&index, &Value::float(-9_223_372_036_854_775_808.0)),
+            [8, 9]
         );
         assert!(rows(&index, &Value::Missing).is_empty());
     }
