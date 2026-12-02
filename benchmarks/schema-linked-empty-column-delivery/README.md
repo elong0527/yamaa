@@ -18,8 +18,10 @@ collected.
 - `TRTSDT` is DM's first-exposure date; it stays empty while that date has
   not been delivered;
 - `ADT` is the vital-signs date, derived for every record whatever DM holds;
-- `ADY` counts the days from `TRTSDT` to `ADT`, the first treatment day
-  being day one; it stays empty while `TRTSDT` is.
+  each record keeps its sequence number (`VSSEQ`), which identifies it;
+- `ADY` is the study day of `ADT` from `TRTSDT`: the first treatment day is
+  day 1, the day before it is day -1, and there is no day zero; it stays
+  empty while `TRTSDT` is.
 
 **Note:** subject 101-001's date has been delivered and subject 101-002's
 has not. Both subjects' records are derived, and only the values that need
