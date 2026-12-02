@@ -27,6 +27,22 @@ NOTICES = (
 # An isolated resolution and its Python metadata refresh leave every one of
 # these release inputs in the source checkout byte-for-byte unchanged.
 SOURCE_INPUTS = (*LOCKS, *NOTICES, "python/pyproject.toml")
+# Releases that Cargo's MSRV fallback selects although the workspace's Rust
+# cannot build them: each declares no rust-version, or an older one than its
+# own dependencies need, so the fallback takes it, and with it a dependency
+# that has no release the workspace's Rust builds. Each lane, after it
+# resolves, holds each crate at the newest release that Rust builds, in this
+# order (a later hold is allowed only once the earlier ones are in place),
+# until the workspace rust-version reaches the Rust in the third field.
+HOLDS = (
+    # ahash 0.8.13 adds getrandom 0.4 (Rust 1.85) on wasm32 under its
+    # rust-version 1.60, and requires const-random 0.1.17 or newer.
+    ("ahash", "0.8.12", "1.85"),
+    # const-random 0.1.19 requires const-random-macro 0.1.17, which takes
+    # getrandom 0.4 and declares no rust-version.
+    ("const-random", "0.1.18", "1.85"),
+    ("const-random-macro", "0.1.16", "1.85"),
+)
 IGNORED = {
     ".git",
     ".venv",
@@ -177,6 +193,23 @@ def prepare(source, destination, graph):
     return workspace["workspace"]["package"]["rust-version"]
 
 
+def holds(msrv):
+    """The `cargo update` commands that hold a resolved graph to `msrv`.
+
+    A hold that `msrv` already builds past is refused, so that it is removed
+    with the change that raises the workspace rust-version.
+    """
+    expired = [name for name, _, lifted in HOLDS if release(msrv) >= release(lifted)]
+    if expired:
+        raise ValueError(
+            f"Rust {msrv} lifts the dependency graph holds of: {', '.join(expired)}"
+        )
+    return [
+        ("cargo", "update", "--package", name, "--precise", version)
+        for name, version, _ in HOLDS
+    ]
+
+
 def assert_msrv(metadata, msrv):
     """Reject a resolved package that needs a newer Rust than the workspace.
 
@@ -218,6 +251,8 @@ def run_graph(source, destination, graph, python, prepare_only=False):
 
         rust = destination / "rust"
         run("cargo", "generate-lockfile", cwd=rust)
+        for command in holds(msrv):
+            run(*command, cwd=rust)
         metadata = json.loads(
             subprocess.check_output(
                 [

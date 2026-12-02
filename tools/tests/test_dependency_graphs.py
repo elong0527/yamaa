@@ -17,6 +17,7 @@ from tools.ci.dependency_graphs import (
     NOTICES,
     SOURCE_INPUTS,
     assert_msrv,
+    holds,
     minimum_cargo,
     minimum_python,
     pin_manifest,
@@ -24,6 +25,7 @@ from tools.ci.dependency_graphs import (
     run_graph,
 )
 from tools.packaging import generate_third_party_notices as notice_generator
+from tools.packaging.check_minimum_rust import minimum as minimum_rust
 from tools.paths import ROOT
 from tools.tests import support
 
@@ -311,6 +313,54 @@ class DependencyGraphsTests(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, rf"too-new 2\.0 \(Rust {needed}\)"),
             ):
                 assert_msrv({"packages": [*metadata["packages"], newer]}, "1.82")
+
+    def test_holds_last_only_while_the_workspace_rust_cannot_lift_them(self):
+        # Internal seam: the hold table against the workspace rust-version.
+        # The change that raises it to 1.85 must remove the holds with it.
+        held = [
+            ("cargo", "update", "--package", "ahash", "--precise", "0.8.12"),
+            ("cargo", "update", "--package", "const-random", "--precise", "0.1.18"),
+            (
+                "cargo",
+                "update",
+                "--package",
+                "const-random-macro",
+                "--precise",
+                "0.1.16",
+            ),
+        ]
+        self.assertEqual(holds(minimum_rust()), held, "workspace rust-version")
+        for msrv in ("1.85", "1.85.1", "1.90"):
+            with (
+                self.subTest(msrv=msrv),
+                self.assertRaisesRegex(
+                    ValueError,
+                    rf"^Rust {re.escape(msrv)} lifts the dependency graph holds of: "
+                    r"ahash, const-random, const-random-macro$",
+                ),
+            ):
+                holds(msrv)
+
+    def test_lane_holds_the_resolved_graph_before_it_checks_the_rust(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            destination = Path(temporary) / "graph"
+            destination.mkdir()
+            commands = self.lane_commands(ROOT, destination)
+        cargo = [
+            command
+            for command in commands
+            if command[0][0] == "cargo" and command[0][1] != "test"
+        ]
+        rust = destination / "rust"
+        self.assertEqual(
+            [(arguments[:2], cwd) for arguments, cwd in cargo],
+            [
+                (("cargo", "generate-lockfile"), rust),
+                *[(("cargo", "update"), rust)] * 3,
+                (("cargo", "metadata"), rust),
+            ],
+        )
+        self.assertEqual([arguments for arguments, _ in cargo[1:4]], holds("1.82"))
 
     def lane_commands(self, source, destination, effect=None):
         """Run a newest lane with each command recorded instead of run."""
