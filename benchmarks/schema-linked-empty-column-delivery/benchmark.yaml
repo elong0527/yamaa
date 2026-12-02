@@ -1,0 +1,14 @@
+lifecycle: draft
+standard: ADaM
+domain: ADVS
+entries:
+  python:
+  - specification: spec_adsl.yaml
+    environment: null
+  - specification: spec_advs.yaml
+    environment: null
+  r:
+  - specification: spec_adsl.yaml
+    environment: null
+  - specification: spec_advs.yaml
+    environment: null
