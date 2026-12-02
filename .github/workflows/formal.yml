@@ -1,0 +1,60 @@
+name: Formal
+
+# The Lean proofs under formal/ (formal/README.md) and the Rust they
+# transcribe. A pull request that changes either runs this lane, as does
+# main after a merge. It is a pilot, not one of the required checks: the
+# proofs build with the Lean release that formal/lean-toolchain pins, and
+# every Rust excerpt a model quotes must still be in its source, so a change
+# to that Rust is read against the model before the proof can be trusted.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/formal.yml'
+      - 'formal/**'
+      - 'rust/crates/yamaa-core/src/table_grouping.rs'
+      - 'rust/crates/yamaa-core/src/value.rs'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/formal.yml'
+      - 'formal/**'
+      - 'rust/crates/yamaa-core/src/table_grouping.rs'
+      - 'rust/crates/yamaa-core/src/value.rs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: formal-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lean:
+    name: lean proofs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the quoted Rust against its sources
+        run: python3 formal/check_transcriptions.py
+      # The release archive itself, at the version formal/lean-toolchain
+      # names; the proofs use core Lean only, so nothing else is fetched.
+      - name: Install the pinned Lean release
+        run: |
+          version="$(sed -n 's|^leanprover/lean4:v||p' formal/lean-toolchain)"
+          curl --proto '=https' --tlsv1.2 -sSfL --retry 3 \
+            "https://github.com/leanprover/lean4/releases/download/v${version}/lean-${version}-linux.tar.zst" \
+            | tar --zstd -x -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/lean-${version}-linux/bin" >> "$GITHUB_PATH"
+      - name: Build the proofs
+        working-directory: formal
+        run: |
+          lean --version
+          lake build

@@ -34,6 +34,7 @@ The whole of this guide is the contract; this list is the order of work.
 - `benchmarks/` -- one directory per benchmark: spec, inputs, and authored expected output; see `benchmarks/AGENTS.md`.
 - `docs/` -- site pages and release support; `CONTRIBUTING.md` owns development guidance.
 - `evaluations/` -- the Harbor agent evaluation: prompts, solutions, grading, and leaderboards.
+- `formal/` -- Lean proofs that parts of the engine meet their rule cards, a pilot; see `formal/README.md`.
 - `python/` -- the Python host package: a thin facade over the shared Rust engine.
 - `R/` -- the R host package under `R/yamaa/`, likewise a facade over the shared engine.
 - `rules/` -- the normative language contracts, indexed by `rules/README.md`.
