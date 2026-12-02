@@ -237,7 +237,7 @@ exceptions are explicit SAS numeric narrowing under
 whenever `schema` is present, even when an entry agrees with the producer.
 
 Fails: `unknown_field`, `redundant_field_type`.
-Evidence: `negative-types-unknown-field`, `negative-redefined-date`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/producers.json::a_linked_input_types_no_field_its_producer_already_types`, `rust/crates/yamaa/tests/odm_input.rs::an_xml_input_declares_no_types`.
+Evidence: `negative-types-unknown-field`, `negative-redefined-date`, `schema-linked-empty-column-delivery`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/producers.json::a_linked_input_types_no_field_its_producer_already_types`, `rust/crates/yamaa/tests/odm_input.rs::an_xml_input_declares_no_types`.
 
 An unknown field fails with `unknown_field`, and a field whose type the source
 already supplies fails with `redundant_field_type`. The producing
@@ -246,6 +246,13 @@ specification remains the only type authority of a linked input
 A Parquet input and an ODM XML input ([ODM-1](reference/odm.md#odm-1)) supply
 the type of every field, so each of their `types` entries fails with
 `redundant_field_type` during validation, before any byte is read.
+
+A field that a stored dataset leaves out is never skipped: a `types` entry
+naming it fails here, a reference to it fails with `unknown_field` where it
+binds, and nothing is derived. A dataset delivered before a field's values
+are collected carries the field with no value in it. Each derivation that
+reads the field then derives missing, the others derive as usual, and the
+unchanged specification derives the values once a later delivery holds them.
 
 <a id="input-7"></a>
 

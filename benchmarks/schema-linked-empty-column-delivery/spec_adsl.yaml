@@ -1,0 +1,29 @@
+yamaa: "1.0"
+type: spec
+model: ADaM
+domain: ADSL
+keys: [STUDYID, USUBJID]
+input:
+  # The delivery carries the first-exposure date field for every subject,
+  # holding no value where the date has not been collected yet.
+  DM: {path: input/dm.csv, types: {RFXSTDTC: date}}
+
+output:
+  path: adsl.csv
+  columns: [STUDYID, USUBJID, TRTSDT]
+
+columns:
+  - name: STUDYID
+    type: str
+    label: Study Identifier
+    derivation: DM.STUDYID
+
+  - name: USUBJID
+    type: str
+    label: Unique Subject Identifier
+    derivation: DM.USUBJID
+
+  - name: TRTSDT
+    type: date
+    label: Date of First Exposure to Treatment
+    derivation: DM.RFXSTDTC

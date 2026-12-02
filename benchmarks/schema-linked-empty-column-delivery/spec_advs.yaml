@@ -1,0 +1,47 @@
+yamaa: "1.0"
+type: spec
+model: ADaM
+domain: ADVS
+keys: [STUDYID, USUBJID, ADT]
+input:
+  VS: {path: input/vs.csv, types: {VSDTC: date}}
+  # ADSL is the artifact spec_adsl.yaml saves before this entry is built.
+  ADSL: {path: adsl.csv, schema: spec_adsl.yaml, key: [USUBJID]}
+base: VS
+
+output:
+  path: advs.csv
+  columns: [STUDYID, USUBJID, ADT, TRTSDT, ADY]
+
+columns:
+  - name: STUDYID
+    type: str
+    label: Study Identifier
+    derivation: VS.STUDYID
+
+  - name: USUBJID
+    type: str
+    label: Unique Subject Identifier
+    derivation: VS.USUBJID
+
+  - name: ADT
+    type: date
+    label: Analysis Date
+    derivation: VS.VSDTC
+
+  - name: TRTSDT
+    type: date
+    label: Date of First Exposure to Treatment
+    derivation: ADSL.TRTSDT
+
+  # Counts the first treatment day as day one; missing while TRTSDT is.
+  - name: ADY
+    type: int
+    label: Analysis Relative Day
+    derivation:
+      diff:
+        type: date
+        start: TRTSDT
+        end: ADT
+        unit: day
+        closed: both
