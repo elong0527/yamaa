@@ -64,6 +64,11 @@ impl Scanner {
         }
     }
 
+    /// The number of states of the program.
+    pub(super) fn states(&self) -> usize {
+        self.nfa.states().len()
+    }
+
     /// The spans of a left-to-right scan from `first`, the start of the
     /// leftmost match, resuming where each match ends or one scalar later
     /// after an empty one.
