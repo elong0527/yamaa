@@ -4,15 +4,15 @@
 //! character, so no written pattern does; `\u{0}` spells one). A compiled
 //! pattern's two scans of `search_all`, the restarted search and the
 //! checkpointed backward scan, must find the same matches (TEXT-11), for the
-//! subject as written and for it repeated past `RESTART_BYTES`, where
-//! `search_all` switches from one to the other; and the first of those
-//! matches is the one `search` and `is_match` report. The restarted search is
-//! quadratic past the limit by design, so a subject longer than twice the
-//! limit is searched by `search_all` alone.
+//! subject as written and for it repeated past the pattern's
+//! `restart_bytes`, where `search_all` switches from one to the other; and
+//! the first of those matches is the one `search` and `is_match` report. The
+//! restarted search is quadratic past the limit by design, so a subject
+//! longer than twice the limit is searched by `search_all` alone.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use yamaa_core::portable_regex::{Pattern, RESTART_BYTES};
+use yamaa_core::portable_regex::Pattern;
 
 /// The scans agree, `search_all` is the one its length selects, and its
 /// first span is the leftmost-first match `search` reports.
@@ -45,15 +45,16 @@ fuzz_target!(|data: &[u8]| {
     let Ok(pattern) = Pattern::compile(pattern) else {
         return;
     };
-    if subject.len() > 2 * RESTART_BYTES {
+    let limit = pattern.restart_bytes();
+    if subject.len() > 2 * limit {
         let _ = pattern.search_all(subject);
         return;
     }
     check(&pattern, subject);
-    if !subject.is_empty() && subject.len() <= RESTART_BYTES {
+    if !subject.is_empty() && subject.len() <= limit {
         // The fewest copies that pass the limit, so `search_all` takes the
         // backward scan where the subject alone took restarted searches.
-        let long = subject.repeat(RESTART_BYTES / subject.len() + 1);
+        let long = subject.repeat(limit / subject.len() + 1);
         check(&pattern, &long);
     }
 });
