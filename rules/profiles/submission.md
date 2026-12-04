@@ -1082,8 +1082,9 @@ copy reads the dataset its origin names whatever the input is called. With
 `domain` is `ADSL`, `copy: {dataset: SLINPUT, columns: [AGE]}` keeps the origin
 `Predecessor` `ADSL.AGE`, which Define-XML records, and a written `ADSL.AGE`
 origin may read `SLINPUT.AGE` or a plain lookup of `SLINPUT`. A read through an
-input that links a producer of another `domain` reads another dataset and
-fails with `origin_contradicts_derivation`.
+input named otherwise than the predecessor's dataset that links a producer of
+another `domain` reads another dataset and fails with
+`origin_contradicts_derivation`.
 
 The copy is checked when the specification is validated on its own, and
 again when a document composes it, reading its `schema` links as checking it
