@@ -108,7 +108,6 @@
         ],
         "sources": {"SRC": [["ID", "int"], ["D", "date"]]}
       },
-      "compares": ["phase", "condition", "rule", "spec_paths", "context"],
       "issues": [{"phase": "validation", "condition": "conversion_failed", "rule": "VALUE-24", "spec_paths": ["columns.VALUE.derivation.first_available.missing"], "context": {"from": "str", "to": "date", "value": "DATE '1900-01-01'", "hint": "a value field holds a constant, not an expression; write '1900-01-01'"}}]
     },
     {
@@ -123,7 +122,6 @@
         ],
         "sources": {"SRC": [["ID", "int"], ["D", "date"]]}
       },
-      "compares": ["phase", "condition", "rule", "spec_paths", "context"],
       "issues": [{"phase": "validation", "condition": "conversion_failed", "rule": "VALUE-24", "spec_paths": ["columns.VALUE.derivation.first_available.missing"], "context": {"from": "int", "to": "date", "value": 0}}]
     },
     {
@@ -137,7 +135,6 @@
         ],
         "sources": {"SRC": [["ID", "int"]]}
       },
-      "compares": ["phase", "condition", "rule", "spec_paths", "context"],
       "issues": [{"phase": "validation", "condition": "conversion_failed", "rule": "VALUE-24", "spec_paths": ["columns.VALUE.derivation.flag.false_value"], "context": {"from": "str", "to": "date", "value": "none"}}]
     },
     {
@@ -152,7 +149,6 @@
         ],
         "sources": {"SRC": [["ID", "int"], ["D", "date"]]}
       },
-      "compares": ["phase", "condition", "rule", "spec_paths", "context"],
       "issues": [{"phase": "validation", "condition": "conversion_failed", "rule": "VALUE-24", "spec_paths": ["columns.VALUE.derivation.case[1].otherwise.first_available.missing"], "context": {"from": "int", "to": "date", "value": 0}}]
     },
     {
@@ -166,7 +162,6 @@
         ],
         "sources": {"SRC": [["ID", "int"]]}
       },
-      "compares": ["phase", "condition", "rule", "spec_paths", "context"],
       "issues": [{"phase": "validation", "condition": "conversion_failed", "rule": "VALUE-24", "spec_paths": ["columns.VALUE.derivation.unconvertible"], "context": {"from": "str", "to": "date", "value": "DATE '1900-01-01'", "hint": "a value field holds a constant, not an expression; write '1900-01-01'"}}]
     },
     {
@@ -182,7 +177,6 @@
         ],
         "sources": {"SRC": [["ID", "int"], ["D", "date"]]}
       },
-      "compares": ["phase", "condition", "rule", "spec_paths", "context"],
       "issues": [{"phase": "validation", "condition": "conversion_failed", "rule": "VALUE-24", "spec_paths": ["intermediates.LK.derivations.W.derivation.first_available.missing"], "context": {"from": "int", "to": "date", "value": 0}}]
     },
     {
