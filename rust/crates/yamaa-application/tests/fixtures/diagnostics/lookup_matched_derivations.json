@@ -53,7 +53,6 @@
         },
         "specification": "spec.yaml"
       },
-      "compares": ["phase", "condition", "rule", "spec_paths", "context"],
       "issues": [{"phase": "convert", "condition": "conversion_failed", "rule": "VALUE-3", "spec_paths": ["intermediates.NEAREST.derivations.WEIGHT"], "context": {"from": "str", "to": "float", "value": "unknown"}}],
       "saved": {}
     },
