@@ -7,15 +7,12 @@
 library(dplyr, warn.conflicts = FALSE)
 library(readr)
 
+# Ten decimals, without trailing zeros or a bare decimal point.
 fmt_text <- function(x) {
   if (is.na(x)) {
     return(NA_character_)
   }
-  if (x == floor(x)) {
-    formatC(x, format = "f", digits = 0)
-  } else {
-    format(x, scientific = FALSE, trim = TRUE, digits = 15)
-  }
+  sub("\\.?0+$", "", formatC(x, format = "f", digits = 10))
 }
 
 fmt_orres <- function(x) {

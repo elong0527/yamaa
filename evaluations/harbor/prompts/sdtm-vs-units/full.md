@@ -17,11 +17,12 @@ through in cm, a weight in LB is multiplied by 0.45359237 to reach kg, a
 temperature in F becomes (the result minus 32) times 5 divided by 9 to
 reach C, a result already in the standard unit passes through unchanged,
 and a result never collected has no value. VSSTRESC is the same
-standardized value written as text, so it always agrees with the numeric
-result, and it has no value when no result was collected. VSSTRESU is the
-test's standard unit: "cm" for height, "kg" for weight, and "C" for
-temperature, and it has no value when no result was collected. VSSTAT is
-"NOT DONE" when no result was collected and has no value otherwise.
+standardized value written as text, rounded to ten decimals with trailing
+zeros dropped and no decimal point for a whole number, and it has no value
+when no result was collected. VSSTRESU is the test's standard unit: "cm"
+for height, "kg" for weight, and "C" for temperature, and it has no value
+when no result was collected. VSSTAT is "NOT DONE" when no result was
+collected and has no value otherwise.
 
 Read the source datasets from /app/input and save the completed dataset as
 /app/output/vs.csv.

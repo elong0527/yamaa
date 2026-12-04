@@ -861,6 +861,28 @@ def test_fever_numbers_by_assessment_date_then_sequence(tmp_path, language):
     assert next(r for r in rows if r["SRCSEQ"] == "2")["ASEQ"] == "2"
 
 
+def test_converted_text_result_has_ten_decimals_without_trailing_zeros(
+    tmp_path, language
+):
+    # #5184: (F - 32) * 5 / 9 rounded to ten decimals, trailing zeros and a
+    # bare decimal point dropped: 99.586 F is 37.5477..., 100.5 F 38.0555...,
+    # 98.24 F 36.8 and 212 F 100.
+    name = "sdtm-vs-units"
+    row = next(r for r in _input(name, "vs_raw.csv") if r["VSORRESU"] == "F")
+    collected = {"1": "99.586", "2": "100.5", "3": "98.24", "4": "212"}
+    records = [
+        {**row, "VSSEQ": seq, "VSORRES": value} for seq, value in collected.items()
+    ]
+    rows = _run(tmp_path, name, language, {"vs_raw.csv": records})["vs.csv"]
+    texts = {r["VSSEQ"]: r["VSSTRESC"] for r in rows}
+    assert texts == {
+        "1": "37.5477777778",
+        "2": "38.0555555556",
+        "3": "36.8",
+        "4": "100",
+    }, language
+
+
 def test_site_parse_accepts_any_prefix_and_exactly_two_dashes(tmp_path, language):
     name = "adam-adsl-site-parse"
     row = _input(name, "dm.csv")[0]

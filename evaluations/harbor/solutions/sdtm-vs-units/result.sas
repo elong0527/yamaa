@@ -13,18 +13,13 @@ if missing(VSORRES) then do; VSSTAT='NOT DONE'; VSORRESU=''; end;
 else do; VALUE=input(VSORRES,best32.); VSORRES=strip(put(VALUE,best15.)); VSSTRESN=VALUE;
 if VSTESTCD='HEIGHT' then VSSTRESU='cm'; else if VSTESTCD='WEIGHT' then do; VSSTRESU='kg'; if VSORRESU='LB' then VSSTRESN=VALUE*0.45359237; end;
 else do; VSSTRESU='C'; if VSORRESU='F' then VSSTRESN=(VALUE-32)*5/9; end;
-/* Fifteen significant digits; field width alone counts the decimal point.
-   Explicit decimal precision avoids BEST32 exposing binary rounding noise. */
-if VSSTRESN=0 then VSSTRESC='0';
-else do;
-  DECIMALS=max(0,14-floor(log10(abs(VSSTRESN))));
-  VSSTRESC=strip(putn(VSSTRESN,cats('32.',put(DECIMALS,best12.))));
-  /* The variable is blank-padded to its length, so the patterns anchor
-     at the end of the stripped value. */
-  if index(VSSTRESC,'.')>0 then do;
-    VSSTRESC=prxchange('s/0+$//',1,strip(VSSTRESC));
-    VSSTRESC=prxchange('s/\.$//',1,strip(VSSTRESC));
-  end;
+/* Ten decimals, without trailing zeros or a bare decimal point. The
+   variable is blank-padded to its length, so the patterns anchor at the
+   end of the stripped value. */
+VSSTRESC=strip(put(VSSTRESN,32.10));
+if index(VSSTRESC,'.')>0 then do;
+  VSSTRESC=prxchange('s/0+$//',1,strip(VSSTRESC));
+  VSSTRESC=prxchange('s/\.$//',1,strip(VSSTRESC));
 end;
 end; run;
 proc sql;
