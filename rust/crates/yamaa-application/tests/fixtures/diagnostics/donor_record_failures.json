@@ -1,0 +1,109 @@
+{
+  "about": "A value of one record of a named intermediate's derivations that does not convert (VALUE-3) or leaves the int range (VALUE-5) is the donor record's, not a row's: the intermediate builds its records before a row reads them, so the failing record may match several rows or none, and the failure names no row's keys. It names the record as a lookup names the records it matches (LOOKUP-14): key lists the intermediate's key fields and intermediate_key the record's value of each, read as the input declares it. SUBJWT converts every DM record, XYZ-002's WEIGHTC reads unknown, which no numeric parse reads as a float, and no row reads XYZ-002; P keys DONOR by ID and VISIT, its one row reads subject 1's visit 1, and adding 1 to visit 2's X, the largest int, overflows, which reports the expression as written, its span and the exact result; an intermediate that writes key: none matches every record, so it names none (LOOKUP-5). Each record is authored from those rules, with the integer overflow's fields as negative-integer-overflow records them.",
+  "cases": [
+    {
+      "case": "a_typed_derivation_that_does_not_convert_names_the_donor_record_by_the_intermediates_key",
+      "operation": "save",
+      "input": {
+        "files": {
+          "spec.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: ADAE\nkeys: [USUBJID, AESEQ]\nbase: AE\ninput:\n  AE: {path: ae.csv, types: {AESEQ: int}}\n  DM: {path: dm.csv, key: [USUBJID]}\nintermediates:\n  - id: SUBJWT\n    dataset: DM\n    key: [USUBJID]\n    derivations:\n      WEIGHTN: {type: float, derivation: DM.WEIGHTC}\noutput:\n  path: adae.csv\n  columns: [USUBJID, AESEQ, WEIGHT]\ncolumns:\n  - {name: USUBJID, type: str, derivation: AE.USUBJID}\n  - {name: AESEQ, type: int, derivation: AE.AESEQ}\n  - {name: WEIGHT, type: float, derivation: SUBJWT.WEIGHTN}\n",
+          "dm.csv": "USUBJID,WEIGHTC\nXYZ-001,70\nXYZ-002,unknown\n",
+          "ae.csv": "USUBJID,AESEQ\nXYZ-001,1\n"
+        },
+        "specification": "spec.yaml"
+      },
+      "issues": [
+        {
+          "phase": "convert",
+          "condition": "conversion_failed",
+          "rule": "VALUE-3",
+          "spec_paths": [
+            "intermediates.SUBJWT.derivations.WEIGHTN"
+          ],
+          "context": {
+            "from": "str",
+            "to": "float",
+            "value": "unknown",
+            "key": [
+              "USUBJID"
+            ],
+            "intermediate_key": {
+              "USUBJID": "XYZ-002"
+            }
+          }
+        }
+      ],
+      "saved": {}
+    },
+    {
+      "case": "an_overflow_in_an_intermediates_derivation_names_the_donor_record_by_every_key_field",
+      "operation": "save",
+      "input": {
+        "files": {
+          "spec.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: OUT\nkeys: [ID]\nbase: SRC\ninput:\n  SRC: {path: source.csv, types: {ID: int, VISIT: int}}\n  DONOR: {path: donor.csv, types: {ID: int, VISIT: int, X: int}}\nintermediates:\n  - id: P\n    dataset: DONOR\n    key: {ID: SRC.ID, VISIT: SRC.VISIT}\n    derivations: {NEXT: 'X + 1'}\noutput: {path: out.csv, columns: [ID, NEXT]}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n  - {name: NEXT, type: int, derivation: P.NEXT}\n",
+          "source.csv": "ID,VISIT\n1,1\n",
+          "donor.csv": "ID,VISIT,X\n1,1,5\n1,2,9223372036854775807\n"
+        },
+        "specification": "spec.yaml"
+      },
+      "issues": [
+        {
+          "phase": "derivation",
+          "condition": "integer_overflow",
+          "rule": "VALUE-5",
+          "spec_paths": [
+            "intermediates.P.derivations.NEXT"
+          ],
+          "context": {
+            "expr": "X + 1",
+            "minimum": -9223372036854775808,
+            "maximum": 9223372036854775807,
+            "value": "9223372036854775808",
+            "key": [
+              "ID",
+              "VISIT"
+            ],
+            "intermediate_key": {
+              "ID": 1,
+              "VISIT": 2
+            }
+          },
+          "source_span": {
+            "start": 0,
+            "end": 5
+          },
+          "operand_route": []
+        }
+      ],
+      "saved": {}
+    },
+    {
+      "case": "a_record_of_an_intermediate_without_a_key_is_named_by_no_key",
+      "operation": "save",
+      "input": {
+        "files": {
+          "spec.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: OUT\nkeys: [SUBJ]\nbase: I\ninput:\n  I: input.csv\n  L: lookup.csv\nintermediates:\n  - id: TRIAL\n    dataset: L\n    key: none\n    derivations:\n      N: {type: int, derivation: L.V}\noutput: {path: output.csv, columns: [SUBJ, N]}\ncolumns:\n  - {name: SUBJ, type: str, derivation: I.SUBJ}\n  - {name: N, type: int, derivation: TRIAL.N}\n",
+          "input.csv": "SUBJ\nA\n",
+          "lookup.csv": "V\nabc\n"
+        },
+        "specification": "spec.yaml"
+      },
+      "issues": [
+        {
+          "phase": "convert",
+          "condition": "conversion_failed",
+          "rule": "VALUE-3",
+          "spec_paths": [
+            "intermediates.TRIAL.derivations.N"
+          ],
+          "context": {
+            "from": "str",
+            "to": "int",
+            "value": "abc"
+          }
+        }
+      ],
+      "saved": {}
+    }
+  ]
+}
