@@ -17,7 +17,7 @@ vs <- read_csv(
   "/app/input/vs.csv",
   col_types = cols(
     AVISITN = col_integer(), AVAL = col_double(), ADT = col_date(),
-    QSSEQ = col_integer(), .default = col_character()
+    VSSEQ = col_integer(), .default = col_character()
   )
 )
 
@@ -30,12 +30,18 @@ candidates <- vs |>
 pick_donor <- function(usubjid, paramcd, avisitn) {
   donor <- candidates |>
     filter(USUBJID == usubjid, PARAMCD == paramcd, AVISITN <= avisitn) |>
-    arrange(AVISITN, QSSEQ) |>
+    arrange(AVISITN, VSSEQ) |>
     slice_tail(n = 1)
   if (nrow(donor) == 0) {
-    tibble::tibble(AVAL = NA_real_, ADT = as.Date(NA), QSSEQ = NA_integer_)
+    tibble::tibble(
+      AVAL = NA_real_, ADT = as.Date(NA), SRCSEQ = NA_integer_,
+      DTYPE = NA_character_
+    )
   } else {
-    donor |> select(AVAL, ADT, QSSEQ)
+    # A value carried from an earlier visit is an LOCF record.
+    donor |>
+      mutate(DTYPE = if_else(AVISITN < avisitn, "LOCF", NA_character_)) |>
+      select(AVAL, ADT, SRCSEQ = VSSEQ, DTYPE)
   }
 }
 
@@ -43,7 +49,13 @@ advs <- plan |>
   arrange(USUBJID, PARAMCD, AVISITN) |>
   mutate(donor = pmap(list(USUBJID, PARAMCD, AVISITN), pick_donor)) |>
   unnest(donor) |>
-  select(USUBJID, PARAMCD, AVISITN, AVAL, ADT, QSSEQ)
+  mutate(
+    PARAM = case_when(
+      PARAMCD == "SYSBP" ~ "Systolic Blood Pressure (mmHg)",
+      PARAMCD == "DIABP" ~ "Diastolic Blood Pressure (mmHg)"
+    )
+  ) |>
+  select(USUBJID, PARAMCD, PARAM, AVISITN, AVAL, ADT, SRCSEQ, DTYPE)
 
 dir.create("/app/output", showWarnings = FALSE)
 write_csv(advs, "/app/output/advs.csv", na = "")

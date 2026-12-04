@@ -79,12 +79,12 @@ const DIVIDED: [&str; 3] = [
 /// fields the specification copies unchanged, every row comes from the
 /// driver input, and nothing else needs the whole table (no named
 /// intermediate, implicit join, structured source or project function).
-/// Each is keyed STUDYID, USUBJID and more, except adam-adlb-lymphocytes and
-/// adam-advs-locf, keyed USUBJID first, and adam-clinsite-site-level, keyed
-/// STUDYID and SITEID. adam-adlb-lymphocytes is admitted but runs as one
+/// Each is keyed STUDYID, USUBJID and more, except adam-adlb-lymphocytes,
+/// keyed USUBJID first, and adam-clinsite-site-level, keyed STUDYID and
+/// SITEID. adam-adlb-lymphocytes is admitted but runs as one
 /// partition: its `lb.csv` returns to LYM-001's CYCLE 1 DAY 1 records after
 /// other subjects, so the input is not grouped by USUBJID and VISIT.
-const KEY_BOUNDED: [&str; 32] = [
+const KEY_BOUNDED: [&str; 31] = [
     "adam-adae-occurrence-flags",
     "adam-adae-serious-sequence",
     "adam-adae-severity-rank",
@@ -112,7 +112,6 @@ const KEY_BOUNDED: [&str; 32] = [
     "adam-adtr-nadir",
     "adam-adtr-sum",
     "adam-advs-first-observed-carry",
-    "adam-advs-locf",
     "adam-advs-map",
     "adam-advs-orthostatic-criteria",
     "adam-advs-prior-result",

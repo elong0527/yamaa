@@ -16,25 +16,31 @@ vs <- read_csv(
   )
 )
 
-# Within a series, rows are ordered by visit number with missing numbers
+# Within a parameter, rows are ordered by visit number with missing numbers
 # last, keeping the collected order for ties. The look-back skips blank
-# results but never crosses into another series.
+# results but never crosses into another parameter.
 ordered <- vs |>
-  arrange(STUDYID, USUBJID, SERIES, is.na(AVISITN), AVISITN)
+  arrange(STUDYID, USUBJID, PARAMCD, is.na(AVISITN), AVISITN)
 
 # Forward-fill the ordered results, then lag by one so the row's own
 # value never counts.
 prev <- ordered |>
-  group_by(STUDYID, USUBJID, SERIES) |>
+  group_by(STUDYID, USUBJID, PARAMCD) |>
   fill(AVALC, .direction = "down") |>
-  mutate(PREVAVALC = lag(AVALC)) |>
+  mutate(PRVAVALC = lag(AVALC)) |>
   ungroup() |>
-  select(STUDYID, USUBJID, VSSEQ, PREVAVALC)
+  select(STUDYID, USUBJID, VSSEQ, PRVAVALC)
 
 advs <- vs |>
   left_join(prev, by = c("STUDYID", "USUBJID", "VSSEQ")) |>
   arrange(USUBJID, VSSEQ) |>
-  select(STUDYID, USUBJID, VSSEQ, SERIES, AVISITN, AVALC, PREVAVALC)
+  mutate(
+    PARAM = case_when(
+      PARAMCD == "SYSBPINT" ~ "Systolic Blood Pressure Interpretation",
+      PARAMCD == "DIABPINT" ~ "Diastolic Blood Pressure Interpretation"
+    )
+  ) |>
+  select(STUDYID, USUBJID, VSSEQ, PARAMCD, PARAM, AVISITN, AVALC, PRVAVALC)
 
 dir.create("/app/output", showWarnings = FALSE)
 write_csv(advs, "/app/output/advs.csv", na = "")

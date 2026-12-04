@@ -7,6 +7,8 @@ review:
       that need a value at each planned visit.
     - Several subjects cover consecutive gaps, a gap before the first value, a
       collected zero, and two parameters.
-    - A collected zero is a value and is carried like any other (subject 102's 0
-      fills visit 3), while a gap before the first collected value stays missing
-      rather than being filled backwards.
+    - Each carried value is a record of its own, with DTYPE LOCF, beside the
+      collected record whose value is missing; a collected zero is carried like
+      any other value (subject 102's 0 fills visit 3), and a gap before the
+      first collected value gets no LOCF record rather than one filled
+      backwards.

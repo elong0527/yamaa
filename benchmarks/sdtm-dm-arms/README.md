@@ -16,14 +16,15 @@ records carrying the treatment received.
 - `ACTARMCD` / `ACTARM` are the actual arm code and description for
   the treatment received; blank when the subject was never treated or
   the treatment matches no planned arm.
-- `ARMNRS` is the reason an arm is blank. A subject with neither a
-  planned nor an actual arm gets `SCREEN FAILURE` when flagged as a
-  screen failure and `NOT ASSIGNED` otherwise; a randomized subject
-  never treated gets `NOT TREATED`. It is blank otherwise, including
-  for a treatment that matches no planned arm, which `ACTARMUD`
-  records instead.
+- `ARMNRS` is the reason an arm is blank, as the CDISC terms name it.
+  A treatment that matches no planned arm gets `UNPLANNED TREATMENT`.
+  Otherwise a subject with neither a planned nor an actual arm gets
+  `SCREEN FAILURE` when flagged as a screen failure and `NOT ASSIGNED`
+  when not, and a randomized subject never treated gets
+  `ASSIGNED, NOT TREATED`. It is blank when both arms are present.
 - `ACTARMUD` is the treatment received as collected, kept only when it
-  matches no planned arm; blank otherwise.
+  matches no planned arm, so only with `UNPLANNED TREATMENT`; blank
+  otherwise.
 
 **Note:** the planned arm follows randomization while the actual arm
 follows exposure, so a subject treated with the other planned arm

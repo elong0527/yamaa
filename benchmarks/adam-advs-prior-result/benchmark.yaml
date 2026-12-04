@@ -3,11 +3,11 @@ standard: ADaM
 domain: ADVS
 review:
   concerns:
-    - Listings and shift analyses often show the previous non-blank result
-      beside each character result.
-    - Three subjects cover several series, rows sharing a visit number, rows
-      with no visit number, rows with no series, blank results, a single row,
-      and a series whose early rows are all blank.
-    - Rows with no visit number sort last, so subject 101's NULL-ORDER, though
-      collected first, looks back to FIRST, and the look-back skips blank rows
-      but never crosses into another series.
+    - Listings often show the previous non-blank result beside each character
+      result, such as an interpretation of NORMAL or ABNORMAL, CS.
+    - Three subjects cover two parameters, rows sharing a visit number, rows
+      with no visit number, blank results, a single row, and a parameter whose
+      early rows are all blank.
+    - Rows with no visit number sort last, so subject 101's ABNORMAL, CS,
+      though collected first, looks back to NORMAL, and the look-back skips
+      blank rows but never crosses into another parameter.

@@ -4,15 +4,19 @@
 # would write it. Harbor's oracle agent runs it to check that the prompt can
 # be solved and that the grader scores a correct answer 1.
 
-"""Build ADVS from VS: carry each subject/parameter's first observed
-result forward as BASEVAL from the first visit with a collected result
-onward."""
+"""Build ADVS from VS: the first visit with a collected result is the
+baseline record (ABLFL "Y"), and its result is BASE on every record of
+the subject and parameter."""
 
 import csv
 import os
 
 INPUT_DIR = "/app/input"
 OUTPUT_DIR = "/app/output"
+PARAMS = {
+    "SYSBP": "Systolic Blood Pressure (mmHg)",
+    "DIABP": "Diastolic Blood Pressure (mmHg)",
+}
 
 
 def main():
@@ -33,17 +37,24 @@ def main():
     out_rows = []
     for row in rows:
         key = (row["USUBJID"], row["PARAMCD"])
-        baseval = ""
-        if key in first and int(row["AVISITN"]) >= first[key][0]:
-            baseval = first[key][1]
+        base = first[key][1] if key in first else ""
+        ablfl = (
+            "Y"
+            if key in first
+            and row["AVAL"] != ""
+            and int(row["AVISITN"]) == first[key][0]
+            else ""
+        )
         out_rows.append(
             {
                 "STUDYID": row["STUDYID"],
                 "USUBJID": row["USUBJID"],
                 "PARAMCD": row["PARAMCD"],
+                "PARAM": PARAMS.get(row["PARAMCD"], ""),
                 "AVISITN": row["AVISITN"],
                 "AVAL": row["AVAL"],
-                "BASEVAL": baseval,
+                "ABLFL": ablfl,
+                "BASE": base,
             }
         )
 
@@ -55,9 +66,11 @@ def main():
                 "STUDYID",
                 "USUBJID",
                 "PARAMCD",
+                "PARAM",
                 "AVISITN",
                 "AVAL",
-                "BASEVAL",
+                "ABLFL",
+                "BASE",
             ],
         )
         writer.writeheader()

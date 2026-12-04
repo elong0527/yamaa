@@ -807,7 +807,9 @@ def test_exposure_specification_controls(tmp_path, case, track):
     assert verdict["passed"], verdict
 
 
-def test_expected_visit_sequences_follow_all_subject_parameters(tmp_path, language):
+def test_expected_records_have_no_source_sequence_and_number_with_all_parameters(
+    tmp_path, language
+):
     name = "adam-advs-windows"
     vs = _input(name, "vs.csv")
     subject = vs[0]["USUBJID"]
@@ -827,21 +829,24 @@ def test_expected_visit_sequences_follow_all_subject_parameters(tmp_path, langua
         for r in rows
         if r["USUBJID"] == subject and r["AVISIT"] == "WEEK 4" and r["ADY"] == ""
     ]
-    assert expected
-    assert min(int(r["VSSEQ"]) for r in expected) == 100
-    assert all(r["ANL01FL"] == "" for r in expected)
+    # DIABP sorts before SYSBP, so the subject's SYSBP records at visit
+    # numbers 1, 2, 2.01, 2.02 and 3 take ASEQ 2 to 6 and the WEEK 4
+    # expected record, at visit number 4, takes 7.
+    assert [(r["ASEQ"], r["VSSEQ"], r["DTYPE"], r["ANL01FL"]) for r in expected] == [
+        ("7", "", "PHANTOM", "")
+    ]
 
 
 def test_prior_result_visit_ties_keep_input_order(tmp_path, language):
     name = "adam-advs-prior-result"
     row = _input(name, "vs.csv")[0]
     records = [
-        {**row, "VSSEQ": "9", "AVISITN": "1", "AVALC": "FIRST-COLLECTED"},
-        {**row, "VSSEQ": "1", "AVISITN": "1", "AVALC": "SECOND-COLLECTED"},
+        {**row, "VSSEQ": "9", "AVISITN": "1", "AVALC": "NORMAL"},
+        {**row, "VSSEQ": "1", "AVISITN": "1", "AVALC": "ABNORMAL, CS"},
     ]
     rows = _run(tmp_path, name, language, {"vs.csv": records})["advs.csv"]
-    assert next(r for r in rows if r["VSSEQ"] == "9")["PREVAVALC"] == ""
-    assert next(r for r in rows if r["VSSEQ"] == "1")["PREVAVALC"] == "FIRST-COLLECTED"
+    assert next(r for r in rows if r["VSSEQ"] == "9")["PRVAVALC"] == ""
+    assert next(r for r in rows if r["VSSEQ"] == "1")["PRVAVALC"] == "NORMAL"
 
 
 def test_fever_numbers_by_assessment_date_then_sequence(tmp_path, language):

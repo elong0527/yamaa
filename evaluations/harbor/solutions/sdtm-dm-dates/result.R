@@ -40,8 +40,8 @@ ex_sum <- ex |>
     RFXENDTC = as.Date(ifelse(is.infinite(as.numeric(RFXENDTC)), NA, RFXENDTC), origin = "1970-01-01")
   )
 
+# Every disposition record counts, whatever its category.
 ds_sum <- ds |>
-  filter(DSCAT == "DISPOSITION EVENT") |>
   mutate(DSSTDTC = suppressWarnings(as.Date(DSSTDTC))) |>
   group_by(STUDYID, USUBJID) |>
   summarise(
@@ -70,7 +70,10 @@ dm <- dm_raw |>
   mutate(
     DOMAIN = "DM",
     RFSTDTC = RFXSTDTC,
-    RFPENDTC = pmax(RFXENDTC, DS_MAX, AE_MAX, na.rm = TRUE),
+    RFPENDTC = pmax(
+      as.Date(RFICDTC, format = "%Y-%m-%d"), RFXENDTC, DS_MAX, AE_MAX,
+      na.rm = TRUE
+    ),
     RFPENDTC = as.Date(ifelse(is.infinite(as.numeric(RFPENDTC)), NA, RFPENDTC), origin = "1970-01-01"),
     RFENDTC = ifelse(!is.na(RFSTDTC), as.character(RFPENDTC), NA),
     RFENDTC = suppressWarnings(as.Date(RFENDTC, origin = "1970-01-01"))

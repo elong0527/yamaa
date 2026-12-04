@@ -63,7 +63,7 @@ gives the declared `missing`, or missing. A `start` or `length` below one fails
 as `invalid_field_type`.
 
 Fails: `invalid_field_type`.
-Evidence: `sdtm-co-long-comments`, `negative-str-substr-start`, `rust/tests/host-fixtures/cases.json::pieces_and_lengths_count_unicode_scalar_values`, `rust/tests/host-fixtures/cases.json::a_length_below_one_is_refused_before_input`.
+Evidence: `negative-str-substr-start`, `rust/tests/host-fixtures/cases.json::pieces_and_lengths_count_unicode_scalar_values`, `rust/tests/host-fixtures/cases.json::a_length_below_one_is_refused_before_input`.
 
 A position counts the scalar values of [VALUE-11](values.md#value-11), never
 bytes or UTF-16 code units, so a text splits the same way on every host. The
@@ -112,7 +112,7 @@ whitespace after that word end is dropped; with no word end there, the piece
 is exactly `length` scalars.
 
 Fails: `invalid_field_type`, `missing_required_field`, `unknown_field`.
-Evidence: `sdtm-suppmh-long-terms`, `rust/tests/host-fixtures/cases.json::pieces_break_between_words_and_cut_a_word_longer_than_length`, `rust/tests/host-fixtures/cases.json::a_start_beside_a_piece_is_refused_before_input`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/text.json::str_substr_requires_a_start_without_a_piece`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/text.json::str_substr_requires_a_length_beside_a_piece`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/text.json::str_substr_reports_only_the_piece_when_piece_and_length_are_both_below_one`, `rust/crates/yamaa-core/tests/scalar_sqrt.rs::a_piece_breaks_between_words_and_cuts_a_word_longer_than_length`.
+Evidence: `sdtm-suppmh-long-terms`, `sdtm-co-long-comments`, `rust/tests/host-fixtures/cases.json::pieces_break_between_words_and_cut_a_word_longer_than_length`, `rust/tests/host-fixtures/cases.json::a_start_beside_a_piece_is_refused_before_input`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/text.json::str_substr_requires_a_start_without_a_piece`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/text.json::str_substr_requires_a_length_beside_a_piece`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/text.json::str_substr_reports_only_the_piece_when_piece_and_length_are_both_below_one`, `rust/crates/yamaa-core/tests/scalar_sqrt.rs::a_piece_breaks_between_words_and_cuts_a_word_longer_than_length`.
 
 A word end is a scalar that is not whitespace followed by one that is; the
 `length`-th scalar is a word end when the scalar after it is whitespace, so a
@@ -170,7 +170,7 @@ a present string source as an `int`, the count that
 a declared length has a `str_length` at or below it. The empty string gives
 `0`. A missing source gives the declared `missing`, or missing.
 
-Evidence: `sdtm-co-long-comments`, `rust/tests/host-fixtures/cases.json::pieces_and_lengths_count_unicode_scalar_values`.
+Evidence: `rust/tests/host-fixtures/cases.json::pieces_and_lengths_count_unicode_scalar_values`.
 
 A source of another type fails under [TEXT-1](#text-1). `missing` answers a
 missing source and is counted under `missing`, declared or by default

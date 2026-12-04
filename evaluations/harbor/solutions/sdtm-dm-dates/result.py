@@ -67,12 +67,10 @@ def main():
         if end is not None:
             ex_ends.setdefault(k, []).append((end, clean(row.get("EXENDTC"))))
 
-    # Per-subject latest disposition event date (category DISPOSITION
-    # EVENT; the date is the record's start date).
+    # Per-subject latest disposition date: every disposition record counts,
+    # whatever its category, and the date is the record's start date.
     ds_event_dates = {}
     for row in ds:
-        if clean(row.get("DSCAT")) != "DISPOSITION EVENT":
-            continue
         d = parse_date(row.get("DSSTDTC"))
         if d is not None:
             ds_event_dates.setdefault(key(row), []).append(
@@ -102,6 +100,9 @@ def main():
         rfstdtc = rfxstdtc
 
         candidates = []
+        consent = parse_date(row.get("RFICDTC"))
+        if consent is not None:
+            candidates.append((consent, clean(row.get("RFICDTC"))))
         if ex_ends.get(k):
             candidates.append(max(ex_ends[k]))
         if ds_event_dates.get(k):

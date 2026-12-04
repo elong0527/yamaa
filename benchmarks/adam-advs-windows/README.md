@@ -3,7 +3,8 @@
 **Goal:** assign each systolic blood pressure (`SYSBP`) record to
 its analysis window, adding the analysis visit (`AVISIT`), its
 numeric order (`AVISITN`), and `ANL01FL`; add an expected record
-for each planned visit whose window holds no measurement.
+(`DTYPE` `PHANTOM`) for each planned visit whose window holds no
+measurement, and number every record (`ASEQ`).
 
 **Input:** SDTM vital signs records (`VS`) carrying the test code
 (`VSTESTCD`), the collected visit (`VISIT`, `VISITNUM`), the
@@ -18,6 +19,13 @@ them in that order.
 
 **Variables:**
 
+- `ASEQ` numbers each subject's records from 1 by parameter, visit
+  number, and sequence number, an expected record after a collected
+  record of the same visit number.
+- `PARAM` is the parameter label with its unit, `Systolic Blood
+  Pressure (mmHg)` for `SYSBP`.
+- `VSSEQ` is the sequence number of the source vital signs record;
+  an expected record has no source record, so it has none.
 - `ADT` is the analysis date, carried from the SDTM collection date
   (`VSDTC`); `ADY` is the analysis relative day, carried from the
   SDTM study day (`VSDY`); `AVAL` is the analysis value, carried from
@@ -33,6 +41,8 @@ them in that order.
   `SCREENING`, `0` for `BASELINE`, `2` for `WEEK 2`, `4` for
   `WEEK 4`, and `99` for `POST-TREATMENT`; missing when there is
   no window.
+- `DTYPE` is `PHANTOM` on an expected record, telling it apart from
+  a collected record that has no date; blank on collected records.
 - `ANL01FL` is `Y` on the record that represents its study,
   subject, parameter, and analysis visit: the earliest by study
   day, with the lower sequence number breaking a tie on the same
@@ -48,7 +58,6 @@ with its first day and ends before the next window's first day,
 so day 22 opens Week 4 and day 43 opens post-treatment. A planned
 screening, baseline, week 2, or week 4 visit whose window holds no
 measured study day still appears as an expected record carrying
-the planned visit and window and a sequence number continuing past
-the subject's measurements, but no date, day, or value, so
-summaries see a complete visit spine. Unscheduled visits and
+the planned visit and window, but no sequence number, date, day, or
+value, so summaries see a complete visit spine. Unscheduled visits and
 planned visits after week 4 never get one.

@@ -2,7 +2,7 @@ yamaa: "1.0"
 type: spec
 model: ADaM
 domain: ADVS
-keys: [STUDYID, USUBJID, PARAMCD, VSSEQ]
+keys: [STUDYID, USUBJID, ASEQ]
 input:
   # SDTM VS: the vital-signs domain as the ADaM programmer receives it.
   # VSDTC is date-only here; VSDY arrives derived upstream, so this
@@ -14,8 +14,9 @@ input:
 
 output:
   path: advs.csv
-  columns: [STUDYID, USUBJID, PARAMCD, VSSEQ, VISIT, VISITNUM, ADT, ADY, AVAL,
-            AVISIT, AVISITN, ANL01FL]
+  columns: [STUDYID, USUBJID, ASEQ, PARAMCD, PARAM, VSSEQ, VISIT, VISITNUM,
+            ADT, ADY, AVAL, AVISIT, AVISITN, DTYPE, ANL01FL]
+  order_by: [STUDYID, USUBJID, ASEQ]
 
 intermediates:
   # The collected record with the highest sequence number whose study day
@@ -27,16 +28,6 @@ intermediates:
     filter: "SELF.AVISIT IN ('SCREENING', 'BASELINE', 'WEEK 2', 'WEEK 4')"
     order_by: [SELF.VSSEQ]
     keep: last
-
-  # The collected record with the highest sequence number for the study,
-  # subject, and parameter; expected records continue the numbering past
-  # it, and a subject with no collected record numbers them from 1.
-  - id: PRIOR_MAX
-    dataset: SELF
-    key: [STUDYID, USUBJID, PARAMCD]
-    order_by: [SELF.VSSEQ]
-    keep: last
-    absent: 0
 
 columns:
   - name: STUDYID
@@ -55,18 +46,30 @@ columns:
     label: Parameter Code
     derivation: VS.VSTESTCD
 
-  # The position of an expected record among its study, subject, and
-  # parameter's expected records, in planned visit order; missing on
-  # collected records. Internal: it numbers the expected records and
-  # marks them for the checks below, and never reaches the artifact.
-  - name: EXPECTED_ORDER
-    type: int
-    label: Expected Record Order
+  # The parameter's label, with its unit, for each parameter code.
+  - name: PARAM
+    type: str
+    label: Parameter
+    derivation:
+      mapping:
+        source: PARAMCD
+        dict:
+          SYSBP: Systolic Blood Pressure (mmHg)
+    verifications:
+      - not_missing
 
+  # The SDTM sequence number of the source record; an expected record has
+  # no source record, so it has none.
   - name: VSSEQ
     type: int
     label: Sequence Number
     derivation: VS.VSSEQ
+
+  # PHANTOM marks a record added for a planned visit whose window holds no
+  # measurement; a collected record has no derivation type.
+  - name: DTYPE
+    type: str
+    label: Derivation Type
 
   - name: VISIT
     type: str
@@ -131,7 +134,7 @@ columns:
       row_number:
         window:
           group_by: [STUDYID, USUBJID, PARAMCD, AVISIT]
-          order_by: [ADY, VSSEQ]
+          order_by: [ADY, VSSEQ, VISITNUM]
           filter: "AVISIT IS NOT NULL"
 
   # Expected records have no study day, so the flag additionally requires
@@ -143,17 +146,29 @@ columns:
     derivation:
       flag: "AWRANK = 1 AND ADY IS NOT NULL"
 
+  # Numbers every record of the subject and parameter in visit order, an
+  # expected record after a collected one of the same visit number, so
+  # each record has a number whether or not it has a source record.
+  - name: ASEQ
+    type: int
+    label: Analysis Sequence Number
+    derivation:
+      row_number:
+        window:
+          group_by: [STUDYID, USUBJID]
+          order_by: [PARAMCD, VISITNUM, {variable: VSSEQ, nulls: last}]
+
 rows:
   # Every collected record, unchanged.
   - id: collected
     dataset: VS
     derivations:
-      EXPECTED_ORDER: null
+      DTYPE: null
 
   # One expected record for each planned visit whose window no collected
   # record's study day covers. It carries the planned visit name and
-  # number and the window, continues the sequence numbering, and has no
-  # date, day, or value.
+  # number and the window, and has no source sequence number, date, day,
+  # or value.
   - id: expected
     dataset: SV
     filter: "AVISIT IS NOT NULL AND WINDOW_COVER.VSSEQ IS NULL"
@@ -177,12 +192,8 @@ rows:
             WEEK 2: WEEK 2
             WEEK 4: WEEK 4
           unmapped: null
-      EXPECTED_ORDER:
-        row_number:
-          window:
-            group_by: [STUDYID, USUBJID, PARAMCD]
-            order_by: [SV.VISITNUM]
-      VSSEQ: "PRIOR_MAX.VSSEQ + EXPECTED_ORDER"
+      VSSEQ: null
+      DTYPE: "'PHANTOM'"
 
 verifications:
   # Pins the 19-row fixture: the 14 original collected rows, the new
@@ -202,24 +213,24 @@ verifications:
   - assert:
       id: baseline-window-is-study-day-one
       when: "AVISIT = 'BASELINE'"
-      require: "ADY = 1 OR EXPECTED_ORDER IS NOT NULL"
+      require: "ADY = 1 OR DTYPE = 'PHANTOM'"
   # An expected record carries a planned window (never the open-ended
   # post-treatment one), has no date, day, or value, and never takes the
   # analysis flag.
   - assert:
       id: expected-record-has-planned-window
-      when: "EXPECTED_ORDER IS NOT NULL"
+      when: "DTYPE = 'PHANTOM'"
       require: "AVISIT IN ('SCREENING', 'BASELINE', 'WEEK 2', 'WEEK 4')"
   - assert:
       id: expected-record-is-empty
-      when: "EXPECTED_ORDER IS NOT NULL"
-      require: "ADT IS NULL AND ADY IS NULL AND AVAL IS NULL"
+      when: "DTYPE = 'PHANTOM'"
+      require: "VSSEQ IS NULL AND ADT IS NULL AND ADY IS NULL AND AVAL IS NULL"
   - assert:
       id: expected-record-never-flagged
-      when: "EXPECTED_ORDER IS NOT NULL"
+      when: "DTYPE = 'PHANTOM'"
       require: "ANL01FL IS NULL"
-  # Every collected measurement has a value.
+  # Every collected measurement has its source record and a value.
   - assert:
       id: collected-record-has-value
-      when: "EXPECTED_ORDER IS NULL"
-      require: "AVAL IS NOT NULL"
+      when: "DTYPE IS NULL"
+      require: "VSSEQ IS NOT NULL AND AVAL IS NOT NULL"

@@ -800,13 +800,15 @@ class DashboardTests(unittest.TestCase):
                         "at screening, as baseline tables and eligibility checks "
                         "need.",
                         "The form collects only the start year and month, an end "
-                        "date, an ongoing tick box and the screening date; seven "
-                        "conditions cover a year-only start, no start, and ends "
-                        "before and after screening.",
-                        "A condition that ended after screening (subject 1004's "
-                        "gout), or has neither an end date nor the ongoing box "
-                        "(subject 1002's asthma), gets no end reference rather than "
-                        "AFTER or U.",
+                        "date, a yes or no ongoing answer and the screening date; "
+                        "eight conditions cover a year-only start, no start, an "
+                        "unanswered ongoing question, and ends before, on and "
+                        "after screening.",
+                        "An answer of N with no end date means the condition ended "
+                        "before screening (subject 1002's asthma gets BEFORE), an "
+                        "end date after screening gets AFTER (subject 1004's gout), "
+                        "and only an unanswered question with no end date gets no "
+                        "end reference (subject 1003's diabetes).",
                     ),
                 ],
             ),

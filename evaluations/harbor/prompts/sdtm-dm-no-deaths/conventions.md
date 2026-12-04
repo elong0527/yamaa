@@ -1,5 +1,5 @@
-Following CDISC SDTM standards, use the provided DM_RAW dataset to create a DM
-dataset with one record per subject.
+Following CDISC SDTM standards, use the provided DM_RAW and EX datasets to
+create a DM dataset with one record per subject.
 
 The output dataset should contain the following columns in this order:
 STUDYID, DOMAIN, USUBJID, RFSTDTC, DTHDTC, DTHFL

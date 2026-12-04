@@ -2,16 +2,18 @@ yamaa: "1.0"
 type: spec
 model: ADaM
 domain: ADVS
-keys: [USUBJID, PARAMCD, AVISITN]
+keys: [USUBJID, ASEQ]
 input:
   VS:
     path: input/vs.csv
     types: {AVISITN: int, AVALCOL: float}
-base: VS
 
 output:
   path: advs.csv
-  columns: [USUBJID, PARAMCD, AVISITN, AVAL]
+  columns: [USUBJID, ASEQ, PARAMCD, PARAM, AVISITN, AVAL, DTYPE]
+  order_by: [USUBJID, ASEQ]
+  # A missed visit with no earlier value to carry gets no LOCF record.
+  filter: "DTYPE IS NULL OR AVAL IS NOT NULL"
 
 columns:
   - name: USUBJID
@@ -24,6 +26,19 @@ columns:
     label: Parameter Code
     derivation: VS.PARAMCD
 
+  # The parameter's label, with its unit, for each parameter code.
+  - name: PARAM
+    type: str
+    label: Parameter
+    derivation:
+      mapping:
+        source: PARAMCD
+        dict:
+          SYSBP: Systolic Blood Pressure (mmHg)
+          DIABP: Diastolic Blood Pressure (mmHg)
+    verifications:
+      - not_missing
+
   - name: AVISITN
     type: int
     label: Analysis Visit Number
@@ -34,15 +49,72 @@ columns:
     label: Collected Analysis Value
     derivation: VS.AVALCOL
 
+  # LOCF marks the record added for a visit with no collected value; the
+  # collected record has no derivation type.
+  - name: DTYPE
+    type: str
+    label: Derivation Type
+
   # Last observation carried forward: a missing AVALCOL takes the closest
   # earlier non-missing value for the subject and parameter, in visit
   # order. With no earlier value it stays missing; zero is a value.
-  - name: AVAL
+  - name: CARRIED
     type: float
-    label: Analysis Value
+    label: Last Observation Carried Forward
     derivation:
       locf:
         source: AVALCOL
         window:
           group_by: [USUBJID, PARAMCD]
-          order_by: [AVISITN]
+          order_by: [AVISITN, {variable: DTYPE, nulls: first}]
+
+  # The collected value on the collected record, kept missing when nothing
+  # was collected, and the carried value on the LOCF record.
+  - name: AVAL
+    type: float
+    label: Analysis Value
+    derivation:
+      case:
+        - when: "DTYPE = 'LOCF'"
+          then: CARRIED
+        - otherwise: AVALCOL
+
+  # Numbers the subject's kept records by parameter and visit, the
+  # collected record before the LOCF record of the same visit.
+  - name: ASEQ
+    type: int
+    label: Analysis Sequence Number
+    derivation:
+      row_number:
+        window:
+          group_by: [USUBJID]
+          order_by: [PARAMCD, AVISITN, {variable: DTYPE, nulls: first}]
+          filter: "DTYPE IS NULL OR AVAL IS NOT NULL"
+
+rows:
+  # Every collected record, unchanged, including one with no value.
+  - id: collected
+    dataset: VS
+    derivations:
+      DTYPE: null
+
+  # A candidate LOCF record for each visit with no collected value; it is
+  # kept only when an earlier value can be carried to it.
+  - id: locf
+    dataset: VS
+    filter: "VS.AVALCOL IS NULL"
+    derivations:
+      DTYPE: "'LOCF'"
+
+verifications:
+  # A visit has at most one analysis value: an LOCF record is added only
+  # where nothing was collected.
+  - row_count:
+      id: one-analysis-value-per-visit
+      group_by: [USUBJID, PARAMCD, AVISITN]
+      filter: "AVAL IS NOT NULL"
+      max: 1
+  - assert:
+      id: locf-record-replaces-a-missing-value
+      when: "DTYPE = 'LOCF'"
+      require: "AVALCOL IS NULL AND AVAL IS NOT NULL"

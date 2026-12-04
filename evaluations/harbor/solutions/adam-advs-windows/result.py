@@ -11,9 +11,12 @@ INPUT_DIR = "/app/input"
 OUTPUT_PATH = "/app/output/advs.csv"
 
 COLUMNS = [
-    "STUDYID", "USUBJID", "PARAMCD", "VSSEQ", "VISIT", "VISITNUM",
-    "ADT", "ADY", "AVAL", "AVISIT", "AVISITN", "ANL01FL",
+    "STUDYID", "USUBJID", "ASEQ", "PARAMCD", "PARAM", "VSSEQ", "VISIT",
+    "VISITNUM", "ADT", "ADY", "AVAL", "AVISIT", "AVISITN", "DTYPE",
+    "ANL01FL",
 ]
+
+PARAMS = {"SYSBP": "Systolic Blood Pressure (mmHg)"}
 
 AVISITN = {
     "SCREENING": -1,
@@ -78,20 +81,20 @@ def main():
             planned[subject][row["VISIT"]] = to_int(row["VISITNUM"])
 
     records = []
-    subjects = OrderedDict()  # subject -> {"max_seq": int, "windows": set}
+    covered = set()  # (subject, parameter, analysis visit) with a record
     for row in vs_rows:
         subject = row["USUBJID"]
         ady = to_int(row["VSDY"])
         avisit = window_for(ady)
-        info = subjects.setdefault(subject, {"max_seq": 0, "windows": set()})
         seq = to_int(row["VSSEQ"])
-        info["max_seq"] = max(info["max_seq"], seq)
         if avisit is not None:
-            info["windows"].add(avisit)
+            covered.add((subject, row["VSTESTCD"], avisit))
         records.append(OrderedDict([
             ("STUDYID", row["STUDYID"]),
             ("USUBJID", subject),
+            ("ASEQ", None),
             ("PARAMCD", row["VSTESTCD"]),
+            ("PARAM", PARAMS.get(row["VSTESTCD"], "")),
             ("VSSEQ", seq),
             ("VISIT", row["VISIT"]),
             # An unscheduled visit's number is a decimal, such as 2.01.
@@ -101,8 +104,8 @@ def main():
             ("AVAL", to_num_text(row["VSSTRESN"])),
             ("AVISIT", avisit or ""),
             ("AVISITN", AVISITN[avisit] if avisit else None),
+            ("DTYPE", ""),
             ("ANL01FL", ""),
-            ("_expected", False),
         ]))
 
     # ANL01FL: earliest by study day, lower VSSEQ breaks a tie, per
@@ -119,24 +122,21 @@ def main():
     for _, rec in best.values():
         rec["ANL01FL"] = "Y"
 
-    # Expected records for planned visits whose window holds no measured
-    # study day for the subject.
-    expected_by_subject = OrderedDict()
+    # Expected (PHANTOM) records for planned visits whose window holds no
+    # measured SYSBP study day for the subject. They have no source record,
+    # so no VSSEQ.
     for subject, visits in planned.items():
-        info = subjects.get(subject, {"max_seq": 0, "windows": set()})
-        missing = [
-            (num, name) for name, num in visits.items()
-            if name not in info["windows"]
-        ]
-        missing.sort(key=lambda item: (item[0] is None, item[0]))
-        expected = []
-        for place, (num, name) in enumerate(missing, start=1):
-            expected.append(OrderedDict([
+        for name, num in visits.items():
+            if (subject, "SYSBP", name) in covered:
+                continue
+            records.append(OrderedDict([
                 ("STUDYID", next(
                     r["STUDYID"] for r in sv_rows if r["USUBJID"] == subject)),
                 ("USUBJID", subject),
+                ("ASEQ", None),
                 ("PARAMCD", "SYSBP"),
-                ("VSSEQ", info["max_seq"] + place),
+                ("PARAM", PARAMS["SYSBP"]),
+                ("VSSEQ", None),
                 ("VISIT", name),
                 ("VISITNUM", num),
                 ("ADT", ""),
@@ -144,24 +144,25 @@ def main():
                 ("AVAL", ""),
                 ("AVISIT", name),
                 ("AVISITN", AVISITN[name]),
+                ("DTYPE", "PHANTOM"),
                 ("ANL01FL", ""),
-                ("_expected", True),
             ]))
-        expected_by_subject[subject] = expected
 
-    # Emit collected records in input order, with each subject's expected
-    # records (VSSEQ continuing the subject's sequence) after them.
-    last_index = {}
-    for i, rec in enumerate(records):
-        last_index[rec["USUBJID"]] = i
-    output = []
-    for i, rec in enumerate(records):
-        output.append(rec)
-        if last_index[rec["USUBJID"]] == i:
-            output.extend(expected_by_subject.get(rec["USUBJID"], []))
-    for subject, expected in expected_by_subject.items():
-        if subject not in last_index:
-            output.extend(expected)
+    # ASEQ numbers each subject's records from 1 by PARAMCD, then VISITNUM,
+    # then VSSEQ, with an expected record after a collected record of the
+    # same VISITNUM.
+    def order(rec):
+        return (
+            rec["STUDYID"], rec["USUBJID"], rec["PARAMCD"],
+            float(rec["VISITNUM"]), rec["VSSEQ"] is None, rec["VSSEQ"] or 0,
+        )
+
+    output = sorted(records, key=order)
+    counters = {}
+    for rec in output:
+        key = (rec["STUDYID"], rec["USUBJID"])
+        counters[key] = counters.get(key, 0) + 1
+        rec["ASEQ"] = counters[key]
 
     with open(OUTPUT_PATH, "w", newline="") as handle:
         writer = csv.writer(handle)

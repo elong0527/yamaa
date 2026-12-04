@@ -1,19 +1,25 @@
-USUBJID,PARAMCD,AVISITN,AVAL
-YAMAA-01-101,SYSBP,1,118
-YAMAA-01-101,SYSBP,2,118
-YAMAA-01-101,SYSBP,3,118
-YAMAA-01-101,SYSBP,4,142
-YAMAA-01-101,DIABP,1,
-YAMAA-01-101,DIABP,2,78
-YAMAA-01-102,SYSBP,1,
-YAMAA-01-102,SYSBP,2,0
-YAMAA-01-102,SYSBP,3,0
-YAMAA-01-103,SYSBP,1,132
-YAMAA-01-103,SYSBP,2,132
-YAMAA-01-103,SYSBP,3,128
-YAMAA-01-103,SYSBP,4,128
-YAMAA-01-103,SYSBP,5,128
-YAMAA-01-104,SYSBP,1,121
-YAMAA-01-105,DIABP,1,
-YAMAA-01-105,DIABP,2,
-YAMAA-01-105,DIABP,3,
+USUBJID,ASEQ,PARAMCD,PARAM,AVISITN,AVAL,DTYPE
+YAMAA-01-101,1,DIABP,Diastolic Blood Pressure (mmHg),1,,
+YAMAA-01-101,2,DIABP,Diastolic Blood Pressure (mmHg),2,78,
+YAMAA-01-101,3,SYSBP,Systolic Blood Pressure (mmHg),1,118,
+YAMAA-01-101,4,SYSBP,Systolic Blood Pressure (mmHg),2,,
+YAMAA-01-101,5,SYSBP,Systolic Blood Pressure (mmHg),2,118,LOCF
+YAMAA-01-101,6,SYSBP,Systolic Blood Pressure (mmHg),3,,
+YAMAA-01-101,7,SYSBP,Systolic Blood Pressure (mmHg),3,118,LOCF
+YAMAA-01-101,8,SYSBP,Systolic Blood Pressure (mmHg),4,142,
+YAMAA-01-102,1,SYSBP,Systolic Blood Pressure (mmHg),1,,
+YAMAA-01-102,2,SYSBP,Systolic Blood Pressure (mmHg),2,0,
+YAMAA-01-102,3,SYSBP,Systolic Blood Pressure (mmHg),3,,
+YAMAA-01-102,4,SYSBP,Systolic Blood Pressure (mmHg),3,0,LOCF
+YAMAA-01-103,1,SYSBP,Systolic Blood Pressure (mmHg),1,132,
+YAMAA-01-103,2,SYSBP,Systolic Blood Pressure (mmHg),2,,
+YAMAA-01-103,3,SYSBP,Systolic Blood Pressure (mmHg),2,132,LOCF
+YAMAA-01-103,4,SYSBP,Systolic Blood Pressure (mmHg),3,128,
+YAMAA-01-103,5,SYSBP,Systolic Blood Pressure (mmHg),4,,
+YAMAA-01-103,6,SYSBP,Systolic Blood Pressure (mmHg),4,128,LOCF
+YAMAA-01-103,7,SYSBP,Systolic Blood Pressure (mmHg),5,,
+YAMAA-01-103,8,SYSBP,Systolic Blood Pressure (mmHg),5,128,LOCF
+YAMAA-01-104,1,SYSBP,Systolic Blood Pressure (mmHg),1,121,
+YAMAA-01-105,1,DIABP,Diastolic Blood Pressure (mmHg),1,,
+YAMAA-01-105,2,DIABP,Diastolic Blood Pressure (mmHg),2,,
+YAMAA-01-105,3,DIABP,Diastolic Blood Pressure (mmHg),3,,

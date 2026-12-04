@@ -10,10 +10,10 @@ One output record per planned visit (per subject and parameter). For each
 planned visit, AVAL is the latest non-missing result selected for analysis
 (ANL01FL = "Y") at or before the planned visit within the same subject and
 parameter; the latest observation is the one with the highest visit number,
-then the highest sequence number within that visit. ADT and QSSEQ are the
-date and source sequence number of that same observation. A result of zero
-counts as a collected result. With no such observation, AVAL, ADT, and
-QSSEQ are blank.
+then the highest sequence number within that visit. ADT and SRCSEQ are the
+date and VSSEQ of that same observation, and DTYPE is LOCF when it comes
+from an earlier visit. A result of zero counts as a collected result. With
+no such observation, AVAL, ADT, SRCSEQ and DTYPE are blank.
 """
 
 import csv
@@ -21,6 +21,10 @@ import os
 
 INPUT_DIR = "/app/input"
 OUTPUT_DIR = "/app/output"
+PARAMS = {
+    "SYSBP": "Systolic Blood Pressure (mmHg)",
+    "DIABP": "Diastolic Blood Pressure (mmHg)",
+}
 
 
 def read_rows(path):
@@ -51,28 +55,35 @@ def main():
             for row in candidates.get(key, [])
             if int(row["AVISITN"]) <= planned_visit
         ]
-        aval = adt = qsseq = ""
+        aval = adt = srcseq = dtype = ""
         if eligible:
             latest = max(
                 eligible,
-                key=lambda row: (int(row["AVISITN"]), int(row["QSSEQ"])),
+                key=lambda row: (int(row["AVISITN"]), int(row["VSSEQ"])),
             )
             aval = latest["AVAL"]
             adt = latest["ADT"]
-            qsseq = latest["QSSEQ"]
+            srcseq = latest["VSSEQ"]
+            if int(latest["AVISITN"]) < planned_visit:
+                dtype = "LOCF"
         out_rows.append(
             {
                 "USUBJID": planned["USUBJID"],
                 "PARAMCD": planned["PARAMCD"],
+                "PARAM": PARAMS.get(planned["PARAMCD"], ""),
                 "AVISITN": planned["AVISITN"],
                 "AVAL": aval,
                 "ADT": adt,
-                "QSSEQ": qsseq,
+                "SRCSEQ": srcseq,
+                "DTYPE": dtype,
             }
         )
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)
-    fieldnames = ["USUBJID", "PARAMCD", "AVISITN", "AVAL", "ADT", "QSSEQ"]
+    fieldnames = [
+        "USUBJID", "PARAMCD", "PARAM", "AVISITN", "AVAL", "ADT", "SRCSEQ",
+        "DTYPE",
+    ]
     with open(
         os.path.join(OUTPUT_DIR, "advs.csv"), "w", newline="", encoding="utf-8"
     ) as handle:

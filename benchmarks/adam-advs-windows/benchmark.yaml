@@ -11,5 +11,6 @@ review:
       and planned visits with no measurement.
     - The earliest record in a window is the analysis record, so subject 201's
       unscheduled reading on day 2 is chosen over the Week 2 visit itself, and
-      an expected record for a missed visit carries no value and never takes the
-      flag.
+      an expected record for a missed visit (DTYPE PHANTOM) carries no VSSEQ
+      and no value and never takes the flag; ASEQ numbers it with the
+      collected records.

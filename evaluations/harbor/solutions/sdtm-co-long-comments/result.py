@@ -7,8 +7,8 @@
 """Build the SDTM CO (Comments) domain from CO_RAW.
 
 One record per subject per collected comment number. The comment text is
-split into 200-character pieces at fixed character positions:
-COVAL = characters 1-200, COVAL1 = 201-400, COVAL2 = 401-600.
+split into pieces of at most 200 characters, each ending after the last
+whole word that fits: COVAL, COVAL1 and COVAL2.
 A blank comment gives no record. COSEQ keeps the collected comment number.
 """
 
@@ -21,6 +21,30 @@ OUTPUT_DIR = Path("/app/output")
 
 PIECE = 200
 COLUMNS = ["STUDYID", "DOMAIN", "USUBJID", "COSEQ", "COVAL", "COVAL1", "COVAL2"]
+
+
+def split_comment(text, limit=PIECE):
+    """Split text into pieces of at most `limit` characters between words.
+
+    A piece ends after the last word that ends within its first `limit`
+    characters; the whitespace at the break belongs to neither piece. A word
+    longer than `limit` is cut after `limit` characters.
+    """
+    pieces = []
+    rest = text
+    while len(rest) > limit:
+        end = 0
+        for k in range(limit, 0, -1):
+            if not rest[k - 1].isspace() and rest[k].isspace():
+                end = k
+                break
+        if end == 0:
+            end = limit
+        pieces.append(rest[:end])
+        rest = rest[end:].lstrip()
+    if rest:
+        pieces.append(rest)
+    return pieces
 
 
 def main() -> None:
@@ -39,12 +63,13 @@ def main() -> None:
         if comment.strip() == "":
             continue
 
-        pieces = [comment[i * PIECE:(i + 1) * PIECE] for i in range(3)]
-        if len(comment) > 3 * PIECE:
+        pieces = split_comment(comment)
+        if len(pieces) > 3:
             raise ValueError(
-                f"Comment for {row.USUBJID} COSEQ {row.COSEQ} has "
-                f"{len(comment)} characters, more than COVAL-COVAL2 can hold"
+                f"Comment for {row.USUBJID} COSEQ {row.COSEQ} needs "
+                f"{len(pieces)} pieces, more than COVAL-COVAL2 can hold"
             )
+        pieces += [""] * (3 - len(pieces))
 
         records.append(
             {

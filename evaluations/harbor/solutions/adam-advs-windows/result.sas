@@ -28,23 +28,27 @@ data collected;
 run;
 proc sort data=collected; by STUDYID USUBJID PARAMCD AVISITN ADY VSSEQ; run;
 data flagged; set collected; by STUDYID USUBJID PARAMCD AVISITN; if first.AVISITN and not missing(AVISITN) then ANL01FL='Y'; run;
+/* An expected record has no source record, so no VSSEQ; its DTYPE is
+   PHANTOM. */
 proc sql;
-  create table maxima as select STUDYID,USUBJID,max(VSSEQ) as maximum from collected group by STUDYID,USUBJID;
-  create table absent as select a.*,b.maximum from sv as a left join maxima as b on a.STUDYID=b.STUDYID and a.USUBJID=b.USUBJID
+  create table absent as select a.* from sv as a
   where a.VISIT in ('SCREENING','BASELINE','WEEK 2','WEEK 4') and not exists(select * from collected as c where a.STUDYID=c.STUDYID and a.USUBJID=c.USUBJID and c.PARAMCD='SYSBP' and a.VISIT=c.AVISIT);
 quit;
-proc sort data=absent; by STUDYID USUBJID VISITNUM; run;
 data expected;
-  length PARAMCD $16 ADT $10 AVISIT $20 ANL01FL $1;
-  set absent; by STUDYID USUBJID;
-  if first.USUBJID then counter=coalesce(maximum,0); counter+1; VSSEQ=counter;
-  PARAMCD='SYSBP'; AVISIT=VISIT;
+  length PARAMCD $16 ADT $10 AVISIT $20 ANL01FL $1 DTYPE $7;
+  set absent;
+  VSSEQ=.; PARAMCD='SYSBP'; AVISIT=VISIT; DTYPE='PHANTOM'; NOSEQ=1;
   select(VISIT); when('SCREENING') AVISITN=-1; when('BASELINE') AVISITN=0; when('WEEK 2') AVISITN=2; when('WEEK 4') AVISITN=4; otherwise; end;
   ADY=.; AVAL=.;
 run;
-data result; set flagged expected; run;
+/* ASEQ numbers each subject's records by PARAMCD, VISITNUM and VSSEQ, an
+   expected record after a collected record of the same VISITNUM. */
+data combined; length DTYPE $7 PARAM $40; set flagged(in=c) expected; if c then NOSEQ=0;
+  if PARAMCD='SYSBP' then PARAM='Systolic Blood Pressure (mmHg)'; run;
+proc sort data=combined; by STUDYID USUBJID PARAMCD VISITNUM NOSEQ VSSEQ; run;
+data result; set combined; by STUDYID USUBJID; if first.USUBJID then ASEQ=0; ASEQ+1; run;
 
 proc sql;
-  create table final as select STUDYID, USUBJID, PARAMCD, VSSEQ, VISIT, VISITNUM, ADT, ADY, AVAL, AVISIT, AVISITN, ANL01FL from result;
+  create table final as select STUDYID, USUBJID, ASEQ, PARAMCD, PARAM, VSSEQ, VISIT, VISITNUM, ADT, ADY, AVAL, AVISIT, AVISITN, DTYPE, ANL01FL from result;
 quit;
 proc export data=final outfile="/app/output/advs.csv" dbms=csv replace; run;

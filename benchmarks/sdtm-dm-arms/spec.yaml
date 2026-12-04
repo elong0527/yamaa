@@ -83,20 +83,24 @@ columns:
         - when: "EXTRT1 IS NOT NULL AND ACTARMCD IS NULL"
           then: EXTRT1
 
-  # Neither arm: SCREEN FAILURE when flagged, otherwise NOT ASSIGNED.
-  # Randomized with no treatment: NOT TREATED. A treatment outside the
-  # planned arms gets no reason; ACTARMUD records it.
+  # The terms of the CDISC ARMNRS codelist. A treatment outside the
+  # planned arms is UNPLANNED TREATMENT, the only reason ACTARMUD is kept
+  # for. Otherwise neither arm gives SCREEN FAILURE when flagged and NOT
+  # ASSIGNED when not, and randomized with no treatment gives ASSIGNED,
+  # NOT TREATED.
   - name: ARMNRS
     type: str
     label: Reason Arm and/or Actual Arm is Null
     derivation:
       case:
+        - when: "ACTARMUD IS NOT NULL"
+          then: "'UNPLANNED TREATMENT'"
         - when: "ARMCD IS NULL AND ACTARMCD IS NULL AND SCRNFL = 'Y'"
           then: "'SCREEN FAILURE'"
         - when: "ARMCD IS NULL AND ACTARMCD IS NULL"
           then: "'NOT ASSIGNED'"
-        - when: "ARMCD IS NOT NULL AND ACTARMCD IS NULL AND ACTARMUD IS NULL"
-          then: "'NOT TREATED'"
+        - when: "ARMCD IS NOT NULL AND ACTARMCD IS NULL"
+          then: "'ASSIGNED, NOT TREATED'"
 
 verifications:
   - row_count:
@@ -111,7 +115,7 @@ verifications:
   - assert:
       id: unplanned-treatment-leaves-actual-arm-blank
       when: "ACTARMUD IS NOT NULL"
-      require: "ACTARMCD IS NULL"
+      require: "ACTARMCD IS NULL AND ARMNRS = 'UNPLANNED TREATMENT'"
   - assert:
       id: null-arm-reason-marks-a-null-arm
       when: "ARMNRS IS NOT NULL"

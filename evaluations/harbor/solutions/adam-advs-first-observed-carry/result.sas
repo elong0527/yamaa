@@ -8,13 +8,26 @@ data vs;
   input STUDYID : $char1024. USUBJID : $char1024. PARAMCD : $char1024. AVISITN AVAL;
 run;
 
-proc sort data=vs out=ordered; by STUDYID USUBJID PARAMCD AVISITN; run;
+/* The first visit with a result is the baseline record, and its result is
+   BASE on every record of the subject and parameter. */
+proc sql;
+  create table firsts as select STUDYID, USUBJID, PARAMCD, min(AVISITN) as FIRSTVIS
+    from vs where not missing(AVAL) group by STUDYID, USUBJID, PARAMCD;
+  create table joined as select a.*, b.FIRSTVIS, c.AVAL as BASE
+    from vs as a
+    left join firsts as b on a.STUDYID=b.STUDYID and a.USUBJID=b.USUBJID and a.PARAMCD=b.PARAMCD
+    left join vs as c on b.STUDYID=c.STUDYID and b.USUBJID=c.USUBJID and b.PARAMCD=c.PARAMCD and b.FIRSTVIS=c.AVISITN and not missing(c.AVAL);
+quit;
 data result;
-  set ordered; by STUDYID USUBJID PARAMCD;
-  retain carried;
-  if first.PARAMCD then carried=.;
-  if not missing(AVAL) and missing(carried) then carried=AVAL;
-  BASEVAL=carried;
+  length PARAM $40 ABLFL $1;
+  set joined;
+  if PARAMCD='SYSBP' then PARAM='Systolic Blood Pressure (mmHg)';
+  else if PARAMCD='DIABP' then PARAM='Diastolic Blood Pressure (mmHg)';
+  if not missing(AVAL) and AVISITN=FIRSTVIS then ABLFL='Y';
 run;
+proc sort data=result; by STUDYID USUBJID PARAMCD AVISITN; run;
 
-proc export data=result(keep=STUDYID USUBJID PARAMCD AVISITN AVAL BASEVAL) outfile="/app/output/advs.csv" dbms=csv replace; run;
+proc sql;
+  create table final as select STUDYID, USUBJID, PARAMCD, PARAM, AVISITN, AVAL, ABLFL, BASE from result;
+quit;
+proc export data=final outfile="/app/output/advs.csv" dbms=csv replace; run;

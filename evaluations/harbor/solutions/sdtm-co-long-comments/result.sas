@@ -9,21 +9,49 @@ data co_raw;
   input STUDYID : $char40. USUBJID : $char40. COSEQ COMMENT : $char1000.;
 run;
 
-/* A blank comment gives no record. The comment is cut into pieces of 200
-   characters at exact positions: COVAL from character 1, COVAL1 from 201
-   and COVAL2 from 401, each shorter when the comment ends inside it and
-   empty when the comment ends before it begins. */
+/* A blank comment gives no record. The comment is cut into pieces of at
+   most 200 characters, each ending after the last word that ends within its
+   first 200 characters (a word ends where a non-blank is followed by a
+   blank); the blanks at the break belong to neither piece. COVAL holds the
+   first piece, COVAL1 the second and COVAL2 the third. */
 data result;
   set co_raw;
-  length DOMAIN $2 COVAL COVAL1 COVAL2 $200;
+  length DOMAIN $2 COVAL COVAL1 COVAL2 $200 REST PIECE $1000;
   if missing(COMMENT) then delete;
   DOMAIN = 'CO';
-  LEN = lengthn(COMMENT);
-  COVAL = substr(COMMENT, 1, min(LEN, 200));
+  COVAL = '';
   COVAL1 = '';
   COVAL2 = '';
-  if LEN > 200 then COVAL1 = substr(COMMENT, 201, min(LEN - 200, 200));
-  if LEN > 400 then COVAL2 = substr(COMMENT, 401, min(LEN - 400, 200));
+  REST = COMMENT;
+  do P = 1 to 3;
+    LEN = lengthn(REST);
+    PIECE = '';
+    if LEN > 0 then do;
+      if LEN <= 200 then do;
+        PIECE = REST;
+        REST = '';
+      end;
+      else do;
+        BRK = 0;
+        do K = 1 to 200;
+          if substr(REST, K, 1) ne ' ' and substr(REST, K + 1, 1) = ' ' then BRK = K;
+        end;
+        if BRK = 0 then BRK = 200;
+        PIECE = substr(REST, 1, BRK);
+        NXT = BRK + 1;
+        SKIP = 1;
+        do K = BRK + 1 to LEN;
+          if SKIP = 1 and substr(REST, K, 1) = ' ' then NXT = K + 1;
+          else SKIP = 0;
+        end;
+        if NXT > LEN then REST = '';
+        else REST = substr(REST, NXT);
+      end;
+    end;
+    if P = 1 then COVAL = PIECE;
+    else if P = 2 then COVAL1 = PIECE;
+    else COVAL2 = PIECE;
+  end;
 run;
 
 proc sql;

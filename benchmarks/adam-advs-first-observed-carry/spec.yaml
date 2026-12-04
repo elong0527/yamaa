@@ -11,15 +11,11 @@ base: VS
 
 output:
   path: advs.csv
-  columns: [STUDYID, USUBJID, PARAMCD, AVISITN, AVAL, BASEVAL]
+  columns: [STUDYID, USUBJID, PARAMCD, PARAM, AVISITN, AVAL, ABLFL, BASE]
 
-# One visit ordering per subject and parameter, stated once: OBSERVED_ORDER
-# ranks only visits with a collected result, while VISIT_ORDER walks every
-# visit so the carry reaches later visits.
+# The visits of each subject and parameter that have a collected result,
+# in visit order, so rank 1 marks the first observed visit.
 windows:
-  VISIT_ORDER:
-    group_by: [STUDYID, USUBJID, PARAMCD]
-    order_by: [AVISITN]
   OBSERVED_ORDER:
     group_by: [STUDYID, USUBJID, PARAMCD]
     order_by: [AVISITN]
@@ -41,6 +37,19 @@ columns:
     label: Parameter Code
     derivation: VS.PARAMCD
 
+  # The parameter's label, with its unit, for each parameter code.
+  - name: PARAM
+    type: str
+    label: Parameter
+    derivation:
+      mapping:
+        source: PARAMCD
+        dict:
+          SYSBP: Systolic Blood Pressure (mmHg)
+          DIABP: Diastolic Blood Pressure (mmHg)
+    verifications:
+      - not_missing
+
   - name: AVISITN
     type: int
     label: Analysis Visit Number
@@ -60,35 +69,31 @@ columns:
       rank:
         window: OBSERVED_ORDER
 
-  # The collected result, kept only on the first observed visit.
-  - name: _SEL_AVAL
-    type: float
-    label: First Observed Analysis Value
+  # The baseline record is the first visit with a collected result.
+  - name: ABLFL
+    type: str
+    label: Baseline Record Flag
     derivation:
-      case:
-        - when: "_RANK = 1"
-          then: AVAL
+      flag: "_RANK = 1"
 
-  # The first observed result, carried to every later visit of the
-  # subject and parameter; with include_current false the current row is
-  # never a candidate.
-  - name: _CARRIED
+  # The baseline record's result, on every record of the subject and
+  # parameter, the visits before it included; missing when the subject
+  # has no result for the parameter.
+  - name: BASE
     type: float
-    label: Prior First Observed Analysis Value
+    label: Baseline Value
     derivation:
-      locf:
-        source: _SEL_AVAL
-        include_current: false
-        window: VISIT_ORDER
-
-  - name: BASEVAL
-    type: float
-    label: First Observed Analysis Value Carried Forward
-    derivation:
-      first_available:
-        sources: [_SEL_AVAL, _CARRIED]
+      aggregate:
+        filter: "ABLFL = 'Y'"
+        group_by: [STUDYID, USUBJID, PARAMCD]
+        expr: "ONLY(AVAL)"
 
 verifications:
   - row_count:
       min: 12
       max: 12
+  - row_count:
+      id: one-baseline-per-subject-parameter
+      group_by: [STUDYID, USUBJID, PARAMCD]
+      filter: "ABLFL = 'Y'"
+      max: 1

@@ -10,11 +10,13 @@ year alone (for example "2015") when only the year was recorded, or the
 year and month (for example "2019-03") when the month was recorded too.
 MHSTDTC has no value when no start year was recorded. A condition still
 active at the screening visit carries no end date: the ongoing answer
-is the record of its end status. MHENRTPT is "ONGOING" when the ongoing
-tick box on the form said the condition was still active. MHENRTPT is
-"BEFORE" when the recorded end date comes before the screening visit
-date recorded on the form. MHENRTPT has no value otherwise, for example
-when the recorded end date is on or after the screening visit date.
+is the record of its end status. MHENRTPT is "ONGOING" when the answer
+to the ongoing question (MHONGO) is "Y". Otherwise, when an end date
+was recorded, MHENRTPT is "BEFORE" when it comes before the screening
+visit date recorded on the form, "COINCIDENT" when it is the same day,
+and "AFTER" when it comes later. When no end date was recorded, an
+ongoing answer of "N" gives "BEFORE", since the condition had ended by
+screening, and an unanswered question leaves MHENRTPT with no value.
 MHENTPT is "SCREENING" when MHENRTPT has a value, and has no value when
 there is no end reference.
 

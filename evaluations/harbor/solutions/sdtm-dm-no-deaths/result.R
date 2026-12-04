@@ -12,7 +12,19 @@ dm_raw <- read_csv(
   col_types = cols(.default = col_character())
 )
 
+ex <- read_csv(
+  "/app/input/ex.csv",
+  col_types = cols(.default = col_character())
+)
+
+# The reference start date is the earliest exposure start date.
+first_dose <- ex |>
+  filter(!is.na(EXSTDTC)) |>
+  group_by(STUDYID, USUBJID) |>
+  summarise(RFSTDTC = min(EXSTDTC), .groups = "drop")
+
 dm <- dm_raw |>
+  left_join(first_dose, by = c("STUDYID", "USUBJID")) |>
   mutate(
     DOMAIN = "DM",
     DTHDTC = DTHDAT,

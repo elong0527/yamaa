@@ -49,15 +49,26 @@ if (nrow(vs) > 0L) {
   }
 }
 
-advs <- data.frame(
-  STUDYID = vs$STUDYID,
-  USUBJID = vs$USUBJID,
-  ASEQ = vs$VSSEQ,
-  AVISITN = vs$VISITNUM,
-  ADT = as.Date(substr(vs$VSDTC, 1, 10)),
-  AVAL = vs$VSSTRESN,
-  ANCHORWT = vs$ANCHORWT,
-  BSA = round(sqrt(vs$ANCHORWT * vs$HEIGHTBL / 3600), 2),
-  stringsAsFactors = FALSE
+# One record per cycle for each parameter: the collected weight, the weight
+# used for dosing, and the body surface area from it.
+cycle <- function(paramcd, param, aval) {
+  data.frame(
+    STUDYID = vs$STUDYID,
+    USUBJID = vs$USUBJID,
+    PARAMCD = paramcd,
+    PARAM = param,
+    AVISITN = vs$VISITNUM,
+    ADT = as.Date(substr(vs$VSDTC, 1, 10)),
+    AVAL = aval,
+    stringsAsFactors = FALSE
+  )
+}
+advs <- rbind(
+  cycle("BSA", "Body Surface Area for Dosing (m^2)",
+        round(sqrt(vs$ANCHORWT * vs$HEIGHTBL / 3600), 2)),
+  cycle("DOSEWT", "Weight Used for Dosing (kg)", vs$ANCHORWT),
+  cycle("WEIGHT", "Weight (kg)", vs$VSSTRESN)
 )
+advs <- advs[order(advs$STUDYID, advs$USUBJID, advs$PARAMCD, advs$AVISITN), ,
+             drop = FALSE]
 write.csv(advs, "/app/output/advs.csv", row.names = FALSE, na = "")

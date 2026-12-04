@@ -7,6 +7,8 @@ review:
       percent or more from the weight last used.
     - Two subjects cover the cycle pattern published in PharmaSUG 2020 DS-235
       Table 3, exact 10 percent changes up and down, and a missing weight.
-    - The retained weight resets at exactly 10 percent in either direction
-      (subject CONTROL's 90 from 100, then 99 from 90), the reset applies on the
-      triggering cycle, and a missing weight keeps the prior retained weight.
+    - The weight used for dosing (DOSEWT) and BSA are parameters of their own
+      beside the collected weight; the retained weight resets at exactly 10
+      percent in either direction (subject CONTROL's 90 from 100, then 99 from
+      90), the reset applies on the triggering cycle, and a missing weight
+      keeps the prior retained weight.
