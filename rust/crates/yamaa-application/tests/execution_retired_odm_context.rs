@@ -786,36 +786,24 @@ verifications:
                     // The replacement is the constant the derivation returns
                     // as written: the str "bad-replacement" never converts to
                     // int, so validation refuses it before data is read.
-                    let found: Vec<_> = domain
-                        .issues()
-                        .iter()
-                        .map(|issue| {
-                            (
-                                issue.phase(),
-                                issue.condition(),
-                                issue.rule(),
-                                issue.spec_paths.clone(),
-                                yamaa_core::json::Value::Object(issue.context.clone()),
-                            )
-                        })
-                        .collect();
-                    let context = yamaa_adapters::json_wire::decode(
-                        r#"{"from": "str", "to": "int", "value": "bad-replacement"}"#,
+                    // The whole record, which names no source span and no
+                    // operand route: the refusal judges a value field, not an
+                    // operand of an expression.
+                    let expected = yamaa_adapters::json_wire::decode(
+                        r#"{"phase": "validation", "condition": "conversion_failed",
+                            "rule": "VALUE-24",
+                            "spec_paths": ["intermediates.DEEP.derivations.PICK.unconvertible"],
+                            "context": {"from": "str", "to": "int", "value": "bad-replacement"}}"#,
                     )
                     .unwrap();
-                    assert_eq!(
-                        (found, counts.len()),
-                        (
-                            vec![(
-                                "validation",
-                                "conversion_failed",
-                                Some("VALUE-24"),
-                                vec!["intermediates.DEEP.derivations.PICK.unconvertible".to_owned()],
-                                context,
-                            )],
-                            0,
-                        ),
-                        "a replacement that can never convert is refused before any handler"
+                    crate::support::issues::assert_issues(
+                        &domain.issues(),
+                        &[expected],
+                        "a replacement that can never convert is refused before any handler",
+                    );
+                    assert!(
+                        counts.is_empty(),
+                        "a refused replacement reaches no handler: {counts:?}"
                     );
                     continue;
                 }
