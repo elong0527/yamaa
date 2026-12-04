@@ -561,7 +561,10 @@ mod tests {
     /// that the `hint` variant would otherwise print alone. A refused frame
     /// value (SCHEMA-12) takes the variant its `reason` equals, one for each
     /// cause the registry words, and a reason no variant words takes the
-    /// `record` fallback.
+    /// `record` fallback. `missing_required_field` names the field's own
+    /// path as missing, while a cause whose path is the field's owner says
+    /// that owner lacks its `field`: TIME-10 always, and DEFINE-4 and
+    /// DEFINE-32 only for the `field` values whose variants they list.
     #[test]
     fn a_variant_is_chosen_by_what_its_key_holds() {
         let lock = ["environments.python.lock"];
@@ -711,6 +714,48 @@ mod tests {
                 &absent,
                 vec![("identifier", text("SRC.V")), ("construct", text("absent"))],
                 "absent is written on the source read of SRC.V, which always finds a value, so absent changes nothing; delete it",
+            ),
+            (
+                ConditionCode::SchemaMissingRequiredField,
+                &["domain"],
+                vec![("field", text("domain")), ("class", text("root_class"))],
+                "the required field domain is missing",
+            ),
+            (
+                ConditionCode::ImputeMonthWithoutDay,
+                &["columns.ADT.derivation.impute"],
+                vec![("field", text("day"))],
+                "columns.ADT.derivation.impute lacks the field day, which it requires",
+            ),
+            (
+                ConditionCode::SubmissionCdiscAliasMissing,
+                &["codelists.NY"],
+                vec![("field", text("alias"))],
+                "codelists.NY lacks the field alias, which it requires",
+            ),
+            (
+                ConditionCode::SubmissionTransportRequired,
+                &["sdtm.transport"],
+                vec![("field", text("transport"))],
+                "the required field sdtm.transport is missing",
+            ),
+            (
+                ConditionCode::AnalysisRequiredField,
+                &["adam.analysis_results[0].displays[0].results[0].programming_code"],
+                vec![("field", text("code"))],
+                "adam.analysis_results[0].displays[0].results[0].programming_code lacks the field code, which it requires",
+            ),
+            (
+                ConditionCode::AnalysisRequiredField,
+                &["adam.analysis_results[0].displays[0].results[0].datasets"],
+                vec![("field", text("variables"))],
+                "adam.analysis_results[0].displays[0].results[0].datasets lacks the field variables, which it requires",
+            ),
+            (
+                ConditionCode::AnalysisRequiredField,
+                &["adam.analysis_results[0].displays[0].results"],
+                vec![("field", text("results"))],
+                "the required field adam.analysis_results[0].displays[0].results is missing",
             ),
             (
                 ConditionCode::SourceAbsenceScope,

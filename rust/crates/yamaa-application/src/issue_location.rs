@@ -28,7 +28,10 @@
 //! its `id`. Among roots the deepest node wins too; on a tie, the root the
 //! issue's `declaring_source` names, the layer that writes the `parent` or
 //! `include` entry naming a refused layer, then the root its `source` names,
-//! and then the root held first. A project path that
+//! and then the root held first. A missing field the issue names reaches its
+//! whole path in the root its `source` names when that root writes the
+//! field's owner, so a producer's finding locates in the producer although
+//! its consumer writes the same field (INPUT-10). A project path that
 //! reaches a file the project lists continues in that file's root
 //! (`sdtm.specs[0].columns.SEX.label`), from the layer whose listing the
 //! composed project holds. The location is the key of a mapping
@@ -730,7 +733,14 @@ impl Locator {
                 source,
             };
             let walk = self.walk(root, &steps, &mut trail);
-            let eligible = walk.depth > 0
+            // A missing field the issue names is at its owner in the root
+            // its `source` names, wherever another root writes the field,
+            // such as a producer's root field its consumer writes too.
+            let owner = source == Some(self.roots[root].identity.as_str())
+                && walk.depth + 1 == steps.len()
+                && matches!(steps.last(), Some(Step::Name(field)) if missing == Some(field.as_str()));
+            let depth = if owner { steps.len() } else { walk.depth };
+            let eligible = depth > 0
                 || (steps.is_empty() && rank == 0)
                 || matches!(steps.as_slice(), [Step::Name(field)]
                     if self.roots[root].fields.contains(field)
@@ -738,8 +748,8 @@ impl Locator {
             let Some(at) = walk.at.filter(|_| eligible) else {
                 continue;
             };
-            if best.is_none_or(|(depth, _)| walk.depth > depth) {
-                best = Some((walk.depth, at));
+            if best.is_none_or(|(best, _)| depth > best) {
+                best = Some((depth, at));
             }
         }
         best.map(|(_, at)| self.location(at))

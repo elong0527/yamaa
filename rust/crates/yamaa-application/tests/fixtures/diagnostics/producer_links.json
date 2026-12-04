@@ -1,9 +1,11 @@
 {
-  "about": "A schema link types a stored artifact from its producing specification's output contract (INPUT-3, INPUT-10, INPUT-11, FILE-3, OUTPUT-9): a check of the consumer reads the producer's specification and no data, the consumer reads the file at its own path, which the caller builds and saves first, and never runs the producer; a header or schema other than the producer's output fails; a consumer may write no file of its producer; and a linked ordinal is the consumer's own field. The producer counts the seven records of one subject into one; the consumer counts the records of each stored row. Moved from file_producer_links.rs, whose tests compared the saved bytes, the fields each case's compares names, and that a failed build had no output, which the report's column kind with no row states (CHECK-23 gives a column row to a successful run only).",
+  "about": "A schema link types a stored artifact from its producing specification's output contract (INPUT-3, INPUT-10, INPUT-11, FILE-3, OUTPUT-9): a check of the consumer reads the producer's specification and no data, the consumer reads the file at its own path, which the caller builds and saves first, and never runs the producer; a header or schema other than the producer's output fails; a consumer may write no file of its producer; and a linked ordinal is the consumer's own field. The producer counts the seven records of one subject into one; the consumer counts the records of each stored row. Moved from file_producer_links.rs, whose tests compared the saved bytes, the fields each case's compares names, and that a failed build had no output, which the report's column kind with no row states (CHECK-23 gives a column row to a successful run only). A producer that does not prepare reports its own findings in the producer, each naming that producer as its `source` and `entry` and the field that reached it as its `link`, whether a plain link or a copy entry reads it, and a producer that copies from a producer in turn names the innermost producer and its own link (INPUT-10, SPEC-9, SCHEMA-13, #5199).",
   "documents": {
     "producer": "yamaa: \"1.0\"\ntype: spec\ndomain: COUNTED\nkeys: [ID]\ninput: {RAW: {path: ../raw/raw.csv, types: {ID: int, VALUE: int}}}\nrows:\n  - id: counted\n    dataset: RAW\n    group_by: [RAW.ID]\n    derivations: {ID: RAW.ID, VALUE: {aggregate: 'COUNT(RAW.*)'}}\ncolumns:\n  - {name: ID, type: int, label: Identifier}\n  - {name: VALUE, type: int, label: Count}\noutput: {path: ../generated/producer.csv, columns: [ID, VALUE]}\n",
     "consumer": "yamaa: \"1.0\"\ntype: spec\ndomain: ROOT\nkeys: [ID]\ninput: {FIRST: {path: ../generated/producer.csv, schema: ../producer/p.yaml}}\nrows:\n  - id: counted\n    dataset: FIRST\n    group_by: [FIRST.ID, FIRST.VALUE]\n    derivations: {ID: FIRST.ID, SOURCE_COUNT: FIRST.VALUE, VALUE: {aggregate: 'COUNT(FIRST.*)'}}\ncolumns:\n  - {name: ID, type: int, label: Identifier}\n  - {name: SOURCE_COUNT, type: int, label: Original source count}\n  - {name: VALUE, type: int, label: Count}\noutput: {path: ../generated/root.csv, columns: [ID, SOURCE_COUNT, VALUE]}\n",
-    "raw": "ID,VALUE\n1,1\n1,2\n1,3\n1,4\n1,5\n1,6\n1,7\n"
+    "raw": "ID,VALUE\n1,1\n1,2\n1,3\n1,4\n1,5\n1,6\n1,7\n",
+    "copier": "yamaa: \"1.0\"\ntype: spec\ndomain: ROOT\nkeys: [ID]\ninput: {FIRST: {path: ../generated/producer.csv, schema: ../producer/p.yaml, key: [ID]}}\nbase: FIRST\ncolumns:\n  - {name: ID, type: int, label: Identifier, derivation: FIRST.ID}\n  - copy: {dataset: FIRST, columns: [VALUE]}\noutput: {path: ../generated/root.csv, columns: [ID, VALUE]}\n",
+    "copied_producer": "yamaa: \"1.0\"\ntype: spec\ndomain: COPIED\nkeys: [ID]\ninput: {BASE: {path: ../generated/base.csv, schema: base.yaml, key: [ID]}}\nbase: BASE\ncolumns:\n  - {name: ID, type: int, label: Identifier, derivation: BASE.ID}\n  - copy: {dataset: BASE, columns: [VALUE]}\noutput: {path: ../generated/producer.csv, columns: [ID, VALUE]}\n"
   },
   "cases": [
     {
@@ -30,6 +32,30 @@
         "specification": "consumer/root.yaml"
       },
       "issues": []
+    },
+    {
+      "case": "a_linked_producer_without_its_domain_is_a_finding_in_the_producer_that_names_the_link",
+      "operation": ["check", "build"],
+      "input": {"files": {"raw/raw.csv": {"base": "raw"}, "producer/p.yaml": {"base": "producer", "edits": [{"from": "domain: COUNTED\nkeys", "to": "keys"}]}, "consumer/root.yaml": {"base": "consumer"}}, "specification": "consumer/root.yaml"},
+      "issues": [{"phase": "validation", "condition": "missing_required_field", "rule": "SCHEMA-13", "spec_paths": ["domain"], "context": {"class": "root_class", "field": "domain", "source": "{study}/producer/p.yaml", "entry": "{study}/producer/p.yaml", "link": "input.FIRST.schema"}}]
+    },
+    {
+      "case": "a_linked_producers_column_without_its_type_is_a_finding_in_the_producer_that_names_the_link",
+      "operation": ["check", "build"],
+      "input": {"files": {"raw/raw.csv": {"base": "raw"}, "producer/p.yaml": {"base": "producer", "edits": [{"from": "- {name: VALUE, type: int, label: Count}", "to": "- {name: VALUE, label: Count}"}]}, "consumer/root.yaml": {"base": "consumer"}}, "specification": "consumer/root.yaml"},
+      "issues": [{"phase": "validation", "condition": "missing_required_field", "rule": "SCHEMA-13", "spec_paths": ["columns.VALUE.type"], "context": {"class": "column_class", "field": "type", "source": "{study}/producer/p.yaml", "entry": "{study}/producer/p.yaml", "link": "input.FIRST.schema"}}]
+    },
+    {
+      "case": "a_copied_producer_without_its_domain_is_a_finding_in_the_producer_that_names_the_link",
+      "operation": ["check", "build"],
+      "input": {"files": {"raw/raw.csv": {"base": "raw"}, "producer/p.yaml": {"base": "producer", "edits": [{"from": "domain: COUNTED\nkeys", "to": "keys"}]}, "consumer/root.yaml": {"base": "copier"}}, "specification": "consumer/root.yaml"},
+      "issues": [{"phase": "validation", "condition": "missing_required_field", "rule": "SCHEMA-13", "spec_paths": ["domain"], "context": {"class": "root_class", "field": "domain", "source": "{study}/producer/p.yaml", "entry": "{study}/producer/p.yaml", "link": "input.FIRST.schema"}}]
+    },
+    {
+      "case": "a_finding_in_the_producer_a_producer_copies_from_names_that_producer_and_its_link",
+      "operation": ["check", "build"],
+      "input": {"files": {"raw/raw.csv": {"base": "raw"}, "producer/base.yaml": {"base": "producer", "edits": [{"from": "domain: COUNTED\nkeys", "to": "keys"}, {"from": "../generated/producer.csv", "to": "../generated/base.csv"}]}, "producer/p.yaml": {"base": "copied_producer"}, "consumer/root.yaml": {"base": "consumer"}}, "specification": "consumer/root.yaml"},
+      "issues": [{"phase": "validation", "condition": "missing_required_field", "rule": "SCHEMA-13", "spec_paths": ["domain"], "context": {"class": "root_class", "field": "domain", "source": "{study}/producer/base.yaml", "entry": "{study}/producer/base.yaml", "link": "input.BASE.schema"}}]
     },
     {
       "case": "a_consumer_built_before_its_producer_is_saved_reads_a_missing_csv_artifact",

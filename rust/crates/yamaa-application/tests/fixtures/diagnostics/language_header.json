@@ -154,7 +154,7 @@
         "specification": "spec.yaml"
       },
       "compares": ["phase", "condition", "rule", "spec_paths", "context"],
-      "issues": [{"phase": "validation", "condition": "invalid_field_type", "rule": "SCHEMA-12", "spec_paths": ["yamaa"], "context": {"actual": "float", "expected": "language_version", "source": "{study}/producer.yaml", "entry": "{study}/producer.yaml"}}]
+      "issues": [{"phase": "validation", "condition": "invalid_field_type", "rule": "SCHEMA-12", "spec_paths": ["yamaa"], "context": {"actual": "float", "expected": "language_version", "source": "{study}/producer.yaml", "entry": "{study}/producer.yaml", "link": "input.SRC.schema"}}]
     },
     {
       "case": "a_producer_without_a_type_is_a_finding_in_the_producer",
@@ -167,7 +167,7 @@
         "specification": "spec.yaml"
       },
       "compares": ["phase", "condition", "rule", "spec_paths", "context"],
-      "issues": [{"phase": "validation", "condition": "missing_required_field", "rule": "SCHEMA-13", "spec_paths": ["type"], "context": {"class": "root_class", "field": "type", "source": "{study}/producer.yaml", "entry": "{study}/producer.yaml"}}]
+      "issues": [{"phase": "validation", "condition": "missing_required_field", "rule": "SCHEMA-13", "spec_paths": ["type"], "context": {"class": "root_class", "field": "type", "source": "{study}/producer.yaml", "entry": "{study}/producer.yaml", "link": "input.SRC.schema"}}]
     },
     {
       "case": "a_listing_of_a_newer_version_is_refused_at_the_listing",
