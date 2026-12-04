@@ -589,7 +589,7 @@ lookup cannot declare both. An aggregate's empty match yields missing
 ([FORMULA-24](formulas.md#formula-24)).
 
 Fails: `unmatched_key`, `conflicting_absence_policy`, `prohibited_construct`.
-Evidence: `schema-lookup-absent-default`, `negative-source-require-match`, `negative-input-require-match`, `negative-lookup-unmatched-key`, `negative-lookup-missing-sex`, `negative-lookup-require-match-no-match`, `schema-handlers`, `adam-adae-death`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/lookup_model.json`, `rust/crates/yamaa-application/tests/fixtures/original_source_bindings.json`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/binding.json::an_unfiltered_read_of_the_rows_own_record_has_no_absence_to_answer`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/binding.json::a_filtered_read_of_the_rows_own_record_may_answer_its_absence`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/binding.json::an_unfiltered_read_of_the_base_records_of_an_implicit_row_has_no_absence_to_answer`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/binding.json::a_filtered_read_of_the_base_records_of_an_implicit_row_may_answer_its_absence`.
+Evidence: `schema-lookup-absent-default`, `negative-source-require-match`, `negative-input-require-match`, `negative-lookup-unmatched-key`, `negative-lookup-missing-sex`, `negative-lookup-require-match-no-match`, `schema-handlers`, `adam-adae-death`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/lookup_model.json`, `rust/crates/yamaa-application/tests/fixtures/original_source_bindings.json`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/binding.json::an_unfiltered_read_of_the_rows_own_record_has_no_absence_to_answer`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/binding.json::a_filtered_read_of_the_rows_own_record_may_answer_its_absence`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/binding.json::an_unfiltered_read_of_the_base_records_of_an_implicit_row_has_no_absence_to_answer`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/binding.json::a_filtered_read_of_the_base_records_of_an_implicit_row_may_answer_its_absence`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/binding.json::a_source_read_of_a_named_intermediate_sends_its_absent_to_the_intermediate`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/binding.json::a_source_read_of_a_named_intermediate_sends_its_require_match_to_the_intermediate`.
 
 ```yaml
 input:
@@ -663,11 +663,14 @@ fields: choose one, or add the condition that keeps the rows that must match.
 A source that reads the driver's own record, an output column or a named
 intermediate has no implicit join to require a match of, and `require_match`
 there fails as `prohibited_construct` at the field; a named intermediate
-declares its own. Without a `filter`, such a read always finds a value, and
-so does a read of the base records that build a row of a specification
-without `rows`, which is built from at least one: an `absent` there answers
-nothing and fails the same way at `absent`. A `filter` can keep no record,
-and `absent` answers that ([NAME-6](names.md#name-6)).
+declares its own. Without a `filter`, a read of the driver's own record or an
+output column always finds a value, and so does a read of the base records
+that build a row of a specification without `rows`, which is built from at
+least one: an `absent` there answers nothing and fails the same way at
+`absent`. A named intermediate answers its own absence, so an `absent` on a
+read of one fails the same way, and either refusal names the intermediate
+whose `absent` or `require_match` to write instead. A `filter` can keep no
+record, and `absent` answers that ([NAME-6](names.md#name-6)).
 
 <a id="lookup-14"></a>
 
