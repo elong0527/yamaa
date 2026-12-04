@@ -861,41 +861,36 @@ def test_fever_numbers_by_assessment_date_then_sequence(tmp_path, language):
     assert next(r for r in rows if r["SRCSEQ"] == "2")["ASEQ"] == "2"
 
 
-def test_study_day_before_the_treatment_start_skips_day_zero(tmp_path, language):
-    # #5185: the subject starts treatment on 2025-01-06, which is day 1, so
-    # the day before it is day -1 and a year alone (1 January) is day -5.
-    name = "adam-adrs-response-records"
-    row = _input(name, "rs.csv")[0]
-    records = [
-        {**row, "RSSEQ": "1", "RSDTC": "2025"},
-        {**row, "RSSEQ": "2", "RSDTC": "2025-01-05"},
-        {**row, "RSSEQ": "3", "RSDTC": "2025-01-06"},
-    ]
-    rows = _run(tmp_path, name, language, {"rs.csv": records})["adrs.csv"]
-    days = {r["RSSEQ"]: r["ADY"] for r in rows}
-    assert days == {"1": "-5", "2": "-1", "3": "1"}, language
+@pytest.mark.parametrize(
+    "case",
+    json.loads(
+        (Path(__file__).parent / "fixtures/reference_witnesses.json").read_text()
+    ),
+    ids=lambda case: case["id"],
+)
+def test_each_reference_writes_the_authored_rows_of_a_witness(tmp_path, case, language):
+    # The reader of fixtures/reference_witnesses.json: each case replaces
+    # input files of one benchmark, runs the track's reference once, and
+    # grades every dataset it names against its authored rows.
+    from evaluations.harbor import build, grade
 
-
-def test_converted_text_result_has_ten_decimals_without_trailing_zeros(
-    tmp_path, language
-):
-    # #5184: (F - 32) * 5 / 9 rounded to ten decimals, trailing zeros and a
-    # bare decimal point dropped: 99.586 F is 37.5477..., 100.5 F 38.0555...,
-    # 98.24 F 36.8 and 212 F 100.
-    name = "sdtm-vs-units"
-    row = next(r for r in _input(name, "vs_raw.csv") if r["VSORRESU"] == "F")
-    collected = {"1": "99.586", "2": "100.5", "3": "98.24", "4": "212"}
-    records = [
-        {**row, "VSSEQ": seq, "VSORRES": value} for seq, value in collected.items()
-    ]
-    rows = _run(tmp_path, name, language, {"vs_raw.csv": records})["vs.csv"]
-    texts = {r["VSSEQ"]: r["VSSTRESC"] for r in rows}
-    assert texts == {
-        "1": "37.5477777778",
-        "2": "38.0555555556",
-        "3": "36.8",
-        "4": "100",
-    }, language
+    name = case["benchmark"]
+    changes = {
+        Path(filename).name: list(csv.DictReader(io.StringIO(content)))
+        for filename, content in case["files"].items()
+    }
+    _run(tmp_path, name, language, changes)
+    expected = tmp_path / "expected"
+    expected.mkdir()
+    contract = build.contract_for(ROOT / "benchmarks" / name, "python")
+    specs = {spec["file"]: spec for spec in contract["outputs"]}
+    for file, rows in case["rows"].items():
+        with (expected / file).open("w", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=specs[file]["columns"])
+            writer.writeheader()
+            writer.writerows(rows)
+        verdict = grade.grade_output(specs[file], expected, tmp_path / "output")
+        assert verdict["passed"], (case["id"], language, verdict)
 
 
 def test_site_parse_accepts_any_prefix_and_exactly_two_dashes(tmp_path, language):

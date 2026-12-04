@@ -1,0 +1,128 @@
+[
+  {
+    "id": "adrs-study-day-before-the-treatment-start-skips-day-zero",
+    "benchmark": "adam-adrs-response-records",
+    "derivation": "#5185. Subject 101 starts treatment on 2025-01-06 (adsl.csv), day 1; there is no day 0, so 2025-01-05 is day -1 and a year alone, completed to 1 January, is day -5. Each date has one response, which carries ANL01FL.",
+    "files": {
+      "input/rs.csv": "STUDYID,USUBJID,RSSEQ,RSTESTCD,RSEVAL,RSDTC,RSSTRESC\nYAMAA-01,YAMAA-01-101,1,OVRLRESP,INVESTIGATOR,2025,PR\nYAMAA-01,YAMAA-01-101,2,OVRLRESP,INVESTIGATOR,2025-01-05,PR\nYAMAA-01,YAMAA-01-101,3,OVRLRESP,INVESTIGATOR,2025-01-06,PR\n"
+    },
+    "rows": {
+      "adrs.csv": [
+        {
+          "STUDYID": "YAMAA-01",
+          "USUBJID": "YAMAA-01-101",
+          "PARAMCD": "OVR",
+          "PARAM": "Overall Response by Investigator",
+          "AVALC": "PR",
+          "AVAL": 2,
+          "ANL01FL": "Y",
+          "RSSEQ": 1,
+          "RSDTC": "2025",
+          "ADT": "2025-01-01",
+          "ADTF": "M",
+          "ADY": -5
+        },
+        {
+          "STUDYID": "YAMAA-01",
+          "USUBJID": "YAMAA-01-101",
+          "PARAMCD": "OVR",
+          "PARAM": "Overall Response by Investigator",
+          "AVALC": "PR",
+          "AVAL": 2,
+          "ANL01FL": "Y",
+          "RSSEQ": 2,
+          "RSDTC": "2025-01-05",
+          "ADT": "2025-01-05",
+          "ADTF": null,
+          "ADY": -1
+        },
+        {
+          "STUDYID": "YAMAA-01",
+          "USUBJID": "YAMAA-01-101",
+          "PARAMCD": "OVR",
+          "PARAM": "Overall Response by Investigator",
+          "AVALC": "PR",
+          "AVAL": 2,
+          "ANL01FL": "Y",
+          "RSSEQ": 3,
+          "RSDTC": "2025-01-06",
+          "ADT": "2025-01-06",
+          "ADTF": null,
+          "ADY": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "vs-converted-text-result-has-ten-decimals-without-trailing-zeros",
+    "benchmark": "sdtm-vs-units",
+    "derivation": "#5184. (F - 32) * 5 / 9: 99.586 F is 37.54777..., 100.5 F 38.05555..., 98.24 F 36.8 and 212 F 100. VSSTRESC rounds to ten decimals and drops trailing zeros and a bare decimal point.",
+    "files": {
+      "input/vs_raw.csv": "STUDYID,USUBJID,VSSEQ,VISIT,VSTESTCD,VSTEST,VSORRES,VSORRESU\nYAMAA-01,YAMAA-01-101,1,WEEK 2,TEMP,Temperature,99.586,F\nYAMAA-01,YAMAA-01-101,2,WEEK 2,TEMP,Temperature,100.5,F\nYAMAA-01,YAMAA-01-101,3,WEEK 2,TEMP,Temperature,98.24,F\nYAMAA-01,YAMAA-01-101,4,WEEK 2,TEMP,Temperature,212,F\n"
+    },
+    "rows": {
+      "vs.csv": [
+        {
+          "STUDYID": "YAMAA-01",
+          "DOMAIN": "VS",
+          "USUBJID": "YAMAA-01-101",
+          "VISIT": "WEEK 2",
+          "VSTESTCD": "TEMP",
+          "VSTEST": "Temperature",
+          "VSORRESU": "F",
+          "VSSTRESU": "C",
+          "VSSTAT": null,
+          "VSSEQ": 1,
+          "VSORRES": "99.586",
+          "VSSTRESN": 37.5477777778,
+          "VSSTRESC": "37.5477777778"
+        },
+        {
+          "STUDYID": "YAMAA-01",
+          "DOMAIN": "VS",
+          "USUBJID": "YAMAA-01-101",
+          "VISIT": "WEEK 2",
+          "VSTESTCD": "TEMP",
+          "VSTEST": "Temperature",
+          "VSORRESU": "F",
+          "VSSTRESU": "C",
+          "VSSTAT": null,
+          "VSSEQ": 2,
+          "VSORRES": "100.5",
+          "VSSTRESN": 38.0555555556,
+          "VSSTRESC": "38.0555555556"
+        },
+        {
+          "STUDYID": "YAMAA-01",
+          "DOMAIN": "VS",
+          "USUBJID": "YAMAA-01-101",
+          "VISIT": "WEEK 2",
+          "VSTESTCD": "TEMP",
+          "VSTEST": "Temperature",
+          "VSORRESU": "F",
+          "VSSTRESU": "C",
+          "VSSTAT": null,
+          "VSSEQ": 3,
+          "VSORRES": "98.24",
+          "VSSTRESN": 36.8,
+          "VSSTRESC": "36.8"
+        },
+        {
+          "STUDYID": "YAMAA-01",
+          "DOMAIN": "VS",
+          "USUBJID": "YAMAA-01-101",
+          "VISIT": "WEEK 2",
+          "VSTESTCD": "TEMP",
+          "VSTEST": "Temperature",
+          "VSORRESU": "F",
+          "VSSTRESU": "C",
+          "VSSTAT": null,
+          "VSSEQ": 4,
+          "VSORRES": "212",
+          "VSSTRESN": 100,
+          "VSSTRESC": "100"
+        }
+      ]
+    }
+  }
+]
