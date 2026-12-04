@@ -60,7 +60,7 @@ and otherwise it is fatal. A conversion never selects an unspecified
 representation or silently substitutes missing.
 
 Fails: `conversion_failed`.
-Evidence: `negative-number-below-limit`, `rust/crates/yamaa-core/tests/fixtures/conversion.tsv`, `rust/crates/yamaa-application/tests/fixtures/original_conversion_handlers.json`.
+Evidence: `negative-number-below-limit`, `rust/crates/yamaa-core/tests/fixtures/conversion.tsv`, `rust/crates/yamaa-application/tests/fixtures/original_conversion_handlers.json`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/lookup_matched_derivations.json::a_matched_records_typed_derivation_that_does_not_convert_fails_at_the_derivation`.
 
 The source is the value's runtime type and the destination is the column's
 declared type. Identity preserves the value. A Boolean fails conversion to
@@ -89,6 +89,11 @@ canonical fields but not its collected precision. Ingestion uses the same
 unanswered failure is fatal under the
 [Column derivation](columns.md). A derivation whose every result would meet
 a `fail` cell is refused before any record is read ([VALUE-24](#value-24)).
+
+A failure names the column whose lifecycle cannot complete, or a typed
+intermediate derivation at `intermediates.<id>.derivations.<name>`. Such a
+derivation converts a donor record's value rather than a row's, so its failure
+names no row's keys.
 
 <a id="value-24"></a>
 
