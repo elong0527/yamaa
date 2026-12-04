@@ -1184,6 +1184,7 @@ mod schema {
                 .map(|(index, document)| Input {
                     document,
                     tree: &trees[index],
+                    producers: &[],
                     source: &sources[index],
                     artifact: &artifacts[index],
                     href: Some(&artifacts[index]),
@@ -2531,6 +2532,7 @@ mod schema {
                 &[Input {
                     document,
                     tree: &tree,
+                    producers: &[],
                     source: "spec.yaml",
                     artifact: "lb.csv",
                     href: Some("lb.csv"),

@@ -111,6 +111,14 @@ conditions:
   conversion_failed:
     phases: [convert, validation]
     message: "{spec_path} gives a value that does not convert to {to}, or that leaves the range of {to}"
+    message_variants:
+      # A value field's constant that a typed derivation returns as written.
+      - when: hint
+        rules: [VALUE-24]
+        message: "{spec_path} returns the constant {value:quoted}, which can never convert to {to} ({hint})"
+      - when: value
+        rules: [VALUE-24]
+        message: "{spec_path} returns the constant {value:quoted}, which can never convert to {to}"
   core_mandatory_conflict:
     phases: [validation]
     message: "the core designation of column {column} does not fit its model or its mandatory setting"
@@ -387,7 +395,27 @@ conditions:
     message: "the warning verifications {warnings} need output.report, which is not declared"
   missing_required_field:
     phases: [validation]
-    message: "{spec_path} lacks the field {field}, which it requires"
+    message: "the required field {spec_path} is missing"
+    message_variants:
+      # The causes whose path is the field's owner rather than the field:
+      # an impute without its day (TIME-10), a codelist without its alias
+      # (DEFINE-4), and a programming code without its code or a result's
+      # datasets without a variable (DEFINE-32).
+      - when: field
+        rules: [TIME-10]
+        message: "{spec_path} lacks the field {field}, which it requires"
+      - when: field
+        equals: alias
+        rules: [DEFINE-4]
+        message: "{spec_path} lacks the field {field}, which it requires"
+      - when: field
+        equals: code
+        rules: [DEFINE-32]
+        message: "{spec_path} lacks the field {field}, which it requires"
+      - when: field
+        equals: variables
+        rules: [DEFINE-32]
+        message: "{spec_path} lacks the field {field}, which it requires"
   missing_text_collision:
     phases: [output]
     message: "column {column} holds the output.missing text {missing} as a value in {collision_count} of the rows"
@@ -507,6 +535,11 @@ conditions:
     phases: [validation]
     message: "the {construct} construct is written where its field does not admit it"
     message_variants:
+      # A source read of a named intermediate, which answers its own absence
+      # and declares its own require_match (LOOKUP-24).
+      - when: intermediate
+        rules: [LOOKUP-24]
+        message: "{construct} is written on the source read of {identifier}, but the named intermediate {intermediate} answers its own absence; write {construct} on intermediates.{intermediate} instead"
       # A source read's `order_by` also carries a hint of where to select.
       - when: identifier
         rules: [LOOKUP-10]

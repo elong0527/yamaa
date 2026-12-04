@@ -2075,7 +2075,11 @@ columns:
                         "spec_paths": [
                             "columns.A.derivation.case[0].then.source.absent"
                         ],
-                        "context": {"identifier": "P.A", "construct": "absent"},
+                        "context": {
+                            "identifier": "P.A",
+                            "construct": "absent",
+                            "intermediate": "P",
+                        },
                     }
                 ],
             )

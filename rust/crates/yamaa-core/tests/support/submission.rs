@@ -166,6 +166,7 @@ pub fn compose(
         .map(|((document, tree), listed)| Input {
             document,
             tree,
+            producers: &[],
             source: &listed.text,
             artifact: &tree.output.path.text,
             href: Some(&tree.output.path.text),

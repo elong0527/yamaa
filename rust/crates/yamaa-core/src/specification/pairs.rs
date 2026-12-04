@@ -1241,14 +1241,18 @@ fn bind_derivations(
     for (index, derivation) in declaration.derivations.iter().enumerate() {
         let column = width + index;
         let expression = entries.bind(derivation.expr, column, &available, cx, findings)?;
-        if let Some(finding) = derivation
-            .typed()
-            .filter(|_| expression.is_some() && derivation.handler().is_none())
-            .and_then(|typed| {
-                types::conversion_finding(derivation.path(), operation_types[index], typed)
-            })
-        {
-            findings.push(BindFinding::Scalar(finding));
+        if let Some(typed) = derivation.typed().filter(|_| expression.is_some()) {
+            findings.extend(
+                types::derivation_findings(
+                    cx.tree.spec(),
+                    (derivation.path(), derivation.expr),
+                    typed,
+                    derivation.handler(),
+                    || operation_types[index],
+                )
+                .into_iter()
+                .map(BindFinding::Scalar),
+            );
         }
         if let Some(expression) = expression {
             assignments.push(Assignment {

@@ -691,9 +691,9 @@
             "qs.csv": "USUBJID,VISIT,QSSTRESN\nS01,02,10\nS01,4,20\nS02,bad,40\n"
           },
           "csv": null,
-          "check_condition": null,
+          "check_condition": "conversion_failed",
           "run_condition": "conversion_failed",
-          "unconvertible_count": 1
+          "unconvertible_count": 0
         },
         {
           "name": "missing-preserved",
@@ -6541,7 +6541,7 @@
               "file": "spec.yaml",
               "line": 8,
               "column": 5,
-              "message": "columns[1].name lacks the field name, which it requires",
+              "message": "the required field columns[1].name is missing",
               "context": "{\"class\":\"column_class\",\"entry\":\"{entry}\",\"field\":\"name\",\"source\":\"{entry}\"}",
               "source_span": null,
               "operand_route": null
@@ -8242,6 +8242,69 @@
             "file": "dm.yaml",
             "line": 5,
             "column": 38
+          }
+        },
+        {
+          "name": "a_linked_producers_missing_root_field_at_the_producers_root",
+          "files": {
+            "prodsl.yaml": "yamaa: \"1.0\"\ntype: spec\nkeys: [USUBJID]\ninput:\n  DM: {path: dm.csv, types: {AGE: int}}\noutput:\n  path: prodsl.csv\n  columns: [USUBJID, AGE]\ncolumns:\n  - {name: USUBJID, type: str, label: Unique Subject Identifier, derivation: DM.USUBJID}\n  - {name: AGE, type: int, label: Age, derivation: DM.AGE}\n",
+            "adae.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: ADAE\nkeys: [USUBJID, AESEQ]\nbase: AE\ninput:\n  AE: {path: ae.csv, types: {AESEQ: int}}\n  PRODSL: {path: prodsl.csv, schema: prodsl.yaml, key: [USUBJID]}\noutput:\n  path: adae.csv\n  columns: [USUBJID, AESEQ, AGE]\ncolumns:\n  - {name: USUBJID, type: str, label: Unique Subject Identifier, derivation: AE.USUBJID}\n  - {name: AESEQ, type: int, label: Sequence Number, derivation: AE.AESEQ}\n  - {name: AGE, type: int, label: Age, derivation: PRODSL.AGE}\n",
+            "dm.csv": "USUBJID,AGE\nXYZ-001,40\nXYZ-002,51\n",
+            "prodsl.csv": "USUBJID,AGE\nXYZ-001,40\nXYZ-002,51\n",
+            "ae.csv": "USUBJID,AESEQ\nXYZ-001,1\nXYZ-002,1\n"
+          },
+          "call": {
+            "operation": "check",
+            "path": "adae.yaml"
+          },
+          "issue": {
+            "condition": "missing_required_field",
+            "spec_path": "domain",
+            "file": "prodsl.yaml",
+            "line": 1,
+            "column": 1
+          }
+        },
+        {
+          "name": "a_linked_producers_missing_column_field_at_the_producers_column",
+          "files": {
+            "prodsl.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: PRODSL\nkeys: [USUBJID]\ninput:\n  DM: {path: dm.csv, types: {AGE: int}}\noutput:\n  path: prodsl.csv\n  columns: [USUBJID, AGE]\ncolumns:\n  - {name: USUBJID, type: str, label: Unique Subject Identifier, derivation: DM.USUBJID}\n  - {name: AGE, label: Age, derivation: DM.AGE}\n",
+            "adae.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: ADAE\nkeys: [USUBJID, AESEQ]\nbase: AE\ninput:\n  AE: {path: ae.csv, types: {AESEQ: int}}\n  PRODSL: {path: prodsl.csv, schema: prodsl.yaml, key: [USUBJID]}\noutput:\n  path: adae.csv\n  columns: [USUBJID, AESEQ, AGE]\ncolumns:\n  - {name: USUBJID, type: str, label: Unique Subject Identifier, derivation: AE.USUBJID}\n  - {name: AESEQ, type: int, label: Sequence Number, derivation: AE.AESEQ}\n  - {name: AGE, type: int, label: Age, derivation: PRODSL.AGE}\n",
+            "dm.csv": "USUBJID,AGE\nXYZ-001,40\nXYZ-002,51\n",
+            "prodsl.csv": "USUBJID,AGE\nXYZ-001,40\nXYZ-002,51\n",
+            "ae.csv": "USUBJID,AESEQ\nXYZ-001,1\nXYZ-002,1\n"
+          },
+          "call": {
+            "operation": "run",
+            "path": "adae.yaml"
+          },
+          "issue": {
+            "condition": "missing_required_field",
+            "spec_path": "columns.AGE.type",
+            "file": "prodsl.yaml",
+            "line": 12,
+            "column": 5
+          }
+        },
+        {
+          "name": "a_copied_producers_missing_root_field_at_the_producers_root",
+          "files": {
+            "prodsl.yaml": "yamaa: \"1.0\"\ntype: spec\nkeys: [USUBJID]\ninput:\n  DM: {path: dm.csv, types: {AGE: int}}\noutput:\n  path: prodsl.csv\n  columns: [USUBJID, AGE]\ncolumns:\n  - {name: USUBJID, type: str, label: Unique Subject Identifier, derivation: DM.USUBJID}\n  - {name: AGE, type: int, label: Age, derivation: DM.AGE}\n",
+            "adae.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: ADAE\nkeys: [USUBJID, AESEQ]\nbase: AE\ninput:\n  AE: {path: ae.csv, types: {AESEQ: int}}\n  PRODSL: {path: prodsl.csv, schema: prodsl.yaml, key: [USUBJID]}\noutput:\n  path: adae.csv\n  columns: [USUBJID, AESEQ, AGE]\ncolumns:\n  - {name: USUBJID, type: str, label: Unique Subject Identifier, derivation: AE.USUBJID}\n  - {name: AESEQ, type: int, label: Sequence Number, derivation: AE.AESEQ}\n  - copy: {dataset: PRODSL, columns: [AGE]}\n",
+            "dm.csv": "USUBJID,AGE\nXYZ-001,40\nXYZ-002,51\n",
+            "prodsl.csv": "USUBJID,AGE\nXYZ-001,40\nXYZ-002,51\n",
+            "ae.csv": "USUBJID,AESEQ\nXYZ-001,1\nXYZ-002,1\n"
+          },
+          "call": {
+            "operation": "check",
+            "path": "adae.yaml"
+          },
+          "issue": {
+            "condition": "missing_required_field",
+            "spec_path": "domain",
+            "file": "prodsl.yaml",
+            "line": 1,
+            "column": 1
           }
         },
         {

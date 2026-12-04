@@ -905,12 +905,21 @@ impl PreparedSpecification {
             Err(error) => return Err(error),
         };
         let inventory = inventory.map_or(&[][..], |inventory| inventory.names());
+        // A linked input is also the dataset its producer's `domain` names,
+        // which a Predecessor origin may name (SUB-20).
+        let reads = crate::submission_origin::Reads::of_spec(
+            spec,
+            contracts
+                .iter()
+                .map(|(dataset, contract)| (dataset.as_str(), contract.domain())),
+        );
         let column_verifications = verifications::prepare_columns(
             spec,
             &output,
             catalogue,
             inventory,
             projectless,
+            &reads,
             &mut findings,
         )?;
         findings.extend(decodes.findings);

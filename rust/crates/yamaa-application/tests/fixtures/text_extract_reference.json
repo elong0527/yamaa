@@ -813,30 +813,19 @@
       ]
     },
     "input": "ID,TEXT\nrow1,\n",
-    "handler_counts": [
-      {
-        "spec_path": "columns.RESULT.derivation.str_extract.missing",
-        "handler": "missing",
-        "count": 1
-      }
-    ],
+    "handler_counts": [],
     "findings": [
       {
-        "phase": "convert",
+        "phase": "validation",
         "condition": "conversion_failed",
         "spec_paths": [
-          "columns.RESULT"
+          "columns.RESULT.derivation.str_extract.missing"
         ],
-        "rule": "VALUE-3",
+        "rule": "VALUE-24",
         "context": {
           "from": "str",
           "to": "int",
-          "value": "not-an-int",
-          "keys": [
-            {
-              "ID": "row1"
-            }
-          ]
+          "value": "not-an-int"
         }
       }
     ]

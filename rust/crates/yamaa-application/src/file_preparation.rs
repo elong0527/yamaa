@@ -55,17 +55,39 @@ impl Error {
             error => error,
         }
     }
-    /// A finding in the 1.x header of a file a referencing field names, which
-    /// that file's preparation reports as its entry's, names the file as
-    /// `source` and `entry`, as a finding further into it does (SCHEMA-2).
-    fn named_header(mut self) -> Self {
-        if let Self::Preparation(InheritanceError::Entry(
-            crate::specification_source::Error::Findings(captured),
-        )) = &mut self
+    /// A refusal at a field of a specification a project lists, named under
+    /// the listing that names it (`adam.specs[1].input.SL.schema`), as a
+    /// listed specification's other refusals are: two listed specifications
+    /// may write the same field.
+    pub(crate) fn listed(mut self, listing: &str) -> Self {
+        if let Self::ResourceFinding { diagnostic, .. }
+        | Self::PreparationFinding { diagnostic, .. }
+        | Self::Reference(diagnostic) = &mut self
         {
-            captured.name_file();
+            for path in &mut diagnostic.spec_paths {
+                *path = format!("{listing}.{path}");
+            }
         }
         self
+    }
+    /// The producer `producer` that `consumer`'s `schema` link `field` names
+    /// did not prepare: its own findings, the header's included, are in the
+    /// producer and name the link (SCHEMA-2, INPUT-10).
+    fn linked(
+        self,
+        consumer: &crate::specification_source::PreparedDocument,
+        field: &str,
+        producer: &str,
+    ) -> Self {
+        match self {
+            Self::Preparation(error) => Self::Preparation(InheritanceError::unprepared_producer(
+                consumer,
+                field.into(),
+                producer.into(),
+                error,
+            )),
+            error => error,
+        }
     }
 }
 
@@ -474,9 +496,12 @@ pub(crate) fn capture_links(
             {
                 return Err(Error::Reference(Box::new(refused)));
             }
-            let prepared =
-                prepare_document_from(resources, Some(link.base_source), link.written)
-                    .map_err(|error| error.entry_field(&field, link.written).named_header())?;
+            let prepared = prepare_document_from(resources, Some(link.base_source), link.written)
+                .map_err(|error| {
+                error
+                    .entry_field(&field, link.written)
+                    .linked(document, &field, &identity)
+            })?;
             prepared_any = true;
             if prepared.source().identity != identity {
                 return Err(Error::resource_at(

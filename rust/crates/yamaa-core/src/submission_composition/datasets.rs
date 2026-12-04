@@ -34,7 +34,13 @@ pub(super) fn compose_datasets(
             continue;
         }
         reserved_metadata(doc, doc.root(), None, &path, findings);
-        let reads = Reads::of_spec(input.tree);
+        let reads = Reads::of_spec(
+            input.tree,
+            input
+                .producers
+                .iter()
+                .map(|(dataset, domain)| (dataset.as_str(), domain.as_str())),
+        );
         let reproduced = reproduced::listed(input);
         let id = text(doc, doc.root(), "domain").unwrap_or_default();
         if !ids.insert(id.clone()) || known.contains(id.as_str()) {

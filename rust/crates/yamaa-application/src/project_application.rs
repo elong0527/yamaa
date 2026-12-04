@@ -303,6 +303,27 @@ fn inheritance_issues<'a>(
     owner: &'a crate::file_workflow::Error,
     cause: &crate::specification_source::InheritanceError<crate::file_resources::Error>,
 ) -> Result<Vec<Diagnostic>, IssueError<'a>> {
+    if !language_findings(cause) {
+        return Err(IssueError::Original(owner));
+    }
+    // Typed cause selection precedes projection; only language findings are
+    // kept, and any other refusal stays with its original owner.
+    match diagnostics::inheritance_failure_ref(cause) {
+        Ok(Rejection::Invalid(findings) | Rejection::Unsupported(findings))
+            if findings.is_empty() =>
+        {
+            Err(invalid())
+        }
+        Ok(Rejection::Invalid(findings)) => Ok(findings),
+        _ => Err(IssueError::Original(owner)),
+    }
+}
+
+/// Whether `cause` is refused for language findings, which the static
+/// projection reports; any other refusal stays with its original owner.
+fn language_findings(
+    cause: &crate::specification_source::InheritanceError<crate::file_resources::Error>,
+) -> bool {
     use crate::specification_source::{Error as S, InheritanceError as I, SourceFailure};
     use crate::yaml_decode::DecodeFailure;
     use yamaa_core::{
@@ -320,7 +341,7 @@ fn inheritance_issues<'a>(
                 | DecodeFailure::InvalidText(_)
         )
     };
-    let supported = match cause {
+    match cause {
         I::Entry(S::Findings(_)) => true,
         I::Entry(S::Decode { error, .. }) => refused(error),
         I::Dictionary { error, .. } => matches!(
@@ -341,11 +362,9 @@ fn inheritance_issues<'a>(
                 | V::Copy { .. }
                 | V::Finding(_)
                 | V::Producer(P::Findings(_)) => true,
-                // A copy entry's producer that did not prepare reports its
-                // own findings, as a link's producer does (INPUT-10).
-                V::Producer(P::Preparation(producer)) => {
-                    return inheritance_issues(owner, producer)
-                }
+                // A producer that a copy entry or a `schema` link reads and
+                // that did not prepare reports its own findings (INPUT-10).
+                V::Producer(P::Preparation { error, .. }) => language_findings(error),
                 V::Entry(S::Decode { error, .. })
                 | V::Traversal(G::Host(SourceFailure::Admission(S::Decode { error, .. }))) => {
                     refused(error)
@@ -370,20 +389,6 @@ fn inheritance_issues<'a>(
             }
         }
         _ => false,
-    };
-    if !supported {
-        return Err(IssueError::Original(owner));
-    }
-    // Typed cause selection precedes projection; only language findings are
-    // kept, and any other refusal stays with its original owner.
-    match diagnostics::inheritance_failure_ref(cause) {
-        Ok(Rejection::Invalid(findings) | Rejection::Unsupported(findings))
-            if findings.is_empty() =>
-        {
-            Err(invalid())
-        }
-        Ok(Rejection::Invalid(findings)) => Ok(findings),
-        _ => Err(IssueError::Original(owner)),
     }
 }
 

@@ -108,6 +108,10 @@ pub struct Input<'a> {
     /// The specification lowered into the AST, whose derivations SUB-19 and
     /// SUB-20 read in the language it is written in (#3030 D76).
     pub tree: &'a ast::Spec,
+    /// Each input whose `schema` link names a producer, with that
+    /// producer's `domain`, read as checking the specification reads them
+    /// (INPUT-10): the predecessor dataset the input is (SUB-20).
+    pub producers: &'a [(String, String)],
     pub source: &'a str,
     pub artifact: &'a str,
     /// Relative publication-package reference already admitted by the file

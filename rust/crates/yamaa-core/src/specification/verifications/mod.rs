@@ -538,15 +538,17 @@ fn not_missing(
 /// Every column's verifications: its declared checks, then those its
 /// terminology, value-level entries, `mandatory` and submission metadata
 /// imply. Their findings join `findings` in that order, with the dataset
-/// `unique` that restates the keys between `mandatory` and submission. A
-/// `projectless` 1.x specification's terminology is each codelist and
-/// inventory vocabulary it binds, which fails instead (CT-13).
+/// `unique` that restates the keys between `mandatory` and submission, whose
+/// origins `reads` checks (SUB-19, SUB-20). A `projectless` 1.x
+/// specification's terminology is each codelist and inventory vocabulary it
+/// binds, which fails instead (CT-13).
 pub(super) fn prepare_columns(
     spec: &ast::Spec,
     output: &TableSchema,
     catalogue: Option<&crate::project_terminology::Catalogue>,
     inventory: &[String],
     projectless: bool,
+    reads: &crate::submission_origin::Reads,
     findings: &mut Vec<PreflightFinding>,
 ) -> Result<Vec<Verifications>, PrepareError> {
     let mut groups = (0..spec.columns.len())
@@ -564,7 +566,7 @@ pub(super) fn prepare_columns(
     value_level::admit(spec, output, catalogue, &mut groups, findings)?;
     mandatory::admit(spec, output, &mut groups, findings);
     redundant_unique(spec, findings);
-    submission::admit(spec, output, inventory, &mut groups, findings)?;
+    submission::admit(spec, output, inventory, reads, &mut groups, findings)?;
     Ok(groups)
 }
 

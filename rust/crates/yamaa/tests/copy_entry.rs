@@ -552,7 +552,9 @@ columns:
 /// last one with a copy entry that reads it count as being resolved (SPEC-9,
 /// D214 on #3030). So an empty child of a specification on a copy cycle
 /// reports what its parent reports: the link that closes the cycle, with the
-/// parent's `cycle` (#3594).
+/// parent's `cycle` (#3594), in the summary that writes it, which the
+/// finding names as its `source` and `entry` with the parent's link to it
+/// (INPUT-10, #5199).
 #[test]
 fn an_empty_child_reports_the_copy_cycle_its_parent_reports() {
     let study = study();
@@ -584,6 +586,7 @@ fn an_empty_child_reports_the_copy_cycle_its_parent_reports() {
             .iter()
             .map(|name| Value::String(study.path(name)))
             .collect::<Vec<_>>();
+        let summary = study.path("spec_exsum.yaml");
         for spec in [parent, "child.yaml"] {
             let issues = engine
                 .spec(&study.path(spec))
@@ -611,7 +614,13 @@ fn an_empty_child_reports_the_copy_cycle_its_parent_reports() {
                     "producer_workflow_cycle".to_owned(),
                     Some("SPEC-9".to_owned()),
                     vec!["input.ADSL.schema".to_owned()],
-                    yamaa_adapters::json!({"cycle": Value::Array(cycle.clone()), "dataset": "ADSL"}),
+                    yamaa_adapters::json!({
+                        "cycle": Value::Array(cycle.clone()),
+                        "dataset": "ADSL",
+                        "source": summary.as_str(),
+                        "entry": summary.as_str(),
+                        "link": "input.EXSUM.schema",
+                    }),
                     None,
                     None,
                 )],
@@ -748,20 +757,6 @@ fn each_copy_refusal_names_what_it_refuses() {
             "invalid_producer_contract",
             "INPUT-10",
             "input.ADSL.schema"
-        )]
-    );
-    // Copied through an input named otherwise than the producer's domain,
-    // the column reads another dataset than its Predecessor names (SUB-20).
-    let renamed = |spec: String| {
-        spec.replace("  ADSL: {path", "  SL: {path")
-            .replace("dataset: ADSL", "dataset: SL")
-    };
-    assert_eq!(
-        refused("  - copy: {dataset: ADSL, columns: [AGE]}\n", &renamed),
-        [issue(
-            "origin_contradicts_derivation",
-            "SUB-19",
-            "columns.AGE.submission"
         )]
     );
     // A copied codelist is a project binding (CT-13).

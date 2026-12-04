@@ -314,16 +314,23 @@ impl Implicit {
                 reported,
             }
             .bind(declaration.expr, column)?;
-            if expression.is_some() && findings.len() == start && declaration.handler.is_none() {
+            if expression.is_some() && findings.len() == start {
+                let output = &prepared.output.columns()[column];
                 let captured = types::CapturedTypes::new(donors, &catalog, prepared.tree.spec());
-                let result =
-                    prepared
-                        .tree
-                        .result_type(declaration.expr, ast::Scope::Row, &captured);
                 findings.extend(
-                    prepared
-                        .conversion_finding(column, result)
-                        .map(BindFinding::Scalar),
+                    types::derivation_findings(
+                        prepared.tree.spec(),
+                        (&format!("columns.{}", output.name), declaration.expr),
+                        output.kind,
+                        declaration.handler.as_ref(),
+                        || {
+                            prepared
+                                .tree
+                                .result_type(declaration.expr, ast::Scope::Row, &captured)
+                        },
+                    )
+                    .into_iter()
+                    .map(BindFinding::Scalar),
                 );
             }
             // Invalid declarations remain in the graph so independent cycles and
@@ -686,14 +693,18 @@ fn bind_assignment(
         ExprKind::Ref(reference) => cx.operand(reference.as_str(), &declaration.path)?,
         _ => cx.bind(declaration.expr, declaration.column)?,
     };
-    if expression.is_some() && cx.findings.len() == start && declaration.handler.is_none() {
-        let result = cx
-            .tree
-            .result_type(declaration.expr, ast::Scope::Row, &cx.captured());
+    if expression.is_some() && cx.findings.len() == start {
         let column = &cx.output.columns()[declaration.column];
-        if let Some(finding) =
-            types::conversion_finding(&format!("columns.{}", column.name), result, column.kind)
-        {
+        for finding in types::derivation_findings(
+            cx.tree.spec(),
+            (&format!("columns.{}", column.name), declaration.expr),
+            column.kind,
+            declaration.handler.as_ref(),
+            || {
+                cx.tree
+                    .result_type(declaration.expr, ast::Scope::Row, &cx.captured())
+            },
+        ) {
             if !cx
                 .findings
                 .iter()

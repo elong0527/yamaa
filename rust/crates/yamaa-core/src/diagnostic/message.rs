@@ -561,7 +561,13 @@ mod tests {
     /// that the `hint` variant would otherwise print alone. A refused frame
     /// value (SCHEMA-12) takes the variant its `reason` equals, one for each
     /// cause the registry words, and a reason no variant words takes the
-    /// `record` fallback.
+    /// `record` fallback. `conversion_failed` names a returned constant's
+    /// `value` only under VALUE-24, where a result type carries none, and a
+    /// run's conversion failure with the same keys keeps the default.
+    /// `missing_required_field` names the field's own path as missing, while
+    /// a cause whose path is the field's owner says that owner lacks its
+    /// `field`: TIME-10 always, and DEFINE-4 and DEFINE-32 only for the
+    /// `field` values whose variants they list.
     #[test]
     fn a_variant_is_chosen_by_what_its_key_holds() {
         let lock = ["environments.python.lock"];
@@ -577,6 +583,8 @@ mod tests {
         let entry_facts = vec![("column", text("AVAL")), ("entry", text("X"))];
         let order = ["columns.V.derivation.value.source.order_by"];
         let absent = ["columns.V.derivation.value.source.absent"];
+        let constant = ["columns.LOWERDT.derivation.first_available.missing"];
+        let column = ["columns.LOWERDT"];
         let selection = vec![
             ("identifier", text("SRC.V")),
             ("construct", text("order_by")),
@@ -711,6 +719,87 @@ mod tests {
                 &absent,
                 vec![("identifier", text("SRC.V")), ("construct", text("absent"))],
                 "absent is written on the source read of SRC.V, which always finds a value, so absent changes nothing; delete it",
+            ),
+            (
+                ConditionCode::ConversionResultType,
+                &constant,
+                vec![
+                    ("from", text("str")),
+                    ("to", text("date")),
+                    ("value", text("DATE '1900-01-01'")),
+                    ("hint", text("a value field holds a constant, not an expression; write '1900-01-01'")),
+                ],
+                "columns.LOWERDT.derivation.first_available.missing returns the constant \"DATE '1900-01-01'\", which can never convert to date (a value field holds a constant, not an expression; write '1900-01-01')",
+            ),
+            (
+                ConditionCode::ConversionResultType,
+                &constant,
+                vec![("from", text("int")), ("to", text("date")), ("value", number("0"))],
+                "columns.LOWERDT.derivation.first_available.missing returns the constant 0, which can never convert to date",
+            ),
+            (
+                ConditionCode::ConversionResultType,
+                &column,
+                vec![("from", text("int")), ("to", text("date"))],
+                "columns.LOWERDT gives a value that does not convert to date, or that leaves the range of date",
+            ),
+            (
+                ConditionCode::ConversionTemporal,
+                &column,
+                vec![("from", text("str")), ("to", text("date")), ("value", text("DATE '1900-01-01'"))],
+                "columns.LOWERDT gives a value that does not convert to date, or that leaves the range of date",
+            ),
+            (
+                ConditionCode::SchemaMissingRequiredField,
+                &["domain"],
+                vec![("field", text("domain")), ("class", text("root_class"))],
+                "the required field domain is missing",
+            ),
+            (
+                ConditionCode::ImputeMonthWithoutDay,
+                &["columns.ADT.derivation.impute"],
+                vec![("field", text("day"))],
+                "columns.ADT.derivation.impute lacks the field day, which it requires",
+            ),
+            (
+                ConditionCode::SubmissionCdiscAliasMissing,
+                &["codelists.NY"],
+                vec![("field", text("alias"))],
+                "codelists.NY lacks the field alias, which it requires",
+            ),
+            (
+                ConditionCode::SubmissionTransportRequired,
+                &["sdtm.transport"],
+                vec![("field", text("transport"))],
+                "the required field sdtm.transport is missing",
+            ),
+            (
+                ConditionCode::AnalysisRequiredField,
+                &["adam.analysis_results[0].displays[0].results[0].programming_code"],
+                vec![("field", text("code"))],
+                "adam.analysis_results[0].displays[0].results[0].programming_code lacks the field code, which it requires",
+            ),
+            (
+                ConditionCode::AnalysisRequiredField,
+                &["adam.analysis_results[0].displays[0].results[0].datasets"],
+                vec![("field", text("variables"))],
+                "adam.analysis_results[0].displays[0].results[0].datasets lacks the field variables, which it requires",
+            ),
+            (
+                ConditionCode::AnalysisRequiredField,
+                &["adam.analysis_results[0].displays[0].results"],
+                vec![("field", text("results"))],
+                "the required field adam.analysis_results[0].displays[0].results is missing",
+            ),
+            (
+                ConditionCode::SourceAbsenceScope,
+                &absent,
+                vec![
+                    ("identifier", text("TREATED.TRTSDT")),
+                    ("construct", text("absent")),
+                    ("intermediate", text("TREATED")),
+                ],
+                "absent is written on the source read of TREATED.TRTSDT, but the named intermediate TREATED answers its own absence; write absent on intermediates.TREATED instead",
             ),
         ] {
             let issue = record(code, path, &context);
