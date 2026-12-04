@@ -431,7 +431,7 @@ impl Application {
             producers.push(if view.reproduced() {
                 Vec::new()
             } else {
-                reads.producers(&document)?
+                reads.producers(&path, &document)?
             });
             let origin = view.output.ok_or_else(|| {
                 Failure::Metadata(vec![Finding::cause(

@@ -55,6 +55,21 @@ impl Error {
             error => error,
         }
     }
+    /// A refusal at a field of a specification a project lists, named under
+    /// the listing that names it (`adam.specs[1].input.SL.schema`), as a
+    /// listed specification's other refusals are: two listed specifications
+    /// may write the same field.
+    pub(crate) fn listed(mut self, listing: &str) -> Self {
+        if let Self::ResourceFinding { diagnostic, .. }
+        | Self::PreparationFinding { diagnostic, .. }
+        | Self::Reference(diagnostic) = &mut self
+        {
+            for path in &mut diagnostic.spec_paths {
+                *path = format!("{listing}.{path}");
+            }
+        }
+        self
+    }
     /// A finding in the 1.x header of a file a referencing field names, which
     /// that file's preparation reports as its entry's, names the file as
     /// `source` and `entry`, as a finding further into it does (SCHEMA-2).

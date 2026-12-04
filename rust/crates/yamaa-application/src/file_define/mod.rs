@@ -470,13 +470,18 @@ impl Reads {
     /// Each input of the listed specification `document` whose `schema` link
     /// names a producer, with that producer's `domain`, read as checking the
     /// specification reads its links (INPUT-10): the predecessor dataset the
-    /// input is (SUB-20). A link that cannot be read fails as it does there.
-    fn producers(&mut self, document: &PreparedDocument) -> Result<Vec<(String, String)>, Failure> {
+    /// input is (SUB-20). A link that cannot be read fails as it does there,
+    /// at its field under `listing`, the listing that names the specification.
+    fn producers(
+        &mut self,
+        listing: &str,
+        document: &PreparedDocument,
+    ) -> Result<Vec<(String, String)>, Failure> {
         let mut origin = None;
         let links = file_preparation::capture_links(self.resources_mut(), document, &mut origin)
             .map_err(|error| {
                 Failure::Project(project_application::Error::Project(
-                    file_project::Error::Document(error),
+                    file_project::Error::Document(error.listed(listing)),
                 ))
             })?;
         Ok(links
