@@ -2087,56 +2087,52 @@
       "SRC": "ID\na\n"
     },
     "expected": {
-      "artifacts": [
+      "artifacts": [],
+      "backend": "rust",
+      "callbacks": [],
+      "diagnostics": [
         {
-          "byte_length": 9,
-          "columns": [
-            "ID",
-            "V"
-          ],
-          "content": "ID,V\na,8\n",
-          "name": "result",
-          "profile": "csv",
-          "records": [
-            "ID,V",
-            "a,8"
-          ],
-          "row_count": 1,
-          "types": [
-            "str",
-            "int"
+          "condition": "conversion_failed",
+          "context": {
+            "from": "str",
+            "to": "int",
+            "value": "bad"
+          },
+          "phase": "validation",
+          "rule": "VALUE-24",
+          "spec_paths": [
+            "columns.V.derivation.source.absent"
           ]
         }
       ],
-      "backend": "rust",
-      "callbacks": [],
-      "diagnostics": [],
       "engine_version": "fixture-engine",
       "error": null,
       "example": "source-binding-unused_invalid_absent",
-      "handler_counts": [
-        {
-          "count": 0,
-          "handler": "absent",
-          "spec_path": "columns.V.derivation.source.absent"
-        }
-      ],
+      "handler_counts": [],
       "nodes": [
         {
-          "diagnostics": [],
-          "handler_counts": [
+          "diagnostics": [
             {
-              "count": 0,
-              "handler": "absent",
-              "spec_path": "columns.V.derivation.source.absent"
+              "condition": "conversion_failed",
+              "context": {
+                "from": "str",
+                "to": "int",
+                "value": "bad"
+              },
+              "phase": "validation",
+              "rule": "VALUE-24",
+              "spec_paths": [
+                "columns.V.derivation.source.absent"
+              ]
             }
           ],
-          "outcome": "success",
+          "handler_counts": [],
+          "outcome": "failure",
           "specification": "spec.yaml",
           "unsupported": []
         }
       ],
-      "outcome": "success",
+      "outcome": "failure",
       "report_version": "0.3.0-draft",
       "runtime": "python",
       "runtime_version": "fixture-runtime",
@@ -2200,37 +2196,12 @@
             "str",
             "str"
           ]
-        },
-        {
-          "columns": [
-            "ID",
-            "V"
-          ],
-          "name": "output",
-          "rows": [
-            [
-              {
-                "type": "str",
-                "value": "a"
-              },
-              {
-                "type": "int",
-                "value": "8"
-              }
-            ]
-          ],
-          "specification": "spec.yaml",
-          "stage": "derived",
-          "types": [
-            "str",
-            "int"
-          ]
         }
       ],
       "unsupported": [],
       "verifications": []
     },
-    "artifact": "ID,V\na,8\n"
+    "artifact": ""
   },
   {
     "case": "numeric_keys_exact",

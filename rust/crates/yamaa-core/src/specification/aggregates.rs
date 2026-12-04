@@ -2004,10 +2004,17 @@ fn bind_derivations(
         }
         .bind(binding.expr, width + index)?;
         // VALUE-24: a binding converts to its declared type like a column.
-        if expression.is_some() && findings.len() == start && binding.handler.is_none() {
+        if expression.is_some() && findings.len() == start {
             findings.extend(
-                types::conversion_finding(&binding.path, derived_types[index], binding.kind)
-                    .map(BindFinding::Scalar),
+                types::derivation_findings(
+                    tree.spec(),
+                    (&binding.path, binding.expr),
+                    binding.kind,
+                    binding.handler.as_ref(),
+                    || derived_types[index],
+                )
+                .into_iter()
+                .map(BindFinding::Scalar),
             );
         }
         if let Some(expression) = expression {
