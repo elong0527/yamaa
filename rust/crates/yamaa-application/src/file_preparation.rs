@@ -64,11 +64,21 @@ impl Error {
         | Self::PreparationFinding { diagnostic, .. }
         | Self::Reference(diagnostic) = &mut self
         {
-            for path in &mut diagnostic.spec_paths {
-                *path = format!("{listing}.{path}");
-            }
+            listed(listing, diagnostic);
         }
         self
+    }
+    /// Whether the specification did not prepare for a refusal at one of its
+    /// `schema` links, which a `copy` entry reads as it prepares (SPEC-9,
+    /// INPUT-10): the refusals [`Self::listed`] names under a listing when
+    /// composition reads the link itself.
+    pub(crate) fn at_link(&self) -> bool {
+        use crate::document::{ProducerFailure, SpecificationError};
+        matches!(
+            self,
+            Self::Preparation(InheritanceError::Versioned { error, .. })
+                if matches!(**error, SpecificationError::Producer(ProducerFailure::Findings(_)))
+        )
     }
     /// The producer `producer` that `consumer`'s `schema` link `field` names
     /// did not prepare: its own findings, the header's included, are in the
@@ -88,6 +98,14 @@ impl Error {
             )),
             error => error,
         }
+    }
+}
+
+/// `diagnostic`, a refusal at a field of the specification a project lists
+/// at `listing`, named under the listing ([`Error::listed`]).
+pub(crate) fn listed(listing: &str, diagnostic: &mut yamaa_core::diagnostic::Diagnostic) {
+    for path in &mut diagnostic.spec_paths {
+        *path = format!("{listing}.{path}");
     }
 }
 

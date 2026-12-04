@@ -18,6 +18,15 @@ mod service;
 #[derive(Debug)]
 pub enum Failure {
     Project(project_application::Error),
+    /// A specification the section lists at `listing` (`adam.specs[1]`)
+    /// that did not prepare for a refusal at one of its `schema` links: each
+    /// refusal is named under the listing, as when composition reads the
+    /// link itself, since two listed specifications may declare the same
+    /// input.
+    ListedLink {
+        listing: String,
+        error: project_application::Error,
+    },
     Resource {
         path: String,
         written: String,
@@ -455,6 +464,12 @@ impl Reads {
                             file_project::Error::Document(file_preparation::Error::Resource(error)),
                         )),
                     },
+                    error if error.at_link() => Failure::ListedLink {
+                        listing: path.into(),
+                        error: project_application::Error::Project(file_project::Error::Document(
+                            error,
+                        )),
+                    },
                     error => Failure::Project(project_application::Error::Project(
                         file_project::Error::Document(error.entry_field(path, written)),
                     )),
@@ -643,6 +658,13 @@ fn resource(path: &str, written: &str, error: file_resources::Error) -> Failure 
 fn issues(failure: &Failure, written: &str) -> Vec<Diagnostic> {
     match failure {
         Failure::Project(error) => project_application::failure(error),
+        Failure::ListedLink { listing, error } => project_application::failure(error)
+            .into_iter()
+            .map(|mut issue| {
+                file_preparation::listed(listing, &mut issue);
+                issue
+            })
+            .collect(),
         // Submission findings record no geometry of their own.
         Failure::Metadata(findings) => findings
             .iter()
