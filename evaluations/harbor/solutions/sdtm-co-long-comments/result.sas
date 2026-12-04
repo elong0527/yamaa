@@ -13,7 +13,8 @@ run;
    most 200 characters, each ending after the last word that ends within its
    first 200 characters (a word ends where a non-blank is followed by a
    blank); the blanks at the break belong to neither piece. COVAL holds the
-   first piece, COVAL1 the second and COVAL2 the third. */
+   first piece, COVAL1 the second and COVAL2 the third; a comment that needs
+   a fourth piece stops the run. */
 data result;
   set co_raw;
   length DOMAIN $2 COVAL COVAL1 COVAL2 $200 REST PIECE $1000;
@@ -52,6 +53,7 @@ data result;
     else if P = 2 then COVAL1 = PIECE;
     else COVAL2 = PIECE;
   end;
+  if lengthn(REST) > 0 then abort return 1;
 run;
 
 proc sql;

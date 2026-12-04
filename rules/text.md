@@ -77,7 +77,7 @@ remaining scalar, as an omitted one does.
 
 With `start: 201` and `length: 200`, a text of 450 scalars gives its scalars
 201 to 400, one of 250 scalars gives 201 to 250, and one of 200 scalars gives
-missing. SDTM's 200-character pieces of a long value are written one
+missing. Fixed-width 200-character pieces of a long value are written one
 `str_substr` per piece, with `start` 1, 201, 401 and so on:
 
 ```yaml
@@ -89,7 +89,8 @@ missing. SDTM's 200-character pieces of a long value are written one
 ```
 
 Declared with `piece` instead of `start`, `str_substr` takes the pieces of a
-text broken between words under [TEXT-16](#text-16).
+text broken between words under [TEXT-16](#text-16), as SDTMIG suggests for
+the pieces of a long SDTM value.
 
 `invalid_field_type` reports the field below one at its path, such as
 `columns.COVAL1.derivation.str_substr.start`, with `expected` naming a positive

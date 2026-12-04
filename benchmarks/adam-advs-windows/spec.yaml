@@ -146,8 +146,8 @@ columns:
     derivation:
       flag: "AWRANK = 1 AND ADY IS NOT NULL"
 
-  # Numbers every record of the subject and parameter in visit order, an
-  # expected record after a collected one of the same visit number, so
+  # Numbers every record of the subject from 1 by parameter, then visit,
+  # an expected record after a collected one of the same visit number, so
   # each record has a number whether or not it has a source record.
   - name: ASEQ
     type: int
