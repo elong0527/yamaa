@@ -861,6 +861,38 @@ def test_fever_numbers_by_assessment_date_then_sequence(tmp_path, language):
     assert next(r for r in rows if r["SRCSEQ"] == "2")["ASEQ"] == "2"
 
 
+@pytest.mark.parametrize(
+    "case",
+    json.loads(
+        (Path(__file__).parent / "fixtures/reference_witnesses.json").read_text()
+    ),
+    ids=lambda case: case["id"],
+)
+def test_each_reference_writes_the_authored_rows_of_a_witness(tmp_path, case, language):
+    # The reader of fixtures/reference_witnesses.json: each case replaces
+    # input files of one benchmark, runs the track's reference once, and
+    # grades every dataset it names against its authored rows.
+    from evaluations.harbor import build, grade
+
+    name = case["benchmark"]
+    changes = {
+        Path(filename).name: list(csv.DictReader(io.StringIO(content)))
+        for filename, content in case["files"].items()
+    }
+    _run(tmp_path, name, language, changes)
+    expected = tmp_path / "expected"
+    expected.mkdir()
+    contract = build.contract_for(ROOT / "benchmarks" / name, "python")
+    specs = {spec["file"]: spec for spec in contract["outputs"]}
+    for file, rows in case["rows"].items():
+        with (expected / file).open("w", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=specs[file]["columns"])
+            writer.writeheader()
+            writer.writerows(rows)
+        verdict = grade.grade_output(specs[file], expected, tmp_path / "output")
+        assert verdict["passed"], (case["id"], language, verdict)
+
+
 def test_site_parse_accepts_any_prefix_and_exactly_two_dashes(tmp_path, language):
     name = "adam-adsl-site-parse"
     row = _input(name, "dm.csv")[0]

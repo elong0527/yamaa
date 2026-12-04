@@ -52,7 +52,10 @@ def main():
             continue
         trtsdt = parse_full_date(adsl[row["USUBJID"]]["TRTSDT"])
         adt = complete_date(row["RSDTC"])
-        ady = (adt - trtsdt).days + 1
+        # The treatment start is day 1 and there is no day 0, so a day
+        # before it counts back from -1.
+        days = (adt - trtsdt).days
+        ady = days + 1 if days >= 0 else days
         avalc = row["RSSTRESC"]
         records.append(
             {
