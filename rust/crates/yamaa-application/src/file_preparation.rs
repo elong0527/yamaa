@@ -42,40 +42,43 @@ impl Error {
             Self::Resource(error)
         }
     }
-    /// Whether this is the entry's own file, found changed at
-    /// `specification`, which [`Self::entry_field`] names at the field that
-    /// names the entry.
-    pub(crate) fn at_entry(&self) -> bool {
-        matches!(
-            self,
-            Self::ResourceFinding { diagnostic, .. } if diagnostic.spec_paths == ["specification"]
-        )
-    }
     pub(crate) fn entry_field(self, field: &str, written: &str) -> Self {
         match self {
-            Self::ResourceFinding { error, .. } if self.at_entry() => Self::ResourceFinding {
+            Self::ResourceFinding {
                 error,
-                diagnostic: Box::new(
-                    yamaa_core::resource::ResourceFailure::ContentChanged
-                        .field_diagnostic(field, written),
-                ),
-            },
+                mut diagnostic,
+            } if diagnostic.spec_paths == ["specification"] => {
+                *diagnostic = yamaa_core::resource::ResourceFailure::ContentChanged
+                    .field_diagnostic(field, written);
+                Self::ResourceFinding { error, diagnostic }
+            }
             error => error,
         }
     }
     /// A refusal at a field of a specification a project lists, named under
     /// the listing that names it (`adam.specs[1].input.SL.schema`), as a
     /// listed specification's other refusals are: two listed specifications
-    /// may write the same field. A header refused at a link is at the link,
-    /// whichever file it names as `source`.
+    /// may write the same field.
     pub(crate) fn listed(mut self, listing: &str) -> Self {
-        match &mut self {
-            Self::ResourceFinding { diagnostic, .. }
-            | Self::PreparationFinding { diagnostic, .. } => listed(listing, diagnostic),
-            Self::Reference(diagnostic) => under(listing, diagnostic),
-            _ => {}
+        if let Self::ResourceFinding { diagnostic, .. }
+        | Self::PreparationFinding { diagnostic, .. }
+        | Self::Reference(diagnostic) = &mut self
+        {
+            listed(listing, diagnostic);
         }
         self
+    }
+    /// Whether the specification did not prepare for a refusal at one of its
+    /// `schema` links, which a `copy` entry reads as it prepares (SPEC-9,
+    /// INPUT-10): the refusals [`Self::listed`] names under a listing when
+    /// composition reads the link itself.
+    pub(crate) fn at_link(&self) -> bool {
+        use crate::document::{ProducerFailure, SpecificationError};
+        matches!(
+            self,
+            Self::Preparation(InheritanceError::Versioned { error, .. })
+                if matches!(**error, SpecificationError::Producer(ProducerFailure::Findings(_)))
+        )
     }
     /// The producer `producer` that `consumer`'s `schema` link `field` names
     /// did not prepare: its own findings, the header's included, are in the
@@ -98,17 +101,9 @@ impl Error {
     }
 }
 
-/// `diagnostic`, a refusal of the specification a project lists at
-/// `listing`, named under the listing when it is at a field of that
-/// specification ([`Error::listed`]). One that names the file it is in as
-/// `source`, such as a layer or a producer, is located in that file and
-/// keeps its path (P-ISSUE-1).
+/// `diagnostic`, a refusal at a field of the specification a project lists
+/// at `listing`, named under the listing ([`Error::listed`]).
 pub(crate) fn listed(listing: &str, diagnostic: &mut yamaa_core::diagnostic::Diagnostic) {
-    if !diagnostic.context.contains_key("source") {
-        under(listing, diagnostic);
-    }
-}
-fn under(listing: &str, diagnostic: &mut yamaa_core::diagnostic::Diagnostic) {
     for path in &mut diagnostic.spec_paths {
         *path = format!("{listing}.{path}");
     }

@@ -19,9 +19,11 @@ mod service;
 pub enum Failure {
     Project(project_application::Error),
     /// A specification the section lists at `listing` (`adam.specs[1]`)
-    /// that did not prepare: a refusal at one of its fields is named under
-    /// the listing, as two listed specifications may write the same field.
-    Listed {
+    /// that did not prepare for a refusal at one of its `schema` links: each
+    /// refusal is named under the listing, as when composition reads the
+    /// link itself, since two listed specifications may declare the same
+    /// input.
+    ListedLink {
         listing: String,
         error: project_application::Error,
     },
@@ -462,17 +464,15 @@ impl Reads {
                             file_project::Error::Document(file_preparation::Error::Resource(error)),
                         )),
                     },
-                    error if error.at_entry() => {
-                        Failure::Project(project_application::Error::Project(
-                            file_project::Error::Document(error.entry_field(path, written)),
-                        ))
-                    }
-                    error => Failure::Listed {
+                    error if error.at_link() => Failure::ListedLink {
                         listing: path.into(),
                         error: project_application::Error::Project(file_project::Error::Document(
                             error,
                         )),
                     },
+                    error => Failure::Project(project_application::Error::Project(
+                        file_project::Error::Document(error.entry_field(path, written)),
+                    )),
                 })?;
         let document = std::sync::Arc::new(document);
         self.specifications.push((
@@ -658,7 +658,7 @@ fn resource(path: &str, written: &str, error: file_resources::Error) -> Failure 
 fn issues(failure: &Failure, written: &str) -> Vec<Diagnostic> {
     match failure {
         Failure::Project(error) => project_application::failure(error),
-        Failure::Listed { listing, error } => project_application::failure(error)
+        Failure::ListedLink { listing, error } => project_application::failure(error)
             .into_iter()
             .map(|mut issue| {
                 file_preparation::listed(listing, &mut issue);
