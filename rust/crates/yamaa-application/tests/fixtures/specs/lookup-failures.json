@@ -258,28 +258,6 @@
           "identifier": "AE.ABSENT",
           "intermediate": "DEATHEV"
         }
-      },
-      {
-        "phase": "validation",
-        "condition": "unknown_field",
-        "rule": "NAME-3",
-        "spec_paths": [
-          "columns.DTHDY.derivation.source"
-        ],
-        "context": {
-          "identifier": "DEATHEV.AEDY"
-        }
-      },
-      {
-        "phase": "validation",
-        "condition": "unknown_field",
-        "rule": "NAME-3",
-        "spec_paths": [
-          "columns.DTHCAUS.derivation.source"
-        ],
-        "context": {
-          "identifier": "DEATHEV.AEDECOD"
-        }
       }
     ],
     "handler_counts": []
@@ -300,28 +278,6 @@
           "identifier": "AEDY",
           "intermediate": "DEATHEV",
           "suggestion": "AE.AEDY"
-        }
-      },
-      {
-        "phase": "validation",
-        "condition": "unknown_field",
-        "rule": "NAME-3",
-        "spec_paths": [
-          "columns.DTHDY.derivation.source"
-        ],
-        "context": {
-          "identifier": "DEATHEV.AEDY"
-        }
-      },
-      {
-        "phase": "validation",
-        "condition": "unknown_field",
-        "rule": "NAME-3",
-        "spec_paths": [
-          "columns.DTHCAUS.derivation.source"
-        ],
-        "context": {
-          "identifier": "DEATHEV.AEDECOD"
         }
       }
     ],
