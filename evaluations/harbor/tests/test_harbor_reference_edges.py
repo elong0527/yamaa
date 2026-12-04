@@ -861,6 +861,21 @@ def test_fever_numbers_by_assessment_date_then_sequence(tmp_path, language):
     assert next(r for r in rows if r["SRCSEQ"] == "2")["ASEQ"] == "2"
 
 
+def test_study_day_before_the_treatment_start_skips_day_zero(tmp_path, language):
+    # #5185: the subject starts treatment on 2025-01-06, which is day 1, so
+    # the day before it is day -1 and a year alone (1 January) is day -5.
+    name = "adam-adrs-response-records"
+    row = _input(name, "rs.csv")[0]
+    records = [
+        {**row, "RSSEQ": "1", "RSDTC": "2025"},
+        {**row, "RSSEQ": "2", "RSDTC": "2025-01-05"},
+        {**row, "RSSEQ": "3", "RSDTC": "2025-01-06"},
+    ]
+    rows = _run(tmp_path, name, language, {"rs.csv": records})["adrs.csv"]
+    days = {r["RSSEQ"]: r["ADY"] for r in rows}
+    assert days == {"1": "-5", "2": "-1", "3": "1"}, language
+
+
 def test_converted_text_result_has_ten_decimals_without_trailing_zeros(
     tmp_path, language
 ):
