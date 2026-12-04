@@ -712,6 +712,16 @@ mod tests {
                 vec![("identifier", text("SRC.V")), ("construct", text("absent"))],
                 "absent is written on the source read of SRC.V, which always finds a value, so absent changes nothing; delete it",
             ),
+            (
+                ConditionCode::SourceAbsenceScope,
+                &absent,
+                vec![
+                    ("identifier", text("TREATED.TRTSDT")),
+                    ("construct", text("absent")),
+                    ("intermediate", text("TREATED")),
+                ],
+                "absent is written on the source read of TREATED.TRTSDT, but the named intermediate TREATED answers its own absence; write absent on intermediates.TREATED instead",
+            ),
         ] {
             let issue = record(code, path, &context);
             assert_eq!(issue.checked_message().unwrap(), expected, "{context:?}");
