@@ -34,11 +34,21 @@ data derived;
   BSA=round(sqrt(ANCHORWT*HEIGHTBL/3600),0.01);
 run;
 
+/* One record per cycle for each parameter: the collected weight, the
+   weight used for dosing, and the body surface area from it. */
+data params;
+  length PARAMCD $8 PARAM $40;
+  set derived;
+  PARAMCD='BSA'; PARAM='Body Surface Area for Dosing (m^2)'; PARAMVAL=BSA; output;
+  PARAMCD='DOSEWT'; PARAM='Weight Used for Dosing (kg)'; PARAMVAL=ANCHORWT; output;
+  PARAMCD='WEIGHT'; PARAM='Weight (kg)'; PARAMVAL=AVAL; output;
+run;
+
 proc sql;
   create table advs as
-  select STUDYID, USUBJID, ASEQ, AVISITN, ADT, AVAL, ANCHORWT, BSA
-  from derived
-  order by STUDYID, USUBJID, AVISITN, ASEQ;
+  select STUDYID, USUBJID, PARAMCD, PARAM, AVISITN, ADT, PARAMVAL as AVAL
+  from params
+  order by STUDYID, USUBJID, PARAMCD, AVISITN;
 quit;
 
 proc export data=advs outfile='/app/output/advs.csv' dbms=csv replace;

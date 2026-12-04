@@ -23,11 +23,16 @@ windows <- read_csv(
   )
 )
 
+empty_window <- tibble::tibble(
+  AVISIT = NA_character_, AVISITN = NA_integer_, AWTARGET = NA_integer_,
+  AWLO = NA_integer_, AWHI = NA_integer_
+)
+
 # The one window in the same study whose first-to-last range, both ends
 # inclusive, holds the study day. An absent bound never matches.
 match_window <- function(studyid, ady) {
   if (is.na(ady)) {
-    return(tibble::tibble(AVISIT = NA_character_, AVISITN = NA_integer_, AWTARGET = NA_integer_))
+    return(empty_window)
   }
   hit <- windows |>
     filter(
@@ -36,9 +41,9 @@ match_window <- function(studyid, ady) {
     ) |>
     slice_head(n = 1)
   if (nrow(hit) == 0) {
-    tibble::tibble(AVISIT = NA_character_, AVISITN = NA_integer_, AWTARGET = NA_integer_)
+    empty_window
   } else {
-    hit |> select(AVISIT, AVISITN, AWTARGET)
+    hit |> select(AVISIT, AVISITN, AWTARGET, AWLO, AWHI)
   }
 }
 
@@ -47,26 +52,27 @@ framed <- raw |>
   mutate(window = map2(STUDYID, ADY, match_window)) |>
   tidyr::unnest(window) |>
   mutate(
-    AWTDIFF = ADY - AWTARGET,
-    AWTABS = abs(AWTDIFF)
+    PARAM = if_else(PARAMCD == "SYSBP", "Systolic Blood Pressure (mmHg)", NA_character_),
+    # AWTDIFF is the absolute distance from the target day.
+    AWTDIFF = abs(ADY - AWTARGET),
+    AWU = if_else(is.na(AVISIT), NA_character_, "DAYS")
   )
 
 # The record nearest its target in each study, subject, parameter, and
 # visit; the lower sequence number breaks a tie.
 flagged <- framed |>
   filter(!is.na(AVISIT)) |>
-  arrange(AWTABS, VSSEQ) |>
+  arrange(AWTDIFF, VSSEQ) |>
   distinct(STUDYID, USUBJID, PARAMCD, AVISIT, .keep_all = TRUE) |>
   select(STUDYID, USUBJID, PARAMCD, AVISIT, VSSEQ) |>
   mutate(ANL01FL = "Y")
 
 advs <- framed |>
-  select(-AWTABS) |>
   left_join(flagged, by = c("STUDYID", "USUBJID", "PARAMCD", "AVISIT", "VSSEQ")) |>
   arrange(STUDYID, USUBJID, VSSEQ) |>
   select(
-    STUDYID, USUBJID, PARAMCD, VSSEQ, VISIT, ADT, ADY, AVAL,
-    AVISIT, AVISITN, AWTARGET, AWTDIFF, ANL01FL
+    STUDYID, USUBJID, PARAMCD, PARAM, VSSEQ, VISIT, ADT, ADY, AVAL,
+    AVISIT, AVISITN, AWTARGET, AWTDIFF, AWLO, AWHI, AWU, ANL01FL
   )
 
 dir.create("/app/output", showWarnings = FALSE)

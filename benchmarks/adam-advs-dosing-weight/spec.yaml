@@ -2,7 +2,7 @@ yamaa: "1.0"
 type: spec
 model: ADaM
 domain: ADVS
-keys: [STUDYID, USUBJID, ASEQ]
+keys: [STUDYID, USUBJID, PARAMCD, AVISITN]
 input:
   VS:
     path: input/vs.csv
@@ -11,18 +11,18 @@ input:
     path: input/adsl.csv
     types: {HEIGHTBL: float}
     key: [STUDYID, USUBJID]
-base: VS
 
 output:
   path: advs.csv
   decimals: 2
-  columns: [STUDYID, USUBJID, ASEQ, AVISITN, ADT, AVAL, ANCHORWT, BSA]
-  order_by: [STUDYID, USUBJID, AVISITN]
+  columns: [STUDYID, USUBJID, PARAMCD, PARAM, AVISITN, ADT, AVAL]
+  order_by: [STUDYID, USUBJID, PARAMCD, AVISITN]
 
+# Each parameter of a subject runs its own history through the cycles.
 windows:
   CYCLES:
-    group_by: [STUDYID, USUBJID]
-    order_by: [AVISITN, ASEQ]
+    group_by: [STUDYID, USUBJID, PARAMCD]
+    order_by: [AVISITN]
 
 columns:
   - name: STUDYID
@@ -35,10 +35,20 @@ columns:
     label: Unique Subject Identifier
     derivation: VS.USUBJID
 
-  - name: ASEQ
-    type: int
-    label: Analysis Sequence Number
-    derivation: VS.VSSEQ
+  - name: PARAMCD
+    type: str
+    label: Parameter Code
+
+  - name: PARAM
+    type: str
+    label: Parameter
+    derivation:
+      mapping:
+        source: PARAMCD
+        dict:
+          WEIGHT: Weight (kg)
+          DOSEWT: Weight Used for Dosing (kg)
+          BSA: Body Surface Area for Dosing (m^2)
 
   - name: AVISITN
     type: int
@@ -50,7 +60,9 @@ columns:
     label: Analysis Date
     derivation: VS.VSDTC
 
-  - name: AVAL
+  # The weight collected at the cycle, read onto every parameter's record
+  # so each one can run the dosing-weight history.
+  - name: WEIGHTCOL
     type: float
     label: Collected Weight (kg)
     derivation: VS.VSSTRESN
@@ -76,14 +88,43 @@ columns:
     derivation:
       case:
         - when: "PREVANCH IS NULL"
-          then: AVAL
-        - when: "AVAL IS NULL"
+          then: WEIGHTCOL
+        - when: "WEIGHTCOL IS NULL"
           then: PREVANCH
-        - when: "ABS(AVAL - PREVANCH) / PREVANCH >= 0.10"
-          then: AVAL
+        - when: "ABS(WEIGHTCOL - PREVANCH) / PREVANCH >= 0.10"
+          then: WEIGHTCOL
         - otherwise: PREVANCH
 
-  - name: BSA
+  # The collected weight on a WEIGHT record, the weight used for dosing on a
+  # DOSEWT record, and the body surface area from it on a BSA record.
+  - name: AVAL
     type: float
-    label: Body Surface Area (m2)
-    derivation: "SQRT(ANCHORWT * HEIGHTBL / 3600)"
+    label: Analysis Value
+    derivation:
+      case:
+        - when: "PARAMCD = 'WEIGHT'"
+          then: WEIGHTCOL
+        - when: "PARAMCD = 'DOSEWT'"
+          then: ANCHORWT
+        - otherwise: "SQRT(ANCHORWT * HEIGHTBL / 3600)"
+
+rows:
+  # Every collected weight, unchanged, a missing measurement included.
+  - id: weight
+    dataset: VS
+    derivations:
+      PARAMCD: "'WEIGHT'"
+
+  # The weight used for dosing at each cycle. It is a parameter of its own,
+  # so it has no derivation type.
+  - id: dosing_weight
+    dataset: VS
+    derivations:
+      PARAMCD: "'DOSEWT'"
+
+  # The body surface area used for dosing at each cycle, from the weight
+  # used for dosing (Mosteller formula).
+  - id: dosing_bsa
+    dataset: VS
+    derivations:
+      PARAMCD: "'BSA'"

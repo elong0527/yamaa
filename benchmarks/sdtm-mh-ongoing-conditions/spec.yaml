@@ -50,9 +50,11 @@ columns:
     label: End Date/Time of Medical History Condition
     derivation: MH_FORM.MHENDTC
 
-  # An ongoing answer of Y wins. Otherwise BEFORE when the end date is
-  # earlier than the screening date (both compared as ISO 8601 text); an
-  # end on or after screening, or a missing date, leaves it empty.
+  # An ongoing answer of Y wins. Otherwise a recorded end date is compared
+  # with the screening date (both as ISO 8601 text): BEFORE, COINCIDENT on
+  # the same day, or AFTER when the form was updated after screening. With
+  # no end date, an ongoing answer of N says the condition ended before
+  # screening; an unanswered question leaves it empty.
   - name: MHENRTPT
     type: str
     label: End Reference Relative to the Screening Visit
@@ -62,9 +64,15 @@ columns:
           then: "'ONGOING'"
         - when: "MHENDTC < MH_FORM.SCRFDTC"
           then: "'BEFORE'"
+        - when: "MHENDTC = MH_FORM.SCRFDTC"
+          then: "'COINCIDENT'"
+        - when: "MHENDTC > MH_FORM.SCRFDTC"
+          then: "'AFTER'"
+        - when: "MHENDTC IS NULL AND MH_FORM.MHONGO = 'N'"
+          then: "'BEFORE'"
     verifications:
       - allowed_values:
-          values: [ONGOING, BEFORE]
+          values: [ONGOING, BEFORE, COINCIDENT, AFTER]
 
   - name: MHENTPT
     type: str
@@ -76,15 +84,15 @@ columns:
 
 verifications:
   - row_count:
-      min: 7
-      max: 7
+      min: 8
+      max: 8
   - assert:
       id: ongoing-has-no-end-date
       when: "MHENRTPT = 'ONGOING'"
       require: "MHENDTC IS NULL"
   - assert:
-      id: ended-before-has-end-date
-      when: "MHENRTPT = 'BEFORE'"
+      id: end-on-or-after-screening-has-end-date
+      when: "MHENRTPT IN ('COINCIDENT', 'AFTER')"
       require: "MHENDTC IS NOT NULL"
   - assert:
       id: end-reference-names-screening

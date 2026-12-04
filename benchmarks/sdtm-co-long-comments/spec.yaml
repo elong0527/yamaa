@@ -28,12 +28,13 @@ columns:
   - {name: COSEQ, type: int, label: Sequence Number, derivation: CO_RAW.COSEQ}
 
   # SDTM caps a text value at 200 characters, so the comment continues in
-  # COVAL1 and COVAL2, 200 characters each, counted from position 1.
+  # COVAL1 and COVAL2. Each piece holds at most 200 characters and breaks
+  # after the last whole word that fits, so no word is split.
   - name: COVAL
     type: str
     label: Comment
     derivation:
-      str_substr: {source: CO_RAW.COMMENT, start: 1, length: 200}
+      str_substr: {source: CO_RAW.COMMENT, length: 200, piece: 1}
     verifications:
       - not_missing
 
@@ -41,20 +42,23 @@ columns:
     type: str
     label: Comment
     derivation:
-      str_substr: {source: CO_RAW.COMMENT, start: 201, length: 200}
+      str_substr: {source: CO_RAW.COMMENT, length: 200, piece: 2}
 
   - name: COVAL2
     type: str
     label: Comment
     derivation:
-      str_substr: {source: CO_RAW.COMMENT, start: 401, length: 200}
+      str_substr: {source: CO_RAW.COMMENT, length: 200, piece: 3}
 
-  # The three pieces hold 600 characters: a longer comment stops the run
-  # instead of losing its end. The length is not published.
-  - name: COLEN
-    type: int
-    label: Comment Length
+  # A comment that needs a fourth piece stops the run instead of losing its
+  # end. Not published.
+  - name: COREST
+    type: str
+    label: Comment Fourth Piece
     derivation:
-      str_length: {source: CO_RAW.COMMENT}
-    verifications:
-      - range: {max: 600}
+      str_substr: {source: CO_RAW.COMMENT, length: 200, piece: 4}
+
+verifications:
+  - assert:
+      id: comment-fits-three-pieces
+      require: "COREST IS NULL"

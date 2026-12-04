@@ -10,5 +10,6 @@ review:
       any result, and a subject with no observations.
     - Only observations selected for analysis count (subject 101's 142 at visit
       2 is ignored), a tie within a visit goes to the higher sequence (subject
-      102's 128), and a carried observation keeps its own missing date rather
-      than borrowing an earlier one.
+      102's 128), a carried observation keeps its own missing date rather
+      than borrowing an earlier one, and only a value carried from an earlier
+      visit is marked LOCF (subject 101's visits 2 and 3, not visit 4).

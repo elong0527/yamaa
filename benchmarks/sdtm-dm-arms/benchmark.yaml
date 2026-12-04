@@ -10,4 +10,5 @@ review:
       and a treatment that matches no planned arm.
     - Subject 002, randomized to Vitamin D3 but given placebo, keeps TRT as
       planned and PBO as actual, and subject 006's rescue medication leaves the
-      actual arm blank and goes to ACTARMUD with no reason given.
+      actual arm blank, goes to ACTARMUD and gives the reason UNPLANNED
+      TREATMENT.

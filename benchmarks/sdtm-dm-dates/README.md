@@ -20,9 +20,11 @@ with category and start date, and adverse event rows with end date.
 - `RFSTDTC` is the reference start date, taken here as the first
   exposure date, so it is missing whenever `RFXSTDTC` is.
 - `RFPENDTC` is the last date the subject is known to have
-  participated: the latest of the last exposure end date, the latest
-  disposition event date, and the latest adverse event end date. A
-  missing one is skipped; it is missing only when all three are.
+  participated: the latest of the consent date, the last exposure end
+  date, the latest disposition date of any category (a protocol
+  milestone included), and the latest adverse event end date. A missing
+  one is skipped, and since every subject has a consent date, every
+  subject has a last participation date.
 - `RFENDTC` is the reference end date, the end of the subject's
   reference period. It is missing whenever `RFSTDTC` is missing, so
   a subject who never entered the reference period has no end date.

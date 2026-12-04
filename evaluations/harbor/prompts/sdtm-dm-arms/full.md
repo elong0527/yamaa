@@ -13,13 +13,14 @@ ACTARM have no value when the subject was never treated or the
 treatment received matches no planned arm. The planned arm follows
 randomization and the actual arm follows the treatment received, so a
 subject treated with the other planned arm carries different codes in
-ARMCD and ACTARMCD. ARMNRS is "SCREEN FAILURE" when the subject has
-neither a planned arm nor an actual arm and is flagged as a screen
-failure. ARMNRS is "NOT ASSIGNED" when the subject has neither a
-planned arm nor an actual arm and is not flagged as a screen failure.
-ARMNRS is "NOT TREATED" when the subject was randomized but never
-treated. ARMNRS has no value in every other case, including when the
-treatment received matches no planned arm. ACTARMUD is the treatment
+ARMCD and ACTARMCD. ARMNRS is "UNPLANNED TREATMENT" when the treatment
+received matches no planned arm. Otherwise, ARMNRS is "SCREEN FAILURE"
+when the subject has neither a planned arm nor an actual arm and is
+flagged as a screen failure. ARMNRS is "NOT ASSIGNED" when the subject
+has neither a planned arm nor an actual arm and is not flagged as a
+screen failure. ARMNRS is "ASSIGNED, NOT TREATED" when the subject was
+randomized but never treated. ARMNRS has no value when the subject has
+both a planned arm and an actual arm. ACTARMUD is the treatment
 received as collected when it matches no planned arm, and has no value
 otherwise.
 

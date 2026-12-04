@@ -8,6 +8,7 @@ import csv
 
 INPUT_DIR = "/app/input"
 OUTPUT_DIR = "/app/output"
+PARAMS = {"SYSBP": "Systolic Blood Pressure (mmHg)"}
 
 
 def read_csv(path):
@@ -49,6 +50,7 @@ def main():
             "STUDYID": row["STUDYID"],
             "USUBJID": row["USUBJID"],
             "PARAMCD": row["PARAMCD"],
+            "PARAM": PARAMS.get(row["PARAMCD"], ""),
             "VSSEQ": row["VSSEQ"],
             "VISIT": row["VISIT"],
             "ADT": row["ADT"],
@@ -58,6 +60,9 @@ def main():
             "AVISITN": "",
             "AWTARGET": "",
             "AWTDIFF": "",
+            "AWLO": "",
+            "AWHI": "",
+            "AWU": "",
             "ANL01FL": "",
         }
         diff = None
@@ -66,8 +71,12 @@ def main():
             rec["AVISIT"] = matched["AVISIT"]
             rec["AVISITN"] = matched["AVISITN"]
             rec["AWTARGET"] = matched["AWTARGET"]
+            rec["AWLO"] = matched["AWLO"]
+            rec["AWHI"] = matched["AWHI"]
+            rec["AWU"] = "DAYS"
             if target is not None:
-                diff = ady - target
+                # AWTDIFF is the absolute distance from the target day.
+                diff = abs(ady - target)
                 rec["AWTDIFF"] = str(diff)
         rec["_diff"] = diff
         records.append(rec)
@@ -82,12 +91,13 @@ def main():
         key = (rec["STUDYID"], rec["USUBJID"], rec["PARAMCD"], rec["AVISIT"])
         groups.setdefault(key, []).append(rec)
     for group in groups.values():
-        best = min(group, key=lambda r: (abs(r["_diff"]), int(r["VSSEQ"])))
+        best = min(group, key=lambda r: (r["_diff"], int(r["VSSEQ"])))
         best["ANL01FL"] = "Y"
 
     fieldnames = [
-        "STUDYID", "USUBJID", "PARAMCD", "VSSEQ", "VISIT", "ADT", "ADY",
-        "AVAL", "AVISIT", "AVISITN", "AWTARGET", "AWTDIFF", "ANL01FL",
+        "STUDYID", "USUBJID", "PARAMCD", "PARAM", "VSSEQ", "VISIT", "ADT",
+        "ADY", "AVAL", "AVISIT", "AVISITN", "AWTARGET", "AWTDIFF", "AWLO",
+        "AWHI", "AWU", "ANL01FL",
     ]
     with open(f"{OUTPUT_DIR}/advs.csv", "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)

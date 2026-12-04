@@ -10,7 +10,13 @@ run;
 
 data result; set mh_form; length DOMAIN $2 MHSTDTC MHENRTPT MHENTPT $1024; DOMAIN='MH'; MHSTDTC=''; MHENRTPT=''; MHENTPT='';
 if not missing(MHSTYY) then do; MHSTDTC=MHSTYY; if not missing(MHSTMM) then MHSTDTC=catx('-',MHSTYY,MHSTMM); end;
-if MHONGO='Y' then do; MHENDTC=''; MHENRTPT='ONGOING'; end; else if not missing(MHENDTC) and not missing(SCRFDTC) and MHENDTC<SCRFDTC then MHENRTPT='BEFORE';
+if MHONGO='Y' then do; MHENDTC=''; MHENRTPT='ONGOING'; end;
+else if not missing(MHENDTC) and not missing(SCRFDTC) then do;
+  if MHENDTC<SCRFDTC then MHENRTPT='BEFORE';
+  else if MHENDTC=SCRFDTC then MHENRTPT='COINCIDENT';
+  else MHENRTPT='AFTER';
+end;
+else if missing(MHENDTC) and MHONGO='N' then MHENRTPT='BEFORE';
 if not missing(MHENRTPT) then MHENTPT='SCREENING'; run;
 proc sql;
   create table final as select STUDYID, USUBJID, MHSEQ, MHTERM, MHSTDTC, MHENDTC, MHENRTPT, MHENTPT from result;

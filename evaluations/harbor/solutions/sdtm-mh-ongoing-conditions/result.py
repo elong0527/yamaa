@@ -45,7 +45,8 @@ def main():
 
     out = []
     for row in rows:
-        ongoing = (row.get("MHONGO") or "").strip() == "Y"
+        answer = (row.get("MHONGO") or "").strip()
+        ongoing = answer == "Y"
         end_dtc = (row.get("MHENDTC") or "").strip()
         screen_dtc = (row.get("SCRFDTC") or "").strip()
 
@@ -62,6 +63,13 @@ def main():
                 screen_date = date.fromisoformat(screen_dtc)
                 if end_date < screen_date:
                     enrtpt = "BEFORE"
+                elif end_date == screen_date:
+                    enrtpt = "COINCIDENT"
+                else:
+                    enrtpt = "AFTER"
+            elif not end_dtc and answer == "N":
+                # Not ongoing at screening, with no end date recorded.
+                enrtpt = "BEFORE"
 
         entpt = "SCREENING" if enrtpt else ""
 

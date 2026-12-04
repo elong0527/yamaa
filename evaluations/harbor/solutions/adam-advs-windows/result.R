@@ -51,13 +51,9 @@ sv <- read_csv(
 # expected record when no collected record's study day falls in the
 # analysis window of that name: the planned visit name and number and the
 # window, and no date, study day, or value. No other visit gets one.
-# Expected records continue the subject's sequence numbering after the
-# highest collected VSSEQ, in VISITNUM order.
+# An expected record has no source record, so no VSSEQ, and its DTYPE is
+# PHANTOM.
 windows <- c("SCREENING" = -1L, "BASELINE" = 0L, "WEEK 2" = 2L, "WEEK 4" = 4L)
-
-top <- framed |>
-  group_by(STUDYID, USUBJID) |>
-  summarise(top_seq = max(VSSEQ), .groups = "drop")
 
 expected <- sv |>
   filter(VISIT %in% names(windows)) |>
@@ -68,22 +64,28 @@ expected <- sv |>
     filter(framed, !is.na(AVISIT)),
     by = c("STUDYID", "USUBJID", "PARAMCD", "AVISIT")
   ) |>
-  left_join(top, by = c("STUDYID", "USUBJID")) |>
-  group_by(STUDYID, USUBJID, PARAMCD) |>
-  arrange(VISITNUM, .by_group = TRUE) |>
   mutate(
-    VSSEQ = coalesce(top_seq, 0L) + row_number(),
+    VSSEQ = NA_integer_,
     ADT = as.Date(NA),
     ADY = NA_integer_,
-    AVAL = NA_real_
+    AVAL = NA_real_,
+    DTYPE = "PHANTOM"
   ) |>
-  ungroup() |>
   select(
     STUDYID, USUBJID, PARAMCD, VSSEQ, VISIT, VISITNUM, ADT, ADY, AVAL,
-    AVISIT, AVISITN
+    AVISIT, AVISITN, DTYPE
   )
 
-framed <- bind_rows(framed, expected)
+# ASEQ numbers each subject's records by PARAMCD, VISITNUM and VSSEQ, an
+# expected record after a collected record of the same VISITNUM.
+framed <- bind_rows(mutate(framed, DTYPE = NA_character_), expected) |>
+  arrange(STUDYID, USUBJID, PARAMCD, VISITNUM, is.na(VSSEQ), VSSEQ) |>
+  group_by(STUDYID, USUBJID) |>
+  mutate(ASEQ = row_number()) |>
+  ungroup() |>
+  mutate(
+    PARAM = if_else(PARAMCD == "SYSBP", "Systolic Blood Pressure (mmHg)", NA_character_)
+  )
 
 # The earliest record by study day in each study, subject, parameter,
 # and visit; the lower sequence number breaks a same-day tie. Expected
@@ -92,15 +94,15 @@ flagged <- framed |>
   filter(!is.na(AVISIT), !is.na(ADY)) |>
   arrange(ADY, VSSEQ) |>
   distinct(STUDYID, USUBJID, PARAMCD, AVISIT, .keep_all = TRUE) |>
-  select(STUDYID, USUBJID, PARAMCD, AVISIT, VSSEQ) |>
+  select(STUDYID, USUBJID, ASEQ) |>
   mutate(ANL01FL = "Y")
 
 advs <- framed |>
-  left_join(flagged, by = c("STUDYID", "USUBJID", "PARAMCD", "AVISIT", "VSSEQ")) |>
-  arrange(STUDYID, USUBJID, VSSEQ) |>
+  left_join(flagged, by = c("STUDYID", "USUBJID", "ASEQ")) |>
+  arrange(STUDYID, USUBJID, ASEQ) |>
   select(
-    STUDYID, USUBJID, PARAMCD, VSSEQ, VISIT, VISITNUM, ADT, ADY, AVAL,
-    AVISIT, AVISITN, ANL01FL
+    STUDYID, USUBJID, ASEQ, PARAMCD, PARAM, VSSEQ, VISIT, VISITNUM, ADT,
+    ADY, AVAL, AVISIT, AVISITN, DTYPE, ANL01FL
   )
 
 dir.create("/app/output", showWarnings = FALSE)

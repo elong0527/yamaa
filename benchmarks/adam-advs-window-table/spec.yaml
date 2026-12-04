@@ -12,8 +12,8 @@ base: ADVS_RAW
 
 output:
   path: advs.csv
-  columns: [STUDYID, USUBJID, PARAMCD, VSSEQ, VISIT, ADT, ADY, AVAL, AVISIT,
-            AVISITN, AWTARGET, AWTDIFF, ANL01FL]
+  columns: [STUDYID, USUBJID, PARAMCD, PARAM, VSSEQ, VISIT, ADT, ADY, AVAL,
+            AVISIT, AVISITN, AWTARGET, AWTDIFF, AWLO, AWHI, AWU, ANL01FL]
 
 # The window whose first-to-last study day range, both ends inclusive,
 # holds the record's study day, matched on STUDYID (the one output key the
@@ -44,6 +44,18 @@ columns:
     type: str
     label: Parameter Code
     derivation: ADVS_RAW.PARAMCD
+
+  # The parameter's label, with its unit, for each parameter code.
+  - name: PARAM
+    type: str
+    label: Parameter
+    derivation:
+      mapping:
+        source: PARAMCD
+        dict:
+          SYSBP: Systolic Blood Pressure (mmHg)
+    verifications:
+      - not_missing
 
   - name: VSSEQ
     type: int
@@ -85,15 +97,32 @@ columns:
     label: Analysis Window Target
     derivation: AWIN.AWTARGET
 
+  # The absolute distance between the study day and the target day, as
+  # ADaMIG defines AWTDIFF.
   - name: AWTDIFF
     type: int
-    label: Analysis Window Difference
-    derivation: "ADY - AWTARGET"
+    label: Analysis Window Diff from Target
+    derivation: "ABS(ADY - AWTARGET)"
 
-  - name: AWTABS
+  - name: AWLO
     type: int
-    label: Absolute Analysis Window Distance
-    derivation: "ABS(AWTDIFF)"
+    label: Analysis Window Beginning Timepoint
+    derivation: AWIN.AWLO
+
+  - name: AWHI
+    type: int
+    label: Analysis Window Ending Timepoint
+    derivation: AWIN.AWHI
+
+  # The window table counts study days, so every assigned window is in
+  # days.
+  - name: AWU
+    type: str
+    label: Analysis Window Unit
+    derivation:
+      case:
+        - when: "AVISIT IS NOT NULL"
+          then: "'DAYS'"
 
   # Within each subject, parameter, and window: closest to the target day
   # first, then the lower sequence number. ANL01FL marks rank 1; a record
@@ -105,7 +134,7 @@ columns:
       row_number:
         window:
           group_by: [STUDYID, USUBJID, PARAMCD, AVISIT]
-          order_by: [AWTABS, VSSEQ]
+          order_by: [AWTDIFF, VSSEQ]
           filter: "AVISIT IS NOT NULL"
 
   - name: ANL01FL
@@ -122,8 +151,8 @@ verifications:
       min: 16
       max: 16
   - all_or_none:
-      id: an-assigned-window-carries-its-order-and-target
-      columns: [AVISIT, AVISITN, AWTARGET]
+      id: an-assigned-window-carries-its-order-target-bounds-and-unit
+      columns: [AVISIT, AVISITN, AWTARGET, AWLO, AWHI, AWU]
   - assert:
       id: analysis-record-has-an-analysis-window
       when: "ANL01FL = 'Y'"

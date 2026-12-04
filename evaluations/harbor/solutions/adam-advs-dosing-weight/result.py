@@ -1,4 +1,5 @@
-"""Derive cycle-level ADVS dosing weights and body surface area."""
+"""Derive cycle-level ADVS records: the collected weight, the weight used
+for dosing and the body surface area from it, one parameter each."""
 
 import csv
 from decimal import Decimal, ROUND_HALF_UP
@@ -6,7 +7,12 @@ from pathlib import Path
 
 INPUT_DIR = Path("/app/input")
 OUTPUT_DIR = Path("/app/output")
-COLUMNS = ["STUDYID", "USUBJID", "ASEQ", "AVISITN", "ADT", "AVAL", "ANCHORWT", "BSA"]
+COLUMNS = ["STUDYID", "USUBJID", "PARAMCD", "PARAM", "AVISITN", "ADT", "AVAL"]
+PARAMS = [
+    ("BSA", "Body Surface Area for Dosing (m^2)"),
+    ("DOSEWT", "Weight Used for Dosing (kg)"),
+    ("WEIGHT", "Weight (kg)"),
+]
 
 
 def numeric(value):
@@ -64,24 +70,33 @@ def main():
                 .quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             )
 
-        result.append(
-            {
-                "STUDYID": row["STUDYID"],
-                "USUBJID": row["USUBJID"],
-                "ASEQ": row["VSSEQ"],
-                "AVISITN": row["VISITNUM"],
-                "ADT": row["VSDTC"].split("T", 1)[0],
-                "AVAL": formatted(weight),
-                "ANCHORWT": formatted(anchor),
-                "BSA": formatted(bsa),
-            }
-        )
+        values = {"BSA": bsa, "DOSEWT": anchor, "WEIGHT": weight}
+        for paramcd, param in PARAMS:
+            result.append(
+                {
+                    "STUDYID": row["STUDYID"],
+                    "USUBJID": row["USUBJID"],
+                    "PARAMCD": paramcd,
+                    "PARAM": param,
+                    "AVISITN": row["VISITNUM"],
+                    "ADT": row["VSDTC"].split("T", 1)[0],
+                    "AVAL": formatted(values[paramcd]),
+                }
+            )
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     with (OUTPUT_DIR / "advs.csv").open("w", newline="", encoding="utf-8") as target:
         writer = csv.DictWriter(target, fieldnames=COLUMNS)
         writer.writeheader()
-        writer.writerows(result)
+        writer.writerows(
+            sorted(
+                result,
+                key=lambda r: (
+                    r["STUDYID"], r["USUBJID"], r["PARAMCD"],
+                    Decimal(r["AVISITN"]),
+                ),
+            )
+        )
 
 
 if __name__ == "__main__":

@@ -6,8 +6,8 @@
 
 # Build the SDTM CO (Comments) domain from CO_RAW.
 # One record per subject per collected comment number; blank comments dropped.
-# Comment text is split at fixed 200-character positions into COVAL,
-# COVAL1 and COVAL2 (characters, not bytes; no word-boundary adjustment).
+# Comment text is split into pieces of at most 200 characters, each ending
+# after the last whole word that fits: COVAL, COVAL1 and COVAL2.
 
 suppressPackageStartupMessages({
   library(dplyr)
@@ -25,11 +25,30 @@ raw <- read_csv(
   locale = locale(encoding = "UTF-8")
 )
 
-piece <- function(x, start, stop) {
-  n <- nchar(x, type = "chars")
-  out <- substr(x, start, stop)
-  out[is.na(x) | n < start] <- NA_character_
-  out
+# The pieces of one comment: each ends after the last word that ends within
+# its first `width` characters, and the spaces at the break belong to
+# neither piece. A word longer than `width` is cut after `width` characters.
+split_comment <- function(x, width = 200) {
+  pieces <- character()
+  rest <- x
+  while (nchar(rest) > width) {
+    head <- substr(rest, 1, width + 1)
+    ends <- gregexpr("[^[:space:]][[:space:]]", head)[[1]]
+    ends <- ends[ends > 0]
+    pos <- if (length(ends) == 0) width else max(ends)
+    pieces <- c(pieces, substr(rest, 1, pos))
+    rest <- sub("^[[:space:]]+", "", substr(rest, pos + 1, nchar(rest)))
+  }
+  if (nchar(rest) > 0) pieces <- c(pieces, rest)
+  if (length(pieces) > 3) stop("a comment needs more than three pieces")
+  pieces
+}
+
+piece <- function(x, n) {
+  vapply(x, function(text) {
+    p <- split_comment(text)
+    if (length(p) >= n) p[[n]] else NA_character_
+  }, character(1), USE.NAMES = FALSE)
 }
 
 co <- raw %>%
@@ -40,9 +59,9 @@ co <- raw %>%
     DOMAIN  = "CO",
     USUBJID = USUBJID,
     COSEQ   = as.integer(COSEQ),
-    COVAL   = piece(COMMENT, 1L, 200L),
-    COVAL1  = piece(COMMENT, 201L, 400L),
-    COVAL2  = piece(COMMENT, 401L, 600L)
+    COVAL   = piece(COMMENT, 1L),
+    COVAL1  = piece(COMMENT, 2L),
+    COVAL2  = piece(COMMENT, 3L)
   ) %>%
   arrange(STUDYID, USUBJID, COSEQ)
 

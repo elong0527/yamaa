@@ -5,14 +5,13 @@
 # be solved and that the grader scores a correct answer 1.
 
 """Build ADVS from the VS dataset: one record per collected row, with
-PREVAVALC set to the closest earlier non-blank AVALC for the same
-subject and series.
+PRVAVALC set to the closest earlier non-blank AVALC for the same
+subject and parameter.
 
-Rows with no SERIES value share one series. Within a subject and
-series, rows are ordered by AVISITN with a missing AVISITN last, and
-rows that tie keep their collected order. Blank results never serve as
-a previous value, and a previous value never crosses a series or a
-subject.
+Within a subject and parameter, rows are ordered by AVISITN with a
+missing AVISITN last, and rows that tie keep their collected order.
+Blank results never serve as a previous value, and a previous value
+never crosses a parameter or a subject.
 """
 
 import csv
@@ -20,8 +19,13 @@ import csv
 INPUT_VS = "/app/input/vs.csv"
 OUTPUT_ADVS = "/app/output/advs.csv"
 
-COLUMNS = ["STUDYID", "USUBJID", "VSSEQ", "SERIES", "AVISITN", "AVALC",
-           "PREVAVALC"]
+COLUMNS = ["STUDYID", "USUBJID", "VSSEQ", "PARAMCD", "PARAM", "AVISITN",
+           "AVALC", "PRVAVALC"]
+
+PARAMS = {
+    "SYSBPINT": "Systolic Blood Pressure Interpretation",
+    "DIABPINT": "Diastolic Blood Pressure Interpretation",
+}
 
 
 def visit_key(row):
@@ -42,7 +46,7 @@ def main():
 
     groups = {}
     for index, row in enumerate(rows):
-        key = (row["USUBJID"], row["SERIES"])
+        key = (row["USUBJID"], row["PARAMCD"])
         groups.setdefault(key, []).append(index)
 
     previous = {}
@@ -58,8 +62,13 @@ def main():
         writer = csv.DictWriter(handle, fieldnames=COLUMNS)
         writer.writeheader()
         for index, row in enumerate(rows):
-            out = {name: row[name] for name in COLUMNS if name != "PREVAVALC"}
-            out["PREVAVALC"] = previous[index]
+            out = {
+                name: row[name]
+                for name in COLUMNS
+                if name not in ("PARAM", "PRVAVALC")
+            }
+            out["PARAM"] = PARAMS.get(row["PARAMCD"], "")
+            out["PRVAVALC"] = previous[index]
             writer.writerow(out)
 
 

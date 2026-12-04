@@ -14,10 +14,11 @@ review:
   concerns:
     - Pediatric trials report growth as BMI-for-age and weight-for-age
       percentiles computed from LMS reference coefficients.
-    - Five children cover BMI and weight at 12 months for both sexes, a value
-      exactly at the reference median, a 24-month age with no reference row, and
-      a missing result; the four reference rows are a small illustrative
-      extract, not a full CDC or WHO table.
+    - Five children cover BMI and weight at the month 12 visit for both sexes,
+      each at their exact age in days (366 to 372), a value exactly at the
+      reference median, a month 24 age with no reference row, and a missing
+      result; the five reference rows are a small illustrative extract by age
+      in days, as the WHO growth standards tabulate them, not a full table.
     - A child whose age has no reference row gets an empty percentile rather
-      than the nearest age's (subject 103 at 730 days), and a value exactly at
+      than the nearest age's (subject 103 at 739 days), and a value exactly at
       the median gives exactly 50.

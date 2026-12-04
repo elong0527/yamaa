@@ -6,9 +6,10 @@ the collected records are not kept.
 
 **Input:** collected measurements carrying the measurement code
 (`PARAMCD`), the collected result (`AVAL`, stored as text), sex
-(`SEX`), and age in days (`AGE`); alongside a sex-and-age growth
-reference carrying the coefficients `L`, `M`, and `S` for each
-measurement code, sex, and age in days.
+(`SEX`), and the child's exact age in days at the visit (`AGE`);
+alongside a sex-and-age growth reference carrying the coefficients
+`L`, `M`, and `S` for each measurement code, sex, and age in days,
+the unit growth references for young children are tabulated in.
 
 **Variables:**
 

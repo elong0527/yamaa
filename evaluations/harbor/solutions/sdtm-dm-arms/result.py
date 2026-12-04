@@ -79,10 +79,12 @@ def main():
                 actarmud = trt
 
         armnrs = ""
-        if not armcd and not actarmcd and not trt:
+        if actarmud:
+            armnrs = "UNPLANNED TREATMENT"
+        elif not armcd and not actarmcd:
             armnrs = "SCREEN FAILURE" if scrnfl == "Y" else "NOT ASSIGNED"
-        elif armcd and not trt:
-            armnrs = "NOT TREATED"
+        elif armcd and not actarmcd:
+            armnrs = "ASSIGNED, NOT TREATED"
 
         out_rows.append(
             {

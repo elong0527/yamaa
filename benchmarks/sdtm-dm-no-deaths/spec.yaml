@@ -5,6 +5,8 @@ domain: DM
 keys: [STUDYID, USUBJID]
 input:
   DM_RAW: input/dm_raw.csv
+  EX: {path: input/ex.csv, types: {EXSTDTC: date}, key: [STUDYID, USUBJID]}
+base: DM_RAW
 
 output:
   path: dm.csv
@@ -47,19 +49,22 @@ columns:
         - type: Assigned
           source: Sponsor
 
+  # The reference start is the first exposure to study treatment, derived
+  # from the exposure records rather than collected; a subject with no
+  # exposure has none.
   - name: RFSTDTC
     type: date
     label: Subject Reference Start Date/Time
-    derivation: DM_RAW.RFSTDTC
+    derivation:
+      aggregate: "MIN(EX.EXSTDTC)"
     submission:
       core: Exp
       role: Record Qualifier
       origins:
-        - type: Collected
-          source: Investigator
-          documents:
-            - document: acrf
-              pages: {type: PhysicalRef, refs: "1"}
+        - type: Derived
+          source: Sponsor
+      method: The earliest exposure start date (EXSTDTC) of the subject;
+        empty when the subject has no exposure record.
 
   # Expected variables: the dataset keeps them although no subject died.
   - name: DTHDTC

@@ -50,9 +50,10 @@ dm <- rand |>
     # the exposure says; the reason for a blank arm depends on why both
     # are blank, or on never being treated.
     ARMNRS = case_when(
+      !is.na(EXTRT) & is.na(ACTARM) ~ "UNPLANNED TREATMENT",
       is.na(ARM) & is.na(ACTARM) & SCRNFL == "Y" ~ "SCREEN FAILURE",
       is.na(ARM) & is.na(ACTARM) ~ "NOT ASSIGNED",
-      !is.na(ARM) & is.na(ACTARM) & is.na(EXTRT) ~ "NOT TREATED",
+      !is.na(ARM) & is.na(ACTARM) ~ "ASSIGNED, NOT TREATED",
       .default = NA_character_
     ),
     ACTARMUD = if_else(

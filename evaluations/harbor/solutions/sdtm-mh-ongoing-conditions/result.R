@@ -20,13 +20,18 @@ mh <- mh_form |>
       TRUE ~ paste0(MHSTYY, "-", sprintf("%02d", as.integer(MHSTMM)))
     ),
     # A condition still active at screening carries no end date.
+    MHONGO = coalesce(MHONGO, ""),
     MHENDTC = if_else(MHONGO == "Y" | is.na(MHENDTC) | MHENDTC == "",
       NA_character_, MHENDTC
     ),
+    # An end date is compared with the screening date; with no end date, an
+    # ongoing answer of N means the condition ended before screening.
     MHENRTPT = case_when(
       MHONGO == "Y" ~ "ONGOING",
-      !is.na(MHENDTC) & MHENDTC != "" &
-        !is.na(SCRFDTC) & MHENDTC < SCRFDTC ~ "BEFORE",
+      !is.na(MHENDTC) & !is.na(SCRFDTC) & MHENDTC < SCRFDTC ~ "BEFORE",
+      !is.na(MHENDTC) & !is.na(SCRFDTC) & MHENDTC == SCRFDTC ~ "COINCIDENT",
+      !is.na(MHENDTC) & !is.na(SCRFDTC) & MHENDTC > SCRFDTC ~ "AFTER",
+      is.na(MHENDTC) & MHONGO == "N" ~ "BEFORE",
       TRUE ~ NA_character_
     ),
     MHENTPT = if_else(is.na(MHENRTPT), NA_character_, "SCREENING")

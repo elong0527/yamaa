@@ -19,13 +19,23 @@ firsts <- vs |>
   distinct(STUDYID, USUBJID, PARAMCD, .keep_all = TRUE) |>
   select(STUDYID, USUBJID, PARAMCD, FIRST_AVAL = AVAL, FIRST_VISIT = AVISITN)
 
-# The first result, repeated on that and every later visit; visits before
-# any result stay missing.
+# The first visit with a result is the baseline record, and its result is
+# BASE on every record of the subject and parameter.
 advs <- vs |>
   left_join(firsts, by = c("STUDYID", "USUBJID", "PARAMCD")) |>
-  mutate(BASEVAL = if_else(!is.na(FIRST_VISIT) & AVISITN >= FIRST_VISIT, FIRST_AVAL, NA_real_)) |>
+  mutate(
+    PARAM = case_when(
+      PARAMCD == "SYSBP" ~ "Systolic Blood Pressure (mmHg)",
+      PARAMCD == "DIABP" ~ "Diastolic Blood Pressure (mmHg)"
+    ),
+    ABLFL = if_else(
+      !is.na(AVAL) & !is.na(FIRST_VISIT) & AVISITN == FIRST_VISIT,
+      "Y", NA_character_
+    ),
+    BASE = FIRST_AVAL
+  ) |>
   arrange(USUBJID, PARAMCD, AVISITN) |>
-  select(STUDYID, USUBJID, PARAMCD, AVISITN, AVAL, BASEVAL)
+  select(STUDYID, USUBJID, PARAMCD, PARAM, AVISITN, AVAL, ABLFL, BASE)
 
 dir.create("/app/output", showWarnings = FALSE)
 write_csv(advs, "/app/output/advs.csv", na = "")

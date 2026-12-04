@@ -7,6 +7,6 @@ review:
       be split across continuation variables without losing any of it.
     - Four comments cover 120 characters, exactly 200, 450 (needing two
       continuations), and a blank comment.
-    - The comment is cut at fixed positions, so subject 103's 'investigator' is
-      split between the first and second pieces, and subject 104's blank comment
-      gives no record at all.
+    - Each piece breaks after the last whole word that fits, so subject 103's
+      first piece ends with 'The' and its second starts with 'investigator',
+      and subject 104's blank comment gives no record at all.

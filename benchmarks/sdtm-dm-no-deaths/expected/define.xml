@@ -20,7 +20,7 @@
         <ItemRef ItemOID="IT.DM.STUDYID" OrderNumber="1" Mandatory="Yes" KeySequence="1" Role="Identifier"/>
         <ItemRef ItemOID="IT.DM.DOMAIN" OrderNumber="2" Mandatory="Yes" Role="Identifier"/>
         <ItemRef ItemOID="IT.DM.USUBJID" OrderNumber="3" Mandatory="Yes" KeySequence="2" Role="Identifier"/>
-        <ItemRef ItemOID="IT.DM.RFSTDTC" OrderNumber="4" Mandatory="No" Role="Record Qualifier"/>
+        <ItemRef ItemOID="IT.DM.RFSTDTC" OrderNumber="4" Mandatory="No" Role="Record Qualifier" MethodOID="MT.DM.RFSTDTC"/>
         <ItemRef ItemOID="IT.DM.DTHDTC" OrderNumber="5" Mandatory="No" Role="Record Qualifier" def:HasNoData="Yes"/>
         <ItemRef ItemOID="IT.DM.DTHFL" OrderNumber="6" Mandatory="No" Role="Record Qualifier" MethodOID="MT.DM.DTHFL" def:HasNoData="Yes"/>
         <def:Class Name="SPECIAL PURPOSE"/>
@@ -50,11 +50,7 @@
         <Description>
           <TranslatedText xml:lang="en">Subject Reference Start Date/Time</TranslatedText>
         </Description>
-        <def:Origin Type="Collected" Source="Investigator">
-          <def:DocumentRef leafID="LF.acrf">
-            <def:PDFPageRef PageRefs="1" Type="PhysicalRef"/>
-          </def:DocumentRef>
-        </def:Origin>
+        <def:Origin Type="Derived" Source="Sponsor"/>
       </ItemDef>
       <ItemDef OID="IT.DM.DTHDTC" Name="DTHDTC" DataType="date" SASFieldName="DTHDTC">
         <Description>
@@ -72,6 +68,11 @@
         </Description>
         <def:Origin Type="Derived" Source="Sponsor"/>
       </ItemDef>
+      <MethodDef OID="MT.DM.RFSTDTC" Name="DM.RFSTDTC" Type="Computation">
+        <Description>
+          <TranslatedText xml:lang="en">The earliest exposure start date (EXSTDTC) of the subject; empty when the subject has no exposure record.</TranslatedText>
+        </Description>
+      </MethodDef>
       <MethodDef OID="MT.DM.DTHFL" Name="DM.DTHFL" Type="Computation">
         <Description>
           <TranslatedText xml:lang="en">Y when the subject has a date of death; otherwise empty.</TranslatedText>

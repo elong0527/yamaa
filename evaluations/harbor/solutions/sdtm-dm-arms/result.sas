@@ -23,7 +23,8 @@ data result; set joined; length DOMAIN $2 ARMCD ARM ACTARMCD ACTARM ARMNRS ACTAR
 if EXTRT='PLACEBO' then do; ACTARMCD='PBO'; ACTARM='Placebo'; end;
 else if EXTRT='VITAMIN D3' then do; ACTARMCD='TRT'; ACTARM='Vitamin D3'; end;
 else if not missing(EXTRT) then ACTARMUD=EXTRT;
-if missing(EXTRT) then do; if not missing(ARMCD) then ARMNRS='NOT TREATED'; else if SCRNFL='Y' then ARMNRS='SCREEN FAILURE'; else ARMNRS='NOT ASSIGNED'; end; run;
+if not missing(ACTARMUD) then ARMNRS='UNPLANNED TREATMENT';
+else if missing(EXTRT) then do; if not missing(ARMCD) then ARMNRS='ASSIGNED, NOT TREATED'; else if SCRNFL='Y' then ARMNRS='SCREEN FAILURE'; else ARMNRS='NOT ASSIGNED'; end; run;
 proc sql;
   create table final as select STUDYID, DOMAIN, USUBJID, ARMCD, ARM, ACTARMCD, ACTARM, ARMNRS, ACTARMUD from result;
 quit;

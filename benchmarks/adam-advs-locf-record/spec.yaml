@@ -9,17 +9,17 @@ input:
     types: {AVISITN: int}
   OBS:
     path: input/vs.csv
-    types: {AVISITN: int, AVAL: float, ADT: date, QSSEQ: int}
+    types: {AVISITN: int, AVAL: float, ADT: date, VSSEQ: int}
 base: PLAN
 
 output:
   path: advs.csv
-  columns: [USUBJID, PARAMCD, AVISITN, AVAL, ADT, QSSEQ]
+  columns: [USUBJID, PARAMCD, PARAM, AVISITN, AVAL, ADT, SRCSEQ, DTYPE]
 
 # For each planned visit, the latest analysis-flagged observation with a
-# result at or before it: highest visit number, then highest QSSEQ. The
+# result at or before it: highest visit number, then highest VSSEQ. The
 # match is on subject and parameter only (not visit); with no such
-# observation AVAL, ADT, and QSSEQ stay missing.
+# observation AVAL, ADT, and SRCSEQ stay missing.
 intermediates:
   - id: DONOR
     dataset: OBS
@@ -27,7 +27,7 @@ intermediates:
     filter: >-
       OBS.ANL01FL = 'Y' AND OBS.AVAL IS NOT NULL
       AND OBS.AVISITN <= PLAN.AVISITN
-    order_by: [OBS.AVISITN, OBS.QSSEQ]
+    order_by: [OBS.AVISITN, OBS.VSSEQ]
     keep: last
 
 columns:
@@ -40,6 +40,19 @@ columns:
     type: str
     label: Parameter Code
     derivation: PLAN.PARAMCD
+
+  # The parameter's label, with its unit, for each parameter code.
+  - name: PARAM
+    type: str
+    label: Parameter
+    derivation:
+      mapping:
+        source: PARAMCD
+        dict:
+          SYSBP: Systolic Blood Pressure (mmHg)
+          DIABP: Diastolic Blood Pressure (mmHg)
+    verifications:
+      - not_missing
 
   - name: AVISITN
     type: int
@@ -58,10 +71,21 @@ columns:
     label: Analysis Date
     derivation: DONOR.ADT
 
-  - name: QSSEQ
+  - name: SRCSEQ
     type: int
     label: Source Sequence Number
-    derivation: DONOR.QSSEQ
+    derivation: DONOR.VSSEQ
+
+  # LOCF marks a visit whose value is carried from an earlier visit; a
+  # visit that has its own observation, or no value at all, has no
+  # derivation type.
+  - name: DTYPE
+    type: str
+    label: Derivation Type
+    derivation:
+      case:
+        - when: "DONOR.AVISITN < AVISITN"
+          then: "'LOCF'"
 
 verifications:
   # One output row per planned visit: the driver table is not filtered.
@@ -73,4 +97,4 @@ verifications:
   - assert:
       id: no-donor-leaves-carried-fields-missing
       when: "AVAL IS NULL"
-      require: "ADT IS NULL AND QSSEQ IS NULL"
+      require: "ADT IS NULL AND SRCSEQ IS NULL AND DTYPE IS NULL"
