@@ -529,7 +529,9 @@ mod schema {
         }
 
         /// A seam the replay cannot reach: the resolved plan's conversion
-        /// handlers, each at its assignment.
+        /// handlers, each at its assignment. The column is `str`, which a
+        /// Boolean never converts to and each handler's literal does: a
+        /// literal that never converts is refused (VALUE-24, #5204).
         #[test]
         fn column_recovery_compiles_present_null_and_text_handlers_without_dependencies() {
             use yamaa_core::value::Value;
@@ -541,13 +543,14 @@ mod schema {
                     Value::Str("NOT.A.REFERENCE".into()),
                 ),
             ] {
-                let document = value_document(
+                let mut tree = value_tree(
                     Tree::Scalar(N::Boolean(true)),
                     "input.csv",
                     Some(node),
                     None,
                 );
-                let prepared = prepare(&document).unwrap();
+                tree.set(&["columns", "1", "type"], Tree::text("str"));
+                let prepared = prepare(&tree.document()).unwrap();
                 let plan = prepared.bind(&source()).unwrap();
                 let handlers = resolved::conversion_handlers(&plan);
                 assert_eq!(handlers.len(), 1);

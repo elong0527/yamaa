@@ -253,58 +253,52 @@
     "case": "unused-invalid",
     "source": "{\"yamaa\":\"1.0\",\"type\":\"spec\",\"domain\":\"TEST\",\"input\":{\"SRC\":{\"path\":\"source.csv\",\"types\":{\"ID\":\"int\"}}},\"keys\":[\"ID\",\"ROW\"],\"columns\":[{\"name\":\"ID\",\"type\":\"int\",\"derivation\":\"SRC.ID\"},{\"name\":\"ROW\",\"type\":\"str\"},{\"name\":\"VALUE\",\"type\":\"int\"}],\"output\":{\"path\":\"result.csv\",\"columns\":[\"ID\",\"ROW\",\"VALUE\"]},\"rows\":[{\"id\":\"one\",\"derivations\":{\"ROW\":\"'one'\",\"VALUE\":{\"value\":5,\"unconvertible\":true}}}]}",
     "expected": {
-      "artifacts": [
+      "artifacts": [],
+      "backend": "rust",
+      "callbacks": [],
+      "diagnostics": [
         {
-          "byte_length": 21,
-          "columns": [
-            "ID",
-            "ROW",
-            "VALUE"
-          ],
-          "content": "ID,ROW,VALUE\n1,one,5\n",
-          "name": "result",
-          "profile": "csv",
-          "records": [
-            "ID,ROW,VALUE",
-            "1,one,5"
-          ],
-          "row_count": 1,
-          "types": [
-            "int",
-            "str",
-            "int"
+          "condition": "conversion_failed",
+          "context": {
+            "from": "bool",
+            "to": "int",
+            "value": true
+          },
+          "phase": "validation",
+          "rule": "VALUE-24",
+          "spec_paths": [
+            "rows.one.derivations.VALUE.unconvertible"
           ]
         }
       ],
-      "backend": "rust",
-      "callbacks": [],
-      "diagnostics": [],
       "engine_version": "fixture-engine",
       "error": null,
       "example": "row-handler-unused-invalid",
-      "handler_counts": [
-        {
-          "count": 0,
-          "handler": "unconvertible",
-          "spec_path": "rows.one.derivations.VALUE.unconvertible"
-        }
-      ],
+      "handler_counts": [],
       "nodes": [
         {
-          "diagnostics": [],
-          "handler_counts": [
+          "diagnostics": [
             {
-              "count": 0,
-              "handler": "unconvertible",
-              "spec_path": "rows.one.derivations.VALUE.unconvertible"
+              "condition": "conversion_failed",
+              "context": {
+                "from": "bool",
+                "to": "int",
+                "value": true
+              },
+              "phase": "validation",
+              "rule": "VALUE-24",
+              "spec_paths": [
+                "rows.one.derivations.VALUE.unconvertible"
+              ]
             }
           ],
-          "outcome": "success",
+          "handler_counts": [],
+          "outcome": "failure",
           "specification": "spec.yaml",
           "unsupported": []
         }
       ],
-      "outcome": "success",
+      "outcome": "failure",
       "report_version": "0.3.0-draft",
       "runtime": "python",
       "runtime_version": "fixture-runtime",
@@ -336,43 +330,12 @@
           "types": [
             "int"
           ]
-        },
-        {
-          "columns": [
-            "ID",
-            "ROW",
-            "VALUE"
-          ],
-          "name": "output",
-          "rows": [
-            [
-              {
-                "type": "int",
-                "value": "1"
-              },
-              {
-                "type": "str",
-                "value": "one"
-              },
-              {
-                "type": "int",
-                "value": "5"
-              }
-            ]
-          ],
-          "specification": "spec.yaml",
-          "stage": "derived",
-          "types": [
-            "int",
-            "str",
-            "int"
-          ]
         }
       ],
       "unsupported": [],
       "verifications": []
     },
-    "output": "ID,ROW,VALUE\n1,one,5\n"
+    "output": ""
   },
   {
     "case": "missing-no-fire",
@@ -514,8 +477,8 @@
             "to": "int",
             "value": true
           },
-          "phase": "convert",
-          "rule": "VALUE-3",
+          "phase": "validation",
+          "rule": "VALUE-24",
           "spec_paths": [
             "rows.one.derivations.VALUE.unconvertible"
           ]
@@ -524,13 +487,7 @@
       "engine_version": "fixture-engine",
       "error": null,
       "example": "row-handler-invalid-replacement",
-      "handler_counts": [
-        {
-          "count": 1,
-          "handler": "unconvertible",
-          "spec_path": "rows.one.derivations.VALUE.unconvertible"
-        }
-      ],
+      "handler_counts": [],
       "nodes": [
         {
           "diagnostics": [
@@ -541,20 +498,14 @@
                 "to": "int",
                 "value": true
               },
-              "phase": "convert",
-              "rule": "VALUE-3",
+              "phase": "validation",
+              "rule": "VALUE-24",
               "spec_paths": [
                 "rows.one.derivations.VALUE.unconvertible"
               ]
             }
           ],
-          "handler_counts": [
-            {
-              "count": 1,
-              "handler": "unconvertible",
-              "spec_path": "rows.one.derivations.VALUE.unconvertible"
-            }
-          ],
+          "handler_counts": [],
           "outcome": "failure",
           "specification": "spec.yaml",
           "unsupported": []

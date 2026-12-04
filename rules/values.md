@@ -92,19 +92,19 @@ a `fail` cell is refused before any record is read ([VALUE-24](#value-24)).
 
 <a id="value-24"></a>
 
-### VALUE-24. A derivation whose result type can never convert to its declared type fails validation
+### VALUE-24. A derivation whose result type, or a constant it returns as written, can never convert to its declared type fails validation
 
 A derivation fails validation with `conversion_failed`, before any record is
 read, when no non-missing result of its expression's result type
-([EXPR-14](expressions.md#expr-14)) can convert to its declared type: every
-type the result can take meets a `fail` cell of [VALUE-3](#value-3)'s table.
-Column and row derivations, typed intermediate derivations and aggregate
-derivations are checked. A derivation declaring `unconvertible` is not
-refused, as its literal answers each failure, and a result that is always
-missing converts to every type.
+([EXPR-14](expressions.md#expr-14)) can convert to its declared type, every
+type meeting a `fail` cell of [VALUE-3](#value-3)'s table, or when a constant
+it returns as written cannot convert: its `unconvertible` literal, or a
+handler or flag value. Column, row, typed intermediate and aggregate
+derivations are checked. `unconvertible` exempts the result type, and a
+result always missing converts to every type.
 
 Fails: `conversion_failed`.
-Evidence: `negative-study-day-date-column`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::a_row_number_is_refused_for_a_datetime_column`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::an_integer_literal_is_refused_for_a_date_column`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::a_boolean_literal_is_refused_for_a_text_column`, `rust/crates/yamaa-application/tests/fixtures/column_literals.json`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/scalar_operations.json::row_boolean_is_refused_at_validation_and_refuses_every_save_false`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/scalar_operations.json::row_boolean_is_refused_at_validation_and_refuses_every_save_true`.
+Evidence: `negative-study-day-date-column`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::a_row_number_is_refused_for_a_datetime_column`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::an_integer_literal_is_refused_for_a_date_column`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::a_boolean_literal_is_refused_for_a_text_column`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::a_date_literal_written_as_a_handler_constant_is_refused_with_its_text`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::a_case_result_returns_its_handler_constant_as_written`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::a_typed_intermediate_derivation_returns_its_handler_constant_as_written`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::a_handler_constant_that_parses_as_a_date_is_admitted`, `rust/crates/yamaa-application/tests/fixtures/original_mapping_cut.json`, `rust/crates/yamaa-application/tests/fixtures/column_literals.json`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/scalar_operations.json::row_boolean_is_refused_at_validation_and_refuses_every_save_false`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/scalar_operations.json::row_boolean_is_refused_at_validation_and_refuses_every_save_true`.
 
 The failure names the column whose lifecycle cannot complete, as a
 conversion failure does, or the typed intermediate derivation or aggregate
@@ -116,6 +116,22 @@ difference declared `datetime` and a Boolean literal in any column are
 refused. `yamaa check` reports the refusal wherever the declared types
 establish it; a result type taken from an undeclared stored field is known
 only once binding captures the field.
+
+A constant returned as written is a value field the derivation's result can
+be without any operation applied to it: a `case` result, `first_available`'s
+`missing`, a `flag`'s `true_value`, `false_value` and `missing`, a
+`source.absent`, and the `missing`, `unmapped`, `no_match` and `invalid`
+handlers of a scalar operation such as `mapping`, `cut` or `str_extract`
+([COLUMN-10](columns.md#column-10)). Each
+is judged by the conversion of [VALUE-3](#value-3) whether or not a record
+ever reaches it, and the refusal names the constant's own path, reporting
+`from`, `to` and `value`. An `unconvertible` literal is judged alone, as it
+replaces whatever the expression gave. Text that is a temporal literal of
+the grammar ([FORMULA-3](formulas.md#formula-3)), such as `DATE '1900-01-01'`,
+also reports a `hint` naming the text the value field takes instead,
+`'1900-01-01'`, as a value field holds the constant itself. A mapping
+dictionary's values, a constant an operation consumes, and a text literal
+written as the whole expression are left to the conversion of each record.
 
 ## Missing values
 

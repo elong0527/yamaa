@@ -269,7 +269,10 @@ inherited handler only by listing its path in `clear`
 `true_value`, `false_value` and `missing`, of `first_available`'s `missing`
 and of an inline `mapping` dictionary entry, and a `function` argument passes
 the missing value as YAML null. A handler that restates its default is the
-lint finding `restated_default`, never a refusal.
+lint finding `restated_default`, never a refusal. A handler's constant
+that the derivation returns as written, and that can never convert to the
+declared type, is refused at validation before any record reaches it
+([VALUE-24](values.md#value-24)).
 
 The table states, for each handler, the phase in which its condition arises
 ([COLUMN-16](#column-16)), the condition, and what the condition gives when
@@ -414,10 +417,11 @@ lint as `redundant_long_form` under [SCHEMA-15](reference/schema-language.md#sch
 
 [Values](values.md) defines which conversions fail and
 states that a missing input is not converted at all, so `unconvertible` never
-fires for one. A conversion replacement that cannot be converted fails. A
-derivation declaring `unconvertible` is not refused under
-[VALUE-24](values.md#value-24) when its result type can never convert: the
-literal answers every value.
+fires for one. A replacement that can never convert to the column type is
+refused at validation under [VALUE-24](values.md#value-24), whether or not a
+conversion would fail. A derivation declaring `unconvertible` is not refused
+under [VALUE-24](values.md#value-24) when its result type can never convert:
+the literal answers every value.
 
 <a id="column-14"></a>
 

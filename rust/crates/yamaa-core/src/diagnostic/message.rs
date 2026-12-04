@@ -561,7 +561,9 @@ mod tests {
     /// that the `hint` variant would otherwise print alone. A refused frame
     /// value (SCHEMA-12) takes the variant its `reason` equals, one for each
     /// cause the registry words, and a reason no variant words takes the
-    /// `record` fallback.
+    /// `record` fallback. `conversion_failed` names a returned constant's
+    /// `value` only under VALUE-24, where a result type carries none, and a
+    /// run's conversion failure with the same keys keeps the default.
     #[test]
     fn a_variant_is_chosen_by_what_its_key_holds() {
         let lock = ["environments.python.lock"];
@@ -577,6 +579,8 @@ mod tests {
         let entry_facts = vec![("column", text("AVAL")), ("entry", text("X"))];
         let order = ["columns.V.derivation.value.source.order_by"];
         let absent = ["columns.V.derivation.value.source.absent"];
+        let constant = ["columns.LOWERDT.derivation.first_available.missing"];
+        let column = ["columns.LOWERDT"];
         let selection = vec![
             ("identifier", text("SRC.V")),
             ("construct", text("order_by")),
@@ -711,6 +715,35 @@ mod tests {
                 &absent,
                 vec![("identifier", text("SRC.V")), ("construct", text("absent"))],
                 "absent is written on the source read of SRC.V, which always finds a value, so absent changes nothing; delete it",
+            ),
+            (
+                ConditionCode::ConversionResultType,
+                &constant,
+                vec![
+                    ("from", text("str")),
+                    ("to", text("date")),
+                    ("value", text("DATE '1900-01-01'")),
+                    ("hint", text("a value field holds a constant, not an expression; write '1900-01-01'")),
+                ],
+                "columns.LOWERDT.derivation.first_available.missing returns the constant \"DATE '1900-01-01'\", which can never convert to date (a value field holds a constant, not an expression; write '1900-01-01')",
+            ),
+            (
+                ConditionCode::ConversionResultType,
+                &constant,
+                vec![("from", text("int")), ("to", text("date")), ("value", number("0"))],
+                "columns.LOWERDT.derivation.first_available.missing returns the constant 0, which can never convert to date",
+            ),
+            (
+                ConditionCode::ConversionResultType,
+                &column,
+                vec![("from", text("int")), ("to", text("date"))],
+                "columns.LOWERDT gives a value that does not convert to date, or that leaves the range of date",
+            ),
+            (
+                ConditionCode::ConversionTemporal,
+                &column,
+                vec![("from", text("str")), ("to", text("date")), ("value", text("DATE '1900-01-01'"))],
+                "columns.LOWERDT gives a value that does not convert to date, or that leaves the range of date",
             ),
         ] {
             let issue = record(code, path, &context);

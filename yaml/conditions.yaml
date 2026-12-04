@@ -111,6 +111,14 @@ conditions:
   conversion_failed:
     phases: [convert, validation]
     message: "{spec_path} gives a value that does not convert to {to}, or that leaves the range of {to}"
+    message_variants:
+      # A value field's constant that a typed derivation returns as written.
+      - when: hint
+        rules: [VALUE-24]
+        message: "{spec_path} returns the constant {value:quoted}, which can never convert to {to} ({hint})"
+      - when: value
+        rules: [VALUE-24]
+        message: "{spec_path} returns the constant {value:quoted}, which can never convert to {to}"
   core_mandatory_conflict:
     phases: [validation]
     message: "the core designation of column {column} does not fit its model or its mandatory setting"

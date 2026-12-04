@@ -691,9 +691,9 @@
             "qs.csv": "USUBJID,VISIT,QSSTRESN\nS01,02,10\nS01,4,20\nS02,bad,40\n"
           },
           "csv": null,
-          "check_condition": null,
+          "check_condition": "conversion_failed",
           "run_condition": "conversion_failed",
-          "unconvertible_count": 1
+          "unconvertible_count": 0
         },
         {
           "name": "missing-preserved",
