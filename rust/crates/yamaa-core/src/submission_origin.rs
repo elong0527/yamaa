@@ -94,6 +94,10 @@ impl Constructions {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Reads {
     inputs: BTreeSet<String>,
+    /// The `domain` of the producer each linked input's `schema` link names
+    /// (INPUT-10), by input: the predecessor dataset it is besides its own
+    /// name (SUB-20).
+    producers: BTreeMap<String, String>,
     /// Plain lookups: named intermediates over a declared input that declare
     /// no `derivations`, so every field read through one is a stored value of
     /// the record it selects.
@@ -118,12 +122,21 @@ struct Selection {
 }
 
 impl Reads {
-    /// The inputs and intermediates a specification's typed tree declares.
-    pub(crate) fn of_spec(spec: &ast::Spec) -> Self {
+    /// The inputs and intermediates a specification's typed tree declares,
+    /// and `producers`, each linked input with the `domain` of the producer
+    /// its `schema` link names.
+    pub(crate) fn of_spec<'a>(
+        spec: &ast::Spec,
+        producers: impl IntoIterator<Item = (&'a str, &'a str)>,
+    ) -> Self {
         let inputs: BTreeSet<String> = spec
             .inputs
             .iter()
             .map(|input| input.name.name.clone())
+            .collect();
+        let producers = producers
+            .into_iter()
+            .map(|(input, domain)| (input.to_owned(), domain.to_owned()))
             .collect();
         let mut plain = BTreeSet::new();
         let mut selections = BTreeMap::new();
@@ -160,10 +173,18 @@ impl Reads {
         }
         Self {
             inputs,
+            producers,
             plain,
             selections,
             computing,
         }
+    }
+    /// Whether `input` is a declared input that is the predecessor dataset
+    /// `dataset`: named `dataset`, or linking a producer whose `domain` is
+    /// `dataset` (SUB-20).
+    fn is_dataset(&self, input: &str, dataset: &str) -> bool {
+        self.inputs.contains(input)
+            && (input == dataset || self.producers.get(input).is_some_and(|d| d == dataset))
     }
     /// A read that looks no record up through a named intermediate that
     /// computes: a plain lookup copies a stored value, as a bare read does.
@@ -370,9 +391,10 @@ impl CopyFailure {
 }
 
 /// Check that a bare `source` derivation reads the predecessor column through
-/// the input dataset declared under the predecessor's name, directly or
-/// through a plain lookup of it, and, when the description writes a where
-/// clause, declares a `filter` on the `source` or the lookup.
+/// an input dataset that is the predecessor's dataset, named so or linking a
+/// producer of that `domain`, directly or through a plain lookup of it, and,
+/// when the description writes a where clause, declares a `filter` on the
+/// `source` or the lookup.
 pub(crate) fn copies_expr(
     spec: &ast::Spec,
     expr: ExprId,
@@ -394,15 +416,14 @@ pub(crate) fn copies_expr(
     let lookup = reads
         .selections
         .get(qualifier)
-        .filter(|lookup| lookup.dataset == predecessor.dataset);
+        .filter(|lookup| reads.is_dataset(&lookup.dataset, predecessor.dataset));
     // A pivot field reads the lookup's `value` field (LOOKUP-28).
     let column = match lookup.and_then(|lookup| lookup.pivot.as_ref()) {
         Some((fields, value)) if fields.iter().any(|field| field == column) => value.as_str(),
         _ => column,
     };
     if column != predecessor.column
-        || !reads.inputs.contains(predecessor.dataset)
-        || (qualifier != predecessor.dataset && lookup.is_none())
+        || (!reads.is_dataset(qualifier, predecessor.dataset) && lookup.is_none())
     {
         return Err(CopyFailure::Source);
     }

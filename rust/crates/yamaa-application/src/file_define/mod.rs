@@ -467,6 +467,27 @@ impl Reads {
         ));
         Ok(document)
     }
+    /// Each input of the listed specification `document` whose `schema` link
+    /// names a producer, with that producer's `domain`, read as checking the
+    /// specification reads its links (INPUT-10): the predecessor dataset the
+    /// input is (SUB-20). A link that cannot be read fails as it does there.
+    fn producers(&mut self, document: &PreparedDocument) -> Result<Vec<(String, String)>, Failure> {
+        let mut origin = None;
+        let links = file_preparation::capture_links(self.resources_mut(), document, &mut origin)
+            .map_err(|error| {
+                Failure::Project(project_application::Error::Project(
+                    file_project::Error::Document(error),
+                ))
+            })?;
+        Ok(links
+            .iter()
+            .filter_map(|link| {
+                let producer = link.document.as_deref()?;
+                let domain = yamaa_core::producer_contract::domain(producer.document())?;
+                Some((link.dataset.clone(), domain.to_owned()))
+            })
+            .collect())
+    }
     fn specification(
         document: &std::sync::Arc<PreparedDocument>,
     ) -> service::SpecificationView<'_> {

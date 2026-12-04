@@ -750,20 +750,6 @@ fn each_copy_refusal_names_what_it_refuses() {
             "input.ADSL.schema"
         )]
     );
-    // Copied through an input named otherwise than the producer's domain,
-    // the column reads another dataset than its Predecessor names (SUB-20).
-    let renamed = |spec: String| {
-        spec.replace("  ADSL: {path", "  SL: {path")
-            .replace("dataset: ADSL", "dataset: SL")
-    };
-    assert_eq!(
-        refused("  - copy: {dataset: ADSL, columns: [AGE]}\n", &renamed),
-        [issue(
-            "origin_contradicts_derivation",
-            "SUB-19",
-            "columns.AGE.submission"
-        )]
-    );
     // A copied codelist is a project binding (CT-13).
     study.write(
         "adsl.yaml",

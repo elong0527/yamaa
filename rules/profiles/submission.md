@@ -1043,12 +1043,14 @@ the project file lists declares that column, their labels must be equal; a
 renamed column keeps its own label.
 
 Fails: `origin_contradicts_derivation`, `refuted_value_origin`, `predecessor_label_mismatch`.
-Evidence: `negative-mandatory-arm-missing`, `schema-copy-producer-columns`, `rust/crates/yamaa/tests/copy_entry.rs::each_copy_refusal_names_what_it_refuses`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::predecessor_columns_copying_the_columns_their_descriptions_name_pass_the_check`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_value_level_predecessor_copying_the_column_its_description_names_passes_the_check`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_predecessor_column_reading_another_column_is_refuted`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_predecessor_column_without_its_descriptions_filter_is_refuted`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_computed_predecessor_column_is_refuted`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::an_only_pivot_and_a_plain_lookup_are_bare_reads_that_admit_collected`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_plain_lookup_over_the_predecessors_dataset_copies_its_column`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_filtered_plain_lookup_copies_a_predecessor_its_description_selects`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_plain_lookup_over_another_dataset_is_no_predecessor_copy`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_plain_lookup_answering_absence_with_a_value_is_no_predecessor_copy`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_plain_lookup_without_the_descriptions_filter_is_refuted`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/shared_define.json::predecessor_labels_and_the_dataset_inventory_span_every_section`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/shared_define.json::a_predecessor_column_keeps_its_predecessors_label`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/submission.json::a_predecessor_column_labelled_otherwise_than_its_predecessor_is_refused`.
+Evidence: `negative-mandatory-arm-missing`, `schema-copy-producer-columns`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::predecessor_columns_copying_the_columns_their_descriptions_name_pass_the_check`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_value_level_predecessor_copying_the_column_its_description_names_passes_the_check`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_predecessor_column_reading_another_column_is_refuted`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_predecessor_column_without_its_descriptions_filter_is_refuted`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_computed_predecessor_column_is_refuted`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::an_only_pivot_and_a_plain_lookup_are_bare_reads_that_admit_collected`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_plain_lookup_over_the_predecessors_dataset_copies_its_column`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_filtered_plain_lookup_copies_a_predecessor_its_description_selects`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_plain_lookup_over_another_dataset_is_no_predecessor_copy`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_plain_lookup_answering_absence_with_a_value_is_no_predecessor_copy`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_plain_lookup_without_the_descriptions_filter_is_refuted`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_copy_through_an_input_named_otherwise_than_its_producers_domain_copies_the_producers_dataset`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_predecessor_read_through_an_input_linking_its_producer_copies_the_producers_column`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_plain_lookup_over_an_input_linking_its_producer_copies_the_producers_column`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_predecessor_read_through_an_input_linking_another_producer_is_refuted`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/shared_define.json::a_copy_through_an_input_named_otherwise_than_its_producers_domain_composes_its_predecessor`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/shared_define.json::predecessor_labels_and_the_dataset_inventory_span_every_section`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/shared_define.json::a_predecessor_column_keeps_its_predecessors_label`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/submission.json::a_predecessor_column_labelled_otherwise_than_its_predecessor_is_refused`.
 
-The derivation reads the predecessor through the input dataset declared under
-the predecessor's name: a `description` of `DM.AGE` requires the bare reference
-`DM.AGE`, and `SUPPDM.QVAL where QNAM = 'RACEOTH'` requires a structured
-`source` of `SUPPDM.QVAL` that declares a `filter`. A plain lookup of the
+The derivation reads the predecessor through an input that is the
+predecessor's dataset: one declared under its name, or one whose `schema` link
+([INPUT-10](../inputs.md#input-10)) names a producer whose `domain` is that
+name. A `description` of `DM.AGE` requires the bare reference `DM.AGE`, and
+`SUPPDM.QVAL where QNAM = 'RACEOTH'` requires a structured `source` of
+`SUPPDM.QVAL` that declares a `filter`. A plain lookup of the
 predecessor's input, a named intermediate over that declared input with no
 `derivations` ([SUB-19](#sub-19)), copies the column too: with
 `intermediates: [{id: SUBJ, dataset: ADSL, key: {USUBJID: AE.USUBJID}}]`, the
@@ -1074,19 +1076,24 @@ derivations that can produce the rows it selects and fails with
 
 A `copy` entry ([SPEC-9](../specification.md#spec-9)) gives each copied column
 an origin whose `description` names the producer's `domain`, and a derivation
-that reads through the input the entry names. A copy through an input whose
-name is not its producer's `domain` therefore reads another dataset than its
-description names, and fails with `origin_contradicts_derivation`: the input
-is named after the producer's domain instead.
+that reads through the input the entry names, which links that producer, so a
+copy reads the dataset its origin names whatever the input is called. With
+`SLINPUT: {path: adsl.csv, schema: adsl.yaml}` linking a producer whose
+`domain` is `ADSL`, `copy: {dataset: SLINPUT, columns: [AGE]}` keeps the origin
+`Predecessor` `ADSL.AGE`, which Define-XML records, and a written `ADSL.AGE`
+origin may read `SLINPUT.AGE` or a plain lookup of `SLINPUT`. A read through an
+input that links a producer of another `domain` reads another dataset and
+fails with `origin_contradicts_derivation`.
 
-The copy is checked when the specification is validated on its own. The
-labels are compared when a document composes the specification: composition
-reads the specifications every submission section of the project file
-lists, and a predecessor column no listed specification declares, or declares
-without a label, is not compared. A copy that keeps the name keeps the label,
-while a renamed column such as `PARAMCD` from `LBTESTCD` describes its own
-content. A label that differs fails with `predecessor_label_mismatch` at the
-column's `label`, reporting the predecessor and both labels.
+The copy is checked when the specification is validated on its own, and
+again when a document composes it, reading its `schema` links as checking it
+does. The labels are compared when a document composes the specification:
+composition reads the specifications every submission section of the project
+file lists, and a predecessor column no listed specification declares, or
+declares without a label, is not compared. A copy that keeps the name keeps
+the label, while a renamed column such as `PARAMCD` from `LBTESTCD` describes
+its own content. A label that differs fails with `predecessor_label_mismatch`
+at the column's `label`, reporting the predecessor and both labels.
 
 ## Methods, comments and documents
 

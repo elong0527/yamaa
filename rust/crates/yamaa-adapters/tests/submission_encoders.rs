@@ -123,6 +123,7 @@ mod submission_encoders {
                 .map(|(document, tree)| Input {
                     document,
                     tree,
+                    producers: &[],
                     source: "d0.yaml",
                     artifact: "d0.csv",
                     href: Some("d0.csv"),
@@ -576,6 +577,7 @@ mod submission_encoders {
                 &[Input {
                     document,
                     tree: &tree,
+                    producers: &[],
                     source: "spec.yaml",
                     artifact: "lb.csv",
                     href: Some("lb.csv"),

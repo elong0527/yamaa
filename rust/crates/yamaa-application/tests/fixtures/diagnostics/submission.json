@@ -1,5 +1,5 @@
 {
-  "about": "The submission metadata a specification declares (SUB, CT): metadata admission, roles and standard names from the CDISC vocabulary, lengths and data types, value-level entries and their where columns, codelists, the study inventory, mandatory columns, the model rules a specification is checked on alone, datetime columns of a tabulation dataset, redundant declarations, and origins a derivation refutes or admits. Moved from project_domain_submission.rs, whose tests compared the fields each case's compares names; a case found among its issues was the first of them, or the one its test found by its condition. The permitted roles and standard names are yaml/vocabulary/cdisc.yaml's values, in its order. The check-only tests moved whole: a case that writes neither compares nor among states every issue its check reports, and none when the check passes, as the test's complete list did. So did the build and save tests: a save states every file it wrote, {} for none, with the bytes its test compared, or, for a test that compared none, the input's records in output column order, one row template after another; a benchmark's artifact is its expected file. A specs-only section is the benchmark's project with its study lines commented out and its standards and define removed.",
+  "about": "The submission metadata a specification declares (SUB, CT): metadata admission, roles and standard names from the CDISC vocabulary, lengths and data types, value-level entries and their where columns, codelists, the study inventory, mandatory columns, the model rules a specification is checked on alone, datetime columns of a tabulation dataset, redundant declarations, and origins a derivation refutes or admits. Moved from project_domain_submission.rs, whose tests compared the fields each case's compares names; a case found among its issues was the first of them, or the one its test found by its condition. The permitted roles and standard names are yaml/vocabulary/cdisc.yaml's values, in its order. The check-only tests moved whole: a case that writes neither compares nor among states every issue its check reports, and none when the check passes, as the test's complete list did. So did the build and save tests: a save states every file it wrote, {} for none, with the bytes its test compared, or, for a test that compared none, the input's records in output column order, one row template after another; a benchmark's artifact is its expected file. A specs-only section is the benchmark's project with its study lines commented out and its standards and define removed. aliased_reader copies AGE through SLINPUT, an input whose schema link names adsl.yaml, which holds predecessors and so a producer whose domain is ADSL (SPEC-9, SUB-20).",
   "documents": {
     "valid": "yamaa: \"1.0\"\ntype: spec\nmodel: SDTM\ndomain: TEST\nkeys: [ID]\ninput: {SRC: input.csv}\noutput: {path: output.csv, columns: [ID, VALUE]}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n  - name: VALUE\n    type: str\n    derivation: SRC.VALUE\n    submission: {length: 3, origins: [{type: Assigned, source: Sponsor}]}\n",
     "data_types": "yamaa: \"1.0\"\ntype: spec\nmodel: SDTM\ndomain: LB\nkeys: [ID, LBTESTCD]\ninput: {SRC: input.csv}\noutput: {path: output.csv, report: checks.csv, columns: [ID, LBTESTCD, LBDTC, LBORRES]}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n  - {name: LBTESTCD, type: str}\n  - {name: LBDTC, type: str, derivation: SRC.DTC, submission: {data_type: DTC_TYPE, origins: [{type: Collected, source: Investigator}]}}\n  - {name: LBORRES, type: str, derivation: SRC.RES, submission: {length: 20, origins: [{type: Collected, source: Investigator}], value_level: [{id: ONSET, where: {LBTESTCD: [ONSET]}, data_type: date}]}}\nrows:\n  - id: glucose\n    derivations: {LBTESTCD: \"'GLUC'\"}\n  - id: onset\n    derivations: {LBTESTCD: \"'ONSET'\"}\n",
@@ -15,6 +15,7 @@
     "origins": "yamaa: \"1.0\"\ntype: spec\nmodel: SEND\ndomain: DM\nkeys: [ID]\ninput: {SRC: {path: input.csv, types: {ID: int, AGE: int, EGFR: float, WEIGHT: float, HEIGHT: float}}}\noutput: {path: output.csv, columns: [ID, SEX, RACE, BRTHDTC, RFICDT, HEIGHTU, EGFR, DTHDTC, AGE, BMI, AGEGR1, ARMCD]}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n  - name: SEX\n    type: str\n    derivation: {mapping: {source: SRC.SEX, dict: {Male: M, Female: F}}}\n    submission: {origins: [{type: Collected, source: Investigator}]}\n  - name: RACE\n    type: str\n    derivation:\n      case:\n        - {when: \"SRC.RACE = 'white'\", then: \"'WHITE'\"}\n        - {otherwise: {str_case: {source: SRC.RACE, to: upper}}}\n    submission: {origins: [{type: Collected, source: Investigator}]}\n  - name: BRTHDTC\n    type: str\n    derivation: {str_template: \"{SRC.BRTHYR}-{SRC.BRTHMO}-{SRC.BRTHDY}\"}\n    submission: {origins: [{type: Collected, source: Subject}]}\n  - name: RFICDT\n    type: date\n    derivation: {to_date: {source: SRC.RFICDTC}}\n    submission: {origins: [{type: Collected, source: Investigator}]}\n  - name: HEIGHTU\n    type: str\n    derivation: \"'cm'\"\n    submission: {origins: [{type: Collected, source: Investigator}]}\n  - name: EGFR\n    type: float\n    derivation: SRC.EGFR\n    submission:\n      origins: [{type: Derived, source: Vendor}]\n      method: Estimated by the central laboratory from serum creatinine.\n  - name: DTHDTC\n    type: str\n    derivation: null\n    submission: {origins: [{type: Not Available, description: Death date was not collected.}]}\n  - {name: AGE, type: int, derivation: SRC.AGE}\n  - {name: WEIGHT, type: float, derivation: SRC.WEIGHT}\n  - {name: HEIGHT, type: float, derivation: SRC.HEIGHT}\n  - name: BMI\n    type: float\n    derivation: \"WEIGHT / (HEIGHT * HEIGHT)\"\n    submission:\n      origins: [{type: Derived, source: Sponsor}]\n      method: Weight in kilograms divided by the square of height in metres.\n  - name: AGEGR1\n    type: str\n    derivation:\n      case:\n        - {when: \"AGE >= 65\", then: \"'>=65'\"}\n        - {otherwise: \"'<65'\"}\n    submission:\n      origins: [{type: Derived, source: Sponsor}]\n      method: Age grouped at 65 years.\n  - name: ARMCD\n    type: str\n    derivation: {mapping: {source: SRC.ARM, dict: {Placebo: PBO, Active: ACT}}}\n    submission: {origins: [{type: Assigned, source: Sponsor}]}\n",
     "reads": "yamaa: \"1.0\"\ntype: spec\nmodel: SDTM\ndomain: LB\nkeys: [USUBJID, LBTESTCD]\ninput: {ODM: input.csv, RANGES: ranges.csv}\nintermediates:\n  - id: RANGE\n    dataset: RANGES\n    key: {TESTCD: LBTESTCD}\noutput: {path: output.csv, columns: [USUBJID, LBTESTCD, LBORRES, LBORNRLO]}\ncolumns:\n  - {name: USUBJID, type: str, derivation: ODM.SubjectKey}\n  - {name: LBTESTCD, type: str}\n  - name: LBORRES\n    type: str\n    submission: {origins: [{type: Collected, source: Investigator}]}\n  - name: LBORNRLO\n    type: str\n    derivation: RANGE.LOW\n    submission: {origins: [{type: Collected, source: Vendor}]}\nrows:\n  - id: glucose\n    dataset: ODM\n    group_by: [ODM.SubjectKey]\n    derivations:\n      LBTESTCD: \"'GLUC'\"\n      LBORRES:\n        aggregate:\n          filter: \"ODM.ItemOID = 'IT.LB.GLUC'\"\n          expr: \"ONLY(ODM.Value)\"\n",
     "predecessors": "yamaa: \"1.0\"\ntype: spec\nmodel: ADaM\ndomain: ADSL\nkeys: [USUBJID]\ninput: {DM: dm.csv, SUPPDM: {path: suppdm.csv, key: [USUBJID]}}\nbase: DM\noutput: {path: adsl.csv, columns: [USUBJID, AGE, RACEOTH]}\ncolumns:\n  - {name: USUBJID, type: str, label: Unique Subject Identifier, derivation: DM.USUBJID}\n  - name: AGE\n    type: str\n    label: Age\n    derivation: DM.AGE\n    submission: {origins: [{type: Predecessor, description: DM.AGE}]}\n  - name: RACEOTH\n    type: str\n    label: Race, Other\n    derivation: {source: {variable: SUPPDM.QVAL, filter: \"SUPPDM.QNAM = 'RACEOTH'\"}}\n    submission: {origins: [{type: Predecessor, description: \"SUPPDM.QVAL where QNAM = 'RACEOTH'\"}]}\n",
+    "aliased_reader": "yamaa: \"1.0\"\ntype: spec\nmodel: ADaM\ndomain: ADAE\nkeys: [USUBJID, AESEQ]\nbase: AE\ninput:\n  AE: {path: ae.csv, types: {AESEQ: int}}\n  SLINPUT: {path: adsl.csv, schema: adsl.yaml, key: [USUBJID]}\noutput: {path: adae.csv, columns: [USUBJID, AESEQ, AGE]}\ncolumns:\n  - {name: USUBJID, type: str, label: Unique Subject Identifier, derivation: AE.USUBJID}\n  - {name: AESEQ, type: int, label: Sequence Number, derivation: AE.AESEQ}\n  - copy: {dataset: SLINPUT, columns: [AGE]}\n",
     "predecessor_entries": "yamaa: \"1.0\"\ntype: spec\nmodel: SDTM\ndomain: LB\nkeys: [ID, LBTESTCD]\ninput: {SRC: input.csv}\noutput: {path: output.csv, columns: [ID, LBTESTCD, LBORRES]}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n  - {name: LBTESTCD, type: str}\n  - {name: LBORRES, type: str, submission: {origins: [{type: Assigned, source: Sponsor}], value_level: [{id: GLUC, where: {LBTESTCD: [GLUC]}, origins: [{type: Predecessor, description: SRC.GLUC}]}]}}\nrows:\n  - id: glucose\n    derivations: {LBTESTCD: \"'GLUC'\", LBORRES: SRC.GLUC}\n  - id: creatinine\n    derivations: {LBTESTCD: \"'CREAT'\", LBORRES: SRC.CREAT}\n",
     "numeric_widths": "yamaa: \"1.0\"\ntype: spec\nmodel: SDTM\ndomain: LB\nkeys: [ID, PARAMCD]\ninput: {SRC: {path: input.csv, types: {ID: int, AGE: int, AVAL: float}}}\noutput: {path: output.csv, columns: [ID, PARAMCD, AGE, AVAL]}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n  - {name: PARAMCD, type: str, derivation: SRC.PARAMCD}\n  - {name: AGE, type: int, derivation: SRC.AGE, submission: {length: 3, origins: [{type: Collected, source: Investigator}]}}\n  - {name: AVAL, type: float, derivation: SRC.AVAL, submission: {length: 5, significant_digits: 1, origins: [{type: Collected, source: Investigator}], value_level: [{id: GLUC, where: {PARAMCD: [GLUC]}, significant_digits: 0}]}}\n",
     "no_datasets_project": "yamaa: \"1.0\"\ntype: project\n",
@@ -1376,6 +1377,54 @@
         "specification": "spec.yaml"
       },
       "issues": [{"phase": "validation", "condition": "origin_contradicts_derivation", "rule": "SUB-19", "spec_paths": ["columns.LBORNRLO.submission"], "context": {"column": "LBORNRLO", "origin_type": "Predecessor", "predecessor": "RANGES.LOW", "reason": "predecessor_filter"}}]
+    },
+    {
+      "case": "a_copy_through_an_input_named_otherwise_than_its_producers_domain_copies_the_producers_dataset",
+      "operation": "check",
+      "input": {"files": {"adsl.yaml": {"base": "predecessors"}, "spec.yaml": {"base": "aliased_reader"}}, "specification": "spec.yaml"},
+      "issues": []
+    },
+    {
+      "case": "a_predecessor_read_through_an_input_linking_its_producer_copies_the_producers_column",
+      "operation": "check",
+      "input": {
+        "files": {
+          "adsl.yaml": {"base": "predecessors"},
+          "spec.yaml": {"base": "aliased_reader", "edits": [{"from": "  - copy: {dataset: SLINPUT, columns: [AGE]}\n", "to": "  - {name: AGE, type: str, label: Age, derivation: SLINPUT.AGE, submission: {origins: [{type: Predecessor, description: ADSL.AGE}]}}\n"}]}
+        },
+        "specification": "spec.yaml"
+      },
+      "issues": []
+    },
+    {
+      "case": "a_plain_lookup_over_an_input_linking_its_producer_copies_the_producers_column",
+      "operation": "check",
+      "input": {
+        "files": {
+          "adsl.yaml": {"base": "predecessors"},
+          "spec.yaml": {
+            "base": "aliased_reader",
+            "edits": [
+              {"from": "output: {path: adae.csv, ", "to": "intermediates: [{id: SUBJ, dataset: SLINPUT, key: {USUBJID: AE.USUBJID}}]\noutput: {path: adae.csv, "},
+              {"from": "  - copy: {dataset: SLINPUT, columns: [AGE]}\n", "to": "  - {name: AGE, type: str, label: Age, derivation: SUBJ.AGE, submission: {origins: [{type: Predecessor, description: ADSL.AGE}]}}\n"}
+            ]
+          }
+        },
+        "specification": "spec.yaml"
+      },
+      "issues": []
+    },
+    {
+      "case": "a_predecessor_read_through_an_input_linking_another_producer_is_refuted",
+      "operation": "check",
+      "input": {
+        "files": {
+          "advs.yaml": {"base": "predecessors", "edits": [{"from": "domain: ADSL", "to": "domain: ADVS"}]},
+          "spec.yaml": {"base": "aliased_reader", "edits": [{"from": "schema: adsl.yaml", "to": "schema: advs.yaml"}, {"from": "  - copy: {dataset: SLINPUT, columns: [AGE]}\n", "to": "  - {name: AGE, type: str, label: Age, derivation: SLINPUT.AGE, submission: {origins: [{type: Predecessor, description: ADSL.AGE}]}}\n"}]}
+        },
+        "specification": "spec.yaml"
+      },
+      "issues": [{"phase": "validation", "condition": "origin_contradicts_derivation", "rule": "SUB-19", "spec_paths": ["columns.AGE.submission"], "context": {"column": "AGE", "origin_type": "Predecessor", "predecessor": "ADSL.AGE", "reason": "predecessor_source"}}]
     },
     {
       "case": "predecessor_columns_copying_the_columns_their_descriptions_name_pass_the_check",

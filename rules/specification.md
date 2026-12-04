@@ -185,7 +185,7 @@ expands to ordinary columns in the resolved specification, and a copied column
 is published only when `output.columns` lists it.
 
 Fails: `unknown_field`, `duplicate_identifier`, `prohibited_construct`, `producer_workflow_cycle`.
-Evidence: `schema-copy-producer-columns`, `negative-copy-unknown-column`, `negative-copy-duplicate-column`, `negative-copy-unlinked-input`, `rust/crates/yamaa/tests/copy_entry.rs`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/producers.json::a_name_a_copy_entry_lists_that_another_column_of_its_layer_declares_is_repeated`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/producers.json::a_copy_entry_dataset_that_names_no_input_is_unknown`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/producers.json::a_copy_entry_dataset_whose_input_has_no_schema_link_refuses_the_copy`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/producers.json::a_copy_entry_dataset_whose_input_links_its_producer_is_admitted`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/producers.json::a_copied_name_that_is_not_an_output_column_of_the_producer_is_unknown`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/producers.json::a_producer_whose_copies_lead_back_to_a_specification_being_resolved_is_a_cycle`, `rust/crates/yamaa-core/tests/project_function_invocation.rs::a_copy_cycle_names_each_specification_on_it_in_its_message`.
+Evidence: `schema-copy-producer-columns`, `negative-copy-unknown-column`, `negative-copy-duplicate-column`, `negative-copy-unlinked-input`, `rust/crates/yamaa/tests/copy_entry.rs`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/producers.json::a_name_a_copy_entry_lists_that_another_column_of_its_layer_declares_is_repeated`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/producers.json::a_copy_entry_dataset_that_names_no_input_is_unknown`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/producers.json::a_copy_entry_dataset_whose_input_has_no_schema_link_refuses_the_copy`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/producers.json::a_copy_entry_dataset_whose_input_links_its_producer_is_admitted`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_copy_through_an_input_named_otherwise_than_its_producers_domain_copies_the_producers_dataset`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/shared_define.json::a_copy_through_an_input_named_otherwise_than_its_producers_domain_composes_its_predecessor`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/producers.json::a_copied_name_that_is_not_an_output_column_of_the_producer_is_unknown`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/producers.json::a_producer_whose_copies_lead_back_to_a_specification_being_resolved_is_a_cycle`, `rust/crates/yamaa-core/tests/project_function_invocation.rs::a_copy_cycle_names_each_specification_on_it_in_its_message`.
 
 ```yaml
 input:
@@ -247,9 +247,10 @@ specifications from the first one entered back to itself. While a producer is
 read, the entry and each layer up the chain to the last one with a copy entry
 that reads it count as being resolved, so an empty child reports the cycle its
 parent reports. A copy from an input that does not drive the rows is an
-implicit join and needs the input's `key` ([LOOKUP-1](lookup.md#lookup-1)),
-and a copy through an input whose name is not the producer's `domain` reads
-another dataset than its origin names, which SUB-20 refuses.
+implicit join and needs the input's `key` ([LOOKUP-1](lookup.md#lookup-1)).
+The input may be named otherwise than the producer's `domain`: it is that
+dataset as well, so the copy reads the dataset its origin names
+([SUB-20](profiles/submission.md#sub-20)).
 
 An entry has no name, so a path names it by its position, `columns[<i>]`. A
 `dataset` that names no declared input fails as `unknown_field` with

@@ -139,12 +139,18 @@ fn content(d: &Document, column: usize, kind: ColumnType) -> Content {
         codelist: scalar("codelist"),
     }
 }
+/// The producing specification's `domain`, from its resolved document: the
+/// dataset an input that links it is besides its own name, which a copied
+/// column's Predecessor origin names (SPEC-9, SUB-20).
+pub fn domain(d: &Document) -> Option<&str> {
+    node_text(d, d.field(d.root(), "domain")?).ok()
+}
 /// Read the producing specification's selected output fields with their
 /// declared types and labels, from its resolved document, which writes the
 /// output contract's fields, their content metadata and the `domain`. Each
 /// output schema has the fixed column boundary.
 pub fn prepare_document(d: &Document) -> Result<Contract, Error> {
-    let domain = node_text(d, field(d, d.root(), "domain")?)?.to_owned();
+    let domain = domain(d).ok_or(Error::Boundary)?.to_owned();
     let declarations = sequence(d, field(d, d.root(), "columns")?)?;
     let output = field(d, d.root(), "output")?;
     let selected = sequence(d, field(d, output, "columns")?)?;
