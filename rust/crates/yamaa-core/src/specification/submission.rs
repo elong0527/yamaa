@@ -727,6 +727,7 @@ pub(super) fn admit(
     spec: &ast::Spec,
     output: &TableSchema,
     inventory: &[String],
+    reads: &Reads,
     groups: &mut [verifications::Verifications],
     result: &mut Vec<PreflightFinding>,
 ) -> Result<(), PrepareError> {
@@ -736,7 +737,6 @@ pub(super) fn admit(
         .iter()
         .map(|column| column.name.as_str())
         .collect::<BTreeSet<_>>();
-    let reads = Reads::of_spec(spec);
     let model = spec.model.as_ref().map(|model| model.kind);
     reserved(spec, &spec.metadata, None, result);
     if let Some(dataset) = &spec.submission {
@@ -844,7 +844,7 @@ pub(super) fn admit(
         }
         // Never empty: every derivation admits `Assigned`, `Other` and
         // `Not Available`.
-        let admitted = origin::Constructions::of(spec, &derivations, &reads).admitted();
+        let admitted = origin::Constructions::of(spec, &derivations, reads).admitted();
         for origin in &declared {
             if !admitted.contains(&origin.kind) {
                 result.push(finding(
@@ -864,7 +864,7 @@ pub(super) fn admit(
                     derivations
                         .iter()
                         .find_map(|&expr| {
-                            origin::copies_expr(spec, expr, &predecessor, &reads).err()
+                            origin::copies_expr(spec, expr, &predecessor, reads).err()
                         })
                         .map(|failure| (predecessor.name(), failure))
                 })
@@ -883,7 +883,7 @@ pub(super) fn admit(
             }
         }
     }
-    let lengths = admit_entries(spec, output, &reads, result);
+    let lengths = admit_entries(spec, output, reads, result);
     apply_value_bounds_and_inventory(spec, output, inventory, groups, result, &lengths)?;
     data_type_checks(spec, output, groups);
     numeric_width_checks(spec, output, groups);

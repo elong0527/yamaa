@@ -177,6 +177,33 @@ impl TableAccess for Held {
     }
 }
 /// Whether a resolved specification declares `submission.has_no_data: true`.
+/// The section's listed specifications as composition reads them, each with
+/// its artifact's location, its package reference and the producer each of
+/// its linked inputs names (SUB-20).
+fn composition_inputs<'a>(
+    specifications: &'a [Arc<PreparedDocument>],
+    locations: &'a [String],
+    hrefs: &'a [Option<String>],
+    producers: &'a [Vec<(String, String)>],
+) -> Vec<composition::Input<'a>> {
+    specifications
+        .iter()
+        .zip(locations)
+        .zip(hrefs)
+        .zip(producers)
+        .map(|(((document, artifact), href), producers)| {
+            let view = Reads::specification(document);
+            composition::Input {
+                document: view.document,
+                tree: view.tree,
+                producers,
+                source: view.source,
+                artifact,
+                href: href.as_deref(),
+            }
+        })
+        .collect()
+}
 fn declares_no_data(document: &Document) -> bool {
     document
         .field(document.root(), "submission")
@@ -394,10 +421,18 @@ impl Application {
         // Every file this generation writes, the document first (JSON-2).
         let mut written = vec![define_location.clone()];
         let mut inputs = Vec::new();
+        let mut producers = Vec::new();
         for (index, spec) in section.specs.iter().enumerate() {
             let path = format!("{standard}.specs[{index}]");
             let document = reads.capture_specification(&path, identity, &spec.text)?;
             let view = Reads::specification(&document);
+            // Composition checks no reproduced origin against a derivation
+            // (DEFINE-30), so it reads no link of reproduced metadata.
+            producers.push(if view.reproduced() {
+                Vec::new()
+            } else {
+                reads.producers(&path, &document)?
+            });
             let origin = view.output.ok_or_else(|| {
                 Failure::Metadata(vec![Finding::cause(
                     ConditionCode::SubmissionMetadataMissing,
@@ -507,19 +542,7 @@ impl Application {
             .iter()
             .map(|document| Reads::specification(document).document)
             .collect();
-        let inputs: Vec<_> = self
-            .specifications
-            .iter()
-            .zip(&locations)
-            .zip(&hrefs)
-            .map(|((document, artifact), href)| composition::Input {
-                document: Reads::specification(document).document,
-                tree: Reads::specification(document).tree,
-                source: Reads::specification(document).source,
-                artifact,
-                href: href.as_deref(),
-            })
-            .collect();
+        let inputs = composition_inputs(&self.specifications, &locations, &hrefs, &producers);
         let mut composed = composition::compose(
             required,
             environment.catalogue,
