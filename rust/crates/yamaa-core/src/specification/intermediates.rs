@@ -197,12 +197,13 @@ fn bind_filter(
 /// all compare (VALUE-22): a field whose type, `field_type`'s, holds two
 /// types that do not compare under VALUE-19, such as an untyped derivation
 /// choosing between text and a number, is refused before any record is
-/// read.
+/// read. A term that names no field is refused at its path; the finding
+/// refuses the plan, and the lookup keeps its fields, so its readers report
+/// only their own faults (#5200).
 fn bind_order(
     item: &Declaration,
     resolve: ResolveRef<'_>,
     field_type: &dyn Fn(usize) -> crate::result_type::ResultType,
-    failed: &mut bool,
     findings: &mut Vec<BindFinding>,
 ) -> Vec<OrderTerm> {
     let mut order_by = Vec::new();
@@ -227,8 +228,6 @@ fn bind_order(
                 descending: *descending,
                 nulls_first: *nulls_first,
             });
-        } else {
-            *failed = true;
         }
     }
     order_by
@@ -808,7 +807,7 @@ fn bind_one(
         Some(derived) => derived.column_type(column),
         None => crate::result_type::ResultType::declared(donor_kind(column)),
     };
-    let order_by = bind_order(item, &resolve, &field_type, &mut failed, findings);
+    let order_by = bind_order(item, &resolve, &field_type, findings);
     let before = findings.len();
     let columns = intermediate_range::bind_columns(
         &item.columns,
