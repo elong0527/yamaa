@@ -281,6 +281,7 @@ pub(super) const VARIANTS: &[Variant] = &[
     ("numeric_width_failed", "significant_digits", None, &[], "the significant digits {significant_digits} of column {column} understate its values: {failure_count} of the rows hold more decimal places"),
     ("numeric_width_failed", "display_format", None, &[], "the display format {display_format} of column {column} understates its values: {failure_count} of the rows hold a wider number"),
     ("producer_contract_mismatch", "unpublished", None, &[], "the artifact {path} of {dataset} has not been saved: run the specification that writes it, then compose its submission"),
+    ("prohibited_construct", "intermediate", None, &["LOOKUP-24"], "{construct} is written on the source read of {identifier}, but the named intermediate {intermediate} answers its own absence; write {construct} on intermediates.{intermediate} instead"),
     ("prohibited_construct", "identifier", None, &["LOOKUP-10"], "{construct} is written on the source read of {identifier}, which reads one value that is always there, so {construct} changes nothing; delete it ({hint})"),
     ("prohibited_construct", "hint", None, &[], "the {construct} construct is written where its field does not admit it ({hint})"),
     ("prohibited_construct", "identifier", None, &[], "{construct} is written on the source read of {identifier}, which always finds a value, so {construct} changes nothing; delete it"),
