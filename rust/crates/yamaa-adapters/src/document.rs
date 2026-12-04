@@ -397,8 +397,8 @@ pub enum SpecificationError<E> {
         document: Document,
         findings: Vec<SchemaDiagnostic>,
     },
-    /// The producing specification a copy entry copies from could not be
-    /// read (SPEC-9).
+    /// The producing specification a copy entry copies from, or a `schema`
+    /// link names, could not be read (SPEC-9, INPUT-10).
     Producer(ProducerFailure<E>),
     /// A parent the port refused as written, or a layer it would not respell,
     /// with the finding it classified, for a project file's layers
@@ -415,8 +415,14 @@ pub enum ProducerFailure<E> {
     /// specification, or copies that lead back to a specification being
     /// resolved.
     Findings(Vec<yamaa_core::diagnostic::Diagnostic>),
-    /// The producer did not prepare: its own findings.
-    Preparation(Box<crate::specification_source::InheritanceError<E>>),
+    /// The producer did not prepare: its own findings, in the producer
+    /// whose identity is `producer`, reached through the link `field`,
+    /// `input.<dataset>.schema`.
+    Preparation {
+        field: String,
+        producer: String,
+        error: Box<crate::specification_source::InheritanceError<E>>,
+    },
     /// The port failed with an opaque host error.
     Host(E),
 }
@@ -860,18 +866,28 @@ fn read_producer<P: Resolver>(
         .capture(name)
         .map(resolver::bytes)
         .map_err(|error| failed(port, name, error))?;
+    // The producer's own findings are in the producer, reached through the
+    // link (INPUT-10).
+    let producer = source.identity.clone();
+    let unprepared = |error| ProducerFailure::Preparation {
+        field: field.clone(),
+        producer: producer.clone(),
+        error: Box::new(error),
+    };
     let captured = Source {
         identity: source.identity,
         bytes,
     };
-    let prepared = crate::specification_source::prepare_versioned_within(
+    let prepared = match crate::specification_source::prepare_versioned_within(
         captured,
         written.into(),
         &mut *port,
         &resolving,
         None,
-    )
-    .map_err(|error| ProducerFailure::Preparation(Box::new(error)))?;
+    ) {
+        Ok(prepared) => prepared,
+        Err(error) => return Err(unprepared(error)),
+    };
     contract::prepare_document(prepared.document()).map_err(|error| match error {
         Invalid::Invalid(causes) => ProducerFailure::Findings(
             causes
@@ -879,10 +895,8 @@ fn read_producer<P: Resolver>(
                 .map(|cause| cause.diagnostic(dataset))
                 .collect(),
         ),
-        Invalid::Boundary => ProducerFailure::Preparation(Box::new(
-            crate::specification_source::InheritanceError::Entry(Error::Validation(
-                yamaa_core::schema::ValidationError::InvalidDescriptor,
-            )),
+        Invalid::Boundary => unprepared(crate::specification_source::InheritanceError::Entry(
+            Error::Validation(yamaa_core::schema::ValidationError::InvalidDescriptor),
         )),
     })
 }

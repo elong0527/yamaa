@@ -395,7 +395,27 @@ conditions:
     message: "the warning verifications {warnings} need output.report, which is not declared"
   missing_required_field:
     phases: [validation]
-    message: "{spec_path} lacks the field {field}, which it requires"
+    message: "the required field {spec_path} is missing"
+    message_variants:
+      # The causes whose path is the field's owner rather than the field:
+      # an impute without its day (TIME-10), a codelist without its alias
+      # (DEFINE-4), and a programming code without its code or a result's
+      # datasets without a variable (DEFINE-32).
+      - when: field
+        rules: [TIME-10]
+        message: "{spec_path} lacks the field {field}, which it requires"
+      - when: field
+        equals: alias
+        rules: [DEFINE-4]
+        message: "{spec_path} lacks the field {field}, which it requires"
+      - when: field
+        equals: code
+        rules: [DEFINE-32]
+        message: "{spec_path} lacks the field {field}, which it requires"
+      - when: field
+        equals: variables
+        rules: [DEFINE-32]
+        message: "{spec_path} lacks the field {field}, which it requires"
   missing_text_collision:
     phases: [output]
     message: "column {column} holds the output.missing text {missing} as a value in {collision_count} of the rows"

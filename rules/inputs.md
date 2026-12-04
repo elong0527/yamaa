@@ -354,7 +354,7 @@ artifact like any other input, so the caller builds and saves the producer
 first. A link cannot name the consuming specification.
 
 Fails: `invalid_producer_contract`.
-Evidence: `adam-results-ae-incidence`, `sdtm-dm-race-ethnicity`, `adam-adae-exposure-adjusted-incidence`, `schema-linked-csv-types`, `rust/crates/yamaa/tests/copy_entry.rs::a_copy_reads_a_producer_that_copies_in_turn_and_refuses_a_cycle`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/producer_links.json::a_consumer_of_a_csv_artifact_checks_against_its_producers_specification_without_data`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/producer_links.json::a_consumer_of_a_parquet_artifact_checks_against_its_producers_specification_without_data`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/producer_links.json::a_consumer_reads_the_csv_artifact_its_producer_saved_first`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/producer_links.json::a_consumer_reads_the_parquet_artifact_its_producer_saved_first`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/producer_links.json::a_consumer_reads_the_stored_artifact_after_its_producers_source_is_gone`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/producer_links.json::the_producing_specification_is_read_but_never_compiled_or_executed`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/producers.json::a_producer_whose_stored_field_has_no_label_is_no_valid_contract`.
+Evidence: `adam-results-ae-incidence`, `sdtm-dm-race-ethnicity`, `adam-adae-exposure-adjusted-incidence`, `schema-linked-csv-types`, `rust/crates/yamaa/tests/copy_entry.rs::a_copy_reads_a_producer_that_copies_in_turn_and_refuses_a_cycle`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/producer_links.json::a_consumer_of_a_csv_artifact_checks_against_its_producers_specification_without_data`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/producer_links.json::a_consumer_of_a_parquet_artifact_checks_against_its_producers_specification_without_data`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/producer_links.json::a_consumer_reads_the_csv_artifact_its_producer_saved_first`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/producer_links.json::a_consumer_reads_the_parquet_artifact_its_producer_saved_first`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/producer_links.json::a_consumer_reads_the_stored_artifact_after_its_producers_source_is_gone`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/producer_links.json::the_producing_specification_is_read_but_never_compiled_or_executed`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/producers.json::a_producer_whose_stored_field_has_no_label_is_no_valid_contract`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/producer_links.json::a_linked_producer_without_its_domain_is_a_finding_in_the_producer_that_names_the_link`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/producer_links.json::a_linked_producers_column_without_its_type_is_a_finding_in_the_producer_that_names_the_link`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/producer_links.json::a_copied_producer_without_its_domain_is_a_finding_in_the_producer_that_names_the_link`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/producer_links.json::a_finding_in_the_producer_a_producer_copies_from_names_that_producer_and_its_link`, `rust/tests/host-fixtures/cases.json::a_linked_producers_missing_root_field_at_the_producers_root`, `rust/tests/host-fixtures/cases.json::a_linked_producers_missing_column_field_at_the_producers_column`, `rust/tests/host-fixtures/cases.json::a_copied_producers_missing_root_field_at_the_producers_root`.
 
 ```yaml
 input:
@@ -367,18 +367,22 @@ input:
 [File resolution](reference/files.md) confines both. The referenced
 document is validated against the same `root_class` in `schema_spec.yaml`;
 there is no second source-schema class or field-description language. A
-document named by `schema` that does not validate as a complete yamaa
-specification, whose `output.columns` do not form a valid output contract under
-[INPUT-11](#input-11), or that is the consuming specification itself fails
-with `invalid_producer_contract`. A missing producing specification fails like
-any missing file, at `input.<dataset>.schema`.
+document named by `schema` whose `output.columns` do not form a valid output
+contract under [INPUT-11](#input-11), or that is the consuming specification
+itself, fails with `invalid_producer_contract`. One that does not validate as a
+complete yamaa specification fails with its own findings, each located in that
+document: each names the document as its `source` and `entry`, and the
+consumer's field that reached it, such as `input.DM.schema`, as its `link`. A
+missing producing specification fails like any missing file, at
+`input.<dataset>.schema`.
 
 A producer whose columns a `copy` entry declares has their types and labels
 only through its own producer, so reading it resolves its copy entries
 ([SPEC-9](specification.md#spec-9)): each reads the output contract of the
 producer its input links, in turn, and no other link, source or artifact of
 the producer is read. A consumer's copy entries read its producers this way
-before its layers compose.
+before its layers compose. A finding in a producer read in turn names that
+producer and its own link.
 
 Checking reads the producing specification but no study data, so it admits a
 link whose artifact does not exist yet. Building the consumer reads the
