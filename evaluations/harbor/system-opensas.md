@@ -9,6 +9,11 @@ Use only opensas v0.7.4 for this task.
 - Do not use Python, R, Lua, shell execution from the program, language
   bridges or other languages to read, derive or write the data.
 - Save each completed dataset as named in the task under `/app/output/`.
+- Write each dataset's header with the column names exactly as the task
+  lists them, in upper case. Write a date as `YYYY-MM-DD` and a datetime in
+  ISO 8601 form, such as `YYYY-MM-DDTHH:MM:SS`, unless the task states
+  another form. Leave a missing value empty, and write text values without
+  padding blanks.
 
 The language restriction applies to every tool call throughout the task,
 including inspection, debugging, testing, runtime discovery and editing the
