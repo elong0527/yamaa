@@ -81,7 +81,13 @@ fn recover<E>(
     let region = plan.region(cx.region);
     let local = cx.local(plan, bound.column);
     let column = &region.output.columns()[local];
-    let column_path = format!("columns.{}", column.name);
+    // A failure names the column whose lifecycle cannot complete, or a
+    // donor's typed derivation at its own path, which is no column (VALUE-3,
+    // #5203).
+    let column_path = match region.kind {
+        crate::dataset::resolved::RegionKind::Donor { .. } => bound.path.to_string(),
+        crate::dataset::resolved::RegionKind::Dataset => format!("columns.{}", column.name),
+    };
     let Some(handler) = &bound.handler else {
         return Err(Box::new(ExecutionError::Conversion {
             path: column_path,
