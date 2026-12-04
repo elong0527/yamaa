@@ -42,31 +42,38 @@ impl Error {
             Self::Resource(error)
         }
     }
+    /// Whether this is the entry's own file, found changed at
+    /// `specification`, which [`Self::entry_field`] names at the field that
+    /// names the entry.
+    pub(crate) fn at_entry(&self) -> bool {
+        matches!(
+            self,
+            Self::ResourceFinding { diagnostic, .. } if diagnostic.spec_paths == ["specification"]
+        )
+    }
     pub(crate) fn entry_field(self, field: &str, written: &str) -> Self {
         match self {
-            Self::ResourceFinding {
+            Self::ResourceFinding { error, .. } if self.at_entry() => Self::ResourceFinding {
                 error,
-                mut diagnostic,
-            } if diagnostic.spec_paths == ["specification"] => {
-                *diagnostic = yamaa_core::resource::ResourceFailure::ContentChanged
-                    .field_diagnostic(field, written);
-                Self::ResourceFinding { error, diagnostic }
-            }
+                diagnostic: Box::new(
+                    yamaa_core::resource::ResourceFailure::ContentChanged
+                        .field_diagnostic(field, written),
+                ),
+            },
             error => error,
         }
     }
     /// A refusal at a field of a specification a project lists, named under
     /// the listing that names it (`adam.specs[1].input.SL.schema`), as a
     /// listed specification's other refusals are: two listed specifications
-    /// may write the same field.
+    /// may write the same field. A header refused at a link is at the link,
+    /// whichever file it names as `source`.
     pub(crate) fn listed(mut self, listing: &str) -> Self {
-        if let Self::ResourceFinding { diagnostic, .. }
-        | Self::PreparationFinding { diagnostic, .. }
-        | Self::Reference(diagnostic) = &mut self
-        {
-            for path in &mut diagnostic.spec_paths {
-                *path = format!("{listing}.{path}");
-            }
+        match &mut self {
+            Self::ResourceFinding { diagnostic, .. }
+            | Self::PreparationFinding { diagnostic, .. } => listed(listing, diagnostic),
+            Self::Reference(diagnostic) => under(listing, diagnostic),
+            _ => {}
         }
         self
     }
@@ -88,6 +95,22 @@ impl Error {
             )),
             error => error,
         }
+    }
+}
+
+/// `diagnostic`, a refusal of the specification a project lists at
+/// `listing`, named under the listing when it is at a field of that
+/// specification ([`Error::listed`]). One that names the file it is in as
+/// `source`, such as a layer or a producer, is located in that file and
+/// keeps its path (P-ISSUE-1).
+pub(crate) fn listed(listing: &str, diagnostic: &mut yamaa_core::diagnostic::Diagnostic) {
+    if !diagnostic.context.contains_key("source") {
+        under(listing, diagnostic);
+    }
+}
+fn under(listing: &str, diagnostic: &mut yamaa_core::diagnostic::Diagnostic) {
+    for path in &mut diagnostic.spec_paths {
+        *path = format!("{listing}.{path}");
     }
 }
 

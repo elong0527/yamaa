@@ -18,6 +18,13 @@ mod service;
 #[derive(Debug)]
 pub enum Failure {
     Project(project_application::Error),
+    /// A specification the section lists at `listing` (`adam.specs[1]`)
+    /// that did not prepare: a refusal at one of its fields is named under
+    /// the listing, as two listed specifications may write the same field.
+    Listed {
+        listing: String,
+        error: project_application::Error,
+    },
     Resource {
         path: String,
         written: String,
@@ -455,9 +462,17 @@ impl Reads {
                             file_project::Error::Document(file_preparation::Error::Resource(error)),
                         )),
                     },
-                    error => Failure::Project(project_application::Error::Project(
-                        file_project::Error::Document(error.entry_field(path, written)),
-                    )),
+                    error if error.at_entry() => {
+                        Failure::Project(project_application::Error::Project(
+                            file_project::Error::Document(error.entry_field(path, written)),
+                        ))
+                    }
+                    error => Failure::Listed {
+                        listing: path.into(),
+                        error: project_application::Error::Project(file_project::Error::Document(
+                            error,
+                        )),
+                    },
                 })?;
         let document = std::sync::Arc::new(document);
         self.specifications.push((
@@ -643,6 +658,13 @@ fn resource(path: &str, written: &str, error: file_resources::Error) -> Failure 
 fn issues(failure: &Failure, written: &str) -> Vec<Diagnostic> {
     match failure {
         Failure::Project(error) => project_application::failure(error),
+        Failure::Listed { listing, error } => project_application::failure(error)
+            .into_iter()
+            .map(|mut issue| {
+                file_preparation::listed(listing, &mut issue);
+                issue
+            })
+            .collect(),
         // Submission findings record no geometry of their own.
         Failure::Metadata(findings) => findings
             .iter()
