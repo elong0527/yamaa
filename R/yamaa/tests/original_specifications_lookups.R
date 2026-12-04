@@ -135,7 +135,7 @@ local({
   writeBin(charToRaw(sub("then: P.A","then: {source: {variable: P.A, absent: fallback}}",body,fixed=TRUE)),entry)
   answered <- run_spec(entry)
   check_issue_frame(answered$issues,list(phase="validation",condition="prohibited_construct",rule="LOOKUP-24",
-    spec_paths=list("columns.A.derivation.case[0].then.source.absent"),context='{"construct":"absent","identifier":"P.A"}'),
+    spec_paths=list("columns.A.derivation.case[0].then.source.absent"),context='{"construct":"absent","identifier":"P.A","intermediate":"P"}'),
     "an absent fallback for P.A")
   stopifnot("a refused run has no output"=is.null(answered$output))
   writeBin(charToRaw(sub("then: P.A","then: {source: {variable: P.ABSENT, absent: fallback}}",body,fixed=TRUE)),entry)

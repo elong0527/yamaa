@@ -370,20 +370,38 @@ impl Declaration {
             findings.push(BindFinding::Source(SourceFinding::new(
                 C::SourceRequireMatchScope,
                 &format!("{path}.require_match"),
-                &[
-                    ("identifier", &self.variable),
-                    ("construct", "require_match"),
-                ],
+                &self.scope_context("require_match", expression),
             )));
         }
         refused
     }
+    /// The context of a field the read's kind does not admit: the read and
+    /// the field, and, for a read of a named intermediate, which answers its
+    /// own absence and declares its own `require_match`, that intermediate,
+    /// where the field belongs instead (LOOKUP-24, #5201).
+    fn scope_context<'a>(
+        &'a self,
+        construct: &'a str,
+        expression: &Expression,
+    ) -> Vec<(&'a str, &'a str)> {
+        let mut context = vec![
+            ("identifier", self.variable.as_str()),
+            ("construct", construct),
+        ];
+        if matches!(expression, Expression::Intermediate { .. }) {
+            if let Some((intermediate, _)) = self.variable.split_once('.') {
+                context.push(("intermediate", intermediate));
+            }
+        }
+        context
+    }
     /// `absent` answers a read that finds no record: an implicit join's, or a
     /// filtered read of the driver's records, whose filter can keep none
     /// (NAME-6). An unfiltered read of the row's own records, the base
-    /// records of an implicit template's row included, an output column or
-    /// a named intermediate always finds one, so `absent` there would answer
-    /// nothing, and it is refused (LOOKUP-24). True when refused.
+    /// records of an implicit template's row included, or an output column
+    /// always finds one, and a named intermediate answers its own absence,
+    /// so `absent` there would answer nothing, and it is refused (LOOKUP-24).
+    /// True when refused.
     fn refuse_absence(
         &self,
         path: &str,
@@ -397,7 +415,7 @@ impl Declaration {
                 SourceFinding::new(
                     C::SourceAbsenceScope,
                     &format!("{path}.absent"),
-                    &[("identifier", &self.variable), ("construct", "absent")],
+                    &self.scope_context("absent", expression),
                 ),
             );
         }

@@ -963,6 +963,26 @@
       "issues": [{"phase": "validation", "condition": "prohibited_construct", "rule": "LOOKUP-24", "spec_paths": ["columns.VALUE.derivation.source.absent"], "context": {"identifier": "SRC.V", "construct": "absent"}}]
     },
     {
+      "case": "a_source_read_of_a_named_intermediate_sends_its_absent_to_the_intermediate",
+      "operation": "bind",
+      "input": {
+        "base": "lookup",
+        "edits": [{"set": ["columns", "1", "derivation"], "to": {"value": {"source": {"variable": "SEL.V", "absent": 0}}}}],
+        "sources": {"SRC": [["ID", "int"]], "DONOR": [["DID", "int"], ["V", "int"]]}
+      },
+      "issues": [{"phase": "validation", "condition": "prohibited_construct", "rule": "LOOKUP-24", "spec_paths": ["columns.VALUE.derivation.source.absent"], "context": {"identifier": "SEL.V", "construct": "absent", "intermediate": "SEL"}}]
+    },
+    {
+      "case": "a_source_read_of_a_named_intermediate_sends_its_require_match_to_the_intermediate",
+      "operation": "bind",
+      "input": {
+        "base": "lookup",
+        "edits": [{"set": ["columns", "1", "derivation"], "to": {"value": {"source": {"variable": "SEL.V", "require_match": true}}}}],
+        "sources": {"SRC": [["ID", "int"]], "DONOR": [["DID", "int"], ["V", "int"]]}
+      },
+      "issues": [{"phase": "validation", "condition": "prohibited_construct", "rule": "LOOKUP-24", "spec_paths": ["columns.VALUE.derivation.source.require_match"], "context": {"identifier": "SEL.V", "construct": "require_match", "intermediate": "SEL"}}]
+    },
+    {
       "case": "a_filtered_read_of_the_base_records_of_an_implicit_row_may_answer_its_absence",
       "operation": "bind",
       "input": {

@@ -745,6 +745,16 @@ mod tests {
                 vec![("from", text("str")), ("to", text("date")), ("value", text("DATE '1900-01-01'"))],
                 "columns.LOWERDT gives a value that does not convert to date, or that leaves the range of date",
             ),
+            (
+                ConditionCode::SourceAbsenceScope,
+                &absent,
+                vec![
+                    ("identifier", text("TREATED.TRTSDT")),
+                    ("construct", text("absent")),
+                    ("intermediate", text("TREATED")),
+                ],
+                "absent is written on the source read of TREATED.TRTSDT, but the named intermediate TREATED answers its own absence; write absent on intermediates.TREATED instead",
+            ),
         ] {
             let issue = record(code, path, &context);
             assert_eq!(issue.checked_message().unwrap(), expected, "{context:?}");

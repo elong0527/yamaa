@@ -128,7 +128,8 @@
           ],
           "context": {
             "identifier": "P.B",
-            "construct": "absent"
+            "construct": "absent",
+            "intermediate": "P"
           }
         }
       ],
@@ -170,7 +171,8 @@
           ],
           "context": {
             "identifier": "P.B",
-            "construct": "absent"
+            "construct": "absent",
+            "intermediate": "P"
           }
         }
       ],
