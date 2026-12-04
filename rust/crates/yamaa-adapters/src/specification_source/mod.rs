@@ -38,9 +38,6 @@ pub struct CapturedFindings {
     source: Source,
     document: Option<yamaa_core::schema::Document>,
     findings: Vec<SchemaDiagnostic>,
-    /// Whether the findings are those of a file a referencing field names,
-    /// which each names as its `source` and `entry` ([`Self::name_file`]).
-    named: bool,
 }
 impl CapturedFindings {
     /// Findings of one pass over `document`, read from `source`, whose context
@@ -56,26 +53,6 @@ impl CapturedFindings {
             source,
             document,
             findings,
-            named: false,
-        }
-    }
-    /// Read the findings as those of the file a referencing field names,
-    /// prepared as the entry of its own preparation: each names that file as
-    /// its `source` and `entry`, as every finding further into it does, so
-    /// that it is located there (SCHEMA-2, P-ISSUE-1).
-    pub fn name_file(&mut self) {
-        self.named = true;
-    }
-    /// The provenance each finding names: the named file as `source` and
-    /// `entry`, or none for the call's own file.
-    pub(crate) fn source_context(&self) -> Vec<(&'static str, &str)> {
-        if self.named {
-            vec![
-                ("source", self.source.identity.as_str()),
-                ("entry", self.source.identity.as_str()),
-            ]
-        } else {
-            Vec::new()
         }
     }
     pub fn schema(&self) -> &CapturedSchema {
@@ -328,6 +305,31 @@ pub(crate) fn prepare_versioned_within<P: Resolver>(
     }
     .prepare_dictionaries(port)
 }
+impl<E> InheritanceError<E> {
+    /// The refusal of `consumer`, whose `schema` link `field` names the
+    /// producer `producer`, which did not prepare for `error`: reported as a
+    /// producer a copy entry copies from that did not prepare, each of its
+    /// findings in the producer (INPUT-10, SPEC-9).
+    pub fn unprepared_producer(
+        consumer: &PreparedDocument,
+        field: String,
+        producer: String,
+        error: Self,
+    ) -> Self {
+        Self::Versioned {
+            schema: Arc::clone(&consumer.schema),
+            entry: consumer.source.identity.clone(),
+            error: Box::new(crate::document::SpecificationError::Producer(
+                crate::document::ProducerFailure::Preparation {
+                    field,
+                    producer,
+                    error: Box::new(error),
+                },
+            )),
+        }
+    }
+}
+
 impl PreparedDocument {
     /// The identity of each file this document holds besides its entry: its
     /// parent layers and included fragments in first-capture order, then its

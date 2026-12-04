@@ -1654,10 +1654,9 @@ fn a_submission_without_a_section_composes_each_section_that_names_define_in_ord
     // D39: the call names the submission; ADaM's issue says what it lacks.
     assert_eq!(failure.message, save_refusal(&study.project(), &failure));
     assert!(
-        failure.message.contains(
-            ": adam.standards lacks the field standards, which it requires \
-                 [missing_required_field, "
-        ),
+        failure
+            .message
+            .contains(": the required field adam.standards is missing [missing_required_field, "),
         "{}",
         failure.message
     );
