@@ -507,6 +507,11 @@ conditions:
     phases: [validation]
     message: "the {construct} construct is written where its field does not admit it"
     message_variants:
+      # A source read of a named intermediate, which answers its own absence
+      # and declares its own require_match (LOOKUP-24).
+      - when: intermediate
+        rules: [LOOKUP-24]
+        message: "{construct} is written on the source read of {identifier}, but the named intermediate {intermediate} answers its own absence; write {construct} on intermediates.{intermediate} instead"
       # A source read's `order_by` also carries a hint of where to select.
       - when: identifier
         rules: [LOOKUP-10]
