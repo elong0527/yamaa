@@ -415,7 +415,7 @@ pub(super) fn derive<E>(
                         return Ok(());
                     }
                     run.evaluate_binding(&cx, binding, rows)
-                        .map_err(|error| failure(plan, error, item, outer, region))?
+                        .map_err(|error| failure(plan, error, item, outer, region, cx.frame))?
                 };
                 frame.complete_rows(rows, local, values);
                 Ok(())
@@ -434,18 +434,28 @@ pub(super) fn derive<E>(
     Ok(())
 }
 
-/// A raw donor failure has donor provenance, rather than a destination identity.
+/// A raw donor failure has donor provenance, rather than a destination
+/// identity: a value of one record that did not convert or compute names the
+/// record by the intermediate's key, when the record's key is complete
+/// (LOOKUP-14).
 fn failure<E>(
     plan: &crate::dataset::resolved::ResolvedPlan,
     mut error: Fail<E>,
     item: &Intermediate,
     outer: RegionId,
     region: RegionId,
+    frame: &Frame,
 ) -> Fail<E> {
     match error.as_mut() {
-        ExecutionError::Conversion { identity, .. }
-        | ExecutionError::Numeric { identity, .. }
-        | ExecutionError::MultipleValues { identity, .. }
+        ExecutionError::Conversion { identity, .. } | ExecutionError::Numeric { identity, .. } => {
+            let key = identity
+                .take()
+                .and_then(|record| record_key(plan, item, region, frame, record.position));
+            if let Some(key) = key {
+                return Box::new(ExecutionError::DonorRecord { key, error });
+            }
+        }
+        ExecutionError::MultipleValues { identity, .. }
         | ExecutionError::MultipleMatches { identity, .. }
         | ExecutionError::UnmatchedKey { identity, .. }
         | ExecutionError::Reduction { identity, .. }
@@ -493,4 +503,31 @@ fn failure<E>(
         _ => (),
     }
     error
+}
+
+/// The key of the donor record at `row` of `frame`: each key field of the
+/// intermediate `item` with the record's value. None for an intermediate
+/// matching every record, or while a key field of the record is not
+/// complete, as a partial key names no record.
+fn record_key(
+    plan: &crate::dataset::resolved::ResolvedPlan,
+    item: &Intermediate,
+    region: RegionId,
+    frame: &Frame,
+    row: usize,
+) -> Option<Vec<(String, Value)>> {
+    if item.keys.is_empty() || row >= frame.rows() {
+        return None;
+    }
+    let columns = plan.region(region).output.columns();
+    item.keys
+        .iter()
+        .map(|key| {
+            let column = key.source_column;
+            let field = columns.get(column)?;
+            frame
+                .is_completed(row, column)
+                .then(|| (field.name.clone(), frame.value(row, column)))
+        })
+        .collect()
 }

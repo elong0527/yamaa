@@ -202,6 +202,15 @@ fn semantic_failure<E>(error: &ExecutionError<E>) -> Result<Outcome, Error> {
             error.clone().into_diagnostic(path.clone()),
             identity.as_ref(),
         ),
+        // A donor record's failure names the record as a lookup's match
+        // does, and no output row (LOOKUP-14).
+        ExecutionError::DonorRecord { key, error } => {
+            let mut outcome = semantic_failure(error.as_ref())?;
+            if let Outcome::Condition(condition) = &mut outcome {
+                condition.matched_key = Some(key.clone());
+            }
+            outcome
+        }
         ExecutionError::Predicate { error, .. } => condition(diagnostics::predicate(error)?, None),
         ExecutionError::ReductionType { .. } => condition(diagnostics::failure(error)?, None),
         ExecutionError::Reduction {

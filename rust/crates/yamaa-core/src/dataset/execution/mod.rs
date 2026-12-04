@@ -588,6 +588,14 @@ pub enum ExecutionError<E> {
         error: ConversionError,
         identity: Option<RowIdentity>,
     },
+    /// A value of one record of a derived intermediate that did not convert
+    /// or compute: the intermediate's key fields with the record's values,
+    /// which a lookup of the intermediate matches it with (LOOKUP-14). The
+    /// record belongs to no output row.
+    DonorRecord {
+        key: Vec<(String, Value)>,
+        error: Box<ExecutionError<E>>,
+    },
     KeyFailures(Vec<CheckRecord>),
     VerificationFailures(Vec<CheckRecord>),
     OutputGrouping(GroupingError<Infallible>),

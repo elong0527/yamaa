@@ -684,9 +684,14 @@ the source/key pairs of every lookup and implicit join: the match performed,
 the type each side declares, whether the lookup or its input declares the
 pairs, and the absence policy that answers a miss.
 
-Evidence: `negative-lookup-unmatched-key`, `rust/crates/yamaa-application/tests/fixtures/specs/lookup-failures.json`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/lookup_model.json::a_named_intermediate_s_absence_counts_under_the_handler_its_surface_names`.
+Evidence: `negative-lookup-unmatched-key`, `rust/crates/yamaa-application/tests/fixtures/specs/lookup-failures.json`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/lookup_model.json::a_named_intermediate_s_absence_counts_under_the_handler_its_surface_names`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/donor_record_failures.json`.
 
-Neither failure renames the other's fields. Handler accounting follows
+Neither failure renames the other's fields. A value of one record of a named
+intermediate's `derivations` that does not convert or leaves the `int` range
+names that record the same way: `key` lists the intermediate's key fields and
+`intermediate_key` the record's value of each. The intermediate builds its
+records before a row reads them, so the failure names no `keys`, and an
+intermediate that writes `key: none` names no record. Handler accounting follows
 [COLUMN-14](columns.md#column-14), whose counts are `handler` rows of the run
 report: a `keep` that chose among surviving records, or a `nearest` that
 chose among several with a distance ([LOOKUP-26](#lookup-26)), counts one

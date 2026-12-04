@@ -1614,7 +1614,9 @@ fn rebase<E>(
             source: Some(_), ..
         } => (),
         X::Grouping(GroupingError::Cell { row, .. }) => *row += records,
-        X::ScalarDiagnostic(_)
+        // A donor record's failure names no row of the partition.
+        X::DonorRecord { .. }
+        | X::ScalarDiagnostic(_)
         | X::IntermediateVerifications(_)
         | X::IntermediateFilterTypes(_)
         | X::VerificationDiagnostic { .. }
