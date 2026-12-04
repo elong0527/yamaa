@@ -757,6 +757,16 @@ mod tests {
                 vec![("field", text("results"))],
                 "the required field adam.analysis_results[0].displays[0].results is missing",
             ),
+            (
+                ConditionCode::SourceAbsenceScope,
+                &absent,
+                vec![
+                    ("identifier", text("TREATED.TRTSDT")),
+                    ("construct", text("absent")),
+                    ("intermediate", text("TREATED")),
+                ],
+                "absent is written on the source read of TREATED.TRTSDT, but the named intermediate TREATED answers its own absence; write absent on intermediates.TREATED instead",
+            ),
         ] {
             let issue = record(code, path, &context);
             assert_eq!(issue.checked_message().unwrap(), expected, "{context:?}");
