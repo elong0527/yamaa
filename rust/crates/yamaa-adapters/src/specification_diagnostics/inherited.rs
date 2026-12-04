@@ -206,17 +206,42 @@ fn versioned_failure_ref<'a, T>(
             NormalizationError::Invalid(findings.clone()),
             &[("source", &source.identity), ("entry", entry)],
         ),
-        // A copy entry's producer that was not read reports what its link
-        // would (INPUT-10): findings at the link, or the producer's own.
         V::Finding(finding) => Rejection::Invalid(vec![finding.as_ref().clone()]),
+        // A producer a copy entry copies from or a `schema` link names that
+        // was not read reports findings at the link, or the producer's own,
+        // in the producer (INPUT-10).
         V::Producer(failure) => match failure {
             crate::document::ProducerFailure::Findings(findings) => {
                 Rejection::Invalid(findings.clone())
             }
-            crate::document::ProducerFailure::Preparation(error) => return failure_ref(error),
+            crate::document::ProducerFailure::Preparation {
+                field,
+                producer,
+                error,
+            } => return failure_ref(error).map(|rejection| linked(rejection, producer, field)),
             crate::document::ProducerFailure::Host(error) => return Err(error),
         },
     })
+}
+
+/// The findings of the producer `producer` that did not prepare, which the
+/// link `field` names (INPUT-10): each is in the producer, so it names the
+/// producer as `source` and `entry` unless it names the layer of the
+/// producer it is in, and names `field` as its `link` unless it is in a
+/// producer that the producer's own link names (P-ISSUE-1).
+fn linked(rejection: Rejection, producer: &str, field: &str) -> Rejection {
+    let Rejection::Invalid(mut findings) = rejection else {
+        return rejection;
+    };
+    for finding in &mut findings {
+        for (key, value) in [("source", producer), ("entry", producer), ("link", field)] {
+            finding
+                .context
+                .entry(key.to_owned())
+                .or_insert_with(|| yamaa_core::json::Value::String(value.to_owned()));
+        }
+    }
+    Rejection::Invalid(findings)
 }
 
 /// Borrow rejected preparation so a public carrier can retain its exact sources
