@@ -1,5 +1,5 @@
 {
-  "about": "VALUE-24's refusal of a declared type that no result of the column's expression can take (EXPR-14), which check and binding report alike before any record is read, and three declarations it admits. Each case gives the column VALUE of the specification `value` its type and derivation.",
+  "about": "VALUE-24's refusal of a declared type that no result of the column's expression can take (EXPR-14), which check and binding report alike before any record is read, and three declarations it admits. A constant that a typed derivation returns as written, the value field of a handler, a flag value or unconvertible's literal, is no data, so VALUE-24 also refuses one that can never convert (#5204): through a case result and in a typed intermediate derivation too, the finding at the constant's own path with the context its conversion failure would carry, and a hint naming the text of a DATE literal written there, which a value field holds as text (COLUMN-10, EXPR-5). A constant that parses as the declared type is admitted. Each case gives the column VALUE of the specification `value` its type and derivation.",
   "documents": {
     "value": {
       "yamaa": "1.0",
@@ -93,6 +93,103 @@
           {"set": ["columns", "1", "derivation"], "to": {"value": {"row_number": {"window": {"order_by": ["ID"]}}}}}
         ],
         "sources": {"SRC": [["ID", "int"]]}
+      },
+      "issues": []
+    },
+    {
+      "case": "a_date_literal_written_as_a_handler_constant_is_refused_with_its_text",
+      "operation": ["check", "bind"],
+      "input": {
+        "base": "value",
+        "edits": [
+          {"set": ["input", "SRC", "types", "D"], "to": "date"},
+          {"set": ["columns", "1", "type"], "to": "date"},
+          {"set": ["columns", "1", "derivation"], "to": {"first_available": {"sources": ["SRC.D"], "missing": "DATE '1900-01-01'"}}}
+        ],
+        "sources": {"SRC": [["ID", "int"], ["D", "date"]]}
+      },
+      "issues": [{"phase": "validation", "condition": "conversion_failed", "rule": "VALUE-24", "spec_paths": ["columns.VALUE.derivation.first_available.missing"], "context": {"from": "str", "to": "date", "value": "DATE '1900-01-01'", "hint": "a value field holds a constant, not an expression; write '1900-01-01'"}}]
+    },
+    {
+      "case": "an_integer_handler_constant_is_refused_for_a_date_column",
+      "operation": ["check", "bind"],
+      "input": {
+        "base": "value",
+        "edits": [
+          {"set": ["input", "SRC", "types", "D"], "to": "date"},
+          {"set": ["columns", "1", "type"], "to": "date"},
+          {"set": ["columns", "1", "derivation"], "to": {"first_available": {"sources": ["SRC.D"], "missing": 0}}}
+        ],
+        "sources": {"SRC": [["ID", "int"], ["D", "date"]]}
+      },
+      "issues": [{"phase": "validation", "condition": "conversion_failed", "rule": "VALUE-24", "spec_paths": ["columns.VALUE.derivation.first_available.missing"], "context": {"from": "int", "to": "date", "value": 0}}]
+    },
+    {
+      "case": "a_flag_value_that_is_no_date_is_refused_for_a_date_column",
+      "operation": ["check", "bind"],
+      "input": {
+        "base": "value",
+        "edits": [
+          {"set": ["columns", "1", "type"], "to": "date"},
+          {"set": ["columns", "1", "derivation"], "to": {"flag": {"condition": "ID = 1", "true_value": "2024-01-01", "false_value": "none", "missing": "2024-01-02"}}}
+        ],
+        "sources": {"SRC": [["ID", "int"]]}
+      },
+      "issues": [{"phase": "validation", "condition": "conversion_failed", "rule": "VALUE-24", "spec_paths": ["columns.VALUE.derivation.flag.false_value"], "context": {"from": "str", "to": "date", "value": "none"}}]
+    },
+    {
+      "case": "a_case_result_returns_its_handler_constant_as_written",
+      "operation": ["check", "bind"],
+      "input": {
+        "base": "value",
+        "edits": [
+          {"set": ["input", "SRC", "types", "D"], "to": "date"},
+          {"set": ["columns", "1", "type"], "to": "date"},
+          {"set": ["columns", "1", "derivation"], "to": {"case": [{"when": "ID = 1", "then": "SRC.D"}, {"otherwise": {"first_available": {"sources": ["SRC.D"], "missing": 0}}}]}}
+        ],
+        "sources": {"SRC": [["ID", "int"], ["D", "date"]]}
+      },
+      "issues": [{"phase": "validation", "condition": "conversion_failed", "rule": "VALUE-24", "spec_paths": ["columns.VALUE.derivation.case[1].otherwise.first_available.missing"], "context": {"from": "int", "to": "date", "value": 0}}]
+    },
+    {
+      "case": "an_unconvertible_literal_that_is_no_date_is_refused",
+      "operation": ["check", "bind"],
+      "input": {
+        "base": "value",
+        "edits": [
+          {"set": ["columns", "1", "type"], "to": "date"},
+          {"set": ["columns", "1", "derivation"], "to": {"value": "SRC.ID", "unconvertible": "DATE '1900-01-01'"}}
+        ],
+        "sources": {"SRC": [["ID", "int"]]}
+      },
+      "issues": [{"phase": "validation", "condition": "conversion_failed", "rule": "VALUE-24", "spec_paths": ["columns.VALUE.derivation.unconvertible"], "context": {"from": "str", "to": "date", "value": "DATE '1900-01-01'", "hint": "a value field holds a constant, not an expression; write '1900-01-01'"}}]
+    },
+    {
+      "case": "a_typed_intermediate_derivation_returns_its_handler_constant_as_written",
+      "operation": ["check", "bind"],
+      "input": {
+        "base": "value",
+        "edits": [
+          {"set": ["input", "SRC", "types", "D"], "to": "date"},
+          {"set": ["columns", "1", "type"], "to": "date"},
+          {"set": ["columns", "1", "derivation"], "to": "LK.W"},
+          {"set": ["intermediates"], "to": [{"id": "LK", "dataset": "SRC", "key": ["ID"], "derivations": {"W": {"type": "date", "derivation": {"first_available": {"sources": ["SRC.D"], "missing": 0}}}}}]}
+        ],
+        "sources": {"SRC": [["ID", "int"], ["D", "date"]]}
+      },
+      "issues": [{"phase": "validation", "condition": "conversion_failed", "rule": "VALUE-24", "spec_paths": ["intermediates.LK.derivations.W.derivation.first_available.missing"], "context": {"from": "int", "to": "date", "value": 0}}]
+    },
+    {
+      "case": "a_handler_constant_that_parses_as_a_date_is_admitted",
+      "operation": ["check", "bind"],
+      "input": {
+        "base": "value",
+        "edits": [
+          {"set": ["input", "SRC", "types", "D"], "to": "date"},
+          {"set": ["columns", "1", "type"], "to": "date"},
+          {"set": ["columns", "1", "derivation"], "to": {"first_available": {"sources": ["SRC.D"], "missing": "1900-01-01"}}}
+        ],
+        "sources": {"SRC": [["ID", "int"], ["D", "date"]]}
       },
       "issues": []
     }

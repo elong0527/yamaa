@@ -2324,31 +2324,20 @@
           "condition": "conversion_failed",
           "context": {
             "from": "str",
-            "keys": [
-              {
-                "ID": "a"
-              }
-            ],
             "to": "int",
             "value": "bad"
           },
-          "phase": "convert",
-          "rule": "VALUE-3",
+          "phase": "validation",
+          "rule": "VALUE-24",
           "spec_paths": [
-            "columns.V"
+            "columns.V.derivation.first_available.missing"
           ]
         }
       ],
       "engine_version": "fixture-engine",
       "error": null,
       "example": "first-available-fallback_unconvertible",
-      "handler_counts": [
-        {
-          "count": 1,
-          "handler": "missing",
-          "spec_path": "columns.V.derivation.first_available.missing"
-        }
-      ],
+      "handler_counts": [],
       "nodes": [
         {
           "diagnostics": [
@@ -2356,28 +2345,17 @@
               "condition": "conversion_failed",
               "context": {
                 "from": "str",
-                "keys": [
-                  {
-                    "ID": "a"
-                  }
-                ],
                 "to": "int",
                 "value": "bad"
               },
-              "phase": "convert",
-              "rule": "VALUE-3",
+              "phase": "validation",
+              "rule": "VALUE-24",
               "spec_paths": [
-                "columns.V"
+                "columns.V.derivation.first_available.missing"
               ]
             }
           ],
-          "handler_counts": [
-            {
-              "count": 1,
-              "handler": "missing",
-              "spec_path": "columns.V.derivation.first_available.missing"
-            }
-          ],
+          "handler_counts": [],
           "outcome": "failure",
           "specification": "spec.yaml",
           "unsupported": []

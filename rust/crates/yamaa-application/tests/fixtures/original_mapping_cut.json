@@ -762,66 +762,78 @@
       "SRC": "ID,X\na,Y\n"
     },
     "expected": {
-      "artifacts": [
+      "artifacts": [],
+      "backend": "rust",
+      "callbacks": [],
+      "diagnostics": [
         {
-          "byte_length": 9,
-          "columns": [
-            "ID",
-            "V"
-          ],
-          "content": "ID,V\na,1\n",
-          "name": "result",
-          "profile": "csv",
-          "records": [
-            "ID,V",
-            "a,1"
-          ],
-          "row_count": 1,
-          "types": [
-            "str",
-            "int"
+          "condition": "conversion_failed",
+          "context": {
+            "from": "str",
+            "to": "int",
+            "value": "bad"
+          },
+          "phase": "validation",
+          "rule": "VALUE-24",
+          "spec_paths": [
+            "columns.V.derivation.mapping.missing"
+          ]
+        },
+        {
+          "condition": "conversion_failed",
+          "context": {
+            "from": "str",
+            "to": "int",
+            "value": "bad"
+          },
+          "phase": "validation",
+          "rule": "VALUE-24",
+          "spec_paths": [
+            "columns.V.derivation.mapping.unmapped"
           ]
         }
       ],
-      "backend": "rust",
-      "callbacks": [],
-      "diagnostics": [],
       "engine_version": "fixture-engine",
       "error": null,
       "example": "mapping-cut-unused_invalid_literal",
-      "handler_counts": [
-        {
-          "count": 0,
-          "handler": "missing",
-          "spec_path": "columns.V.derivation.mapping.missing"
-        },
-        {
-          "count": 0,
-          "handler": "unmapped",
-          "spec_path": "columns.V.derivation.mapping.unmapped"
-        }
-      ],
+      "handler_counts": [],
       "nodes": [
         {
-          "diagnostics": [],
-          "handler_counts": [
+          "diagnostics": [
             {
-              "count": 0,
-              "handler": "missing",
-              "spec_path": "columns.V.derivation.mapping.missing"
+              "condition": "conversion_failed",
+              "context": {
+                "from": "str",
+                "to": "int",
+                "value": "bad"
+              },
+              "phase": "validation",
+              "rule": "VALUE-24",
+              "spec_paths": [
+                "columns.V.derivation.mapping.missing"
+              ]
             },
             {
-              "count": 0,
-              "handler": "unmapped",
-              "spec_path": "columns.V.derivation.mapping.unmapped"
+              "condition": "conversion_failed",
+              "context": {
+                "from": "str",
+                "to": "int",
+                "value": "bad"
+              },
+              "phase": "validation",
+              "rule": "VALUE-24",
+              "spec_paths": [
+                "columns.V.derivation.mapping.unmapped"
+              ]
             }
           ],
-          "outcome": "success",
+          "handler_counts": [],
+          "outcome": "failure",
           "specification": "spec.yaml",
           "unsupported": []
         }
       ],
-      "outcome": "success",
+      "outcome": "failure",
       "report_version": "0.3.0-draft",
       "runtime": "python",
       "runtime_version": "fixture-runtime",
@@ -859,38 +871,13 @@
             "str",
             "str"
           ]
-        },
-        {
-          "columns": [
-            "ID",
-            "V"
-          ],
-          "name": "output",
-          "rows": [
-            [
-              {
-                "type": "str",
-                "value": "a"
-              },
-              {
-                "type": "int",
-                "value": "1"
-              }
-            ]
-          ],
-          "specification": "spec.yaml",
-          "stage": "derived",
-          "types": [
-            "str",
-            "int"
-          ]
         }
       ],
       "unsupported": [],
       "verifications": []
     },
-    "artifact": "ID,V\na,1\n",
-    "expected_wire": "{\"artifacts\":[{\"byte_length\":9,\"columns\":[\"ID\",\"V\"],\"content\":\"ID,V\\na,1\\n\",\"name\":\"result\",\"profile\":\"csv\",\"records\":[\"ID,V\",\"a,1\"],\"row_count\":1,\"types\":[\"str\",\"int\"]}],\"backend\":\"rust\",\"callbacks\":[],\"diagnostics\":[],\"engine_version\":\"fixture-engine\",\"error\":null,\"example\":\"mapping-cut-unused_invalid_literal\",\"handler_counts\":[{\"count\":0,\"handler\":\"missing\",\"spec_path\":\"columns.V.derivation.mapping.missing\"},{\"count\":0,\"handler\":\"unmapped\",\"spec_path\":\"columns.V.derivation.mapping.unmapped\"}],\"nodes\":[{\"diagnostics\":[],\"handler_counts\":[{\"count\":0,\"handler\":\"missing\",\"spec_path\":\"columns.V.derivation.mapping.missing\"},{\"count\":0,\"handler\":\"unmapped\",\"spec_path\":\"columns.V.derivation.mapping.unmapped\"}],\"outcome\":\"success\",\"specification\":\"spec.yaml\",\"unsupported\":[]}],\"outcome\":\"success\",\"report_version\":\"0.3.0-draft\",\"runtime\":\"python\",\"runtime_version\":\"fixture-runtime\",\"source_reads\":[{\"base_directory\":\".\",\"condition\":null,\"outcome\":\"captured\",\"path\":\"src.csv\",\"snapshots_created\":1}],\"tables\":[{\"columns\":[\"ID\",\"X\"],\"name\":\"SRC\",\"rows\":[[{\"type\":\"str\",\"value\":\"a\"},{\"type\":\"str\",\"value\":\"Y\"}]],\"specification\":\"spec.yaml\",\"stage\":\"source\",\"types\":[\"str\",\"str\"]},{\"columns\":[\"ID\",\"V\"],\"name\":\"output\",\"rows\":[[{\"type\":\"str\",\"value\":\"a\"},{\"type\":\"int\",\"value\":\"1\"}]],\"specification\":\"spec.yaml\",\"stage\":\"derived\",\"types\":[\"str\",\"int\"]}],\"unsupported\":[],\"verifications\":[]}"
+    "artifact": "",
+    "expected_wire": "{\"artifacts\":[],\"backend\":\"rust\",\"callbacks\":[],\"diagnostics\":[{\"condition\":\"conversion_failed\",\"context\":{\"from\":\"str\",\"to\":\"int\",\"value\":\"bad\"},\"phase\":\"validation\",\"rule\":\"VALUE-24\",\"spec_paths\":[\"columns.V.derivation.mapping.missing\"]},{\"condition\":\"conversion_failed\",\"context\":{\"from\":\"str\",\"to\":\"int\",\"value\":\"bad\"},\"phase\":\"validation\",\"rule\":\"VALUE-24\",\"spec_paths\":[\"columns.V.derivation.mapping.unmapped\"]}],\"engine_version\":\"fixture-engine\",\"error\":null,\"example\":\"mapping-cut-unused_invalid_literal\",\"handler_counts\":[],\"nodes\":[{\"diagnostics\":[{\"condition\":\"conversion_failed\",\"context\":{\"from\":\"str\",\"to\":\"int\",\"value\":\"bad\"},\"phase\":\"validation\",\"rule\":\"VALUE-24\",\"spec_paths\":[\"columns.V.derivation.mapping.missing\"]},{\"condition\":\"conversion_failed\",\"context\":{\"from\":\"str\",\"to\":\"int\",\"value\":\"bad\"},\"phase\":\"validation\",\"rule\":\"VALUE-24\",\"spec_paths\":[\"columns.V.derivation.mapping.unmapped\"]}],\"handler_counts\":[],\"outcome\":\"failure\",\"specification\":\"spec.yaml\",\"unsupported\":[]}],\"outcome\":\"failure\",\"report_version\":\"0.3.0-draft\",\"runtime\":\"python\",\"runtime_version\":\"fixture-runtime\",\"source_reads\":[{\"base_directory\":\".\",\"condition\":null,\"outcome\":\"captured\",\"path\":\"src.csv\",\"snapshots_created\":1}],\"tables\":[{\"columns\":[\"ID\",\"X\"],\"name\":\"SRC\",\"rows\":[[{\"type\":\"str\",\"value\":\"a\"},{\"type\":\"str\",\"value\":\"Y\"}]],\"specification\":\"spec.yaml\",\"stage\":\"source\",\"types\":[\"str\",\"str\"]}],\"unsupported\":[],\"verifications\":[]}"
   },
   {
     "case": "filtered_driver",
@@ -1265,67 +1252,52 @@
       "SRC": "ID,X\na,Y\nb,\n"
     },
     "expected": {
-      "artifacts": [
+      "artifacts": [],
+      "backend": "rust",
+      "callbacks": [],
+      "diagnostics": [
         {
-          "byte_length": 13,
-          "columns": [
-            "ID",
-            "V"
-          ],
-          "content": "ID,V\na,1\nb,9\n",
-          "name": "result",
-          "profile": "csv",
-          "records": [
-            "ID,V",
-            "a,1",
-            "b,9"
-          ],
-          "row_count": 2,
-          "types": [
-            "str",
-            "int"
+          "condition": "conversion_failed",
+          "context": {
+            "from": "str",
+            "to": "int",
+            "value": "bad"
+          },
+          "phase": "validation",
+          "rule": "VALUE-24",
+          "spec_paths": [
+            "columns.V.derivation.case[0].then.mapping.missing"
           ]
         }
       ],
-      "backend": "rust",
-      "callbacks": [],
-      "diagnostics": [],
       "engine_version": "fixture-engine",
       "error": null,
       "example": "mapping-cut-lazy_case",
-      "handler_counts": [
-        {
-          "count": 0,
-          "handler": "missing",
-          "spec_path": "columns.V.derivation.case[0].then.mapping.missing"
-        },
-        {
-          "count": 0,
-          "handler": "unmapped",
-          "spec_path": "columns.V.derivation.case[0].then.mapping.unmapped"
-        }
-      ],
+      "handler_counts": [],
       "nodes": [
         {
-          "diagnostics": [],
-          "handler_counts": [
+          "diagnostics": [
             {
-              "count": 0,
-              "handler": "missing",
-              "spec_path": "columns.V.derivation.case[0].then.mapping.missing"
-            },
-            {
-              "count": 0,
-              "handler": "unmapped",
-              "spec_path": "columns.V.derivation.case[0].then.mapping.unmapped"
+              "condition": "conversion_failed",
+              "context": {
+                "from": "str",
+                "to": "int",
+                "value": "bad"
+              },
+              "phase": "validation",
+              "rule": "VALUE-24",
+              "spec_paths": [
+                "columns.V.derivation.case[0].then.mapping.missing"
+              ]
             }
           ],
-          "outcome": "success",
+          "handler_counts": [],
+          "outcome": "failure",
           "specification": "spec.yaml",
           "unsupported": []
         }
       ],
-      "outcome": "success",
+      "outcome": "failure",
       "report_version": "0.3.0-draft",
       "runtime": "python",
       "runtime_version": "fixture-runtime",
@@ -1373,48 +1345,13 @@
             "str",
             "str"
           ]
-        },
-        {
-          "columns": [
-            "ID",
-            "V"
-          ],
-          "name": "output",
-          "rows": [
-            [
-              {
-                "type": "str",
-                "value": "a"
-              },
-              {
-                "type": "int",
-                "value": "1"
-              }
-            ],
-            [
-              {
-                "type": "str",
-                "value": "b"
-              },
-              {
-                "type": "int",
-                "value": "9"
-              }
-            ]
-          ],
-          "specification": "spec.yaml",
-          "stage": "derived",
-          "types": [
-            "str",
-            "int"
-          ]
         }
       ],
       "unsupported": [],
       "verifications": []
     },
-    "artifact": "ID,V\na,1\nb,9\n",
-    "expected_wire": "{\"artifacts\":[{\"byte_length\":13,\"columns\":[\"ID\",\"V\"],\"content\":\"ID,V\\na,1\\nb,9\\n\",\"name\":\"result\",\"profile\":\"csv\",\"records\":[\"ID,V\",\"a,1\",\"b,9\"],\"row_count\":2,\"types\":[\"str\",\"int\"]}],\"backend\":\"rust\",\"callbacks\":[],\"diagnostics\":[],\"engine_version\":\"fixture-engine\",\"error\":null,\"example\":\"mapping-cut-lazy_case\",\"handler_counts\":[{\"count\":0,\"handler\":\"missing\",\"spec_path\":\"columns.V.derivation.case[0].then.mapping.missing\"},{\"count\":0,\"handler\":\"unmapped\",\"spec_path\":\"columns.V.derivation.case[0].then.mapping.unmapped\"}],\"nodes\":[{\"diagnostics\":[],\"handler_counts\":[{\"count\":0,\"handler\":\"missing\",\"spec_path\":\"columns.V.derivation.case[0].then.mapping.missing\"},{\"count\":0,\"handler\":\"unmapped\",\"spec_path\":\"columns.V.derivation.case[0].then.mapping.unmapped\"}],\"outcome\":\"success\",\"specification\":\"spec.yaml\",\"unsupported\":[]}],\"outcome\":\"success\",\"report_version\":\"0.3.0-draft\",\"runtime\":\"python\",\"runtime_version\":\"fixture-runtime\",\"source_reads\":[{\"base_directory\":\".\",\"condition\":null,\"outcome\":\"captured\",\"path\":\"src.csv\",\"snapshots_created\":1}],\"tables\":[{\"columns\":[\"ID\",\"X\"],\"name\":\"SRC\",\"rows\":[[{\"type\":\"str\",\"value\":\"a\"},{\"type\":\"str\",\"value\":\"Y\"}],[{\"type\":\"str\",\"value\":\"b\"},{\"type\":\"missing\",\"value\":null}]],\"specification\":\"spec.yaml\",\"stage\":\"source\",\"types\":[\"str\",\"str\"]},{\"columns\":[\"ID\",\"V\"],\"name\":\"output\",\"rows\":[[{\"type\":\"str\",\"value\":\"a\"},{\"type\":\"int\",\"value\":\"1\"}],[{\"type\":\"str\",\"value\":\"b\"},{\"type\":\"int\",\"value\":\"9\"}]],\"specification\":\"spec.yaml\",\"stage\":\"derived\",\"types\":[\"str\",\"int\"]}],\"unsupported\":[],\"verifications\":[]}"
+    "artifact": "",
+    "expected_wire": "{\"artifacts\":[],\"backend\":\"rust\",\"callbacks\":[],\"diagnostics\":[{\"condition\":\"conversion_failed\",\"context\":{\"from\":\"str\",\"to\":\"int\",\"value\":\"bad\"},\"phase\":\"validation\",\"rule\":\"VALUE-24\",\"spec_paths\":[\"columns.V.derivation.case[0].then.mapping.missing\"]}],\"engine_version\":\"fixture-engine\",\"error\":null,\"example\":\"mapping-cut-lazy_case\",\"handler_counts\":[],\"nodes\":[{\"diagnostics\":[{\"condition\":\"conversion_failed\",\"context\":{\"from\":\"str\",\"to\":\"int\",\"value\":\"bad\"},\"phase\":\"validation\",\"rule\":\"VALUE-24\",\"spec_paths\":[\"columns.V.derivation.case[0].then.mapping.missing\"]}],\"handler_counts\":[],\"outcome\":\"failure\",\"specification\":\"spec.yaml\",\"unsupported\":[]}],\"outcome\":\"failure\",\"report_version\":\"0.3.0-draft\",\"runtime\":\"python\",\"runtime_version\":\"fixture-runtime\",\"source_reads\":[{\"base_directory\":\".\",\"condition\":null,\"outcome\":\"captured\",\"path\":\"src.csv\",\"snapshots_created\":1}],\"tables\":[{\"columns\":[\"ID\",\"X\"],\"name\":\"SRC\",\"rows\":[[{\"type\":\"str\",\"value\":\"a\"},{\"type\":\"str\",\"value\":\"Y\"}],[{\"type\":\"str\",\"value\":\"b\"},{\"type\":\"missing\",\"value\":null}]],\"specification\":\"spec.yaml\",\"stage\":\"source\",\"types\":[\"str\",\"str\"]}],\"unsupported\":[],\"verifications\":[]}"
   },
   {
     "case": "record_mapping",
@@ -2998,20 +2935,12 @@
           "condition": "conversion_failed",
           "context": {
             "from": "str",
-            "handler": "missing",
-            "keys": [
-              {
-                "ID": "a"
-              }
-            ],
             "to": "int",
-            "value": "bad",
-            "variable": "SRC.X"
+            "value": "bad"
           },
-          "phase": "convert",
-          "rule": "VALUE-3",
+          "phase": "validation",
+          "rule": "VALUE-24",
           "spec_paths": [
-            "columns.V",
             "columns.V.derivation.mapping.missing"
           ]
         }
@@ -3019,13 +2948,7 @@
       "engine_version": "fixture-engine",
       "error": null,
       "example": "mapping-cut-invalid_missing_literal",
-      "handler_counts": [
-        {
-          "count": 1,
-          "handler": "missing",
-          "spec_path": "columns.V.derivation.mapping.missing"
-        }
-      ],
+      "handler_counts": [],
       "nodes": [
         {
           "diagnostics": [
@@ -3033,31 +2956,17 @@
               "condition": "conversion_failed",
               "context": {
                 "from": "str",
-                "handler": "missing",
-                "keys": [
-                  {
-                    "ID": "a"
-                  }
-                ],
                 "to": "int",
-                "value": "bad",
-                "variable": "SRC.X"
+                "value": "bad"
               },
-              "phase": "convert",
-              "rule": "VALUE-3",
+              "phase": "validation",
+              "rule": "VALUE-24",
               "spec_paths": [
-                "columns.V",
                 "columns.V.derivation.mapping.missing"
               ]
             }
           ],
-          "handler_counts": [
-            {
-              "count": 1,
-              "handler": "missing",
-              "spec_path": "columns.V.derivation.mapping.missing"
-            }
-          ],
+          "handler_counts": [],
           "outcome": "failure",
           "specification": "spec.yaml",
           "unsupported": []
@@ -3107,7 +3016,7 @@
       "verifications": []
     },
     "artifact": "",
-    "expected_wire": "{\"artifacts\":[],\"backend\":\"rust\",\"callbacks\":[],\"diagnostics\":[{\"condition\":\"conversion_failed\",\"context\":{\"from\":\"str\",\"handler\":\"missing\",\"keys\":[{\"ID\":\"a\"}],\"to\":\"int\",\"value\":\"bad\",\"variable\":\"SRC.X\"},\"phase\":\"convert\",\"rule\":\"VALUE-3\",\"spec_paths\":[\"columns.V\",\"columns.V.derivation.mapping.missing\"]}],\"engine_version\":\"fixture-engine\",\"error\":null,\"example\":\"mapping-cut-invalid_missing_literal\",\"handler_counts\":[{\"count\":1,\"handler\":\"missing\",\"spec_path\":\"columns.V.derivation.mapping.missing\"}],\"nodes\":[{\"diagnostics\":[{\"condition\":\"conversion_failed\",\"context\":{\"from\":\"str\",\"handler\":\"missing\",\"keys\":[{\"ID\":\"a\"}],\"to\":\"int\",\"value\":\"bad\",\"variable\":\"SRC.X\"},\"phase\":\"convert\",\"rule\":\"VALUE-3\",\"spec_paths\":[\"columns.V\",\"columns.V.derivation.mapping.missing\"]}],\"handler_counts\":[{\"count\":1,\"handler\":\"missing\",\"spec_path\":\"columns.V.derivation.mapping.missing\"}],\"outcome\":\"failure\",\"specification\":\"spec.yaml\",\"unsupported\":[]}],\"outcome\":\"failure\",\"report_version\":\"0.3.0-draft\",\"runtime\":\"python\",\"runtime_version\":\"fixture-runtime\",\"source_reads\":[{\"base_directory\":\".\",\"condition\":null,\"outcome\":\"captured\",\"path\":\"src.csv\",\"snapshots_created\":1}],\"tables\":[{\"columns\":[\"ID\",\"X\"],\"name\":\"SRC\",\"rows\":[[{\"type\":\"str\",\"value\":\"a\"},{\"type\":\"missing\",\"value\":null}]],\"specification\":\"spec.yaml\",\"stage\":\"source\",\"types\":[\"str\",\"str\"]}],\"unsupported\":[],\"verifications\":[]}"
+    "expected_wire": "{\"artifacts\":[],\"backend\":\"rust\",\"callbacks\":[],\"diagnostics\":[{\"condition\":\"conversion_failed\",\"context\":{\"from\":\"str\",\"to\":\"int\",\"value\":\"bad\"},\"phase\":\"validation\",\"rule\":\"VALUE-24\",\"spec_paths\":[\"columns.V.derivation.mapping.missing\"]}],\"engine_version\":\"fixture-engine\",\"error\":null,\"example\":\"mapping-cut-invalid_missing_literal\",\"handler_counts\":[],\"nodes\":[{\"diagnostics\":[{\"condition\":\"conversion_failed\",\"context\":{\"from\":\"str\",\"to\":\"int\",\"value\":\"bad\"},\"phase\":\"validation\",\"rule\":\"VALUE-24\",\"spec_paths\":[\"columns.V.derivation.mapping.missing\"]}],\"handler_counts\":[],\"outcome\":\"failure\",\"specification\":\"spec.yaml\",\"unsupported\":[]}],\"outcome\":\"failure\",\"report_version\":\"0.3.0-draft\",\"runtime\":\"python\",\"runtime_version\":\"fixture-runtime\",\"source_reads\":[{\"base_directory\":\".\",\"condition\":null,\"outcome\":\"captured\",\"path\":\"src.csv\",\"snapshots_created\":1}],\"tables\":[{\"columns\":[\"ID\",\"X\"],\"name\":\"SRC\",\"rows\":[[{\"type\":\"str\",\"value\":\"a\"},{\"type\":\"missing\",\"value\":null}]],\"specification\":\"spec.yaml\",\"stage\":\"source\",\"types\":[\"str\",\"str\"]}],\"unsupported\":[],\"verifications\":[]}"
   },
   {
     "case": "multiple_distinct_input",

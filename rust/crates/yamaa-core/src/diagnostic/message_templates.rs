@@ -253,6 +253,8 @@ pub(super) const VARIANTS: &[Variant] = &[
     ("analysis_dataset_invalid", "comparator", None, &[], "the analysis dataset {dataset} of result {result} of display {display} is invalid at where column {where_column} ({reason} for comparator {comparator})"),
     ("analysis_dataset_invalid", "where_column", None, &[], "the analysis dataset {dataset} of result {result} of display {display} is invalid at where column {where_column} ({reason})"),
     ("analysis_dataset_invalid", "variable", None, &[], "the analysis dataset {dataset} of result {result} of display {display} is invalid at variable {variable} ({reason})"),
+    ("conversion_failed", "hint", None, &["VALUE-24"], "{spec_path} returns the constant {value:quoted}, which can never convert to {to} ({hint})"),
+    ("conversion_failed", "value", None, &["VALUE-24"], "{spec_path} returns the constant {value:quoted}, which can never convert to {to}"),
     ("engine_rejected", "count", None, &[], "the engine refused the operation in its {step} step: {code}: relation {intermediate} reads the count {count} for record {record} of {dataset}, more records than memory holds"),
     ("engine_rejected", "host_error", None, &[], "the engine refused the operation in its {step} step: {code} ({host_error}: {host_message})"),
     ("engine_rejected", "actual", None, &[], "the engine refused the operation in its {step} step: {code}: {resource} is {actual}, above the limit of {limit}"),

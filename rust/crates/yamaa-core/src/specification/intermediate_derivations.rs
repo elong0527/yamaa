@@ -647,14 +647,18 @@ pub(super) fn bind(
         .bind(declaration.expr, column)?;
         donor_scope_findings(&mut findings[start..], reader, named, &unavailable);
         reduction_hints(&mut findings[start..], &tree.spec().domain.name);
-        if let Some(finding) = declaration
-            .typed
-            .filter(|_| expression.is_some() && declaration.handler.is_none())
-            .and_then(|typed| {
-                types::conversion_finding(&declaration.path, operation_types[index], typed)
-            })
-        {
-            findings.push(BindFinding::Scalar(finding));
+        if let Some(typed) = declaration.typed.filter(|_| expression.is_some()) {
+            findings.extend(
+                types::derivation_findings(
+                    tree.spec(),
+                    (&declaration.path, declaration.expr),
+                    typed,
+                    declaration.handler.as_ref(),
+                    || operation_types[index],
+                )
+                .into_iter()
+                .map(BindFinding::Scalar),
+            );
         }
         if let Some(expression) = expression {
             assignments.push(Assignment {

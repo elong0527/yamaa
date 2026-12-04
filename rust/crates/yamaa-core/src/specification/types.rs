@@ -519,27 +519,126 @@ pub(super) fn predicate_faults(
     findings.len() != start
 }
 
-impl PreparedSpecification {
-    /// VALUE-24 for an output column, named as a conversion failure names the
-    /// column whose lifecycle cannot complete.
-    pub(super) fn conversion_finding(
-        &self,
-        column: usize,
-        result: ResultType,
-    ) -> Option<Diagnostic> {
-        let column = &self.output.columns()[column];
-        conversion_finding(&format!("columns.{}", column.name), result, column.kind)
+/// VALUE-24 for a bound derivation at `path`, `expr` declared `target`: no
+/// non-missing result of its type, `result`, converts, or a constant it
+/// returns as written can never convert (#5204). A declared `unconvertible`
+/// answers every failure but its own, so then only its literal is judged.
+pub(super) fn derivation_findings(
+    spec: &ast::Spec,
+    (path, expr): (&str, ExprId),
+    target: ColumnType,
+    handler: Option<&crate::conversion::LiteralHandler>,
+    result: impl FnOnce() -> ResultType,
+) -> Vec<Diagnostic> {
+    if let Some(handler) = handler {
+        return constant_finding(&handler.spec_path, &handler.value, target)
+            .into_iter()
+            .collect();
     }
+    if let Some(finding) = conversion_finding(path, result(), target) {
+        return vec![finding];
+    }
+    let mut constants = Vec::new();
+    returned_constants(spec, expr, &mut constants);
+    constants
+        .into_iter()
+        .filter_map(|constant| {
+            let value = constant.value.value()?;
+            constant_finding(&checks::render(spec, constant.meta), &value, target)
+        })
+        .collect()
+}
+
+/// The constants of value fields that `expr` returns as written (COLUMN-10):
+/// a verb's handlers and a flag's values, through each `case` result and
+/// each `first_available` source. A constant an operand returns is another
+/// verb's input, not the derivation's result, and is left to the run.
+fn returned_constants<'s>(
+    spec: &'s ast::Spec,
+    expr: ExprId,
+    constants: &mut Vec<&'s ast::Constant>,
+) {
+    match &spec.expr(expr).kind {
+        ast::ExprKind::Case(arms) => {
+            for arm in arms {
+                returned_constants(spec, arm.result, constants);
+            }
+        }
+        ast::ExprKind::FirstAvailable { sources, missing } => {
+            for &source in sources {
+                returned_constants(spec, source, constants);
+            }
+            constants.extend(missing);
+        }
+        ast::ExprKind::Flag {
+            true_value,
+            false_value,
+            missing,
+            ..
+        } => {
+            constants.push(true_value);
+            constants.extend(false_value);
+            constants.extend(missing);
+        }
+        ast::ExprKind::Source(read) => constants.extend(&read.absent),
+        ast::ExprKind::Scalar { handlers, .. } => {
+            let crate::expression_table::Handlers {
+                missing,
+                unmapped,
+                no_match,
+                invalid,
+            } = handlers;
+            constants.extend([missing, unmapped, no_match, invalid].into_iter().flatten());
+        }
+        _ => {}
+    }
+}
+
+/// VALUE-24 for the constant `value` written at `path`, which a derivation
+/// declared `target` returns as written. A constant is no data, so a value
+/// that does not convert never will; the finding carries the context its
+/// conversion failure would (VALUE-3).
+fn constant_finding(
+    path: &str,
+    value: &crate::value::Value,
+    target: ColumnType,
+) -> Option<Diagnostic> {
+    let error = crate::conversion::convert(value, target).err()?;
+    let mut finding = error.into_diagnostic(path.into());
+    finding.code = ConditionCode::ConversionResultType;
+    if let Some(hint) = literal_hint(value, target) {
+        finding
+            .context
+            .insert("hint".into(), crate::json::Value::String(hint));
+    }
+    Some(finding)
+}
+
+/// A value field holds a constant, so `DATE '1900-01-01'` there is text
+/// (COLUMN-10), not the temporal literal an expression field reads (EXPR-5).
+/// The hint names the literal's text when that converts.
+fn literal_hint(value: &crate::value::Value, target: ColumnType) -> Option<String> {
+    let crate::value::Value::Str(text) = value else {
+        return None;
+    };
+    let compiled =
+        crate::expression::compile(text, crate::expression::Context::Derivation, "").ok()?;
+    let syntax = compiled.syntax();
+    let crate::expression::NodeKind::Temporal { value, .. } =
+        &syntax.nodes()[syntax.ungroup(syntax.root())].kind
+    else {
+        return None;
+    };
+    crate::conversion::convert(&crate::value::Value::Str(value.clone()), target).ok()?;
+    Some(format!(
+        "a value field holds a constant, not an expression; write '{value}'"
+    ))
 }
 
 /// VALUE-24: the derivation at `path` declares `target`, which no
 /// non-missing result of type `result` can convert to. The caller exempts a
 /// derivation that declares `unconvertible`, whose literal answers each one.
-pub(super) fn conversion_finding(
-    path: &str,
-    result: ResultType,
-    target: ColumnType,
-) -> Option<Diagnostic> {
+fn conversion_finding(path: &str, result: ResultType, target: ColumnType) -> Option<Diagnostic> {
     (!result.converts_to(target)).then(|| {
         Diagnostic::new(
             ConditionCode::ConversionResultType,
