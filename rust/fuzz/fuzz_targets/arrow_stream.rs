@@ -36,13 +36,17 @@ use yamaa_adapters::arrow_bridge::{self, FFI_ArrowArrayStream, NESTING_DEPTH};
 
 /// A column type: each one an import reads, and some it refuses.
 fn kind(input: &mut Unstructured<'_>, depth: usize) -> Result<DataType> {
-    // Past the bound every type is a list again, so the input reaches the
-    // refused depth without choosing a list at every level.
-    if depth > 0 && depth <= NESTING_DEPTH + 1 && input.ratio(7, 8)? {
+    // Down to the depth the imports refuse a type may be a list, and below
+    // the column most are, so the input reaches that depth and one past it
+    // without choosing a list at every level. Deeper, every type is a leaf:
+    // the harness's own walks of a column, which build and displace its
+    // arrays, recurse once a level and must stay far from the stack's reach.
+    let nests = depth <= NESTING_DEPTH + 1;
+    if depth > 0 && nests && input.ratio(7, 8)? {
         let item = kind(input, depth + 1)?;
         return Ok(DataType::List(Arc::new(Field::new("item", item, true))));
     }
-    Ok(match input.int_in_range(0..=12)? {
+    Ok(match input.int_in_range(0..=if nests { 12 } else { 11 })? {
         0 => DataType::Int64,
         1 => DataType::Float64,
         2 => DataType::Date32,
