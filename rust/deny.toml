@@ -1,10 +1,7 @@
-# Advisory check for the shipped Rust graph, run by the advisories action
-# (.github/actions/advisories) as
-# `cargo deny --manifest-path rust/Cargo.toml check advisories`, in the
-# dependency-graphs workflow and in CI's `repository` lane on a pull request
-# that moves a lock, a manifest or an advisory policy.
+# Advisory check for the shipped Rust graph, run by the dependency-graphs
+# workflow as `cargo deny --manifest-path rust/Cargo.toml check advisories`.
 # Only the advisories section is configured; licenses, bans and sources are
-# not checked here. The same action also checks Cargo.lock against OSV,
+# not checked here. The same workflow also checks Cargo.lock against OSV,
 # which carries GitHub's advisories as well, with osv-scanner.toml at the
 # repository root.
 
