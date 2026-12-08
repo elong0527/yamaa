@@ -12,15 +12,15 @@ assessment.
 
 **Variables:**
 
+- `ASEQ` numbers the subject's analysis records 1, 2, 3 ... in
+  assessment-date order, the collected sequence breaking ties.
 - `PARAMCD` and `PARAM` are always `FEVER` and `Fever Occurrence`.
+- `AVAL` is 1 when the occurrence flag is `Y`, 0 when it is `N`, and
+  blank when the flag is blank.
 - `AVALC` is `Y` for a temperature of 38 degrees Celsius or higher
   and `N` for a lower one, read from the result in the standard unit,
   Celsius (`C`), so a temperature collected in Fahrenheit is judged
   after its conversion; blank when the result is missing.
-- `AVAL` is 1 when the occurrence flag is `Y`, 0 when it is `N`, and
-  blank when the flag is blank.
-- `ASEQ` numbers the subject's analysis records 1, 2, 3 ... in
-  assessment-date order, the collected sequence breaking ties.
 - `ADT` is the calendar date of the assessment.
 - `SRCDOM`, `SRCVAR`, and `SRCSEQ` point back to the source result:
   always `VS`, `VSSTRESN`, and the collected sequence number.

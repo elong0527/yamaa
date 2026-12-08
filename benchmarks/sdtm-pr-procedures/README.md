@@ -19,6 +19,11 @@ year-month date and a radiotherapy course of 50 Gy from
 radiotherapy, so only the question and its answer are
 collected for that subject.
 
+Provenance: `PRPRESP`/`PROCCUR` follow the SDTMIG
+pre-specified pattern (an asked question with an occurrence
+flag). All subjects, procedures and dates are invented
+fixtures.
+
 **Variables:**
 
 - `PRSEQ` numbers each subject's records by `PRSTDTC` and
@@ -41,8 +46,3 @@ collected for that subject.
 **Note:** a "No" answer is still a record. It lets the study
 tell "no prior radiotherapy" apart from "never asked", and it
 carries no dose and no dates.
-
-Provenance: `PRPRESP`/`PROCCUR` follow the SDTMIG
-pre-specified pattern (an asked question with an occurrence
-flag). All subjects, procedures and dates are invented
-fixtures.

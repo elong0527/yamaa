@@ -13,16 +13,16 @@ centimetres.
 
 **Variables:**
 
-- `AVAL`: the analysis value. For body-mass-index rows, weight in
-  kilograms divided by squared baseline height in metres; for every
-  other row, the standardized result exactly as collected. A
-  body-mass-index row with no usable baseline height keeps `AVAL`
-  blank, as does a row whose collected result is blank.
 - `PARAMCD`: which record a row carries: the collected test code
   (`HEIGHT`, `WEIGHT`, `TEMP`), or `BMI` for the derived
   body-mass-index rows.
 - `PARAM`: the matching test name, or `Body Mass Index (kg/m^2)` for
   the derived rows.
+- `AVAL`: the analysis value. For body-mass-index rows, weight in
+  kilograms divided by squared baseline height in metres; for every
+  other row, the standardized result exactly as collected. A
+  body-mass-index row with no usable baseline height keeps `AVAL`
+  blank, as does a row whose collected result is blank.
 
 **Note:** a column's stated default applies to every row template. A
 template that restates the column replaces the default for its own

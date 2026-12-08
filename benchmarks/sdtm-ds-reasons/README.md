@@ -13,6 +13,11 @@ treatment or end of study), the item (completion flag,
 reason text, controlled code, or date) and the value, in
 no particular order.
 
+Provenance: `DSCAT`/`DSSCAT`/`DSTERM`/`DSDECOD` follow
+the CDISC SDTMIG DS assumptions, and the controlled terms
+follow the FDA Technical Conformance Guide DS guidance.
+All subjects, dates and reasons are invented fixtures.
+
 **Variables:**
 
 - `DSSEQ` numbers the subject's milestones in the order a
@@ -37,8 +42,3 @@ rows. One record covers all four, and each variable reads
 its own item, so the order of the input rows never
 reaches the output. Records are listed by subject and
 then by `DSSEQ`.
-
-Provenance: `DSCAT`/`DSSCAT`/`DSTERM`/`DSDECOD` follow
-the CDISC SDTMIG DS assumptions, and the controlled terms
-follow the FDA Technical Conformance Guide DS guidance.
-All subjects, dates and reasons are invented fixtures.

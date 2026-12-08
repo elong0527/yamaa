@@ -22,6 +22,10 @@ full text.
 
 **Variables:**
 
+- `QSSEQ` numbers the subject's records by visit, then by test
+  short name, so the total-score record (`PHQ9T`) sorts after
+  the nine items, and the refused-questionnaire record
+  (`QSALL`) sorts last, alphabetically.
 - `QSTESTCD` is `PHQ901` through `PHQ909` for the nine items,
   `PHQ9T` for the total-score record, and `QSALL` for the refused
   questionnaire. These short names are
@@ -48,13 +52,9 @@ full text.
 - The total-score record appears only for a visit where all
   nine items were answered; a visit with a skipped or refused
   item gets no total.
-- `QSDRVFL` is `Y` on the total-score record only.
 - `QSBLFL` is `Y` on every record from the first visit.
+- `QSDRVFL` is `Y` on the total-score record only.
 - `QSDTC` is the date the questionnaire was collected.
-- `QSSEQ` numbers the subject's records by visit, then by test
-  short name, so the total-score record (`PHQ9T`) sorts after
-  the nine items, and the refused-questionnaire record
-  (`QSALL`) sorts last, alphabetically.
 
 **Note:** the logically skipped item keeps its record with
 `QSSTAT = 'NOT DONE'` instead of disappearing, following the

@@ -8,6 +8,11 @@ collected administration records, carrying `EXSEQ`, `EXTRT`, `EXDOSE`,
 treatment, dose, dose unit, dosing frequency, administration date, and
 the adjustment reason recorded when the dose changed.
 
+Provenance: one record per constant dosing interval follows the CDISC
+SDTMIG exposure assumption, with the adjustment reason on the record
+where the new dose took effect. All subjects, dates, doses, and reasons
+are invented fixtures.
+
 **Variables:**
 
 - `EXSEQ` numbers the subject's intervals in the order they started, by
@@ -29,8 +34,3 @@ the adjustment reason recorded when the dose changed.
 the reason recorded. A dose level that recurs later, for example one
 resumed after an interruption, is not split: its one record spans from
 the level's first to its last administration.
-
-Provenance: one record per constant dosing interval follows the CDISC
-SDTMIG exposure assumption, with the adjustment reason on the record
-where the new dose took effect. All subjects, dates, doses, and reasons
-are invented fixtures.

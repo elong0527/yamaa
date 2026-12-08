@@ -29,7 +29,6 @@ value, the seconds since midnight (`08:30:15` is `30615`), with the SAS
 format `TIME8.`, beside `ASTDT` with `DATE9.` and `ASTDTM` with
 `DATETIME20.`. The data-definition document records these formats. A time
 of `00:00:00` flagged `H` is an imputed midnight rather than a collected
-one.
-
-The `project.yaml` guide declaration is ADaMIG 1.1; the data-definition
-document records it and points to the SAS Transport version 5 dataset.
+one. The `project.yaml` guide declaration is ADaMIG 1.1; the
+data-definition document records it and points to the SAS Transport
+version 5 dataset.
