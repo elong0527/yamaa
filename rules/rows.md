@@ -65,13 +65,13 @@ as well.
 A row template driving on a pair relation reads its records as it reads an
 input's: each record, a matching pair, builds one candidate row, its fields
 are the relation's exposed derivations, read through the relation's id, and
-the template may group them. The sides of a pair relation are read as a driver
-intermediate is, so a side that names an intermediate obeys this rule
+the row template may group them. The sides of a pair relation are read as a
+driver intermediate is, so a side that names an intermediate obeys this rule
 ([LOOKUP-27](lookup.md#lookup-27)). A counted relation drives rows as a pair
 relation does, and its `dataset` is read as a pair relation's side is
 ([LOOKUP-29](lookup.md#lookup-29)).
 
-The template's own `derivations` read every field the intermediate exposes,
+The row template's own `derivations` read every field the intermediate exposes,
 derived fields included. A column-level derivation completed for the rows the
 intermediate builds reads each row's driver record from the input the
 intermediate reads, where no derived field exists, so this engine does not
@@ -80,9 +80,10 @@ imputation bound, nor reading the driver beside a qualified aggregate. Each
 fails as `unsupported_operation` ([COLUMN-15](columns.md#column-15)) at the
 column's derivation before any input is read, its `hint` naming the remedy:
 derive the field into a column in each row template the intermediate drives,
-then read that column. A column-level window or aggregate that reads the
-column keeps its scope over every template's rows, which moving the window or
-aggregate itself into each template would narrow to that template's rows.
+then read that column. A column-level window or aggregate that reads the column
+keeps its scope over every row template's rows, which moving the window or
+aggregate itself into each row template would narrow to that row template's
+rows.
 
 ```yaml
 rows:
@@ -135,12 +136,12 @@ An empty or repeated `group_by` fails as `invalid_field_type`. A `group_by`
 variable not qualified to the row template's driver fails as `unknown_field`.
 
 A grouping field the input does not store is derived first: a named
-intermediate that drives the template ([ROW-2](#row-2)) derives it onto each
-of its records, and `group_by` names it through the intermediate's qualifier
-like a stored field, as `adam-adpp-accumulation-ratio` groups by an arm and a
-visit its intermediate derives. A grouped template adds rows; an unqualified
-aggregate ([LOOKUP-18](lookup.md#lookup-18)) instead broadcasts one value to
-every constructed row of its partition and adds none.
+intermediate that drives the row template ([ROW-2](#row-2)) derives it onto
+each of its records, and `group_by` names it through the intermediate's
+qualifier like a stored field, as `adam-adpp-accumulation-ratio` groups by an
+arm and a visit its intermediate derives. A grouped row template adds rows; an
+unqualified aggregate ([LOOKUP-18](lookup.md#lookup-18)) instead broadcasts one
+value to every constructed row of its partition and adds none.
 
 <a id="row-5"></a>
 
