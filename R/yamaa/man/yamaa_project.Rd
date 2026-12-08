@@ -85,8 +85,10 @@ An object with a read-only field and four methods:
     \code{"skipped"} when a specification that it reads from did not
     complete.}
   \item{\code{$submission(section = NULL, created = NULL)}}{define.xml, and
-    a Dataset-JSON or SAS Transport version 5 file per dataset where a section
-    sets \code{datasets: json} or \code{datasets: xpt}, with \code{$status},
+    a Dataset-JSON or SAS Transport version 5 file per dataset, as a
+    section's \code{transport} names: \code{dataset_json},
+    \code{dataset_ndjson}, Dataset-JSON's newline-delimited form, or
+    \code{xpt}, with \code{$status},
     \code{$created}, the ISO 8601 creation time the documents carry (the
     \code{created} given, or else the time read once for every section),
     \code{$issues} and \code{$save()}, which writes each section's transport

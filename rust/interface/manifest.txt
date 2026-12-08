@@ -173,7 +173,7 @@ cli.synopsis: yamaa [--format text|json] COMMAND [ARGUMENTS]
 cli.synopsis: yamaa --version [--format text|json]
 cli.synopsis: yamaa --help
 cli.entries.python: python -m yamaa COMMAND [ARGUMENTS], or yamaa.cli(arguments)
-cli.entries.r: yamaa_cli(arguments), as Rscript -e 'quit(status = yamaa_cli(commandArgs(TRUE)))' COMMAND [ARGUMENTS] once the package is attached
+cli.entries.r: Rscript -e 'quit(status = yamaa::yamaa_cli(commandArgs(TRUE)))' COMMAND [ARGUMENTS], or yamaa_cli(arguments)
 cli.worker.python: python -m yamaa._worker, in the interpreter --interpreter names or python3, then python, on PATH
 cli.worker.r: Rscript -e running the package's internal .yamaa_worker(), in the Rscript --interpreter names or Rscript on PATH
 cli.values.output_format.text

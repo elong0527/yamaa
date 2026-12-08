@@ -251,11 +251,12 @@ The `python` and `r` sections inventory the complete current registration lists,
 including class methods, the private qualification accessor `observations`, the
 one native exception, version metadata, the ODM reader, the handshake and the
 private census of live handles. The `python` section
-holds only `module`, `registration` and `exports`, and the generator refuses any
-other key. There is no issue-record declaration: the Rust facade builds the
-twelve-column issues table of #3030 D28 once, and every issues view crosses the
-boundary as a table like any output or report. Python returns it as the
-native `Table`, and the R binding converts it natively into a data.frame.
+holds only `module`, `registration`, `settings` and `exports`, and the
+generator refuses any other key. There is no issue-record declaration: the
+Rust facade builds the twelve-column issues table of #3030 D28 once, and every
+issues view crosses the boundary as a table like any output or report. Python
+returns it as the native `Table`, and the R binding converts it natively into
+a data.frame.
 `context_object` is the owned tree `spec_resolve` returns, a `dict[str, object]`
 of text, booleans, exact integers, floats, `None`, lists and nested objects.
 `handshake_record` is the handshake's accepted record or refusal envelope, and
@@ -696,8 +697,9 @@ triples, the rule card IDs, and the specification, input or expected files of
 a benchmark present at that tag (#3445). It enforces nothing while the major
 is 0; for the first release of a new major it lists every break against the
 previous major, for that release's notes, and passes.
-`rust/crates/yamaa-adapters/tests/table_parquet_bytes.rs` keeps the Parquet
-writer's bytes and `created_by` fixed (#3475).
+`rust/crates/yamaa-adapters/tests/table_parquet_readback.rs` keeps what a
+saved Parquet file reads back as
+([PARQUET-4](../../rules/reference/parquet.md#parquet-4)).
 
 ## Follow-up verification
 

@@ -858,8 +858,8 @@ public:
 # facade directly and so pairs no native export. README.md gives the grammar,
 # and tools/tests/test_bindings_cli.py keeps the commands, their arguments and
 # flags, the global flags, the output formats and the exit statuses equal to
-# what the binary's parser takes (rust/crates/yamaa-cli/src/arguments.rs and
-# main.rs).
+# what the parser of the facade's cli module, which the binary runs, takes
+# (rust/crates/yamaa/src/cli/arguments.rs and cli.rs).
 cli:
   binary: yamaa
   crate: rust/crates/yamaa-cli
@@ -868,7 +868,7 @@ cli:
     - yamaa [--format text|json] COMMAND [ARGUMENTS]
     - yamaa --version [--format text|json]
     - yamaa --help
-  inputs: "only the command line: no configuration file, environment variable or colour changes what it does"
+  inputs: "only the command line: no configuration file, environment variable or colour changes what it does, except PATH, on which a standalone run finds the interpreter of its worker"
   # The same commands run as a host, over that host's engine and installed
   # project functions, through the public function `cli` of each package:
   # python -m yamaa and yamaa.cli() in Python, and yamaa_cli() in R. Each
@@ -876,7 +876,7 @@ cli:
   # the exit status; --version and selftest name that host and its version.
   entries:
     python: "python -m yamaa COMMAND [ARGUMENTS], or yamaa.cli(arguments)"
-    r: "yamaa_cli(arguments), as Rscript -e 'quit(status = yamaa_cli(commandArgs(TRUE)))' COMMAND [ARGUMENTS] once the package is attached"
+    r: "Rscript -e 'quit(status = yamaa::yamaa_cli(commandArgs(TRUE)))' COMMAND [ARGUMENTS], or yamaa_cli(arguments)"
   # The project functions of a standalone run: an interpreter's worker,
   # which the binary starts for a run of a project that settles their
   # language (run's --host) and talks to over its standard input and output,
