@@ -270,16 +270,24 @@ pub(in crate::specification) fn source_findings(
         }
         let profile = input.source.profile;
         let sas = matches!(profile, Some(ast::Profile::Xport | ast::Profile::Sas7bdat));
-        if (!sas && input.source.encoding.is_some())
-            || (profile == Some(ast::Profile::Xport) && input.source.encoding.is_none())
-        {
+        let elsewhere = !sas && input.source.encoding.is_some();
+        if elsewhere || (profile == Some(ast::Profile::Xport) && input.source.encoding.is_none()) {
+            let mut context = DiagnosticContext::from([(
+                "dataset".into(),
+                crate::json::Value::String(name.into()),
+            )]);
+            // An encoding declared on another profile names that cause,
+            // whose message the registry words apart (SAS-2).
+            if elsewhere {
+                context.insert(
+                    "cause".into(),
+                    crate::json::Value::String("declared_on_another_profile".into()),
+                );
+            }
             findings.push(PreflightFinding::Scalar(Diagnostic::new(
                 C::SasSourceEncoding,
                 vec![format!("input.{name}.encoding")],
-                DiagnosticContext::from([(
-                    "dataset".into(),
-                    crate::json::Value::String(name.into()),
-                )]),
+                context,
             )));
         }
         if profile == Some(ast::Profile::Csv)

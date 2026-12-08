@@ -295,6 +295,7 @@ pub(super) const VARIANTS: &[Variant] = &[
     ("resource_path_missing", "directory", None, &[], "{path} cannot be saved: its directory {directory} does not exist"),
     ("runtime_artifact_mismatch", "actual", None, &[], "the installed package {package} is version {actual}, but the lock {lock} pins {expected} ({reason})"),
     ("runtime_artifact_mismatch", "expected", None, &[], "the installed package {package} does not match the lock {lock}, which pins {expected} ({reason})"),
+    ("source_encoding_required", "cause", Some("declared_on_another_profile"), &[], "input {dataset} declares an encoding its profile does not read"),
     ("source_profile_unknown", "hint", None, &[], "input {dataset} names {path}, whose extension selects no source profile ({hint})"),
     ("unknown_field", "hint", None, &[], "{identifier} is not a known field or reference at {spec_path} ({hint})"),
     ("unsupported_operation", "hint", None, &[], "{operation} is not supported by this engine ({hint})"),

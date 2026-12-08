@@ -636,6 +636,12 @@ conditions:
   source_encoding_required:
     phases: [validation]
     message: "input {dataset} must declare its encoding"
+    message_variants:
+      # An encoding declared on a profile other than SAS (SAS-2), where a
+      # Transport input without one keeps the default.
+      - when: cause
+        equals: declared_on_another_profile
+        message: "input {dataset} declares an encoding its profile does not read"
   source_field_name_duplicate:
     phases: [ingest]
     message: "{path} names field {field} more than once"

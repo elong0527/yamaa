@@ -37,7 +37,9 @@ Fails: `source_encoding_required`, `source_sas_invalid`.
 Evidence: `schema-source-xpt`, `schema-source-sas7bdat-encoding`, `negative-sas7bdat-encoding-mismatch`, `rust/crates/yamaa-adapters/src/sas_source/native.rs::declared_decoders_reject_incomplete_or_undefined_text`, `python/tests/installed/installed_sas_sources.py::test_static_encoding_contract_is_shared_by_check_and_run`.
 
 A missing Transport encoding, or an encoding declaration on another profile,
-fails validation as `source_encoding_required` at `input.<dataset>.encoding`.
+fails validation as `source_encoding_required` at `input.<dataset>.encoding`;
+the declaration on another profile carries cause
+`declared_on_another_profile` in its context.
 A contradictory SAS declaration fails ingestion as `source_sas_invalid`,
 cause `encoding_mismatch`, at that encoding entry, with `declared_encoding`
 and `stored_encoding` in its context. An absent or unsupported stored SAS
