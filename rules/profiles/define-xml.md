@@ -80,7 +80,8 @@ included, and an XPT header, which has no designator, writes its civil time.
 
 `context` states whether the document is used in a submission. Under
 `context: Other`, a document is generated from whatever the declarations supply
-and is valid against the Define-XML 2.1 schema. Under `context: Submission`,
+and is valid against the selected Define-XML schema
+([DEFINE-29](#define-29)). Under `context: Submission`,
 each requirement listed below additionally holds; each is a requirement the
 Define-XML specification or a regulator's transport places on a submission. A
 requirement unmet under `Submission` fails, reporting the requirement and the
@@ -479,11 +480,12 @@ document binds declare one `publishing_set` with a different `name` or
 
 The generated document is exactly the structure below, and every list appears
 in the order stated; an element whose content is absent is omitted rather than
-written empty. The element order is the order the Define-XML 2.1 schema
+written empty. The element order is the order the selected Define-XML schema
 requires, and within each repeated element the order below is fixed. `ODM`
-declares the ODM 1.3 namespace as the default, `def` for
-`http://www.cdisc.org/ns/def/v2.1` and `xlink` for
-`http://www.w3.org/1999/xlink`, then `arm` for
+declares the ODM 1.3 namespace as the default, `def` for the selected
+release's namespace ([DEFINE-29](#define-29)),
+`http://www.cdisc.org/ns/def/v2.0` or `http://www.cdisc.org/ns/def/v2.1`, and
+`xlink` for `http://www.w3.org/1999/xlink`, then `arm` for
 `http://www.cdisc.org/ns/arm/v1.0` only when a result display is declared, and
 no other namespace.
 

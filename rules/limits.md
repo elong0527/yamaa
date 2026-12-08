@@ -32,15 +32,15 @@ refusals a build reports, without reading any input record.
 
 <a id="limit-2"></a>
 
-### LIMIT-2. One fixed policy bounds each file, declaration, pattern and built text, and no table's rows, columns or cells
+### LIMIT-2. One fixed policy bounds each file, declaration, pattern and built text, and no dataset's rows, columns or cells
 
 Each file, declaration, compiled regular expression and built text value is
 admitted against the fixed maximum below at the boundary that owns it, before
 it is kept or grown. No caller selects other limits, except the
 archive-member, expanded-byte and XML-depth bounds that `read_odm()` and
 `yamaa read-odm` take ([ODM-1](reference/odm.md#odm-1)); no budget is shared
-between boundaries, and no limit depends on available memory. A table's rows,
-columns and cells, and the inputs of one specification, have no fixed
+between boundaries, and no limit depends on available memory. A dataset's
+rows, columns and cells, and the inputs of one specification, have no fixed
 maximum.
 
 Fails: `engine_rejected`.
@@ -60,10 +60,10 @@ Evidence: `rust/tests/host-fixtures/cases.json::column-ceilings`, `rust/crates/y
 | YAML nesting depth | 64 |
 | Expression, context and regular-expression nesting depth | 128 |
 
-A source, intermediate, output or report table holds what its source or
-derivation yields, and each input is bounded as a file. A table that memory
-cannot hold is no limit. Where a run reserves memory before it builds, as a
-counted relation reserves each record's count
+An input dataset, a named intermediate, an output dataset or the run report
+holds what its source or derivation yields, and each input is bounded as a
+file. A dataset that memory cannot hold is no limit. Where a run reserves
+memory before it builds, as a counted relation reserves each record's count
 ([LOOKUP-29](lookup.md#lookup-29)), memory that refuses the reservation fails
 the run as `engine_rejected` with `step` `execute` and `code` `allocation`, at
 the path that asked for it when one did; elsewhere the process runs out of
@@ -77,8 +77,8 @@ file's encoded size before keeping its bytes and its growth while reading; a
 compressed SAS dataset is also refused when its live records times its row
 length exceed the source file limit, a Parquet partition when the bytes its
 pages decompress to do, or when its kept columns' slots and values, with the
-levels and values of the column chunk being read, do, and an ODM item table
-when its text does. A writer checks the saved file size before
+levels and values of the column chunk being read, do, and an ODM document
+when the text of its records does. A writer checks the saved file size before
 extending it. Only the text the five verbs build counts against the
 text limit ([TEXT-2](text.md#text-2)): text read from a source or copied is not
 counted. A regular expression is refused when it compiles, never while it

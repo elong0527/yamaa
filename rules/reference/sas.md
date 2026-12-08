@@ -31,7 +31,7 @@ A SAS dataset uses its stored text encoding when `dataset_class.encoding` is
 omitted. A declaration, when present, must agree with that stored encoding.
 Transport stores no encoding; its input declares one. Both profiles admit `utf-8`, `windows-1252`, `iso-8859-1` or `ascii` for character
 values and field names; neither guesses from text or the host locale.
-Encoding is absent on CSV and Parquet inputs.
+An input of any other profile declares no encoding.
 
 Fails: `source_encoding_required`, `source_sas_invalid`.
 Evidence: `schema-source-xpt`, `schema-source-sas7bdat-encoding`, `negative-sas7bdat-encoding-mismatch`, `rust/crates/yamaa-adapters/src/sas_source/native.rs::declared_decoders_reject_incomplete_or_undefined_text`, `python/tests/installed/installed_sas_sources.py::test_static_encoding_contract_is_shared_by_check_and_run`.

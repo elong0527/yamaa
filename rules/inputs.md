@@ -16,7 +16,7 @@ case-insensitive extension selects the source profile that reads it,
 including for an input linked to its producing specification: `.csv`,
 `.parquet`, `.sas7bdat`, `.xpt`, `.json` or `.ndjson` for a Dataset-JSON 1.1
 file, or `.xml` for an ODM 1.3 or 2.0 document
-read into the item table of [NAME-8](names.md#name-8). No reader inspects a
+read into the fixed fields of [NAME-8](names.md#name-8). No reader inspects a
 file's contents to choose a profile, a delimiter or a quote character, and no
 unknown extension falls back to a default: it fails during validation, before
 any byte is read.
@@ -152,7 +152,7 @@ reports the input dataset, `declared: ordinal` and the
 
 Where the declarations alone decide every stored field, the fields of a
 positional input's `fixed_width` ([CSV-18](reference/csv.md#csv-18)) or the
-clinical-item table of an ODM XML input ([ODM-1](reference/odm.md#odm-1)),
+fixed fields of an ODM XML input ([ODM-1](reference/odm.md#odm-1)),
 the collision is refused before any input is read.
 
 ## Field types
@@ -180,7 +180,7 @@ the type comes from depends on the container:
 - A **Dataset-JSON source** supplies each column's `dataType`, through the
   closed table and the explicit narrowing of
   [DSJSON-2](reference/dataset-json.md#dsjson-2).
-- A **self-describing source** supplies it. The fixed item table of the ODM
+- A **self-describing source** supplies it. The fixed fields of the ODM
   source profile ([ODM-1](reference/odm.md#odm-1)), a Parquet schema and an
   artifact's producing specification are each the field's type authority;
   the consuming specification never restates the type.
@@ -219,9 +219,9 @@ A frame for a positional input ([CSV-18](reference/csv.md#csv-18)) or an ODM
 XML input ([ODM-1](reference/odm.md#odm-1)) is held to the fields that input
 declares, as its file is: a column it does not declare is dropped, so a read
 of it fails with `unknown_field` and a column named like the input's
-`ordinal` gives way to the generated ordinal, and each column of the ODM XML
-item table has that table's type, so an R double `SourceOrdinal`, as
-`yamaa_read_odm()` gives it, is refused until it is made integer.
+`ordinal` gives way to the generated ordinal, and each ODM XML field keeps its
+fixed type, so an R double `SourceOrdinal`, as `yamaa_read_odm()` gives it, is
+refused until it is made integer.
 
 <a id="input-6"></a>
 

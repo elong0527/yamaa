@@ -85,7 +85,7 @@ graph completes. Both sites read values after stages 1 to 3, as
 
 <a id="column-4"></a>
 
-### COLUMN-4. Row derivations follow their template's dependency graph and never read a value only column derivation produces
+### COLUMN-4. Row derivations follow their row template's dependency graph and never read a value only column derivation produces
 
 For each row template, row derivations evaluate using a dependency graph. A
 row derivation cannot depend on a value produced only during column derivation.
