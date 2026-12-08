@@ -376,10 +376,12 @@ class ExactCoverage(unittest.TestCase):
         self.assertEqual(gate.verify(api, NUMBER).state, "pending")
 
     def test_closed_wrong_repository_and_non_target_pulls_are_not_verified(self):
+        # Main is the one target; no release branch is cut (#5240).
         for value in [
             pull(state="closed"),
             pull(branch="release"),
             pull(branch="release/next"),
+            pull(branch="release/0.5.0"),
             pull(branch="release/0.5.0/extra"),
             pull(branch="review/1-base"),
             pull(repository_id=123),
@@ -387,10 +389,6 @@ class ExactCoverage(unittest.TestCase):
             with self.subTest(pull=value):
                 api = Evidence(pulls=[value])
                 self.assertIsNone(gate.verify(api, NUMBER))
-
-    def test_release_branch_pulls_are_verified_like_main_pulls(self):
-        api = Evidence(pulls=[pull(branch="release/0.5.0")])
-        self.assertEqual(gate.verify(api, NUMBER).state, "success")
 
 
 class CheckRunRoute(unittest.TestCase):

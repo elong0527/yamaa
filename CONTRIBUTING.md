@@ -432,7 +432,8 @@ also runs actionlint.
 The other workflows: `Release compatibility` (the minimum Rust toolchain,
 the R source package built with it, minimal format builds, Python 3.15 and
 minimum saved-artifact readers) and `R-CMD-check` (macOS, Windows and
-R-devel) run on `release/**` pushes and dispatch; `Dependency graphs`
+R-devel) run on dispatch, at the candidate and release cuts
+([Releasing](#releasing)); `Dependency graphs`
 (both locks against the advisory policy in `rust/deny.toml` and
 `osv-scanner.toml`, and the minimum and newest compatible graphs) runs
 weekly and on dispatch; `Fuzz` runs the targets of the
@@ -481,19 +482,17 @@ uv run --project python --no-sync python -m tools.ci.dependency_graphs \
   --graph minimum --python 3.12 --destination /tmp/yamaa-minimum
 ```
 
-**The merge gate.** Every merge into `main` or a `release/X.Y.Z` branch
-lands a tree whose required checks are green on its current base; never
-merge while a required job is queued, running or cancelled (D176 on
-#3030). While a branch's ruleset has no merge queue, bring the branch up
-to date with its base and wait until CI is green on the exact head. Once
-`main-protection` requires a merge queue, the maintenance session adds the
-reviewed pull request to the queue instead of updating each branch by
-hand: CI's `merge_group` trigger runs the four required checks on the
-group, selected from the group's base and head like a pull request with
-the same changes, and the queue merges only a green group. A
-`release/X.Y.Z` branch, whose ruleset has no queue, keeps the up-to-date
-rule. The merge needs one completed review
-of that head and every thread resolved: CodeRabbit's, checked by
+**The merge gate.** Every merge into `main` lands a tree whose required
+checks are green on its current base; never merge while a required job is
+queued, running or cancelled (D176 on #3030). While `main-protection` has
+no merge queue, bring the branch up to date with its base and wait until
+CI is green on the exact head. Once `main-protection` requires a merge
+queue, the maintenance session adds the reviewed pull request to the
+queue instead of updating each branch by hand: CI's `merge_group` trigger
+runs the four required checks on the group, selected from the group's
+base and head like a pull request with the same changes, and the queue
+merges only a green group. The merge needs one completed review of that
+head and every thread resolved: CodeRabbit's, checked by
 
 ```sh
 python -m tools.ci.review_gate --repository elong0527/yamaa --pr <number> --head <full-commit>

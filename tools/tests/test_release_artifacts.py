@@ -340,16 +340,10 @@ class QualificationSelection(unittest.TestCase):
             artifacts, self.coverage, self.run, REPOSITORY, jobs or self.jobs
         )
 
-    def test_main_schedule_dispatch_and_same_repository_qualification_push_are_complete(
-        self,
-    ):
-        for event, branch in [
-            ("schedule", "main"),
-            ("workflow_dispatch", "main"),
-            ("push", "qualification/issue-2456-final"),
-        ]:
-            with self.subTest(event=event, branch=branch):
-                run = dict(self.run, event=event, head_branch=branch)
+    def test_main_schedule_and_main_dispatch_are_complete(self):
+        for event in ("schedule", "workflow_dispatch"):
+            with self.subTest(event=event):
+                run = dict(self.run, event=event, head_branch="main")
                 self.assertEqual(
                     release.run_coverage(run, REPOSITORY, REVISION), self.coverage
                 )
@@ -375,16 +369,17 @@ class QualificationSelection(unittest.TestCase):
                 release.run_coverage(
                     dict(self.run, **{key: value}), REPOSITORY, REVISION
                 )
-        with self.assertRaisesRegex(ValueError, "main dispatch"):
-            release.run_coverage(
-                dict(
-                    self.run,
-                    event="workflow_dispatch",
-                    head_branch="qualification/issue-2456",
-                ),
-                REPOSITORY,
-                REVISION,
-            )
+        # A qualification branch is not main, dispatched or pushed (#5240).
+        for event in ("workflow_dispatch", "push"):
+            with (
+                self.subTest(event=event, head_branch="qualification/issue-2456"),
+                self.assertRaisesRegex(ValueError, "main dispatch"),
+            ):
+                release.run_coverage(
+                    dict(self.run, event=event, head_branch="qualification/issue-2456"),
+                    REPOSITORY,
+                    REVISION,
+                )
 
     def test_every_missing_or_skipped_required_job_and_critical_step_fails(self):
         for index, job in enumerate(native_jobs()):

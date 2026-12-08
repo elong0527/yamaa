@@ -27,6 +27,10 @@ from tools.paths import ROOT
 
 # GitHub refuses a release body longer than this many characters.
 RELEASE_BODY_LIMIT = 125_000
+# A native run qualifies a release only on main: weekly, or dispatched at a
+# candidate or release cut (D233 on #3673). native.yml has these triggers
+# alone (test_native_workflow).
+QUALIFYING_EVENTS = frozenset({"schedule", "workflow_dispatch"})
 
 
 def require(condition, message):
@@ -231,15 +235,9 @@ def run_coverage(run, repository, revision):
         == f"https://github.com/{repository['full_name']}/actions/runs/{run['id']}",
         "native run URL differs from its repository/run identity",
     )
-    event, branch = run.get("event"), run.get("head_branch")
     require(
-        (event in {"schedule", "workflow_dispatch"} and branch == "main")
-        or (
-            event == "push"
-            and isinstance(branch, str)
-            and re.fullmatch(r"qualification/issue-[A-Za-z0-9][A-Za-z0-9._-]*", branch)
-        ),
-        "release requires scheduled main, main dispatch or a same-repository qualification push",
+        run.get("event") in QUALIFYING_EVENTS and run.get("head_branch") == "main",
+        "release requires scheduled main or main dispatch",
     )
     return native.coverage()
 

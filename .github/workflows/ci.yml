@@ -10,8 +10,6 @@ on:
   pull_request:
   merge_group:
     types: [checks_requested]
-  push:
-    branches: ['release/**']
   schedule:
     - cron: '37 1-23/2 * * *'
   workflow_dispatch:
@@ -163,7 +161,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends devscripts aspell aspell-en
       - name: Install the minimum supported R saved artifact readers
-        if: steps.paths.outputs.r == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        if: steps.paths.outputs.r == 'true' && github.event_name == 'workflow_dispatch'
         run: Rscript --vanilla tools/ci/install_minimum_r_readers.R
       - id: lint
         if: steps.paths.outputs.r == 'true'
