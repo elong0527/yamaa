@@ -567,7 +567,10 @@ mod tests {
     /// `missing_required_field` names the field's own path as missing, while
     /// a cause whose path is the field's owner says that owner lacks its
     /// `field`: TIME-10 always, and DEFINE-4 and DEFINE-32 only for the
-    /// `field` values whose variants they list.
+    /// `field` values whose variants they list. `source_encoding_required`
+    /// (SAS-2) says an input declares an encoding its profile does not read
+    /// where its `cause` is `declared_on_another_profile`, and a Transport
+    /// input that declares none keeps the default.
     #[test]
     fn a_variant_is_chosen_by_what_its_key_holds() {
         let lock = ["environments.python.lock"];
@@ -594,6 +597,7 @@ mod tests {
             ),
         ];
         let frame = ["inputs.SRC"];
+        let encoding = ["input.SRC.encoding"];
         let frame_value = |column: &str, kind: &str, reason: &str| {
             vec![
                 (
@@ -800,6 +804,18 @@ mod tests {
                     ("intermediate", text("TREATED")),
                 ],
                 "absent is written on the source read of TREATED.TRTSDT, but the named intermediate TREATED answers its own absence; write absent on intermediates.TREATED instead",
+            ),
+            (
+                ConditionCode::SasSourceEncoding,
+                &encoding,
+                vec![("dataset", text("SRC")), ("cause", text("declared_on_another_profile"))],
+                "input SRC declares an encoding its profile does not read",
+            ),
+            (
+                ConditionCode::SasSourceEncoding,
+                &encoding,
+                vec![("dataset", text("SRC"))],
+                "input SRC must declare its encoding",
             ),
         ] {
             let issue = record(code, path, &context);
