@@ -495,7 +495,6 @@ class ExactTrees(unittest.TestCase):
             "head-repo",
             "base-repo",
             "main",
-            "release",
             "closed",
             "merged",
         ]:
@@ -511,8 +510,6 @@ class ExactTrees(unittest.TestCase):
                 chunk["base"]["repo"]["full_name"] = "other/repository"
             elif mutation == "main":
                 chunk["base"]["ref"] = "main"
-            elif mutation == "release":
-                chunk["base"]["ref"] = "release/0.5.0"
             elif mutation == "closed":
                 chunk["state"] = "closed"
             else:
@@ -533,13 +530,6 @@ class CompletedBoundedReviews(unittest.TestCase):
         self.assertEqual((verdict.head, verdict.state), (HEAD, "success"))
         final_reads = [row for row in api.history if row[0] == "pull"][-4:]
         self.assertEqual([row[1] for row in final_reads], [NUMBER, *BATCHES, NUMBER])
-
-    def test_a_release_branch_target_uses_the_same_bounded_coverage(self):
-        api = Payloads()
-        for version in api.pull_versions[NUMBER]:
-            version["base"]["ref"] = "release/0.5.0"
-        verdict = gate.verify(api, NUMBER, expected_head=HEAD)
-        self.assertEqual((verdict.head, verdict.state), (HEAD, "success"))
 
     def test_missing_pending_generic_skip_and_impersonated_target_never_use_metadata(
         self,

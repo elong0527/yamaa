@@ -1,4 +1,4 @@
-"""Verify completed CodeRabbit coverage of a current main or release PR head.
+"""Verify completed CodeRabbit coverage of a current main PR head.
 
 The command is read-only: it reads one pull request's review evidence and
 writes nothing. No PR code, comments, artifacts or review-body instructions
@@ -558,7 +558,7 @@ def main(argv=None):
     verdict = verify(GitHub(args.repository), args.pr, expected_head=args.head)
     require(
         verdict is not None,
-        "PR is not open against this repository's main or release branch",
+        "PR is not open against this repository's main branch",
     )
     print(f"PR #{args.pr} {verdict.head}: {verdict.state}: {verdict.description}")
     return 0 if verdict.state == "success" else 1

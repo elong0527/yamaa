@@ -147,6 +147,12 @@ class NativeWorkflowContract(unittest.TestCase):
         cls.coverage = native.coverage()
         cls.jobs = native_run_jobs()
 
+    def test_native_runs_only_on_the_events_a_release_accepts(self):
+        # A trigger the selector refuses, such as the qualification/issue-*
+        # push #5240 removed, would pass and never qualify a release.
+        workflow = support.workflow("native.yml")
+        self.assertEqual(set(workflow["on"]), release.QUALIFYING_EVENTS)
+
     def test_a_native_run_lists_exactly_the_jobs_a_release_requires(self):
         self.assertEqual(
             sorted(self.jobs), sorted(release.required_jobs(self.coverage))

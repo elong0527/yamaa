@@ -174,8 +174,7 @@ homes and their readers, and how to measure the ceilings.
   too; "does not close #N" once closed a planning issue. Write a
   closing keyword only for an issue the pull request completes, and name
   every other issue without one.
-- Branch from and target `main`; a `release/X.Y.Z` branch is cut only to
-  qualify release candidates. No planning issue is open: a session plans
+- Branch from and target `main`. No planning issue is open: a session plans
   against the issue it is given, and the index issue that lists its batch,
   such as a review's index of findings. The closed planning issues stay
   the record and keep their citations: #3030 holds the design and the
@@ -292,12 +291,12 @@ Never run `make check-equivalence`, or a host check with `--equivalence`,
 locally, except to debug a CI failure of that gate. Native qualification
 (`native.yml`) runs only in the regular CI/CD on main: weekly, and at the
 candidate and release cuts (D233 on #3673). Never dispatch it on a pull
-request's branch or push the branch as `qualification/issue-*`, never wait
-for a native run before opening or finishing a pull request, and never
-reproduce its jobs locally. Pull request CI runs only on Linux, so a pull
-request that changes packaging, paths, file handling, `cfg`-gated code or a
-workflow says so in its body: the next native run on main is its native
-evidence, and a failure there becomes an issue of its own.
+request's branch, never wait for a native run before opening or finishing a
+pull request, and never reproduce its jobs locally. Pull request CI runs
+only on Linux, so a pull request that changes packaging, paths, file
+handling, `cfg`-gated code or a workflow says so in its body: the next
+native run on main is its native evidence, and a failure there becomes an
+issue of its own.
 A "Done when" line that asks for a native run on the branch is met by that
 run on main.
 

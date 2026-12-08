@@ -10,9 +10,9 @@
 #    systems plus devel and the latest 4.2 patch on Ubuntu, and installs the
 #    pinned Rust toolchain before checking.
 # 3. Platform checks are release lanes, not development checks: they run
-#    on each release branch push and on dispatch. CI's `r` job runs the
-#    same strict check on Ubuntu for a pull request whose changes select
-#    the `r` lane (tools/ci/pr_changes.py).
+#    on dispatch, at the candidate and release cuts (CONTRIBUTING.md
+#    "Releasing"). CI's `r` job runs the same strict check on Ubuntu for a
+#    pull request whose changes select the `r` lane (tools/ci/pr_changes.py).
 # 4. The check is `R CMD check --as-cran` through tools/commands/check_r.py,
 #    which fails on any NOTE, WARNING or ERROR that R/yamaa/cran-comments.md
 #    does not explain. The Linux lanes install checkbashisms and aspell, and
@@ -25,8 +25,6 @@
 # that refuses connections on macOS and Windows.
 
 on:
-  push:
-    branches: ['release/**']
   workflow_dispatch:
 
 name: R-CMD-check

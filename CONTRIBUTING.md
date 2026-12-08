@@ -432,20 +432,20 @@ also runs actionlint.
 The other workflows: `Release compatibility` (the minimum Rust toolchain,
 the R source package built with it, minimal format builds, Python 3.15 and
 minimum saved-artifact readers) and `R-CMD-check` (macOS, Windows and
-R-devel) run on `release/**` pushes and dispatch; `Dependency graphs`
-(both locks against the advisory policy in `rust/deny.toml` and
-`osv-scanner.toml`, and the minimum and newest compatible graphs) runs
-weekly and on dispatch; `Fuzz` runs the targets of the
-[fuzz guide](rust/fuzz/README.md) for the readers a pull request changes
-and nightly for all, each from the corpus main's last passing run kept in
-the Actions cache; Harbor and coverage run on dispatch. Coverage measures
-the Rust engine crates and the Python package and tools, with the
-`coverage` group of `python/uv.lock`, and its badge says so: the binding
-crates and the R package are not measured. Dispatch one on a
-branch with `gh workflow run <workflow> --ref <branch>`. Native
-qualification (`native.yml`) runs only on main, weekly and at the candidate
-and release cuts (D233 on #3673); `AGENTS.md` says what a pull request does
-instead.
+R-devel) run on dispatch, at the candidate and release cuts
+([Releasing](#releasing)); `Dependency graphs` (both locks against the
+advisory policy in `rust/deny.toml` and `osv-scanner.toml`, and the
+minimum and newest compatible graphs) runs weekly and on dispatch; `Fuzz`
+runs the targets of the [fuzz guide](rust/fuzz/README.md) for the readers
+a pull request changes and nightly for all, each from the corpus main's
+last passing run kept in the Actions cache; Harbor and coverage run on
+dispatch. Coverage measures the Rust engine crates and the Python package
+and tools, with the `coverage` group of `python/uv.lock`, and its badge
+says so: the binding crates and the R package are not measured. Dispatch
+one on a branch with `gh workflow run <workflow> --ref <branch>`. Native
+qualification (`native.yml`) runs only on main, weekly and at the
+candidate and release cuts (D233 on #3673); `AGENTS.md` says what a pull
+request does instead.
 
 **Minimum toolchain.** The workspace declares `rust-version` 1.82.0,
 released 2024-10-17, which meets CRAN's request for a cargo at least two
@@ -481,19 +481,17 @@ uv run --project python --no-sync python -m tools.ci.dependency_graphs \
   --graph minimum --python 3.12 --destination /tmp/yamaa-minimum
 ```
 
-**The merge gate.** Every merge into `main` or a `release/X.Y.Z` branch
-lands a tree whose required checks are green on its current base; never
-merge while a required job is queued, running or cancelled (D176 on
-#3030). While a branch's ruleset has no merge queue, bring the branch up
-to date with its base and wait until CI is green on the exact head. Once
-`main-protection` requires a merge queue, the maintenance session adds the
-reviewed pull request to the queue instead of updating each branch by
-hand: CI's `merge_group` trigger runs the four required checks on the
-group, selected from the group's base and head like a pull request with
-the same changes, and the queue merges only a green group. A
-`release/X.Y.Z` branch, whose ruleset has no queue, keeps the up-to-date
-rule. The merge needs one completed review
-of that head and every thread resolved: CodeRabbit's, checked by
+**The merge gate.** Every merge into `main` lands a tree whose required
+checks are green on its current base; never merge while a required job is
+queued, running or cancelled (D176 on #3030). While `main-protection` has
+no merge queue, bring the branch up to date with its base and wait until
+CI is green on the exact head. Once `main-protection` requires a merge
+queue, the maintenance session adds the reviewed pull request to the
+queue instead of updating each branch by hand: CI's `merge_group` trigger
+runs the four required checks on the group, selected from the group's
+base and head like a pull request with the same changes, and the queue
+merges only a green group. The merge needs one completed review of that
+head and every thread resolved: CodeRabbit's, checked by
 
 ```sh
 python -m tools.ci.review_gate --repository elong0527/yamaa --pr <number> --head <full-commit>

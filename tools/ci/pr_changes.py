@@ -145,20 +145,15 @@ def decision(event, base="", head="", root=ROOT):
     its base and head are the group's, so engine and build changes still
     qualify both hosts on the tree that lands.
 
-    Main's schedule and a dispatch qualify both installed hosts; a push to a
-    release branch runs the development work, as its candidate is qualified
-    by the native run. The weekly Dependency graphs run checks main's locks
-    for new advisories, so only a pull request that moves them runs the
-    advisory check here.
+    Main's schedule and a dispatch qualify both installed hosts. The weekly
+    Dependency graphs run checks main's locks for new advisories, so only a
+    pull request that moves them runs the advisory check here.
     """
     if event in ("pull_request", "merge_group"):
         return select(changed_paths(base, head, root))
-    if event not in ("push", "schedule", "workflow_dispatch"):
+    if event not in ("schedule", "workflow_dispatch"):
         raise ValueError(f"unsupported CI event: {event!r}")
-    result = dict.fromkeys(FLAGS, True) | {"repository": "full", "advisories": False}
-    gates = event != "push"
-    result.update(equivalence_python=gates, equivalence_r=gates)
-    return result
+    return dict.fromkeys(FLAGS, True) | {"repository": "full", "advisories": False}
 
 
 def main(argv=None):
@@ -168,7 +163,6 @@ def main(argv=None):
         choices=(
             "pull_request",
             "merge_group",
-            "push",
             "schedule",
             "workflow_dispatch",
         ),

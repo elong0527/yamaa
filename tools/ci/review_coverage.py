@@ -13,9 +13,9 @@ from datetime import datetime
 
 MAX_PATHS = 300
 SHA = re.compile(r"[0-9a-f]{40}\Z")
-# A reviewed PR merges into main or into one release branch such as
-# release/0.5.0. Synthetic review-batch bases are never one of these.
-TARGET_BASE = re.compile(r"(?:main|release/[0-9]+\.[0-9]+\.[0-9]+)\Z")
+# A reviewed PR merges into main, the one branch PRs target (no release
+# branch is cut, #5240). A synthetic review-batch base is never main.
+TARGET_BASE = "main"
 MARKER = "yamaa-review-batches"
 METADATA = re.compile(r"<!-- yamaa-review-batches:\s*(.*?)\s*-->", re.DOTALL)
 LARGE_SKIP = re.compile(
@@ -79,8 +79,8 @@ def require(condition, message):
 
 
 def target_base(ref):
-    """Whether a PR base is main or a release branch that PRs merge into."""
-    return isinstance(ref, str) and TARGET_BASE.match(ref) is not None
+    """Whether a PR base is main, the one branch PRs merge into."""
+    return ref == TARGET_BASE
 
 
 def object_id(value):

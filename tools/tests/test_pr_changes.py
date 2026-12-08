@@ -124,25 +124,25 @@ class AffectedLanes(unittest.TestCase):
         )
         self.assertEqual(pr_changes.select([]), FULL)
 
-    def test_schedules_and_dispatch_qualify_both_hosts_and_pushes_do_not(self):
+    def test_schedules_and_dispatch_qualify_both_hosts(self):
         # Main's schedule and a dispatch compare both installed hosts with the
-        # benchmark goldens; a release-branch push runs the development work.
-        # Only a pull request that moves a lock checks advisories here.
-        qualified = FULL | {"workflow_lint": True}
-        for event, expected in (
-            ("schedule", qualified),
-            ("workflow_dispatch", qualified),
-            (
-                "push",
-                qualified | {"equivalence_python": False, "equivalence_r": False},
-            ),
-        ):
+        # benchmark goldens. Only a pull request that moves a lock checks
+        # advisories here.
+        for event in ("schedule", "workflow_dispatch"):
             with self.subTest(event=event):
-                self.assertEqual(pr_changes.decision(event), expected)
+                self.assertEqual(
+                    pr_changes.decision(event), FULL | {"workflow_lint": True}
+                )
 
     def test_an_unknown_event_cannot_silently_skip_qualification(self):
-        with self.assertRaisesRegex(ValueError, "unsupported CI event"):
-            pr_changes.decision("unexpected")
+        # ci.yml has no push trigger since release branches were dropped
+        # (#5240), so a push is as unknown as any other event.
+        for event in ("push", "unexpected"):
+            with (
+                self.subTest(event=event),
+                self.assertRaisesRegex(ValueError, "unsupported CI event"),
+            ):
+                pr_changes.decision(event)
 
 
 class PullRequestDiff(unittest.TestCase):
