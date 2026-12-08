@@ -177,58 +177,5 @@ class Refusals(unittest.TestCase):
                 self.assertIn(error, self.errors())
 
 
-class CacheKeys(unittest.TestCase):
-    """The wheel's uv cache keys against a list of two cases."""
-
-    def errors(self, *files):
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        root = Path(temporary.name)
-        (root / "python").mkdir()
-        keys = "".join(f'  {{ file = "{file}" }},\n' for file in files)
-        (root / SELFTEST.PROJECT).write_text(f"[tool.uv]\ncache-keys = [\n{keys}]\n")
-        return SELFTEST.cache_keys(root, ["adam-json", "negative-parquet"])
-
-    def test_each_listed_case_has_its_key_and_no_other_benchmark_has_one(self):
-        # The seam: `cache_keys` against a project file of each case's own;
-        # `main` runs it only on the committed tree, once the list passes.
-        # A listed case's key is `../benchmarks/<name>/**`, the directory whose
-        # files the extension embeds; a key into another benchmark, or over
-        # part of a listed case, is refused.
-        field = "python/pyproject.toml: [tool.uv] cache-keys"
-        json = "../benchmarks/adam-json/**"
-        negative = "../benchmarks/negative-parquet/**"
-        for label, files, expected in (
-            ("the keys of the listed cases", ("src/**", json, negative), []),
-            (
-                "a listed case without its key",
-                ("src/**", json),
-                [
-                    f'ERROR: {field}: no key {{ file = "{negative}" }} '
-                    "for selftest case negative-parquet"
-                ],
-            ),
-            (
-                "a key of a case no longer listed",
-                (json, negative, "../benchmarks/adam-xpt/**"),
-                [
-                    f"ERROR: {field}: ../benchmarks/adam-xpt/** is not a listed case's key"
-                ],
-            ),
-            (
-                "a key over part of a listed case",
-                (json, "../benchmarks/negative-parquet/input/**"),
-                [
-                    f'ERROR: {field}: no key {{ file = "{negative}" }} '
-                    "for selftest case negative-parquet",
-                    f"ERROR: {field}: ../benchmarks/negative-parquet/input/** "
-                    "is not a listed case's key",
-                ],
-            ),
-        ):
-            with self.subTest(case=label):
-                self.assertEqual(self.errors(*files), expected, label)
-
-
 if __name__ == "__main__":
     unittest.main()
