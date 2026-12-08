@@ -171,28 +171,32 @@ class HostBindings(unittest.TestCase):
             docs.subprocess, "run", lambda arguments, **_: steps.append(arguments[1:])
         ):
             docs.main(["test"])
-        self.assertEqual(recipe("docs-test"), ["$(TOOLS) tools.commands.docs test"])
         self.assertEqual(
-            steps,
-            [
-                ["-m", "tools.commands.repository", "docs"],
-                [
-                    "-m",
-                    "unittest",
-                    "tools.tests.test_canonical_pages",
-                    "tools.tests.test_build_index",
-                    "tools.tests.test_generate",
-                    "tools.tests.test_mapping_doc",
+            {
+                "recipe": recipe("docs-test"),
+                "steps": steps,
+                "checks": [command[2] for command in repository_commands("docs")],
+            },
+            {
+                "recipe": ["$(TOOLS) tools.commands.docs test"],
+                "steps": [
+                    ["-m", "tools.commands.repository", "docs"],
+                    [
+                        "-m",
+                        "unittest",
+                        "tools.tests.test_canonical_pages",
+                        "tools.tests.test_build_index",
+                        "tools.tests.test_generate",
+                        "tools.tests.test_mapping_doc",
+                    ],
                 ],
-            ],
-        )
-        self.assertEqual(
-            [command[2] for command in repository_commands("docs")],
-            [
-                "tools.rules.check",
-                "tools.validation.check_documentation",
-                "tools.validation.check_site_examples",
-            ],
+                "checks": [
+                    "tools.rules.check",
+                    "tools.validation.check_documentation",
+                    "tools.validation.check_site_examples",
+                ],
+            },
+            "make docs-test runs the documentation checks, then the page tests",
         )
 
 

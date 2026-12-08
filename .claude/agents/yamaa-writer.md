@@ -28,8 +28,8 @@ first.
 - Check with `make quick` for rules, schemas or docs generators, after
   `make setup` once, which builds the engine; or with `make docs-test docs`
   for a docs-only change, after
-  `python -m tools.commands.setup --without-package` once, the route CI's
-  docs path uses, which builds no engine. Neither needs R.
+  `python -m tools.commands.setup --without-package` once, which syncs the
+  environment CI's docs path syncs and builds no engine. Neither needs R.
 
 Work in a worktree from `origin/main`, make one validated push with the
 explicit refspec, open the pull request ready for review, get CI green on
