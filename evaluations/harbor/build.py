@@ -25,9 +25,11 @@ prompt by default:
     <out>/jobs/            Harbor job directories
 
 Each language is its own dataset (`yamaa/yamaa-sdtm-adam-r`,
-`yamaa/yamaa-sdtm-adam-python`), so R and Python are assessed and ranked
-independently, and so is each tier (`yamaa/yamaa-sdtm-adam-brief-r`). Tasks never name a model or provider; the job files do, so
-one build runs against any provider. Run from the repository root:
+`yamaa/yamaa-sdtm-adam-python`, `yamaa/yamaa-sdtm-adam-opensas`), so R,
+Python and opensas are assessed and ranked independently, and so is each
+tier (`yamaa/yamaa-sdtm-adam-brief-r`). Tasks never name a model or
+provider; the job files do, so one build runs against any provider. Run
+from the repository root:
 
     uv run --project evaluations/harbor python -m evaluations.harbor.build \\
         --model opencode-go/muse-spark-1.3-contributor --variant low high
@@ -99,7 +101,8 @@ PROVIDERS = {
 }
 # One system prompt per language, shared by all tasks. The benchmark's
 # prompt.md stays language-agnostic; the system prompt names the language
-# and the required script, so R and Python are assessed independently.
+# and the required script, so R, Python and opensas are assessed
+# independently.
 LANGUAGES = {
     "r": {
         "script": "result.R",
@@ -284,8 +287,9 @@ def _output_contract(benchmark: Path, spec: dict) -> dict:
 def contract_for(benchmark: Path, language: str) -> dict:
     """Outputs, columns, keys and column types, checked against the golden.
 
-    The contract also names the required script (`result.R` or `result.py`),
-    which the grader checks, reruns, and grades alongside the datasets.
+    The contract also names the required script (`result.R`, `result.py` or
+    `result.sas`), which the grader checks, reruns, and grades alongside the
+    datasets.
     """
     if language not in LANGUAGES:
         raise BuildError(f"unknown language {language!r}; want {', '.join(LANGUAGES)}")

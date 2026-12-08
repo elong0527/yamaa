@@ -154,5 +154,6 @@ verifier also runs. `evaluations/harbor/tests/test_harbor_authoring.py`
 checks that the writer's sources are byte for byte the same without the
 benchmark's `expected/`.
 
-The Harbor workflow runs these checks and the R and Python reference
-solutions on manual dispatch. Its oracle job exercises the image verifier.
+The Harbor workflow runs these checks and the R, Python and opensas
+reference solutions on manual dispatch. Its oracle job exercises the image
+verifier.
