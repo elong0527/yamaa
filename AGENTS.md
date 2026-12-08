@@ -16,8 +16,8 @@ The whole of this guide is the contract; this list is the order of work.
 
 1. Read the issue, its "Order" line and its latest comments. Assign
    yourself to it, or link your pull request on it; that is the claim.
-2. Create a worktree from `origin/main` (below) and point it at the
-   machine's shared Cargo target.
+2. Create a worktree from `origin/main` (below) and give it its own Cargo
+   target, sharing compilation through the machine's sccache cache.
 3. Build the change, in its data form first
    ([Design principles](#design-principles)), with the tests nearest it,
    and nothing else.
@@ -279,8 +279,9 @@ Run only these locally (D148 on #3030):
   `uv run --project python --no-sync python -m tools.validation.check_source_size`;
 - `make quick`, only for a change to generated files, rule cards,
   schemas, docs generators or Python. It runs the lint and repository
-  checks CI runs, leaving out only the R binding's Clippy, and no test
-  suite, so it needs no R.
+  checks CI runs, leaving out the R binding's Clippy, actionlint, the
+  advisory check of the locks and the minimum-toolchain Clippy, and no
+  test suite, so it needs no R.
 
 Never run `make check-equivalence`, or a host check with `--equivalence`,
 locally, except to debug a CI failure of that gate. Native qualification

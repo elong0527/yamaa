@@ -113,7 +113,16 @@ class RequiredLanes(unittest.TestCase):
             if "make docs-test docs" in step.get("run", "")
         ]
         self.assertEqual(docs["if"], "steps.paths.outputs.repository == 'docs'")
-        self.assertIn("--no-install-package yamaa", docs["run"])
+        # The make target runs the documentation checks too, so it is the
+        # docs path's one route (#5234).
+        self.assertEqual(
+            docs["run"].splitlines(),
+            [
+                "uv sync --project python --locked --extra test --group tooling"
+                " --no-install-package yamaa",
+                "make docs-test docs",
+            ],
+        )
 
 
 if __name__ == "__main__":

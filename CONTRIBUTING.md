@@ -22,16 +22,19 @@ Python through uv, the opensas release and the Harbor version that the
 [Harbor evaluation](evaluations/harbor/README.md) pins, the latest OpenCode
 v2, Claude Code, Codex and Muse Code, clones the latest
 [Pilot 7 synthetic data](https://github.com/RConsortium/submissions-pilot7-synthetic-data)
-repository beside yamaa, runs `make setup` and installs the R package from
-the same checkout, with the tidyverse and languageserver, into
-`~/R/library`. Setup compiles both
+repository and [ai4csr](https://github.com/elong0527/ai4csr), which holds
+the course slides, beside yamaa, runs `make setup` and installs the R
+package from the same checkout, with the course's R packages (the
+tidyverse, languageserver, gtsummary, arrow, jsonlite, knitr and
+rmarkdown), into `~/R/library`. Setup compiles both
 bindings and can take several minutes, so it runs as the container's
 `updateContentCommand`, which a Codespaces prebuild runs ahead of time; a
 Codespace created from a prebuild opens ready. Without one, wait for
-**yamaa Codespace is ready** in the creation log. The editor opens `/workspaces`, which holds `yamaa/` and
-`submissions-pilot7-synthetic-data/`; new terminals start in `yamaa/`, and
-both they and the Python extension use `python/.venv`, with the Python
-Environments extension turned off. Then, from the repository root:
+**yamaa Codespace is ready** in the creation log. The editor opens `/workspaces`, which holds `yamaa/`,
+`submissions-pilot7-synthetic-data/` and `ai4csr/`; new terminals start in
+`/workspaces` too, and both they and the Python extension use
+`yamaa/python/.venv`, with the Python Environments extension turned off.
+Then, from the repository root (`cd yamaa`):
 
 ```sh
 python -c 'import polars, yamaa; print(yamaa.selftest())'
@@ -219,7 +222,7 @@ rerun `make setup` before Python tests: they import the installed package.
 | `make test-r` | Lint the R binding, then build, install and strictly check a fresh R source package. |
 | `make check-equivalence` | Require unchanged results from fresh builds of both hosts (executor gate). |
 | `make probe-executor` | Time the executor probe on a release build; not part of CI. |
-| `make docs-test docs` | Test page ownership, generate dashboards and build the strict site. |
+| `make docs-test docs` | Check rule cards, documentation and site examples, test page ownership, generate dashboards and build the strict site. |
 
 For a focused Rust change, run `cargo test --locked -p <crate>` from
 `rust/`. The workspace tests leave out the two host bindings, which have no
@@ -411,7 +414,7 @@ Pull request CI (`ci.yml`) reports four required checks, `repository`,
 group. Every lane checks out the exact head and selects work from the
 merge base with `tools/ci/pr_changes.py`; a merge group is selected from
 its own base and head, as a pull request with the same changes would be. A documentation-only
-pull request runs the documentation checks and `make docs-test docs` alone;
+pull request runs `make docs-test docs` alone, without the engine;
 the other lanes report a skip. A pull request that moves a lock, a Rust
 manifest, `python/pyproject.toml` or an advisory policy also checks both
 locks against the advisory databases in the `repository` lane, with the
@@ -638,8 +641,9 @@ Schema (`tools.validation.check_site_examples`). A block whose root
 declares `yamaa:` is a whole file and must validate; a block that shows only
 part of a file starts with the line `# fragment`, and a block without
 `yamaa:` is not checked. `make setup` installs the documentation
-dependencies, and `make docs-test docs` runs the page tests and the strict
-site build.
+dependencies, and so does `python -m tools.commands.setup --without-package`,
+without building the engine; `make docs-test docs` runs the documentation
+checks, the page tests and the strict site build.
 
 ## Benchmark changes
 

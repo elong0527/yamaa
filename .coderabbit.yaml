@@ -64,7 +64,7 @@ reviews:
       mode: "warning"
   path_instructions:
     - path: "rust/**"
-      instructions: "Shared Rust engine (crates: core, adapters, python, r). Core owns semantics and the complete lifecycle; adapters own physical boundaries; python and r own host bindings. Flag unsafe or unwrap/expect on untrusted data, silent error swallowing, and any reintroduction of content hashing (digest/SHA-256 as identity) \u2014 repo rule: identity is the canonical RFC 8785 JSON / artifact reference, never a hash; Cargo.lock and uv.lock checksums are packaging-tool exceptions. Tests must accompany behavior changes."
+      instructions: "Shared Rust engine of eight crates (AGENTS.md repo map, CONTRIBUTING.md crate table). yamaa-core owns language semantics and holds no file or format code; yamaa-adapters owns readers, writers, resolvers and other physical boundaries; yamaa-application owns the use cases that prepare, bind, execute and publish; the yamaa facade composes the three; yamaa-python and yamaa-r are the host bindings over the facade, with yamaa-boundary's interface handshake; yamaa-cli is the command line over the facade. Flag unsafe or unwrap/expect on untrusted data, silent error swallowing, and any reintroduction of content hashing (digest/SHA-256 as identity) \u2014 repo rule: identity is the canonical RFC 8785 JSON / artifact reference, never a hash; Cargo.lock and uv.lock checksums are packaging-tool exceptions. Tests must accompany behavior changes."
     - path: "python/**"
       instructions: "Verify the change matches the PR description, tests are added for behavior changes, and no public API signatures break without intent. Python bindings sit over the Rust core; flag semantics that diverge from the Rust implementation."
     - path: "R/**"

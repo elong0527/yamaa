@@ -13,9 +13,9 @@ so a file cannot leave the ceiling by saying so.
 A hand-written file over the ceiling passes only while ALLOWLIST names the
 issue that brings it under. That entry fails once the issue is closed, and
 once its file is gone, generated or within the ceiling, so the split that
-the issue makes removes the entry too. An issue's state is GitHub's, and a
-repository check reads no network: the caller states the issues it knows to
-be closed with `--closed`. `make check-repository` passes none; the
+the issue makes removes the entry too. An issue's state is GitHub's, and
+this check reads no network: the caller states the issues it knows to be
+closed with `--closed`. `make check-repository` passes none; the
 orchestrator's board run passes the allowlisted issues that GitHub reports
 closed (#3806).
 """

@@ -1,10 +1,11 @@
 name: Native qualification
 
-# Release qualification, not a development check: dispatch it on main for a
-# release candidate, or push a qualification/issue-* branch. It also runs
+# Release qualification, not a development check: it runs only on main,
+# dispatched at the candidate and release cuts (D233 on #3673). It also runs
 # weekly on main, so the README's Release checks badge, which shows the latest
 # main run, stays current; a scheduled main run can qualify a release as a
-# dispatched one can.
+# dispatched one can. The qualification/issue-* trigger stays the owner's
+# call (#4977); an agent never pushes such a branch (AGENTS.md).
 on:
   workflow_dispatch:
   push:

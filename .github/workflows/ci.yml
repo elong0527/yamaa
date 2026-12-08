@@ -57,7 +57,6 @@ jobs:
         if: steps.paths.outputs.repository == 'docs'
         run: |
           uv sync --project python --locked --extra test --group tooling --no-install-package yamaa
-          uv run --project python --no-sync python -m tools.commands.repository docs
           make docs-test docs
       - uses: ./.github/actions/setup
         if: steps.paths.outputs.repository == 'full'
@@ -166,15 +165,6 @@ jobs:
       - name: Install the minimum supported R saved artifact readers
         if: steps.paths.outputs.r == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         run: Rscript --vanilla tools/ci/install_minimum_r_readers.R
-      - name: Install the oldest supported R Arrow bridge
-        if: steps.paths.outputs.r == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        run: |
-          curl --fail --location --silent --show-error \
-            https://github.com/apache/arrow-nanoarrow/archive/refs/tags/apache-arrow-nanoarrow-0.8.0.tar.gz \
-            --output "$RUNNER_TEMP/nanoarrow-bridge.tar.gz"
-          tar -xzf "$RUNNER_TEMP/nanoarrow-bridge.tar.gz" -C "$RUNNER_TEMP"
-          R CMD INSTALL "$RUNNER_TEMP/arrow-nanoarrow-apache-arrow-nanoarrow-0.8.0/r"
-          Rscript --vanilla -e 'stopifnot(as.character(packageVersion("nanoarrow")) == "0.8.0")'
       - id: lint
         if: steps.paths.outputs.r == 'true'
         run: uv run --project python --no-sync python -m tools.commands.repository lint-r-binding

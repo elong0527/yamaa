@@ -1,6 +1,6 @@
 # Workflow derived from https://github.com/r-lib/actions/tree/v2/examples
 # (the same pattern tidyverse/dplyr uses in its R-CMD-check.yaml), adapted
-# for yamaa in three ways:
+# for yamaa in four ways:
 #
 # 1. The R package is not standalone in this repository: R/yamaa only
 #    becomes a buildable source package after the shared Rust crates are
@@ -11,7 +11,8 @@
 #    pinned Rust toolchain before checking.
 # 3. Platform checks are release lanes, not development checks: they run
 #    on each release branch push and on dispatch. CI's `r` job runs the
-#    same strict check on Ubuntu for every pull request.
+#    same strict check on Ubuntu for a pull request whose changes select
+#    the `r` lane (tools/ci/pr_changes.py).
 # 4. The check is `R CMD check --as-cran` through tools/commands/check_r.py,
 #    which fails on any NOTE, WARNING or ERROR that R/yamaa/cran-comments.md
 #    does not explain. The Linux lanes install checkbashisms and aspell, and

@@ -1,8 +1,9 @@
 """Verify completed CodeRabbit coverage of a current main or release PR head.
 
-The default command is read-only. Only the trusted default-branch workflow uses
---publish to update the review-completion commit status. No PR code, comments,
-artifacts or review-body instructions are executed.
+The default command is read-only. --publish updates the review-completion
+commit status; it was for a trusted default-branch workflow, and no workflow
+runs this module since #2650 removed that one. No PR code, comments, artifacts
+or review-body instructions are executed.
 """
 
 from __future__ import annotations
