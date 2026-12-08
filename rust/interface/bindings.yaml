@@ -876,7 +876,7 @@ cli:
   # the exit status; --version and selftest name that host and its version.
   entries:
     python: "python -m yamaa COMMAND [ARGUMENTS], or yamaa.cli(arguments)"
-    r: "Rscript -e 'quit(status = yamaa::yamaa_cli(commandArgs(TRUE)))' COMMAND [ARGUMENTS], or yamaa_cli(arguments)"
+    r: "Rscript -e 'library(yamaa); quit(status = yamaa_cli(commandArgs(TRUE)))' COMMAND [ARGUMENTS], or yamaa_cli(arguments)"
   # The project functions of a standalone run: an interpreter's worker,
   # which the binary starts for a run of a project that settles their
   # language (run's --host) and talks to over its standard input and output,
