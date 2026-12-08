@@ -58,7 +58,7 @@ Evidence: `rust/tests/host-fixtures/cases.json::column-ceilings`, `rust/crates/y
 | One text value that `str_pad`, `str_decimal`, `str_template`, `str_replace` or `STR_JOIN` builds | 1 MiB |
 | Findings in the final issue collection | 10,000 |
 | YAML nesting depth | 64 |
-| Expression and context nesting depth | 128 |
+| Expression, context and regular-expression nesting depth | 128 |
 
 A source, intermediate, output or report table holds what its source or
 derivation yields, and each input is bounded as a file. A table that memory

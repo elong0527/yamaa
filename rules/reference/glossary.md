@@ -2,7 +2,9 @@
 
 This glossary pins one meaning per shared clinical term used across the
 contracts. Each definition states what the term means and names the IG
-source it follows. Contracts use these meanings.
+source it follows. It is informative: where the
+[terminology](../README.md#terminology) of the rules gives a term its own
+meaning, that meaning governs the rules.
 
 ## subject
 
@@ -37,7 +39,9 @@ group into domains. ADaMIG uses "observation" as a synonym for record.
 
 A variable is an attribute, phenomenon, characteristic, or event that
 can take different qualitative or quantitative values. In a CDISC
-dataset, a variable is one column of the dataset.
+dataset, a variable is one column of the dataset. The rules call that a
+"column", and use "variable" for an expression-level name
+([terminology](../README.md#terminology)).
 (CDISC Glossary; ADaMIG 1.3, section 1.5.1)
 
 ## column

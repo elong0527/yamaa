@@ -565,7 +565,8 @@ metadata in both Define-XML and Dataset-JSON; omission names `yamaa` and
 selects the actual installed yamaa version. A source-system version that would
 be written empty fails with `source_system_incomplete`. Qualification retains
 the actual generator version separately from this metadata override.
-The generated Define-XML release is `2.1.11`.
+The generated Define-XML release is the one `define_version` selects, `2.1.11`
+when it is omitted ([DEFINE-29](#define-29)).
 
 <a id="define-13"></a>
 

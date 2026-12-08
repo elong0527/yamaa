@@ -53,7 +53,7 @@ only the table's columns it has, each of that type
 ([INPUT-5](../inputs.md#input-5)). The run report
 records the input's profile as `odm` and the items it decoded as its records
 ([CHECK-24](../verification.md#check-24)). A build without the ODM reader
-refuses the input as `engine_rejected` with stage `ingest` and code
+refuses the input as `engine_rejected` with `step` `ingest` and `code`
 `odm_reader_unavailable`, as it refuses the other formats it does not
 compile.
 
@@ -130,8 +130,8 @@ container's context repeats on its items. An input is read with `read_odm`'s def
 resolver: one that reaches no regular file fails with
 [FILE-7](files.md#file-7)'s and [FILE-8](files.md#file-8)'s conditions, naming
 the path as given and no spec path ([FILE-11](files.md#file-11)). A file the
-host cannot read is the engine's opaque refusal, `engine_rejected` with stage
-`ingest` and code `resource_unreadable`. Its options are checked before the
+host cannot read is the engine's opaque refusal, `engine_rejected` with `step`
+`ingest` and `code` `resource_unreadable`. Its options are checked before the
 source is read: `max_archive_members` and `max_expanded_bytes` at least 1 and
 `max_xml_depth` at least 8, a smaller value failing as `value_not_permitted`
 at the option's name, with `context.minimum`, in the `validation` phase. A
