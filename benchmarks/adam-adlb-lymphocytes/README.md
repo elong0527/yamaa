@@ -13,13 +13,15 @@ differentials, and unrelated parameters.
 
 **Variables:**
 
-- `PARAMCD` and `PARAM`: the collected test code and name on a
-  collected record; on an added absolute record, the absolute
-  test code (`LYM`, `NEUT`, `MONO`, `EOS` or `BASO`) and its
-  name with its unit, such as `Lymphocytes Abs (10^9/L)`.
+- `PARAMCD`: the collected test code on a collected record; on
+  an added absolute record, the absolute test code, `LYM`,
+  `NEUT`, `MONO`, `EOS` or `BASO`.
 - `AVAL`: the collected result on a collected record; on an
   added absolute record, the `WBC` count times the matching
   differential fraction for the same subject and visit.
+- `PARAM`: the collected test name on a collected record; on an
+  added absolute record, the absolute test's name with its
+  unit, such as `Lymphocytes Abs (10^9/L)`.
 
 **Note:** one record is added per subject, visit, and
 differential: only when both a `WBC` count and that differential's

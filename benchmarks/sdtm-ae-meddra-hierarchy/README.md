@@ -13,13 +13,18 @@ MedDRA release.
 
 - `AETERM` is the event text as reported, even when it differs from the
   selected lowest-level term.
-- `AELLTCD` is the coder-assigned lowest-level term code; `AELLT` is its
-  dictionary name.
-- `AEPTCD` and `AEDECOD` are the preferred-term code and name.
-- `AEHLTCD` and `AEHLT` are the high-level term code and name.
-- `AEHLGTCD` and `AEHLGT` are the high-level group term code and name.
-- `AEBODSCD` and `AEBODSYS` are the primary SOC code and name.
-- `AESOCCD` and `AESOC` repeat that primary SOC code and name.
+- `AELLT` is the dictionary name of the code in `AELLTCD`.
+- `AELLTCD` is the coder-assigned lowest-level term code.
+- `AEDECOD` is the preferred-term name.
+- `AEPTCD` is the preferred-term code.
+- `AEHLT` is the high-level term name.
+- `AEHLTCD` is the high-level term code.
+- `AEHLGT` is the high-level group term name.
+- `AEHLGTCD` is the high-level group term code.
+- `AEBODSYS` is the primary SOC name.
+- `AEBODSCD` is the primary SOC code.
+- `AESOC` repeats the primary SOC name in `AEBODSYS`.
+- `AESOCCD` repeats the primary SOC code in `AEBODSCD`.
 
 **Note:** the first two coded LLTs share a PT with primary and secondary SOC
 paths. The paths also have different HLT and HLGT values, so every hierarchy

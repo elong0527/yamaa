@@ -7,10 +7,11 @@
 
 **Variables:**
 
-- `AGE` and `SEX` are as collected; `SEX` is one of the codes the sex
-  terminology lists: `F`, `M` or `U`.
+- `AGE` is as collected.
 - `AGEU` is `YEARS` for every subject, since age is collected in whole
   years.
+- `SEX` is as collected, one of the codes the sex terminology lists: `F`,
+  `M` or `U`.
 
 **Note:** the data-definition document identifies the SDTM terminology it
 cites by that name alone, without its release, so one document cites one

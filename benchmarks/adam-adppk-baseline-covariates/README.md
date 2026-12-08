@@ -24,18 +24,26 @@ record of a test is the one flagged `Y` in `VSBLFL` or `LBBLFL`.
 - `ASEQ`: the record's number within the subject, in the order of `ADTM`.
 - `ADTM`: the date/time of the administration or of the sample.
 - `EVID`: 1 for a dose record and 0 for a concentration record.
-- `AGE`, `SEX`, `RACE`: as in ADSL.
+- `AGE`: as in ADSL.
+- `SEX`: as in ADSL.
 - `SEXN`: 1 for `M` and 2 for `F`.
+- `RACE`: as in ADSL.
 - `RACEN`: 1 for `AMERICAN INDIAN OR ALASKA NATIVE`, 2 for `ASIAN`, 3 for
   `BLACK OR AFRICAN AMERICAN`, 4 for `NATIVE HAWAIIAN OR OTHER PACIFIC
   ISLANDER`, 5 for `WHITE` and 6 for any other value.
-- `WTBL`, `HTBL`: the baseline weight and height; empty when the subject
-  has no baseline record of the test.
+- `WTBL`: the baseline weight; empty when the subject has no baseline
+  record of `WEIGHT`.
+- `HTBL`: the baseline height; empty when the subject has no baseline
+  record of `HEIGHT`.
 - `BMIBL`: `WTBL` divided by the square of `HTBL` in metres (`HTBL` / 100).
 - `BSABL`: the Mosteller body surface area, the square root of
   `HTBL` x `WTBL` / 3600.
-- `CREATBL`, `ALTBL`, `TBILBL`: the baseline results of `CREAT`, `ALT`
-  and `BILI`; empty when the subject has no baseline record of the test.
+- `CREATBL`: the baseline result of `CREAT`; empty when the subject has no
+  baseline record of `CREAT`.
+- `ALTBL`: the baseline result of `ALT`; empty when the subject has no
+  baseline record of `ALT`.
+- `TBILBL`: the baseline result of `BILI`; empty when the subject has no
+  baseline record of `BILI`.
 - `CRCLBL`: the Cockcroft-Gault creatinine clearance in mL/min:
   (140 - `AGE`) x `WTBL` x 1.23 / `CREATBL` for a male subject, with 1.04
   in place of 1.23 for a female subject.

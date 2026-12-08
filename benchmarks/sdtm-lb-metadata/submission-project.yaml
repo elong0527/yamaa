@@ -1,5 +1,7 @@
 # Independently authored submission witness: the case runs its completed
-# layer with these codelists, and the Define tests compose it at a fixed time.
+# layer, submission-spec.yaml, with these codelists, which both it and the
+# original spec.yaml bind, so every unit is checked against its list; the
+# Define tests compose it at a fixed time.
 yamaa: "1.0"
 type: project
 codelists:

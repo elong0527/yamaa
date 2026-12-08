@@ -9,20 +9,32 @@ and safety flag, and adverse event analysis records with emergence flag.
 
 **Variables:**
 
-- The subject-level file holds one record per safety subject: `TRT01P` and
-  `TRT01PN` are the planned treatment name and code, and `EVENTN` is 1 when
-  the subject has a treatment-emergent adverse event and 0 otherwise.
-- `ANALYSISID`, `ANALYSISSETID`, `DATASET`, `VARIABLE` and `METHODID` are
-  AEINC, SAFETY, ADAE, USUBJID and AEINCIDENCE, respectively.
+The subject-level file, `subjects.csv`, holds one record per safety
+subject:
+
+- `TRT01P` is the planned treatment name.
+- `TRT01PN` is the planned treatment code.
+- `EVENTN` is 1 when the subject has a treatment-emergent adverse event and
+  0 otherwise.
+
+The results file, `results.csv`:
+
+- `ANALYSISID` is AEINC.
+- `ANALYSISSETID` is SAFETY.
+- `DATASET` is ADAE.
+- `VARIABLE` is USUBJID.
 - `ANALYSISSET` is SAFFL = 'Y', limiting the numerator and denominator to
-  safety subjects. `DATASUBSET` is TRTEMFL = 'Y', limiting qualifying events
-  to treatment-emergent events.
-- `GROUPINGID` is TRT01P. `GROUPORDER` and `GROUPLEVEL` are the planned
-  treatment code and name from subject analysis records.
-- `OPERATIONID` is COUNT or PERCENT. `RESULT` is the number of safety
-  subjects with at least one treatment-emergent adverse event, or that
-  number as a percentage of all safety subjects in the treatment group.
-  Neither result is rounded.
+  safety subjects.
+- `DATASUBSET` is TRTEMFL = 'Y', limiting qualifying events to
+  treatment-emergent events.
+- `GROUPINGID` is TRT01P.
+- `GROUPORDER` is the planned treatment code from subject analysis records.
+- `GROUPLEVEL` is the planned treatment name from subject analysis records.
+- `METHODID` is AEINCIDENCE.
+- `OPERATIONID` is COUNT or PERCENT.
+- `RESULT` is the number of safety subjects with at least one
+  treatment-emergent adverse event, or that number as a percentage of all
+  safety subjects in the treatment group. Neither result is rounded.
 
 **Note:** repeated qualifying events count once per subject. A safety
 treatment group without qualifying events retains both result rows at 0;

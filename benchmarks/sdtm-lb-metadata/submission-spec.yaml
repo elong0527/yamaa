@@ -1,8 +1,18 @@
-# Independent submission completion over the unchanged executable LB fixture.
+# Independent submission completion over the unchanged executable LB fixture,
+# spec.yaml; the case runs this layer with submission-project.yaml. It adds
+# complete dataset and column metadata, retains the glucose and creatinine
+# codelist declarations, and restates both test codes' value-level entries,
+# since a later layer replaces the whole list.
 # The original loader accepts Assigned/Investigator without a study family;
 # SDTM SUB-15 instead requires Vendor/Sponsor for Assigned. This positive
-# witness explicitly selects Sponsor, while tests retain the original
-# rejection.
+# witness explicitly selects Sponsor for the creatinine units, while the
+# installed Define tests retain the original declaration's rejection.
+# Their fixed-time witness reads the unchanged expected/lb.csv only when
+# Dataset-JSON is explicitly requested; it neither executes the specification
+# nor opens its ODM input, and it validates its independently authored XML
+# structure against the bundled offline Define-XML XSD. The original
+# declarations, input, CSV expectation and reference loader controls keep
+# their meaning.
 yamaa: "1.0"
 type: spec
 model: SDTM
