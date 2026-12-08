@@ -22,9 +22,10 @@ golden files.
 
 - **Which benchmarks.** Every positive `sdtm-*` and `adam-*` benchmark,
   whatever its metadata lifecycle; a `draft` benchmark's prompt changes with
-  it. `schema-*` benchmarks exercise the specification language and
-  `negative-*` benchmarks have no dataset to deliver, so neither gets a
-  prompt.
+  it. `schema-*` benchmarks exercise the specification language,
+  `negative-*` benchmarks have no dataset to deliver, and `send-*`
+  benchmarks tabulate nonclinical data outside the evaluation's SDTM and
+  ADaM tasks, so none of them gets a prompt.
 - **What is graded.** Every golden dataset the benchmark's specifications
   write, several for domains built together (DM and SUPPDM). A benchmark
   whose golden is a run report (`schema-adsl-age-quality`) is not built yet.
@@ -46,16 +47,17 @@ golden files.
 
 | Sees | Never sees |
 |---|---|
-| the system prompt for the run's language (R or Python), then the full prompt, verbatim | `README.md`, `spec*.yaml`, `expected/` |
+| the system prompt for the run's language (R, Python or opensas), then the full prompt, verbatim | `README.md`, `spec*.yaml`, `expected/` |
 | `/app/input/`: the `input/` data files | benchmark metadata, yamaa itself, input schemas (`*.schema.yaml`) |
-| Python and R with common data packages | the internet (web search is off) |
+| the run's runtime: R or Python with common data packages, or opensas | the internet (web search is off) |
 
 The agent, model, and model provider are chosen when the evaluation runs,
-and the language is fixed by the task's system prompt (`system-r.md` or
-`system-python.md`, which also requires `result.R` or `result.py`), so the
-same benchmark prompt must work unchanged for either language. The prompt plus
-the input files must be enough to reproduce every golden cell. The grader
-also reruns the script from a clean state and grades what it writes.
+and the language is fixed by the task's system prompt (`system-r.md`,
+`system-python.md` or `system-opensas.md`, which also requires `result.R`,
+`result.py` or `result.sas`), so the same benchmark prompt must work
+unchanged for each language. The prompt plus the input files must be enough
+to reproduce every golden cell. The grader also reruns the script from a
+clean state and grades what it writes.
 
 ## 3. Structure
 
@@ -191,10 +193,12 @@ Before committing, review the prompt as the agent would read it:
    date, no day 0): a reader who knows CDISC applies it unprompted.
 8. **Let solvers try it.** Solvers that see only the full prompt and the
    inputs, with only the packages the track's system prompt
-   (`evaluations/harbor/system-*.md`) lists, write the R and Python
-   solutions (section 7). A passing solution, reviewed against the
-   pilots' style, becomes `evaluations/harbor/solutions/<benchmark>/result.R`
-   or `result.py`. Harbor's oracle agent then runs it, so the task page
+   (`evaluations/harbor/system-*.md`) lists, write the R, Python and
+   opensas solutions (section 7), opensas unless the benchmark's metadata
+   excludes it (`harbor.opensas_exclusion`). A passing solution, reviewed
+   against the pilots' style, becomes
+   `evaluations/harbor/solutions/<benchmark>/result.R`, `result.py` or
+   `result.sas`. Harbor's oracle agent then runs it, so the task page
    shows a readable reference instead of a script that writes the golden
    files.
 
@@ -272,7 +276,8 @@ python -m evaluations.harbor.author write --model <provider/model> \
 python -m evaluations.harbor.author run -c <round>/write-full/configs/<job>.json
 python -m evaluations.harbor.author collect <round>/jobs/<job> --into <prompts>
 python -m evaluations.harbor.author solve --prompts <prompts> \
-    --model <provider/model> ... --n-attempts 3 --out <round>
+    --model <provider/model> ... --language opensas python r \
+    --n-attempts 3 --out <round>
 python -m evaluations.harbor.author run -c <round>/solve/configs/<job>.json
 python -m evaluations.harbor.author report <round>/jobs/<job>
 ```
@@ -283,9 +288,15 @@ Without Docker, a session hands the same folders to subagents:
 python -m evaluations.harbor.author prepare --benchmarks <name> ... \
     --out <writers>
 python -m evaluations.harbor.author prepare --solvers --prompts <prompts> \
-    --language python r --out <solvers>
+    --language opensas python r --out <solvers>
 python -m evaluations.harbor.author grade <solvers>
 ```
+
+Both routes ask for every track's solver. A benchmark that
+`harbor.opensas_exclusion` excludes gets no opensas candidate, and the
+command prints it as skipped with that reason. Without Docker, `grade`
+reruns an opensas script only where `opensas` is on PATH, as it does each
+track's interpreter.
 
 `prepare` writes `<writers>/<name>-write-full/` with `instruction.md`,
 `sources/`, `input/`, and an empty `output/`: what a writing task's

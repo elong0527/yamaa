@@ -1323,7 +1323,12 @@ The `yamaa` command line runs the same engine as the R and Python packages,
 as one standalone binary that needs no Python, R or Rust. Each command makes
 the calls described above and prints the engine's own text, so a result, an
 issue or an error reads as it does in R and Python. Only its arguments change
-what it does: no configuration file, environment variable or colour does.
+what it does: no configuration file, environment variable or colour does,
+except where a standalone `run` starts the worker of its project functions,
+which it finds on `PATH` and which inherits the binary's environment, so
+that variables the interpreter reads, such as `PYTHONPATH`, can change
+what the worker loads
+([Project functions from the standalone binary](#project-functions-from-the-standalone-binary)).
 Each package also runs the same commands as itself
 ([Run the command line as a host](#run-the-command-line-as-a-host)), which is
 how a command reaches project functions.
@@ -1488,8 +1493,9 @@ command of the command line as that package: `arguments` are the words after
 engine, so it verifies the project's lock and calls the project functions
 installed in that R or Python, as `run()` does, and it prints what the binary
 prints on the package's standard output and standard error, then returns the
-binary's exit status, 0, 1 or 2, invisibly in R. `--version` and `selftest`
-name the host, `r` or `python`, with its version on a `host version:` line.
+binary's exit status, 0, 1 or 2, invisibly in R. `--version` names the host,
+`r` or `python`, with its version on a `host version:` line, and `selftest`
+names both in its information line, such as `python 3.12.4`.
 Under `--verbose`, each progress line reaches standard error as it happens.
 Ctrl+C raises `KeyboardInterrupt` in Python and signals R's interrupt, as
 every call of the package does ([Interrupts](#interrupts)).

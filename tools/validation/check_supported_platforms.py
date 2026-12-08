@@ -1,8 +1,10 @@
 """Check "Supported platforms" in the release notes against the native matrix.
 
-The notes of the release in development, docs/releases/<version>.md with the
-version that tools/packaging/release.toml declares, are the GitHub release
-body, so the table that users read there is the one checked.
+The notes of the version that tools/packaging/release.toml declares,
+docs/releases/<version>.md, are the GitHub release body, so the table that
+users read there is the one checked. That version is the release being cut or
+last cut, not always the release in development: the notes of a later
+version, such as docs/releases/1.0.0.md while 0.9.0 is cut, are not read.
 
 The section's table has one row per platform and one column per package form
 that a release publishes. A cell claims what native qualification proves for

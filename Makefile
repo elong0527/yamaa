@@ -1,4 +1,5 @@
-# Local checks and PR jobs use these same targets from the repository root.
+# Local checks, run from the repository root. CI runs some of these targets
+# and, in its host lanes, the same scripts through tools.commands.host_checks.
 .DEFAULT_GOAL := help
 .PHONY: help setup quick check check-lint check-repository test-rust test-python \
         test-r check-equivalence probe-executor docs-test docs-generate \
@@ -14,9 +15,10 @@ help:
 setup:
 	python -m tools.commands.setup --uv "$(UV)"
 
-# The lint and repository checks, which need no R. Pull request CI runs the
-# complete check, so before a push run them only for a change to generated
-# files, rule cards, schemas, docs generators or Python (D148 on #3030).
+# The lint and repository checks, which need no R. Pull request CI selects
+# the checks a change needs (tools/ci/pr_changes.py), so before a push run
+# them only for a change to generated files, rule cards, schemas, docs
+# generators or Python (D148 on #3030).
 quick:
 	$(TOOLS) tools.commands.repository lint
 	$(TOOLS) tools.commands.repository check
@@ -42,7 +44,8 @@ test-r:
 	$(TOOLS) tools.commands.r_tests
 
 # The executor equivalence gate on fresh installs of both hosts. HOSTS=python
-# or HOSTS=r runs one host's half, as each of CI's equivalence jobs does.
+# or HOSTS=r runs one host's half, as CI's python and r lanes each run theirs
+# through tools.commands.host_checks --equivalence.
 check-equivalence: HOSTS = python,r
 check-equivalence:
 	$(TOOLS) tools.commands.equivalence --uv "$(UV)" --hosts "$(HOSTS)"
@@ -50,8 +53,9 @@ check-equivalence:
 probe-executor:
 	$(TOOLS) tools.commands.executor_probe
 
+# The documentation checks and tests CI's docs path runs, with no engine build.
 docs-test:
-	$(PROJECT) python -m unittest tools.tests.test_canonical_pages tools.tests.test_build_index tools.tests.test_generate tools.tests.test_mapping_doc
+	$(TOOLS) tools.commands.docs test
 
 docs-generate:
 	$(TOOLS) tools.commands.docs dashboards

@@ -15,9 +15,10 @@ live on Harbor Hub or in the chosen output directory.
 | `scaffold.py`, `check.py` | the full prompt's parts the benchmark fixes, and the prompt checks shared by writers, verifiers and tests |
 | `packet.py`, `author.py` | prompt writing without the expected data: the writer's sources, writing and candidate solver tasks or plain folders, and a redacted solver report |
 | `system-*.md` | language policy and packages available to the agent |
-| `Dockerfile`, `install-r-packages.R`, `images.py` | language images and their runtime checks |
+| `Dockerfile`, `install-r-packages.R`, `install-opensas.sh`, `images.py` | language images and their runtime checks |
 | `build.py` | tasks, dataset pages, and model job configurations |
 | `grade.py`, `sandbox.py` | grading and isolated program reruns |
+| `smoke.py` | the offline Docker preflight: oracle and nop trials through Harbor's verifier, with no model |
 | `measurements.json` | authored scaling columns and text substitutions for changed-input checks |
 | `leaderboards/config.yaml` | shared Hub schemas, columns, ranking and minimum attempts |
 | `leaderboards/task-populations.json` | frozen benchmark populations for versioned boards |
@@ -26,7 +27,8 @@ live on Harbor Hub or in the chosen output directory.
 | `pyproject.toml`, `uv.lock` | the evaluation's own environment, locked apart from the package: Harbor, the engine built from the checkout and the repository tools |
 
 Benchmark lifecycle, standard, domain and track exclusions come from each
-case's `benchmarks/<name>/benchmark.yaml`. Adding a benchmark needs its
+case's `benchmarks/<name>/benchmark.yaml`; a case the opensas track cannot run
+states why in `harbor.opensas_exclusion`. Adding a benchmark needs its
 metadata, authored prompts and independent reference programs; it needs no
 committed brief prompt or per-language leaderboard definition. Follow the
 [prompt recipe](prompts/recipe.md) and [tier contract](prompts/README.md).
@@ -142,9 +144,12 @@ original expected data. Its recomputed answer supplies expectations for
 cross-subject derivations; subject-local results use restricted expected
 data when the reference agrees. A reference failure is a verifier error.
 
-Integer cells compare exactly, other numbers within relative `1e-9`, and
-text including spaces exactly. Empty cells, `NA` and `.` mean no value;
-dates also accept midnight datetimes, and times of day compare as times.
+Key cells match exactly, as values of their column type. In the other
+columns, integer cells compare exactly, other numbers within `1e-9` times
+the largest of 1 and the two values' magnitudes (an absolute `1e-9` when
+both are below 1), and text including spaces exactly. Empty cells, `NA`,
+`NaN`, `nan`, `.`, `NULL` and `None` mean no value; dates also accept
+midnight datetimes, and times of day compare as times.
 Row and column order are reported without affecting the score. Extra rows
 or columns reduce partial accuracy, and symlink outputs are rejected.
 Execution or policy failures receive zero partial credit. Reward is one

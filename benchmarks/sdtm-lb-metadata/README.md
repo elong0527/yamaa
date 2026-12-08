@@ -20,8 +20,8 @@ the collection date rides along in the same visit group.
 - `LBORRESU` is `mg/dL` for every record. Its submission
   metadata is stated once for the whole column and overridden for
   each test code: glucose records name the glucose codelist with a
-  vendor origin, creatinine records the creatinine codelist with an
-  investigator origin.
+  vendor origin, creatinine records the creatinine codelist with a
+  sponsor origin.
 - `LBSTRESN` is the numeric form of the collected entry; missing
   when the entry is not a number.
 - `LBSTRESU` is `mg/dL` for every record.

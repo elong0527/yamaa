@@ -30,7 +30,7 @@ A data frame with one row per condition, in name order, and these columns:
   \item{\code{renamed_from}}{The name the condition had before a release
     renamed it, or \code{NA}.}
   \item{\code{retired_in}}{The release that retired the condition, such as
-    \code{"1.0.0"}, or \code{NA} for a condition the engine may report.}
+    \code{"0.6.0"}, or \code{NA} for a condition the engine may report.}
 }
 }
 \examples{

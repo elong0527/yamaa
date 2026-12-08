@@ -11,7 +11,7 @@ import tomllib
 import unittest
 from unittest import mock
 
-from tools.commands import repository, rust_tests
+from tools.commands import docs, repository, rust_tests
 from tools.paths import ROOT, WORKSPACE
 from tools.tests import support
 
@@ -160,15 +160,43 @@ class HostBindings(unittest.TestCase):
         self.assertFalse(any(command[0] == "cargo" for command in python))
         self.assertTrue(any(command[:2] == ("cargo", "clippy") for command in rust))
 
-    def test_documentation_validation_uses_no_compiler_or_installed_host(self):
-        commands = repository_commands("docs")
+    def test_docs_test_runs_the_documentation_checks_without_a_compiler_or_host(
+        self,
+    ):
+        # Seam: the commands that `make docs-test` runs, which only a mocked
+        # run observes. CI's docs path runs that target alone, with no engine
+        # build, so the documentation checks run through it (#5234).
+        steps = []
+        with mock.patch.object(
+            docs.subprocess, "run", lambda arguments, **_: steps.append(arguments[1:])
+        ):
+            docs.main(["test"])
         self.assertEqual(
-            [command[2] for command in commands],
-            [
-                "tools.rules.check",
-                "tools.validation.check_documentation",
-                "tools.validation.check_site_examples",
-            ],
+            {
+                "recipe": recipe("docs-test"),
+                "steps": steps,
+                "checks": [command[2] for command in repository_commands("docs")],
+            },
+            {
+                "recipe": ["$(TOOLS) tools.commands.docs test"],
+                "steps": [
+                    ["-m", "tools.commands.repository", "docs"],
+                    [
+                        "-m",
+                        "unittest",
+                        "tools.tests.test_canonical_pages",
+                        "tools.tests.test_build_index",
+                        "tools.tests.test_generate",
+                        "tools.tests.test_mapping_doc",
+                    ],
+                ],
+                "checks": [
+                    "tools.rules.check",
+                    "tools.validation.check_documentation",
+                    "tools.validation.check_site_examples",
+                ],
+            },
+            "make docs-test runs the documentation checks, then the page tests",
         )
 
 

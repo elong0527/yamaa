@@ -14,12 +14,13 @@ The first censoring reason is the subject's earliest disposition record
 naming DISEASE PROGRESSION, STUDY DISCONTINUATION, or WITHDRAWAL OF
 CONSENT, and progression, discontinuation, and withdrawal are censoring
 reasons, never events. ADT is the deterioration date when a deterioration
-exists and is not dated after the first censoring reason. A deterioration
-and a death on the same date count as deterioration. Otherwise ADT is the
-death date when the subject died and the death is not dated after the
-first censoring reason. With neither, ADT is the last assessment with a
-score dated on or before the first censoring reason; when the subject has
-no censoring reason, it is the last assessment with a score. Any other
+exists and is dated after neither the death nor the first censoring
+reason, so a deterioration and a death on the same date count as
+deterioration. Otherwise ADT is the death date when the subject died and
+the death is not dated after the first censoring reason. With neither,
+ADT is the last assessment with a score dated on or before the first
+censoring reason; when the subject has no censoring reason, it is the
+last assessment with a score. Any other
 disposition record, such as COMPLETED, is not a censoring reason. ADT is
 the randomization date when no assessment qualifies. AVAL is the number
 of whole calendar months from STARTDT to ADT. CNSR is 0 when the subject

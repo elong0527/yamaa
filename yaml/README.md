@@ -12,8 +12,8 @@ The [contract index](../rules/README.md#rule-files) organizes the language by se
 | Specification | Structure, composition, and binding |
 | Values | Types, numbers, text, and temporal values |
 | Execution | Lifecycle, rows, ordering, handlers, and verification |
-| Operations | Expressions, languages, lookup, windows, and functions |
-| Storage | Resources, ingestion, CSV, Parquet, and publication |
+| Operations | Expressions, formulas, lookup, windows, and functions |
+| Storage | Resources, ingestion, CSV, Parquet, SAS and Transport, ODM, Dataset-JSON, and publication |
 | Submission | Metadata, terminology, and Define-XML |
 | Reference | Schema notation for maintainers |
 
@@ -33,6 +33,7 @@ replay the same parser vectors.
 | --- | --- |
 | `schema_*.yaml` | The 1.0 schema: one entry module per file type and the modules they include (see [The 1.0 schema](#the-10-schema)) |
 | [json/](json/) | The JSON Schema of each file type, generated from its schema files |
+| [conditions.yaml](conditions.yaml) | The condition registry: each condition an implementation may raise, with its phases, its message and its history |
 | [rules/](../rules/README.md) | Normative contracts |
 | [Schema fields](https://elong0527.github.io/yamaa/reference/schema-fields/) | Generated shapes, kinds, defaults, and semantic links |
 | [Rule index](https://elong0527.github.io/yamaa/reference/rule-index/) | Generated canonical IDs and owners |
@@ -246,12 +247,18 @@ rule, grammar, or fixture:
   absolute local paths as positive cases. URI schemes, symbolic links,
   non-regular resources and missing files remain negative cases. A
   project file does not change document resource locations.
-- Write every fixture under the source profile its extension selects. CSV
-  fixtures follow the [CSV profile](../rules/reference/csv.md): UTF-8, with a
-  byte-order mark only where the input declares one, comma-separated
-  fields, a named non-empty field per column, and the same field count in
-  every record. Parquet fixtures follow the closed
-  [Parquet profile](../rules/reference/parquet.md).
+- Write every fixture under the source profile its extension selects
+  ([INPUT-1](../rules/inputs.md#input-1)), as that profile's rules read it:
+  the [CSV](../rules/reference/csv.md),
+  [Parquet](../rules/reference/parquet.md),
+  [SAS source](../rules/reference/sas.md),
+  [ODM source](../rules/reference/odm.md) or
+  [Dataset-JSON source](../rules/reference/dataset-json.md) profile. A CSV
+  fixture is UTF-8, with a byte-order mark only where the input declares
+  one. A delimited one has comma-separated fields, a named non-empty field
+  per column, and the same field count in every record; one an input reads
+  through `fixed_width` holds one positional record per line, after the
+  lines its `skip` drops ([CSV-18](../rules/reference/csv.md#csv-18)).
   A file that departs from its profile belongs only in a negative example that
   declares the condition it provokes.
 - Do not duplicate normative behavior across schema definitions, rules, or
@@ -294,8 +301,9 @@ and [lookup contract](../rules/lookup.md).
 
 ## Explicit source record order
 
-Declare `ordinal` on a CSV, Parquet, SAS, or Transport input to expose its original one-based
-data record position as an `int` field:
+Declare `ordinal` on a CSV, Parquet, SAS, Transport, Dataset-JSON or ODM XML
+input to expose its original one-based data record position as an `int`
+field:
 
 ```yaml
 input:
@@ -317,6 +325,8 @@ derivation:
 Filters retain the original positions, while `row_number` assigns consecutive
 numbers within each group. The generated name must be absent from the stored
 fields. It is typed automatically and is emitted only through a selected
-output column that derives it. Fixed-schema ODM inputs do not accept `ordinal`.
+output column that derives it. An input that an `odm` read names has the
+fixed fields of [NAME-8](../rules/names.md#name-8) and does not accept
+`ordinal` ([INPUT-4](../rules/inputs.md#input-4)).
 See the [source ingestion contract](../rules/inputs.md#input-3)
 and [source ordinal benchmark](../benchmarks/schema-source-ordinal/spec.yaml).

@@ -12,11 +12,14 @@ HELP = """yamaa repository commands (run from the repository root)
   check             Run lint, repository checks and the three language suites locally.
   check-lint        Ruff, cargo fmt, Clippy over the workspace except the R binding,
                     with all features and, for the crates that have them, with no
-                    default features, and over the fuzz targets. Needs Clippy and
-                    rustfmt added to the pinned Rust toolchain, and a C++ compiler
-                    for libFuzzer.
+                    default features, and over the fuzz targets, and the vendored
+                    ReadStat C built with warnings as errors. Needs Clippy and
+                    rustfmt added to the pinned Rust toolchain, a C++ compiler
+                    for libFuzzer, and Clang beside the default C compiler.
   check-repository  Repository/rule/notice validation and a strict generated docs build.
-                    The notice check needs rust-src added to the pinned Rust toolchain.
+                    The notice check needs rust-src added to the pinned Rust toolchain,
+                    and the vendored ReadStat check fetches the upstream ReadStat
+                    commit, so it needs network access.
   test-rust         cargo test --locked --workspace without the two host bindings,
                     which have no Rust tests. Needs no R.
   test-python       Package/tools tests and standalone public-host suites outside checkout.
@@ -33,7 +36,8 @@ HELP = """yamaa repository commands (run from the repository root)
                     test-python and test-r need; the Python half needs no R. CI runs
                     each half in its corresponding host lane on qualifying PRs.
   probe-executor    Time the executor probe on a release build. Not part of CI.
-  docs-test         Canonical page and benchmark dashboard tests.
+  docs-test         Rule card, documentation and site example checks, then canonical
+                    page and benchmark dashboard tests, as CI's docs path runs them.
   docs-generate     Generate benchmark dashboards from current authored data.
   docs-build        Strict MkDocs build (generate dashboards first).
   docs              Generate dashboards and build the strict site.

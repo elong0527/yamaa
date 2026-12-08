@@ -124,7 +124,7 @@ profiles in `rules/profiles/`.
 | [Dates and times](temporal.md) | TIME | Compute differences, study days and times of day, read declared date forms, assemble and complete collected dates and times, report collected precision and imputation flags, and apply civil arithmetic. |
 | [Verification](verification.md) | CHECK | Apply assertions, severity, and grouped counts to completed values, and record what each run read, counted and checked in one run report. |
 | [Output](output.md) | OUTPUT | Select artifact columns, keys, profiles, and row order, and publish complete files atomically. |
-| [Resource limits](limits.md) | LIMIT | Bound each file, table, declaration, pattern and built text by one fixed policy, refuse past it with one identity, and bound each partition of a partitioned run. |
+| [Resource limits](limits.md) | LIMIT | Bound each file, declaration, pattern and built text by one fixed policy, refuse past it with one identity, leave a dataset's rows, columns and cells unbounded, and bound each partition of a partitioned run. |
 | [File resolution](reference/files.md) | FILE | Resolve declared local paths from their base, reach one regular file, and read one immutable snapshot per physical file. |
 | [CSV profile](reference/csv.md) | CSV | Read admitted CSV spellings and write canonical CSV bytes and display precision. |
 | [Parquet profile](reference/parquet.md) | PARQUET | Read and write the closed Parquet field and value mapping. |
@@ -134,7 +134,7 @@ profiles in `rules/profiles/`.
 | [Schema language](reference/schema-language.md) | SCHEMA | Define schema notation, registries, constraints, canonical shorthand expansion, and the canonical spelling of a written value. |
 | [Submission metadata](profiles/submission.md) | SUB | Govern dataset and column metadata, origin, methods, and document references. |
 | [Controlled terminology](profiles/terminology.md) | CT | Declare codelists, compose them by `id` across their sources, and enforce the items each binding lists. |
-| [Define-XML](profiles/define-xml.md) | DEFINE | Compose study metadata, and an `adam` section's analysis results metadata, into deterministic Define-XML 2.1 documents. |
+| [Define-XML](profiles/define-xml.md) | DEFINE | Compose study metadata, and an `adam` section's analysis results metadata, into deterministic Define-XML documents of the selected 2.0 or 2.1 release. |
 | [Dataset-JSON](profiles/dataset-json.md) | JSON | Write a dataset and its submission metadata as one deterministic Dataset-JSON 1.1 file. |
 | [SAS Transport](profiles/xpt.md) | XPT | Write a dataset as one deterministic SAS Transport version 5 file in the public record layout. |
 | [Project functions](profiles/functions.md) | FUNC | Define each project function once in a function file, resolve immutable runtimes, and validate function inputs, results, and activation conformance. |

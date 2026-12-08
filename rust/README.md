@@ -100,9 +100,10 @@ profile when adapting the boundary.
 The Python bridge uses Arrow-rs 55.2.0 C Data/Stream callbacks and PyArrow
 >=23.0.1. Both bindings read tables through the engine's Arrow C streams.
 The R binding copies ordinary tables into plain R vectors in Rust, while a
-streamed run exports the Arrow C stream through nanoarrow. A table builds
-its Arrow form once, on first use, from the engine's columns. An exported
-stream owns a reader with an independent cursor and shared immutable
+streamed run's output crosses as the Arrow C stream itself, an external
+pointer of class `nanoarrow_array_stream`, which nanoarrow and arrow read. A
+table builds its Arrow form once, on first use, from the engine's columns. An
+exported stream owns a reader with an independent cursor and shared immutable
 references to that form's arrays. Each emitted C Data array owns its own
 buffer references. Dropping the build, stream or exporter cannot
 invalidate arrays already imported by the consumer. Releasing a stream early
@@ -231,9 +232,9 @@ through: the physical readers and writers, the resolver and publisher ports'
 implementations, the Arrow bridge and the shipped schema (#3761). Host crates
 depend only on the facade (plus their language runtime, and for the two
 bindings `yamaa-boundary`, which holds their interface handshake and no engine
-code; D281 on #3673), so the compiler enforces the boundary: the 24 `pub mod`s
-of `yamaa-application`, the 42 of `yamaa-adapters` and the 102 of
-`yamaa-core` stay internal and cannot be reached past the facade. The facade
+code; D281 on #3673), so the compiler enforces the boundary: the `pub mod`s
+of `yamaa-application`, `yamaa-adapters` and `yamaa-core` stay internal and
+cannot be reached past the facade. The facade
 re-exports no application, adapters or core type; every public type below is
 facade-owned, and the internal crates' types are converted at the boundary.
 Core keeps its current boundary (no I/O, no `unsafe`, no Arrow).
@@ -504,7 +505,7 @@ pub fn selftest(host: Host, host_version: Option<&str>) -> SelfTest;
 | `Table` | Owned, immutable columns, cheap to clone | Yes | Yes | Clones share the columns and the Arrow form, which borrowed views borrow. |
 | `MemoryResolver` | Owned, interior-mutable | Yes | Yes | Mirrors today's `host_resources::MemoryResolver`. |
 | `CancellationToken` | Owned, cheap to clone | Yes | Yes | All clones share one flag. |
-| `dyn ResourceResolver`, `dyn ProjectFunctions`, `dyn InstalledDistributions` | Caller-owned, shared as `Arc` | Required | Required | The facade never calls back into a host while holding an engine lock; the `Plans` lock, too, is held only to read or replace a kept plan. |
+| `dyn ResourceResolver`, `dyn ProjectFunctions` | Caller-owned, shared as `Arc` | Required | Required | The facade never calls back into a host while holding an engine lock; the `Plans` lock, too, is held only to read or replace a kept plan. |
 
 Project functions supplied by a host are invoked on the calling thread of the
 operation, as today; a host whose runtime is single-threaded (Python, R) owns
@@ -535,7 +536,7 @@ pub struct Diagnostic {           // #[non_exhaustive]
     pub phase: Phase,             // the phase that reported the issue
     pub code: ConditionCode,      // its registered condition, e.g. `unknown_field`
     pub rule: Option<String>,     // the rule card the condition cites
-    pub spec_path: Vec<String>,   // ordered path segments
+    pub spec_paths: Vec<String>,  // every spec path it concerns, in authored order
     pub location: Option<Location>,  // where the first spec path is written
     pub message: String,          // rendered from the condition's template
     pub context: DiagnosticContext,
@@ -708,11 +709,12 @@ native dependencies of its own.
   the adapters and core may change in any release without notice; their `pub`
   items are visibility for the workspace, not a public API.
 - All public enums and option/request structs are `#[non_exhaustive]`.
-- Between 0.x minor versions the facade may add types, variants and fields.
-  It may not remove, rename or change the signature of a public item, except
-  when a language-semantics change requires it -- and then the break is called
-  out in the release notes for that version. Patch releases never break the
-  facade.
+- Before 1.0.0 the facade is not frozen: a release may add, remove, rename
+  or change the signature of a public item, as 0.9.0 did (#5080), and its
+  notes list each break; `check_interface_stability` enforces nothing while
+  the major is 0. From 1.0.0 its public items are frozen by the
+  [stability contract](interface/README.md#stability-contract): a minor
+  release may add to them, and only a 2.0 release may break them.
 - A committed API inventory of the facade crate is generated (for example
   with `cargo public-api`) and checked in CI (#2734): a surface change
   without a regenerated, reviewed inventory in the same change fails the
@@ -765,7 +767,7 @@ here is internal by default.
 
 | Module the hosts used | Facade disposition |
 | --- | --- |
-| `application_measurements` | Internal -- a host-side timing helper; a run's measurements reach only the hosts' qualification suites, through `Run::measured_observations`. |
+| `application_measurements` | Internal -- a host-side timing helper; a run's measurements reach only the hosts' qualification suites, through `observations` of the hidden `yamaa::host_internal` seam (#5080). |
 | `arrow_bridge` | Facade -- the Arrow form of `Table` and `InputFrame::import` (the `arrow` feature). |
 | `arrow_table` | Removed -- `column_table`, the engine's own columnar table, replaced it; `Table` is the public form. |
 | `callback` | Facade -- the `ProjectFunctions` trait and `FunctionError`; `BoundaryError`/`CallbackError` convert into `FunctionError`. |
@@ -780,7 +782,7 @@ here is internal by default.
 | `issue_rows` | Removed -- core's `Diagnostic` is the one record; the facade's `Diagnostic` is its public form, and `diagnostic::issues` builds its issues table. |
 | `project_application` | Internal -- selection failures convert into diagnostics. |
 | `project_attempt` | Internal -- host-failure traversal; failures surface as the result's issues, and a host interrupt as `FailureKind::Cancelled`. |
-| `project_lock` | Facade -- `LockFinding`/`LockReason` are the public lock-finding types, `decode_renv_lock` is the public renv admission, and `verify_uv_lock` compares a uv lock with the installation an `InstalledDistributions` reports (#3030 D172); lock-kind detection stays internal (the engine supplies `LockKind` through `LockContext`). |
+| `project_lock` | Facade -- `LockFinding`/`LockReason` are the public lock-finding types; `decode_renv_lock`, the renv admission, and `verify_uv_lock`, which compares a uv lock with the installation an `InstalledDistributions` reports (#3030 D172), are the bindings' helpers in the hidden `yamaa::host_internal` seam (#5080), outside the public API; lock-kind detection stays internal (the engine supplies `LockKind` through `LockContext`). |
 | `project_report` | Internal -- the activation and project-function half of the one result builder; `Classified` stays an internal constructor. |
 | `project_run` | Removed -- `specification_run::PreparedRun` is the one prepared run, alone or with a project; a kept plan wraps it (#2821), and it stays internal with its `Attempt`. |
 | `public_table` | Facade -- `Table`. |

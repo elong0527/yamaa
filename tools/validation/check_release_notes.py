@@ -12,8 +12,8 @@ while 0.9.0 is cut, are in development and may.
 Notes that still cite "D-next" pass only while ALLOWLIST names the open issue
 whose release numbers them. That entry fails once its notes cite no "D-next",
 once its file is gone, and once its issue is closed. An issue's state is
-GitHub's, and a repository check reads no network: the caller states the
-issues it knows to be closed with `--closed`, as for
+GitHub's, and this check reads no network: the caller states the issues it
+knows to be closed with `--closed`, as for
 `tools.validation.check_source_size`.
 """
 

@@ -37,8 +37,9 @@ The check reads each file as its author wrote it, before any inherited layer
 is resolved. The result has `status`, `findings` and `paths`; `status` is `failed` while findings remain, and `paths` lists the files a fix rewrote, as the command line JSON does. Printing the result gives the engine summary. Its `findings` table has one row per finding: the file's absolute
 path with forward slashes, the one-based line and column where the departure
 starts, the finding, its spec path and a message. Only
-[`partial_restatement`](#authoring-findings) and
-[`restated_inherited_value`](#authoring-findings) also read the layers a
+[`partial_restatement`](#authoring-findings),
+[`restated_inherited_value`](#authoring-findings) and
+[`unused_declaration`](#authoring-findings) also read the layers a
 specification inherits and includes.
 
 | file | line | column | finding | spec_path | message |
