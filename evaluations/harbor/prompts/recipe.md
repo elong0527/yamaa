@@ -276,7 +276,8 @@ python -m evaluations.harbor.author write --model <provider/model> \
 python -m evaluations.harbor.author run -c <round>/write-full/configs/<job>.json
 python -m evaluations.harbor.author collect <round>/jobs/<job> --into <prompts>
 python -m evaluations.harbor.author solve --prompts <prompts> \
-    --model <provider/model> ... --n-attempts 3 --out <round>
+    --model <provider/model> ... --language opensas python r \
+    --n-attempts 3 --out <round>
 python -m evaluations.harbor.author run -c <round>/solve/configs/<job>.json
 python -m evaluations.harbor.author report <round>/jobs/<job>
 ```
@@ -287,9 +288,15 @@ Without Docker, a session hands the same folders to subagents:
 python -m evaluations.harbor.author prepare --benchmarks <name> ... \
     --out <writers>
 python -m evaluations.harbor.author prepare --solvers --prompts <prompts> \
-    --language python r --out <solvers>
+    --language opensas python r --out <solvers>
 python -m evaluations.harbor.author grade <solvers>
 ```
+
+Both routes ask for every track's solver. A benchmark that
+`harbor.opensas_exclusion` excludes gets no opensas candidate, and the
+command prints it as skipped with that reason. Without Docker, `grade`
+reruns an opensas script only where `opensas` is on PATH, as it does each
+track's interpreter.
 
 `prepare` writes `<writers>/<name>-write-full/` with `instruction.md`,
 `sources/`, `input/`, and an empty `output/`: what a writing task's

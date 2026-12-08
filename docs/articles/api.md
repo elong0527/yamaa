@@ -1324,8 +1324,10 @@ as one standalone binary that needs no Python, R or Rust. Each command makes
 the calls described above and prints the engine's own text, so a result, an
 issue or an error reads as it does in R and Python. Only its arguments change
 what it does: no configuration file, environment variable or colour does,
-except `PATH`, on which a standalone `run` finds the interpreter of its
-project functions' worker
+except where a standalone `run` starts the worker of its project functions,
+which it finds on `PATH` and which inherits the binary's environment, so
+that variables the interpreter reads, such as `PYTHONPATH`, can change
+what the worker loads
 ([Project functions from the standalone binary](#project-functions-from-the-standalone-binary)).
 Each package also runs the same commands as itself
 ([Run the command line as a host](#run-the-command-line-as-a-host)), which is

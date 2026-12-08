@@ -144,11 +144,12 @@ original expected data. Its recomputed answer supplies expectations for
 cross-subject derivations; subject-local results use restricted expected
 data when the reference agrees. A reference failure is a verifier error.
 
-Integer cells compare exactly, other numbers within `1e-9` times the
-largest of 1 and the two values' magnitudes (an absolute `1e-9` when both
-are below 1), and text including spaces exactly. Empty cells, `NA`, `NaN`,
-`nan`, `.`, `NULL` and `None` mean no value; dates also accept midnight
-datetimes, and times of day compare as times.
+Key cells match exactly, as values of their column type. In the other
+columns, integer cells compare exactly, other numbers within `1e-9` times
+the largest of 1 and the two values' magnitudes (an absolute `1e-9` when
+both are below 1), and text including spaces exactly. Empty cells, `NA`,
+`NaN`, `nan`, `.`, `NULL` and `None` mean no value; dates also accept
+midnight datetimes, and times of day compare as times.
 Row and column order are reported without affecting the score. Extra rows
 or columns reduce partial accuracy, and symlink outputs are rejected.
 Execution or policy failures receive zero partial credit. Reward is one
