@@ -1,11 +1,12 @@
 name: Native qualification
 
-# Release qualification, not a development check: it runs only on main,
-# dispatched at the candidate and release cuts (D233 on #3673). It also runs
-# weekly on main, so the README's Release checks badge, which shows the
+# Release qualification, not a development check: by policy it runs only on
+# main, dispatched at the candidate and release cuts (D233 on #3673). It also
+# runs weekly on main, so the README's Release checks badge, which shows the
 # latest main run, stays current; a scheduled main run can qualify a release
-# as a dispatched one can. These are the only runs a release accepts
-# (tools/ci/select_release_artifacts.py).
+# as a dispatched one can. These are the only runs a release accepts:
+# tools/ci/select_release_artifacts.py refuses a run of any other event or
+# ref, such as a dispatch on another branch, which this workflow allows.
 on:
   workflow_dispatch:
   schedule:
@@ -13,7 +14,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  # It runs only on main (above), and an active run finishes.
+  # Main's runs (above) are never cancelled: an active run finishes.
   cancel-in-progress: false
 
 permissions:
