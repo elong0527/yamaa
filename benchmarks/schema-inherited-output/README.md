@@ -16,9 +16,6 @@ subject.
   parent and supplies only the study's own demographics file. It
   declares no `output`.
 
-The chain resolves to `expected/spec_resolved.yaml`, the default view
-in the specification dropdown.
-
 **Variables:**
 
 - `AGE` and `AGEU` carry each subject's collected age and its units

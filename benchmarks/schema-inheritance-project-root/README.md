@@ -18,6 +18,3 @@ stays with the study's project, and derive `AGE` from it.
 **Note:** paths resolve from the directory of the file that declares them.
 The shared level writes `../input/dm.csv`, which reaches the study's input
 from `common/`. The engine resolves that declaring-file path once.
-
-`expected/spec_resolved.yaml` retains the historical reference view. It is
-excluded from public conformance until cutover under #1973 item 14.

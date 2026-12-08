@@ -99,6 +99,9 @@ add per-case runner scripts. Approved exclusions and metamorphic differences
 also belong to their case's `conformance` metadata, with their reviewed reason;
 they have no separate registry. A permanent difference states its by-design
 reason, and a temporary difference must be pruned when it becomes stale.
+A case the Harbor opensas track cannot run states why in
+`harbor.opensas_exclusion`; that track and its leaderboards leave the case
+out, and an explicit request to build it fails with that reason.
 
 Inspect the complete plan from the repository root:
 
@@ -132,6 +135,8 @@ never from a halfway shape:
   inputs are a controlled isolation, not a defect: keep one when it
   isolates the pattern, and re-stage to SDTM when the input shape
   starts hiding the derivation.
+- `send-*` benchmarks tabulate nonclinical study data, so their inputs
+  are the records the test facility's data-collection system exports.
 - `schema-*` benchmarks demonstrate the specification language
   itself; their inputs are whatever smallest fixture exercises the
   construct.
@@ -192,16 +197,16 @@ are fixture organization, not implicit project-root selection.
 
 An expected failure before a dataset is completed replaces the CSV with
 `expected/error.yaml`, unless the intended artifact is useful as a forward
-contract. A failure over a completed dataset carries both the expected CSV and
-`expected/error.yaml`.
+contract. A failure over a completed dataset carries `expected/error.yaml` and
+may also carry the expected CSV, the dataset presented to the failing check.
 
 A multi-level benchmark keeps each inheritance level beside the entry as
 `spec_<level>.yaml` and carries no top-level `spec.yaml`. The level no other
-file names as its `parent` is the entry: it declares the complete `output`, and
-the chain resolves to `expected/spec_resolved.yaml`, which the dashboard shows
-in its specification dropdown (the default view) rather than as an expected
-dataset. Reserve this layout for benchmarks whose point is the layering itself;
-a single specification with shared parents keeps `spec.yaml`.
+file names as its `parent` is the entry: it declares the complete `output`.
+The dashboard lists the levels in its specification dropdown, root first, and
+shows the entry by default; no resolved specification is committed. Reserve
+this layout for benchmarks whose point is the layering itself; a single
+specification with shared parents keeps `spec.yaml`.
 
 Name the directory for what it derives, not for the construct it uses:
 `sdtm-vs-study-day`, not `sdtm-vs-mapping-from`. The exception is a
@@ -240,7 +245,7 @@ Lifecycle, standard and domain belong in `benchmark.yaml`. Dashboards render
 that metadata; README files contain only the data contract. New benchmarks
 start at `draft`, as defined in `README.md`.
 
-Every `sdtm` or `adam` benchmark under review adds `review.concerns` to
+Every `sdtm`, `adam` or `send` benchmark under review adds `review.concerns` to
 `benchmark.yaml`: three distinct potential concerns from an AI-assisted review,
 written so a reviewer can judge them in a few minutes, each from its own angle.
 Write one on the clinical use (who needs this result and why), one on the data
@@ -408,32 +413,17 @@ validation block. Add `covers: [operation, "verify:operation"]` to the metadata 
 vocabulary failure coverage; shared installed refusals declare `covers` beside
 their existing cases in the shared host fixture owner.
 
-`phase` comes from the two closed tables below, so two benchmarks that stop at
-the same point say so the same way. Whole-run evaluation failures use:
-
-| Phase | Rejects |
-|---|---|
-| `validation` | the specification itself, before any data is read |
-| `ingest` | a stored value, against the type its field carries |
-| `row_construction` | evaluating a row template |
-| `derivation` | evaluating a column's expression over a row |
-| `output` | output identity, once every column holds its final value |
-| `verification` | a declared assertion |
-
-A condition that an operation could have answered locally uses the stage in
-the [local-handlers contract](../rules/columns.md#local-handlers):
-
-| Phase | Rejects |
-|---|---|
-| `bind` | an absent source variable or ODM item |
-| `join` | an unresolved multiple match, or a read that finds no record under a `require_match` its lookup, source or input declares |
-| `mapping` | an unmapped lookup input, a pattern that matches nowhere, or a missing placeholder value |
-| `impute` | invalid collected date or duration text |
-| `convert` | a result that cannot take its declared type |
-| `final` | a failed final replacement |
-
-Declaring the corresponding handler is exactly what turns the failure into a
-value, which is what makes the pairing worth keeping.
+`phase` is one of the closed list of
+[COLUMN-16](../rules/columns.md#column-16), which names the part of the run
+that decides the condition, so two benchmarks that stop at the same point say
+so the same way; `yaml/conditions.yaml` registers the phases each condition
+may report. Most negative benchmarks stop at `validation`, before any input
+record is read. A condition that an operation could have answered locally
+reports its handler's phase in the
+[local-handlers contract](../rules/columns.md#local-handlers): `join`,
+`mapping`, `impute` or `convert`. Declaring the corresponding handler is
+exactly what turns the failure into a value, which is what makes the pairing
+worth keeping.
 
 `condition` names what failed rather than what the implementation raised, and
 one condition keeps one name across every benchmark that provokes it.
@@ -480,14 +470,13 @@ uv run --project evaluations/harbor --no-sync pytest evaluations/harbor/tests
    CSV beside an error when it makes a blocked or rejected result concrete.
 2. Write the README to the contract above. A negative benchmark must include its
    `## How to fix` section.
-3. Once the README of a positive `sdtm-*` or `adam-*` benchmark is
-   `reviewed`, write its full prompt,
-   `../evaluations/harbor/prompts/<name>/full.md`, to the
-   [benchmark prompt recipe](../evaluations/harbor/prompts/recipe.md), and its
-   `conventions.md`. The prompt is written from the README, specification
-   and inputs, never `expected/`; the recipe's writing flow runs the writer
-   where the expected data does not exist. The harness derives the brief
-   prompt.
+3. For a positive `sdtm-*` or `adam-*` benchmark, whatever its lifecycle,
+   write its full prompt, `../evaluations/harbor/prompts/<name>/full.md`, to
+   the [benchmark prompt recipe](../evaluations/harbor/prompts/recipe.md), and
+   its `conventions.md`, in the same change. The prompt is written from the
+   README, specification and inputs, never `expected/`; the recipe's writing
+   flow runs the writer where the expected data does not exist. The harness
+   derives the brief prompt.
 4. Record any finding it exposes as a gap on the matching work item in the
    issue tracker, or add the benchmark's name to the gap that already states it.
 

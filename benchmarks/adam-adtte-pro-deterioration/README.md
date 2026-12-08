@@ -1,11 +1,10 @@
 # Time to Deterioration for a PRO Endpoint
 
-**Goal:** flag each visit-level patient-reported outcome (PRO) score as a
-deterioration or not, then build one time-to-deterioration record per
-subject with parameter code `TTDGHS` (`Time to Deterioration in Global
-Health Status (months)`, naming the unit of `AVAL`), carrying `STARTDT`,
-`ADT`, `AVAL`, `CNSR`, `EVNTDESC`, `CNSDTDSC`, `SRCDOM`, `SRCVAR`, and
-`SRCSEQ`.
+**Goal:** build one time-to-deterioration record per subject from
+visit-level patient-reported outcome (PRO) scores, with parameter code
+`TTDGHS` (`Time to Deterioration in Global Health Status (months)`, naming
+the unit of `AVAL`), carrying `STARTDT`, `ADT`, `AVAL`, `CNSR`, `EVNTDESC`,
+`CNSDTDSC`, `SRCDOM`, `SRCVAR`, and `SRCSEQ`.
 
 **Input:** subject-level randomization and death dates (`RANDDT`,
 `DTHDT`), visit-level PRO scores on a 0 to 100 scale, each with a
@@ -17,21 +16,19 @@ not one.
 
 **Variables:**
 
-- `DETERFL` is `Y` on an assessment dated after the subject's earliest
-  assessment whose score has fallen at least 10 points below that
-  earliest (baseline) score; blank otherwise, including on the baseline
-  assessment itself. It is computed only to find the earliest flagged
-  assessment per subject and is not an output column.
 - `STARTDT` is the randomization date, the origin from which the time
   to deterioration is counted.
-- `ADT` is the analysis date: the deterioration date when a flagged
-  assessment exists and is not dated after the first censoring reason,
-  else the death date when the subject died and the death is not dated
-  after the first censoring reason. A deterioration and a death on the
-  same date count as deterioration. With neither, `ADT` is the last
-  scored assessment dated on or before the first censoring reason, or
-  the last scored assessment when the subject has no censoring reason,
-  or randomization when no assessment qualifies.
+- `ADT` is the analysis date. A deterioration is an assessment dated after
+  the subject's earliest scored (baseline) assessment whose score is at
+  least 10 points below the baseline score, and the deterioration date is
+  the date of the earliest one. `ADT` is the deterioration date when it is
+  dated after neither the death nor the first censoring reason, so a
+  deterioration and a death on the same date count as deterioration; else
+  the death date when the subject died and the death is not dated after
+  the first censoring reason. With neither, `ADT` is the last scored
+  assessment dated on or before the first censoring reason, or the last
+  scored assessment when the subject has no censoring reason, or
+  randomization when no assessment qualifies.
 - `AVAL` is the number of whole calendar months from `STARTDT` to
   `ADT`.
 - `CNSR` is `0` when the subject has a deterioration or death event
