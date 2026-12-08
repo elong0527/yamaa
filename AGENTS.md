@@ -89,9 +89,14 @@ The whole of this guide is the contract; this list is the order of work.
   values moved and why.
 - **Write the project name as lowercase `yamaa`**, never `YAMAA` --
   including at the start of a sentence, in headings, page titles, nav
-  labels, and doc comments. One exception: `YAMAA-01` inside
-  `benchmarks/**/input/` and `benchmarks/**/expected/` is a CDISC
-  `STUDYID` data value, not the project name written as prose.
+  labels, and doc comments. An uppercase `YAMAA` that is not the
+  project name is exempt: a data value's `YAMAA-` prefix, in the CDISC
+  study identifier `YAMAA-01`, the subject, site and metadata
+  identifiers built on the prefix (`YAMAA-01-101`, `YAMAA-UCSD-0001`,
+  `YAMAA-01.1`) and patterns of them (`YAMAA-<site>-<four digits>`),
+  wherever benchmark, evaluation or test data, or prose about that data,
+  carries one; an environment variable or C macro named `YAMAA_*`; and
+  a case-folded file name in a test of case-insensitive matching.
 - **Label the benchmark runtime `opensas`** in benchmark labels, prose,
   prompts, commands, dataset names, leaderboards, and solution comments.
   Keep the standard `.sas` source extension, upstream asset names, and

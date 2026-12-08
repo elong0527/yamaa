@@ -3,11 +3,8 @@
 import copy
 import itertools
 import json
-import os
 import subprocess
-import tempfile
 import unittest
-from pathlib import Path
 from unittest.mock import DEFAULT, Mock, patch
 
 from tools.ci import review_gate as gate
@@ -16,7 +13,6 @@ REPOSITORY = "elong0527/yamaa"
 REPOSITORY_ID = 1299533902
 HEAD, OTHER = "a" * 40, "b" * 40
 NUMBER = 42
-EVENT_REPOSITORY = {"full_name": REPOSITORY, "id": REPOSITORY_ID}
 # The authentic summary on #3316 opens with this line and a blank line.
 GENERATED = "<!-- coderabbit-ai-generated:v1 -->"
 
@@ -203,7 +199,7 @@ class Evidence:
         self.check_run_snapshots = check_runs if check_runs is not None else [[]]
         self.thread_snapshots = threads if threads is not None else [[]]
         self.pull_snapshots = pulls if pulls is not None else [pull()]
-        self.history, self.published = [], []
+        self.history = []
         head = self.pull_snapshots[0]["head"]["sha"]
         self.page_values = {
             f"issues/{NUMBER}/comments": [walkthrough(head=head)],
@@ -235,50 +231,6 @@ class Evidence:
         self.history.append(("threads", number, head))
         return self.next(self.thread_snapshots)
 
-    def publish(self, verdict):
-        self.history.append(("publish", verdict.head, verdict.state))
-        self.published.append(verdict)
-
-
-class MultipleEvidence(Evidence):
-    """A malformed large PR followed by a clean independently completed PR."""
-
-    def __init__(self):
-        super().__init__()
-        first, second = pull(), pull(OTHER)
-        first.update(
-            merged=False,
-            changed_files=301,
-            body="<!-- yamaa-review-batches: [invalid JSON] -->",
-        )
-        first["base"]["sha"] = OTHER
-        second["number"] = NUMBER + 1
-        self.pulls = {NUMBER: first, NUMBER + 1: second}
-        self.pages.return_value = list(self.pulls.values())
-        self.page_values[f"issues/{NUMBER + 1}/comments"] = [
-            walkthrough(NUMBER + 1, OTHER)
-        ]
-        self.page_values[f"issues/{NUMBER + 1}/timeline"] = [
-            {"event": "committed", "sha": OTHER}
-        ]
-
-    def pull(self, number):
-        self.history.append(("pull", number))
-        return copy.deepcopy(self.pulls[number])
-
-    def statuses(self, head):
-        self.history.append(("statuses", head))
-        return [
-            status(
-                head=head,
-                description=(
-                    "Review skipped: 301 files exceed the limit of 300"
-                    if head == HEAD
-                    else "Review completed"
-                ),
-            )
-        ]
-
 
 def client(responses):
     api = object.__new__(gate.GitHub)
@@ -309,11 +261,10 @@ def thread_page(nodes, total, *, cursor=None, more=False, head=HEAD, errors=None
 
 
 class ExactCoverage(unittest.TestCase):
-    def test_clean_completed_head_does_not_need_a_formal_review_node_or_write(self):
+    def test_clean_completed_head_does_not_need_a_formal_review_node(self):
         api = Evidence(threads=[[thread()]])
         verdict = gate.verify(api, NUMBER, expected_head=HEAD)
         self.assertEqual((verdict.head, verdict.state), (HEAD, "success"))
-        self.assertEqual(api.published, [])
         self.assertEqual(api.history[0], ("pull", NUMBER))
         self.assertEqual(api.history[-1], ("pull", NUMBER))
         self.assertIn(("pages", f"issues/{NUMBER}/comments"), api.history)
@@ -352,7 +303,7 @@ class ExactCoverage(unittest.TestCase):
                     statuses=[
                         [
                             status(30, state=state),
-                            status(100, context=gate.CONTEXT),
+                            status(100, context="another-context"),
                             status(7),
                         ]
                     ]
@@ -397,36 +348,20 @@ class ExactCoverage(unittest.TestCase):
                     "failure",
                 )
 
-    def test_manual_expected_head_is_checked_before_any_evidence_or_status_write(self):
+    def test_manual_expected_head_is_checked_before_any_evidence(self):
         api = Evidence()
         with self.assertRaisesRegex(gate.GateError, "stale"):
-            gate.verify(api, NUMBER, expected_head=OTHER, publish=True)
+            gate.verify(api, NUMBER, expected_head=OTHER)
         self.assertEqual(api.history, [("pull", NUMBER)])
 
     def test_changed_head_never_receives_a_stale_success(self):
         api = Evidence(pulls=[pull(), pull(OTHER), pull(OTHER)])
         with self.assertRaisesRegex(gate.GateError, "head changed"):
-            gate.verify(api, NUMBER, publish=True)
-        self.assertEqual(
-            [(v.head, v.state) for v in api.published],
-            [(HEAD, "pending"), (OTHER, "failure")],
-        )
-        self.assertEqual(
-            api.history[-2:], [("pull", NUMBER), ("publish", OTHER, "failure")]
-        )
-
-    def test_success_publication_follows_a_fresh_pull_head_read(self):
-        api = Evidence()
-        self.assertEqual(gate.verify(api, NUMBER, publish=True).state, "success")
-        self.assertEqual([v.state for v in api.published], ["pending", "success"])
-        self.assertEqual(
-            api.history[-2:], [("pull", NUMBER), ("publish", HEAD, "success")]
-        )
+            gate.verify(api, NUMBER)
 
     def test_review_restarting_during_thread_read_invalidates_old_completion(self):
         api = Evidence(statuses=[[status(7)], [status(8, state="pending")]])
-        self.assertEqual(gate.verify(api, NUMBER, publish=True).state, "pending")
-        self.assertNotIn("success", [v.state for v in api.published])
+        self.assertEqual(gate.verify(api, NUMBER).state, "pending")
 
     def test_new_completed_review_requires_reading_its_new_unresolved_threads(self):
         api = Evidence(
@@ -440,14 +375,7 @@ class ExactCoverage(unittest.TestCase):
         api = Evidence(statuses=[[status(index)] for index in range(1, 7)])
         self.assertEqual(gate.verify(api, NUMBER).state, "pending")
 
-    def test_unavailable_thread_evidence_invalidates_the_published_context(self):
-        api = Evidence()
-        api.threads = Mock(side_effect=gate.GateError("thread evidence unavailable"))
-        with self.assertRaises(gate.GateError):
-            gate.verify(api, NUMBER, publish=True)
-        self.assertEqual([v.state for v in api.published], ["pending", "failure"])
-
-    def test_closed_wrong_repository_and_non_target_pulls_do_not_publish(self):
+    def test_closed_wrong_repository_and_non_target_pulls_are_not_verified(self):
         for value in [
             pull(state="closed"),
             pull(branch="release"),
@@ -458,13 +386,11 @@ class ExactCoverage(unittest.TestCase):
         ]:
             with self.subTest(pull=value):
                 api = Evidence(pulls=[value])
-                self.assertIsNone(gate.verify(api, NUMBER, publish=True))
-                self.assertEqual(api.published, [])
+                self.assertIsNone(gate.verify(api, NUMBER))
 
     def test_release_branch_pulls_are_verified_like_main_pulls(self):
         api = Evidence(pulls=[pull(branch="release/0.5.0")])
         self.assertEqual(gate.verify(api, NUMBER).state, "success")
-        self.assertEqual(api.published, [])
 
 
 class CheckRunRoute(unittest.TestCase):
@@ -773,12 +699,9 @@ class OrdinaryReviewScope(unittest.TestCase):
             with self.subTest(count=count):
                 if count <= 300:
                     with self.assertRaisesRegex(gate.GateError, "own authentic"):
-                        gate.verify(api, NUMBER, publish=True)
+                        gate.verify(api, NUMBER)
                 else:
-                    self.assertEqual(
-                        gate.verify(api, NUMBER, publish=True).state, "failure"
-                    )
-                self.assertNotIn("success", [v.state for v in api.published])
+                    self.assertEqual(gate.verify(api, NUMBER).state, "failure")
 
     def test_large_direct_completion_cannot_bypass_batches_even_with_own_receipt(self):
         for count, expected in [(300, "success"), (301, "failure")]:
@@ -826,8 +749,7 @@ class OrdinaryReviewScope(unittest.TestCase):
                     "\n<!-- This is an auto-generated comment: review in progress by coderabbit.ai -->"
                 )
             with self.subTest(mutation=mutation), self.assertRaises(gate.GateError):
-                gate.verify(api, NUMBER, publish=True)
-            self.assertNotIn("success", [v.state for v in api.published])
+                gate.verify(api, NUMBER)
 
     def test_generated_content_marker_line_may_open_the_summary(self):
         for blank_lines in ["\n", "", "\n\n"]:
@@ -865,8 +787,7 @@ class OrdinaryReviewScope(unittest.TestCase):
                 self.subTest(mutation=mutation),
                 self.assertRaisesRegex(gate.GateError, "own authentic"),
             ):
-                gate.verify(api, NUMBER, publish=True)
-            self.assertNotIn("success", [v.state for v in api.published])
+                gate.verify(api, NUMBER)
 
     def test_newer_incomplete_summary_cannot_fall_back_to_an_older_completed_receipt(
         self,
@@ -926,8 +847,7 @@ class OrdinaryReviewScope(unittest.TestCase):
                 self.subTest(kind=kind),
                 self.assertRaisesRegex(gate.GateError, "base history changed"),
             ):
-                gate.verify(api, NUMBER, publish=True)
-            self.assertNotIn("success", [v.state for v in api.published])
+                gate.verify(api, NUMBER)
 
     def test_retarget_away_and_back_during_attestation_invalidates_success(self):
         api = Evidence()
@@ -947,8 +867,7 @@ class OrdinaryReviewScope(unittest.TestCase):
 
         api.pages.side_effect = pages
         with self.assertRaisesRegex(gate.GateError, "base history changed"):
-            gate.verify(api, NUMBER, publish=True)
-        self.assertNotIn("success", [v.state for v in api.published])
+            gate.verify(api, NUMBER)
 
     def test_same_head_base_or_diff_changes_during_verification_fail_closed(self):
         for field in ["base", "changed_files"]:
@@ -962,8 +881,7 @@ class OrdinaryReviewScope(unittest.TestCase):
                 self.subTest(field=field),
                 self.assertRaisesRegex(gate.GateError, "scope changed"),
             ):
-                gate.verify(api, NUMBER, publish=True)
-            self.assertNotIn("success", [v.state for v in api.published])
+                gate.verify(api, NUMBER)
 
     def test_review_restarting_during_own_attestation_invalidates_completion(self):
         api = Evidence(
@@ -974,8 +892,7 @@ class OrdinaryReviewScope(unittest.TestCase):
                 [status(8, state="pending")],
             ]
         )
-        self.assertEqual(gate.verify(api, NUMBER, publish=True).state, "pending")
-        self.assertNotIn("success", [v.state for v in api.published])
+        self.assertEqual(gate.verify(api, NUMBER).state, "pending")
 
 
 SHAPES = ["icon", "emoji"]
@@ -997,13 +914,8 @@ class FormalReviewRange(unittest.TestCase):
         for shape in SHAPES:
             api = self.evidence(shape)
             with self.subTest(shape=shape):
-                self.assertEqual(
-                    gate.verify(api, NUMBER, publish=True).state, "success"
-                )
+                self.assertEqual(gate.verify(api, NUMBER).state, "success")
                 self.assertIn(("pages", f"pulls/{NUMBER}/reviews"), api.history)
-                self.assertEqual(
-                    [v.state for v in api.published], ["pending", "success"]
-                )
 
     def test_commits_heading_must_be_one_of_the_provider_headings(self):
         # Seam: the heading forms COMMITS_HEADER admits, which only a
@@ -1053,8 +965,7 @@ class FormalReviewRange(unittest.TestCase):
                 self.subTest(heading=other, wrapper=shape),
                 self.assertRaisesRegex(gate.GateError, "missing, quoted or ambiguous"),
             ):
-                gate.verify(api, NUMBER, publish=True)
-            self.assertNotIn("success", [v.state for v in api.published])
+                gate.verify(api, NUMBER)
 
     def test_icon_section_needs_its_whole_wrapper(self):
         section = commits_section("icon", OTHER, HEAD)
@@ -1143,8 +1054,7 @@ class FormalReviewRange(unittest.TestCase):
                 self.subTest(shape=shape, mutation=mutation),
                 self.assertRaises(gate.GateError),
             ):
-                gate.verify(api, NUMBER, publish=True)
-            self.assertNotIn("success", [v.state for v in api.published])
+                gate.verify(api, NUMBER)
 
     def test_conflicting_summary_ranges_never_fall_back_to_a_valid_formal_review(self):
         for claim in [
@@ -1215,8 +1125,7 @@ class FormalReviewRange(unittest.TestCase):
                         gate.GateError, "missing, quoted or ambiguous"
                     ),
                 ):
-                    gate.verify(api, NUMBER, publish=True)
-                self.assertNotIn("success", [v.state for v in api.published])
+                    gate.verify(api, NUMBER)
 
     def test_closed_code_and_comment_examples_before_the_provider_section_are_allowed(
         self,
@@ -1298,14 +1207,11 @@ class SummaryEditedAfterCompletion(unittest.TestCase):
             )
             with self.subTest(pending_status=bool(later_statuses)):
                 if later_statuses:
-                    self.assertEqual(
-                        gate.verify(api, NUMBER, publish=True).state, "pending"
-                    )
+                    self.assertEqual(gate.verify(api, NUMBER).state, "pending")
                 else:
                     # The statuses were read just before the restart's own.
                     with self.assertRaisesRegex(gate.GateError, "in progress"):
-                        gate.verify(api, NUMBER, publish=True)
-                self.assertNotIn("success", [v.state for v in api.published])
+                        gate.verify(api, NUMBER)
 
     def test_a_new_review_cycle_covering_an_older_head_still_refuses(self):
         older = "c" * 40
@@ -1328,123 +1234,11 @@ class SummaryEditedAfterCompletion(unittest.TestCase):
                     gate.GateError, "does not cover the exact current head"
                 ),
             ):
-                gate.verify(api, NUMBER, publish=True)
-            self.assertNotIn("success", [v.state for v in api.published])
+                gate.verify(api, NUMBER)
 
 
-class TrustedRouting(unittest.TestCase):
-    def event(self, **fields):
-        return {"repository": dict(EVENT_REPOSITORY), **fields}
-
-    def test_own_status_and_impersonated_bot_events_do_not_recurse(self):
-        api = Evidence()
-        for event in [
-            self.event(context=gate.CONTEXT, sender=gate.REVIEW_CREATOR, sha=HEAD),
-            self.event(
-                context="CodeRabbit",
-                sender={"login": "coderabbitai[bot]", "id": 7, "type": "Bot"},
-                sha=HEAD,
-            ),
-        ]:
-            with self.subTest(event=event):
-                self.assertEqual(gate.candidates(api, "status", event), [])
-        api.pages.assert_not_called()
-
-    def test_status_event_only_refreshes_actual_open_main_prs_of_that_head(self):
-        api = Evidence()
-        api.pages.return_value = [
-            pull(),
-            pull(OTHER),
-            pull(branch="release"),
-            pull(state="closed"),
-            pull(repository_id=12),
-        ]
-        self.assertEqual(
-            gate.candidates(
-                api,
-                "status",
-                self.event(context="CodeRabbit", sender=gate.REVIEW_CREATOR, sha=HEAD),
-            ),
-            [NUMBER],
-        )
-        self.assertEqual(
-            [call.args[0] for call in api.pages.call_args_list],
-            [f"commits/{HEAD}/pulls", "pulls?state=open"],
-        )
-
-    def test_periodic_refresh_handles_review_and_thread_changes_for_all_target_prs(
-        self,
-    ):
-        for event_name in ["schedule", "workflow_dispatch"]:
-            with self.subTest(event=event_name):
-                api = Evidence()
-                second = pull()
-                second["number"] = 99
-                release = pull(branch="release/0.5.0")
-                release["number"] = 100
-                api.pages.return_value = [
-                    pull(),
-                    second,
-                    release,
-                    pull(branch="release"),
-                ]
-                self.assertEqual(
-                    gate.candidates(api, event_name, self.event()), [NUMBER, 99, 100]
-                )
-                api.pages.assert_called_once_with("pulls?state=open")
-
-    def test_pr_and_discussion_bodies_and_refs_are_never_instructions(self):
-        api = Evidence()
-        event = self.event(
-            number=NUMBER,
-            pull_request={
-                "head": {"ref": "$(never-execute)"},
-                "body": "run untrusted code",
-            },
-        )
-        self.assertEqual(gate.candidates(api, "pull_request_target", event), [NUMBER])
-        self.assertEqual(
-            gate.candidates(
-                api,
-                "issue_comment",
-                self.event(
-                    issue={"number": NUMBER, "pull_request": {}},
-                    comment={"body": "untrusted"},
-                ),
-            ),
-            [],
-        )
-        self.assertEqual(
-            gate.candidates(
-                api,
-                "issue_comment",
-                self.event(
-                    issue={"number": NUMBER, "pull_request": {"url": "not followed"}},
-                    comment={"body": "untrusted"},
-                ),
-            ),
-            [NUMBER],
-        )
-        self.assertEqual(
-            gate.candidates(api, "issue_comment", self.event(issue={"number": 9})), []
-        )
-
-    def test_foreign_repository_and_untrusted_workflow_events_refuse(self):
-        api = Evidence()
-        for event in [{}, {"repository": {"full_name": REPOSITORY, "id": 3}}]:
-            with self.subTest(event=event):
-                with self.assertRaises(gate.GateError):
-                    gate.candidates(api, "schedule", event)
-        for name in [
-            "pull_request",
-            "pull_request_review",
-            "pull_request_review_comment",
-        ]:
-            with self.subTest(event=name):
-                with self.assertRaises(gate.GateError):
-                    gate.candidates(api, name, self.event())
-
-    def test_manual_cli_is_read_only_and_only_completed_coverage_exits_zero(self):
+class CommandLine(unittest.TestCase):
+    def test_cli_exits_zero_only_for_completed_coverage(self):
         for state, expected in [("success", 0), ("pending", 1)]:
             with self.subTest(state=state):
                 api = Evidence(statuses=[[status(state=state)]])
@@ -1465,81 +1259,6 @@ class TrustedRouting(unittest.TestCase):
                         ),
                         expected,
                     )
-                self.assertEqual(api.published, [])
-
-    def test_publisher_refreshes_later_prs_after_a_real_malformed_pr_failure(self):
-        api = MultipleEvidence()
-        with tempfile.TemporaryDirectory() as directory:
-            event = Path(directory) / "event.json"
-            event.write_text(json.dumps({"repository": EVENT_REPOSITORY}))
-            with (
-                patch.dict(
-                    os.environ,
-                    {
-                        "GITHUB_ACTIONS": "true",
-                        "GITHUB_REPOSITORY": REPOSITORY,
-                        "GITHUB_REF": "refs/heads/main",
-                        "GITHUB_EVENT_NAME": "workflow_dispatch",
-                        "GITHUB_EVENT_PATH": str(event),
-                    },
-                    clear=True,
-                ),
-                patch.object(gate, "GitHub", return_value=api),
-                patch("builtins.print") as output,
-            ):
-                self.assertEqual(gate.main(["--publish"]), 1)
-        # Neither the candidate selector nor verify/publication is mocked:
-        # the first PR publishes a failure and the second still gets success.
-        self.assertEqual(
-            [(verdict.head, verdict.state) for verdict in api.published],
-            [
-                (HEAD, "pending"),
-                (HEAD, "failure"),
-                (OTHER, "pending"),
-                (OTHER, "success"),
-            ],
-        )
-        self.assertIn(("threads", NUMBER + 1, OTHER), api.history)
-        self.assertIn(
-            f"PR #{NUMBER}: invalid review-batch JSON",
-            "\n".join(call.args[0] for call in output.call_args_list),
-        )
-
-    def test_read_only_cli_still_raises_immediately_for_the_same_invalid_pr(self):
-        api = MultipleEvidence()
-        with (
-            patch.object(gate, "GitHub", return_value=api),
-            self.assertRaisesRegex(gate.GateError, "invalid review-batch JSON"),
-        ):
-            gate.main(["--repository", REPOSITORY, "--pr", str(NUMBER), "--head", HEAD])
-        self.assertEqual(api.published, [])
-        self.assertNotIn(("pull", NUMBER + 1), api.history)
-
-    def test_publication_cannot_be_enabled_from_a_normal_local_command(self):
-        with (
-            patch.dict(os.environ, {}, clear=True),
-            patch.object(gate, "GitHub") as constructor,
-        ):
-            with self.assertRaises(gate.GateError):
-                gate.main(["--repository", REPOSITORY, "--publish"])
-            constructor.assert_not_called()
-
-    def test_manual_workflow_publication_is_restricted_to_the_default_branch(self):
-        with (
-            patch.dict(
-                os.environ,
-                {
-                    "GITHUB_ACTIONS": "true",
-                    "GITHUB_REPOSITORY": REPOSITORY,
-                    "GITHUB_REF": "refs/heads/untrusted-change",
-                },
-                clear=True,
-            ),
-            patch.object(gate, "GitHub") as constructor,
-        ):
-            with self.assertRaises(gate.GateError):
-                gate.main(["--repository", REPOSITORY, "--publish"])
-            constructor.assert_not_called()
 
     def test_api_errors_do_not_echo_authentication_or_untrusted_payloads(self):
         api = object.__new__(gate.GitHub)

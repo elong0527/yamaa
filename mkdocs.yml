@@ -9,12 +9,10 @@ copyright: Copyright &copy; 2026 yamaa contributors
 
 docs_dir: docs
 site_dir: site
-# requirements.txt is not a page. articles/benchmark.md and
-# articles/benchmark-review.md are the sources the benchmark dashboard generator
-# substitutes into docs/benchmark/index.md and docs/benchmark/review/index.md,
-# so they hold placeholders and are not pages either.
+# articles/benchmark.md and articles/benchmark-review.md are the sources the
+# benchmark dashboard generator substitutes into docs/benchmark/index.md and
+# docs/benchmark/review/index.md, so they hold placeholders and are not pages.
 exclude_docs: |
-  requirements.txt
   articles/benchmark.md
   articles/benchmark-review.md
 
