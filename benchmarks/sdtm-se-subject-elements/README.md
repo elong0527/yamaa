@@ -20,6 +20,9 @@ context without reading across events. The reference dates come from
 `dm.csv`, matched on the subject keys the two datasets share (`STUDYID`,
 `USUBJID`).
 
+Provenance: the trial design, subjects, dates, and dosing dates are invented
+fixtures.
+
 **Variables:**
 
 - `SESEQ` numbers the subject's elements in planned order, so it equals
@@ -44,6 +47,3 @@ context without reading across events. The reference dates come from
 next one starts. The treatment element ends on the actual last dosing date,
 so a subject who stopped dosing early has a shorter treatment element and an
 earlier follow-up start than the plan described.
-
-Provenance: the trial design, subjects, dates, and dosing dates are invented
-fixtures.

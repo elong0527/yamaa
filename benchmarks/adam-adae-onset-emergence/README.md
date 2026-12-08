@@ -41,14 +41,13 @@ event that started earlier on the day of first exposure and one
 that started later that same day fall on opposite sides, and a
 start date alone cannot tell them apart. Both window ends belong to
 the window, and a day is 24 hours, so a serious event one second
-past 90 days after last exposure is outside it.
-
-**Note:** a collected datetime without seconds is coerced to the
-second (seconds zero-filled) and compared at second precision.
-HEADACHE is collected as `2025-03-04T11:45` and VOMITING as
-`2025-03-04T11:45:00`; both land on the same second, so the
-`AOCCFL` tie-break ("the lower sequence number settles ties at
-the same second") is what picks the earliest treatment-emergent
-event. No time-imputation flag is derived for the coerced value:
-the onset is read directly as a date and time, which takes the
-omitted seconds as collected zeros rather than as supplied ones.
+past 90 days after last exposure is outside it. A collected datetime
+without seconds is coerced to the second (seconds zero-filled) and
+compared at second precision. HEADACHE is collected as
+`2025-03-04T11:45` and VOMITING as `2025-03-04T11:45:00`; both land
+on the same second, so the `AOCCFL` tie-break ("the lower sequence
+number settles ties at the same second") is what picks the earliest
+treatment-emergent event. No time-imputation flag is derived for the
+coerced value: the onset is read directly as a date and time, which
+takes the omitted seconds as collected zeros rather than as supplied
+ones.

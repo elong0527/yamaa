@@ -19,7 +19,6 @@ sex, race and country.
 **Note:** in the transport file each text variable is exactly as wide as its
 longest value, and the data-definition document reports that width as the
 variable's length instead of the largest length the study allows. A date
-travels as `YYYY-MM-DD` text, and an empty value is blanks.
-
-The `project.yaml` guide declaration is SDTMIG 3.3; the data-definition
+travels as `YYYY-MM-DD` text, and an empty value is blanks. The
+`project.yaml` guide declaration is SDTMIG 3.3; the data-definition
 document records it and points to the SAS Transport version 5 dataset.

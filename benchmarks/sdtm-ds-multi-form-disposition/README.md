@@ -19,6 +19,13 @@ forms also carry a completion status (`IT.DS.COMP`), a
 reported reason (`IT.DS.REASON`) and a standardized
 reason (`IT.DS.REASONCD`).
 
+Provenance: `DSCAT`/`DSSCAT`/`DSTERM`/`DSDECOD` follow
+the CDISC SDTMIG DS assumptions (protocol milestones
+carry the same value in `DSTERM` and `DSDECOD`), and the
+controlled terms follow the FDA Technical Conformance
+Guide DS guidance. All subjects, dates and reasons are
+invented fixtures.
+
 **Variables:**
 
 - `DSSEQ` numbers each subject's records in the order
@@ -43,10 +50,3 @@ reason (`IT.DS.REASONCD`).
 **Note:** each collected form gives one record and an
 event with no form gives none, so a screen failure has
 only its consent and end-of-study records.
-
-Provenance: `DSCAT`/`DSSCAT`/`DSTERM`/`DSDECOD` follow
-the CDISC SDTMIG DS assumptions (protocol milestones
-carry the same value in `DSTERM` and `DSDECOD`), and the
-controlled terms follow the FDA Technical Conformance
-Guide DS guidance. All subjects, dates and reasons are
-invented fixtures.

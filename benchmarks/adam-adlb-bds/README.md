@@ -15,11 +15,11 @@ dates and actual treatments.
 
 **Variables:**
 
+- `PARAM` names the parameter with its unit: `U/L` for the
+  collected results, and `ukat/L` on the SI record.
 - `ADT` is the collection date of the result.
 - `TRTSDT` is the subject's treatment start date.
 - `TRT01A` is the subject's actual treatment.
-- `PARAM` names the parameter with its unit: `U/L` for the
-  collected results, and `ukat/L` on the SI record.
 - `AVAL` is the collected numeric result, or the result times
   0.0167 on the SI record.
 - `ABLFL` is `Y` on the latest record on or before the

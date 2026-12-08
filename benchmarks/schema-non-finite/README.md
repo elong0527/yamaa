@@ -10,6 +10,12 @@ study calculation.
 fields `POSITIVE_INFINITY`, `NEGATIVE_INFINITY`, and `NOT_A_NUMBER`
 each hold one non-finite value.
 
+**Engines:** `numeric_constant` belongs to the ordinary installed packages
+in `rust/tests/project-programs`. The function file
+`functions/numeric_constant.yaml` declares it once, with its inline tests, and
+names the Python and R implementations, which return the same three
+non-finite constants.
+
 **Columns:** every one of these is stored as missing.
 
 - `YAML_PINF`, `YAML_NINF`, and `YAML_NAN` write positive infinity,
@@ -23,9 +29,3 @@ each hold one non-finite value.
 
 **Note:** a quoted spelling such as `'.inf'` remains text unless
 converted to a numeric type.
-
-**Engines:** `numeric_constant` belongs to the ordinary installed packages
-in `rust/tests/project-programs`. The function file
-`functions/numeric_constant.yaml` declares it once, with its inline tests, and
-names the Python and R implementations, which return the same three
-non-finite constants.

@@ -25,7 +25,6 @@ age, baseline height and the collected date and time of first exposure.
 **Note:** in the transport file `TRTSDT` counts days and `TRTSDTM` seconds
 from 1 January 1960, shown as `DATE9.` and `DATETIME20.`, and the
 data-definition document describes both as eight-byte integers with those
-formats. Each text variable is exactly as wide as its longest value.
-
-The `project.yaml` guide declaration is ADaMIG 1.1; the data-definition
+formats. Each text variable is exactly as wide as its longest value. The
+`project.yaml` guide declaration is ADaMIG 1.1; the data-definition
 document records it and points to the SAS Transport version 5 dataset.

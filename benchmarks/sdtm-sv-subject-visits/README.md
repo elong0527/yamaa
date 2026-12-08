@@ -13,6 +13,9 @@ event carries its planned-visit attributes (visit name, visit number,
 planned day, planned order, epoch) as ODM items, and the VS, LB and EX
 forms carry their own collection dates.
 
+**Provenance:** the fixtures are hand-built from a realistic EDC visit
+flow with plausible ODM naming, not records from a real study.
+
 **Variables:**
 
 - `SVSEQ` numbers each subject's visits in date order.
@@ -39,6 +42,3 @@ forms carry their own collection dates.
 **Note:** visits are numbered by their start date, so an unscheduled visit
 takes its place between the planned visits around it. Repeated unscheduled
 visits retain separate identities.
-
-**Provenance:** the fixtures are hand-built from a realistic EDC visit
-flow with plausible ODM naming, not records from a real study.

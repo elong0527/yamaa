@@ -10,12 +10,12 @@ Both carry the study day (`VSDY`) and the systolic blood pressure (`SYSBP`).
 
 **Variables:**
 
+- `VSSEQ` would number each subject's records from 1, the earliest study day
+  first, whether a record is a clinic measurement or a home reading.
 - `VSCAT` would be `CLINIC` for a clinic measurement and `HOME` for a home
   reading.
 - `VSSTRESN` would be the systolic blood pressure of the measurement or the
   reading.
-- `VSSEQ` would number each subject's records from 1, the earliest study day
-  first, whether a record is a clinic measurement or a home reading.
 
 **Note:** the numbering takes each record's day from the clinic measurement it
 was built from. A record built from a home reading has no clinic measurement,

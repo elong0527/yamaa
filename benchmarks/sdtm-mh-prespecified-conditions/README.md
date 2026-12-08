@@ -11,6 +11,8 @@ Repeat numbers can be reused at another visit.
 
 **Variables:**
 
+- `MHSEQ` orders checklist conditions as shown on the form, then volunteered
+  conditions by visit and form repeat.
 - `MHTERM` is the checklist condition from the item-definition table, or the
   volunteered text exactly as reported. A checklist item the table does not
   define stops the run.
@@ -21,8 +23,6 @@ Repeat numbers can be reused at another visit.
   otherwise.
 - `MHSTAT` is `NOT DONE` for an unanswered checklist condition and blank
   otherwise.
-- `MHSEQ` orders checklist conditions as shown on the form, then volunteered
-  conditions by visit and form repeat.
 
 **Note:** an unanswered checklist item still has an ODM record. A question
 entirely absent from the extract is not assumed to have been asked. Each

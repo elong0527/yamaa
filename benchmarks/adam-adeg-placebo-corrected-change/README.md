@@ -20,10 +20,6 @@ dosed once.
 
 - `ACOMPFL`: `Y` on every placebo record after baseline; no value on drug
   records and on baseline records.
-- `COMPTYPE`: "Placebo group at " followed by the time point, for example
-  "Placebo group at 2 h", on every record after baseline, drug and placebo
-  alike, also when no placebo record exists at that time; no value on
-  baseline records.
 - `COMP`: the mean `AVAL` of the placebo group: every placebo record after
   baseline of the same parameter at the same nominal time point, from all
   cohorts together. No value when the group has no record, and on baseline
@@ -35,6 +31,10 @@ dosed once.
   has one, and on baseline records.
 - `CCOMPCHG`: `CHG` minus `COMPCHG` on drug records after baseline; no
   value on placebo and baseline records, or when either value is missing.
+- `COMPTYPE`: "Placebo group at " followed by the time point, for example
+  "Placebo group at 2 h", on every record after baseline, drug and placebo
+  alike, also when no placebo record exists at that time; no value on
+  baseline records.
 
 **Note:** a placebo record carries its group's means, not its own values,
 and none of the comparator values is rounded.
