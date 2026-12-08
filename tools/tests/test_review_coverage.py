@@ -121,7 +121,7 @@ class Payloads:
         context = ("100644", "blob", oid(9999))
         self.old["unchanged/context.py"] = context
         self.new["unchanged/context.py"] = context
-        self.requests, self.history, self.published = {}, [], []
+        self.requests, self.history = {}, []
         self.pull_versions = {
             NUMBER: [
                 pull(
@@ -280,10 +280,6 @@ class Payloads:
         self.history.append(("threads", number, head))
         return self.next(self.thread_versions.setdefault(number, [[]]))
 
-    def publish(self, verdict):
-        self.history.append(("publish", verdict.head, verdict.state))
-        self.published.append(verdict)
-
     def base_rows(self, index=0):
         return self.requests[f"git/trees/{oid(2003 + index)}?recursive=1"]["tree"]
 
@@ -349,7 +345,6 @@ class ExactTrees(unittest.TestCase):
             [row[1] for row in api.history if row[0] == "pull"][-3:],
             [NUMBER, *BATCHES],
         )
-        self.assertEqual(api.published, [])
 
     def test_300_raw_paths_pass_and_a_301_path_chunk_refuses_even_with_300_files(self):
         # The rename contributes two paths but is one PR file.
@@ -534,12 +529,8 @@ class CompletedBoundedReviews(unittest.TestCase):
         self,
     ):
         api = Payloads()
-        verdict = gate.verify(api, NUMBER, expected_head=HEAD, publish=True)
+        verdict = gate.verify(api, NUMBER, expected_head=HEAD)
         self.assertEqual((verdict.head, verdict.state), (HEAD, "success"))
-        self.assertEqual([v.state for v in api.published], ["pending", "success"])
-        self.assertEqual(
-            api.history[-2:], [("pull", NUMBER), ("publish", HEAD, "success")]
-        )
         final_reads = [row for row in api.history if row[0] == "pull"][-4:]
         self.assertEqual([row[1] for row in final_reads], [NUMBER, *BATCHES, NUMBER])
 
@@ -617,12 +608,9 @@ class CompletedBoundedReviews(unittest.TestCase):
                 else [current, current, [review(head, identity=8, state="pending")]]
             )
             with self.subTest(head=head):
-                self.assertEqual(
-                    gate.verify(api, NUMBER, publish=True).state, "pending"
-                )
-                self.assertNotIn("success", [v.state for v in api.published])
+                self.assertEqual(gate.verify(api, NUMBER).state, "pending")
 
-    def test_final_head_base_and_metadata_races_never_publish_success(self):
+    def test_final_head_base_and_metadata_races_fail_closed(self):
         for number in [NUMBER, *BATCHES]:
             for field in ["head", "base", "head-ref", "base-ref", "metadata", "count"]:
                 if field == "metadata" and number != NUMBER:
@@ -647,16 +635,7 @@ class CompletedBoundedReviews(unittest.TestCase):
                     self.subTest(number=number, field=field),
                     self.assertRaises(gate.GateError),
                 ):
-                    gate.verify(api, NUMBER, publish=True)
-                self.assertNotIn("success", [v.state for v in api.published])
-
-    def test_invalid_tree_coverage_publishes_failure_instead_of_leaving_old_success(
-        self,
-    ):
-        api = Payloads((range(150), range(151, 301)))
-        with self.assertRaises(gate.GateError):
-            gate.verify(api, NUMBER, publish=True)
-        self.assertEqual([v.state for v in api.published], ["pending", "failure"])
+                    gate.verify(api, NUMBER)
 
 
 class ReviewScope(unittest.TestCase):
@@ -682,8 +661,7 @@ class ReviewScope(unittest.TestCase):
                 self.subTest(final_only=final_only),
                 self.assertRaisesRegex(gate.GateError, "exclusively"),
             ):
-                gate.verify(api, NUMBER, publish=True)
-            self.assertNotIn("success", [v.state for v in api.published])
+                gate.verify(api, NUMBER)
 
     def test_the_synthetic_base_and_head_have_the_exact_immutable_parents(self):
         for commit, parents in [
@@ -783,7 +761,7 @@ class ReviewScope(unittest.TestCase):
                 for line in comment["body"].splitlines()
                 if not line.startswith("Reviewing files")
             )
-        self.assertEqual(gate.verify(api, NUMBER, publish=True).state, "success")
+        self.assertEqual(gate.verify(api, NUMBER).state, "success")
         for number in BATCHES:
             self.assertIn(("pages", f"pulls/{number}/reviews"), api.history)
 
@@ -807,8 +785,7 @@ class ReviewScope(unittest.TestCase):
                 self.subTest(summary_claim=summary_claim),
                 self.assertRaisesRegex(gate.GateError, "different base or head"),
             ):
-                gate.verify(api, NUMBER, publish=True)
-            self.assertNotIn("success", [v.state for v in api.published])
+                gate.verify(api, NUMBER)
             if summary_claim:
                 self.assertNotIn(("pages", f"pulls/{number}/reviews"), api.history)
 
@@ -845,8 +822,7 @@ class ReviewScope(unittest.TestCase):
             [*initial, {"event": "base_ref_changed"}],
         ]
         with self.assertRaisesRegex(gate.GateError, "base history changed"):
-            gate.verify(api, NUMBER, publish=True)
-        self.assertNotIn("success", [v.state for v in api.published])
+            gate.verify(api, NUMBER)
 
     def test_authentic_walkthrough_must_explicitly_name_this_base_and_head(self):
         for mutation in [
@@ -879,8 +855,7 @@ class ReviewScope(unittest.TestCase):
             else:
                 comment["body"] = comment["body"].replace('"reviewed"', '"skipped"')
             with self.subTest(mutation=mutation), self.assertRaises(gate.GateError):
-                gate.verify(api, NUMBER, publish=True)
-            self.assertNotIn("success", [v.state for v in api.published])
+                gate.verify(api, NUMBER)
 
     def test_a_walkthrough_edited_after_completion_still_binds_its_base_and_head(self):
         # CodeRabbit edits a finished summary too, so a later edit alone is
@@ -970,56 +945,6 @@ class ReviewScope(unittest.TestCase):
                 api.comment_versions[BATCHES[0]][0].append(copy.deepcopy(comment))
             with self.subTest(mutation=mutation), self.assertRaises(gate.GateError):
                 gate.verify(api, NUMBER)
-
-
-class BoundedRouting(unittest.TestCase):
-    @staticmethod
-    def event(**fields):
-        return {"repository": dict(REPO), **fields}
-
-    def test_chunk_status_refreshes_its_explicitly_linked_main_target(self):
-        api = Payloads()
-        self.assertEqual(
-            gate.candidates(
-                api,
-                "status",
-                self.event(
-                    context="CodeRabbit", sender=gate.REVIEW_CREATOR, sha=CHUNK_HEADS[0]
-                ),
-            ),
-            [NUMBER],
-        )
-        self.assertIn(("pages", "pulls?state=open"), api.history)
-
-    def test_chunk_discussion_refreshes_both_itself_and_linked_main_target(self):
-        api = Payloads()
-        self.assertEqual(
-            gate.candidates(
-                api,
-                "issue_comment",
-                self.event(
-                    issue={
-                        "number": BATCHES[0],
-                        "pull_request": {"url": "not followed"},
-                    }
-                ),
-            ),
-            [NUMBER, BATCHES[0]],
-        )
-
-    def test_own_status_still_never_recurses_or_reads_pr_metadata(self):
-        api = Payloads()
-        self.assertEqual(
-            gate.candidates(
-                api,
-                "status",
-                self.event(
-                    context=gate.CONTEXT, sender=gate.REVIEW_CREATOR, sha=CHUNK_HEADS[0]
-                ),
-            ),
-            [],
-        )
-        self.assertEqual(api.history, [])
 
 
 if __name__ == "__main__":

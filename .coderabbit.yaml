@@ -72,7 +72,7 @@ reviews:
     - path: "automation/benchmark_factory/**"
       instructions: "Use automation/benchmark_factory/README.md for proposals and review, benchmarks/AGENTS.md for benchmark contracts, and the Harbor guide for evaluation materials. Expected values must be independently authored."
     - path: "benchmarks/**"
-      instructions: "Pre-existing golden values must remain byte-identical unless the work item explicitly changes them; flag silent regressions. YAMAA-01 in input/ and expected/ is a CDISC STUDYID data value, not the project name \u2014 do not flag its capitalization. Label the benchmark runtime opensas."
+      instructions: "Pre-existing golden values must remain byte-identical unless the work item explicitly changes them; flag silent regressions. Label the benchmark runtime opensas."
     - path: "yaml/**"
       instructions: "These are specification schemas, grammars and conformance fixtures. Follow yaml/README.md maintenance rules and rules/README.md terminology and requirement allocation. Check consistency with their normative contracts; benchmark prompt conventions do not apply here."
     - path: "rules/**"
@@ -82,7 +82,7 @@ reviews:
     - path: "docs/**"
       instructions: "The project name is written yamaa, never YAMAA, including in headings. docs/stylesheets/extra.css and tools/benchmark_docs/dashboard.css share one palette \u2014 flag a color or bar-treatment change in one without the other."
     - path: "**"
-      instructions: "The project name is yamaa (lowercase, even at the start of a sentence). Do not flag YAMAA-01 STUDYID data values in benchmark fixtures."
+      instructions: "The project name is yamaa (lowercase, even at the start of a sentence). Do not flag an uppercase YAMAA that AGENTS.md's project-name rule exempts, such as a YAMAA- data value."
 
 chat:
   auto_reply: false

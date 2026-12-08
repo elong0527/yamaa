@@ -20,7 +20,7 @@ feedback until it is accepted or rejected.
 2. The existing case directories under `benchmarks/` (or the index
    printed by `python -m tools.benchmark_docs.build_index`);
    your benchmark must not duplicate an existing one.
-3. `automation/benchmark_prompt.md` -- the prompt recipe, if the
+3. `evaluations/harbor/prompts/recipe.md` -- the prompt recipe, if the
    benchmark is a positive `sdtm-*`/`adam-*` one.
 4. The existing benchmarks the task spec names as exemplars. Imitate
    their fixture sizes (small: a handful of subjects), their README

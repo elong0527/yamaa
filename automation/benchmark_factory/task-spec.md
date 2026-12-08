@@ -55,7 +55,7 @@ The proposed benchmark must satisfy, in order:
    section that leads with the clinical or data decision.
 4. **Prompt recipe.** Positive `sdtm-*`/`adam-*` benchmarks get
    `evaluations/harbor/prompts/<name>/full.md` per
-   `../automation/benchmark_prompt.md`: say what each value is, never
+   `../evaluations/harbor/prompts/recipe.md`: say what each value is, never
    how to compute it. The prompt plus the inputs must suffice to
    reproduce every golden cell, in either R or Python.
 5. **Golden discipline.** The expected file is an independent contract.

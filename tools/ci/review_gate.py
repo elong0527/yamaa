@@ -1,9 +1,8 @@
 """Verify completed CodeRabbit coverage of a current main or release PR head.
 
-The default command is read-only. --publish updates the review-completion
-commit status; it was for a trusted default-branch workflow, and no workflow
-runs this module since #2650 removed that one. No PR code, comments, artifacts
-or review-body instructions are executed.
+The command is read-only: it reads one pull request's review evidence and
+writes nothing. No PR code, comments, artifacts or review-body instructions
+are executed.
 """
 
 from __future__ import annotations
@@ -14,11 +13,9 @@ import os
 import re
 import subprocess
 from dataclasses import dataclass
-from pathlib import Path
 
 from tools.ci import review_coverage as coverage
 
-CONTEXT = "review-completion"
 REVIEW_CONTEXT = "CodeRabbit"
 # Observed on GitHub's authentic CodeRabbit app status; a matching context name
 # from another account is not review evidence.
@@ -254,28 +251,6 @@ class GitHub:
             )
             cursors.add(cursor)
 
-    def publish(self, verdict):
-        body = {
-            "context": CONTEXT,
-            "state": verdict.state,
-            "description": verdict.description,
-        }
-        run = os.environ.get("GITHUB_RUN_ID", "")
-        if run.isdigit():
-            body["target_url"] = (
-                f"https://github.com/{self.repository}/actions/runs/{run}"
-            )
-        status = self.request(
-            "POST", f"repos/{self.repository}/statuses/{verdict.head}", body
-        )
-        require(
-            isinstance(status, dict)
-            and status.get("context") == CONTEXT
-            and status.get("state") == verdict.state
-            and status.get("url") == status_url(self.repository, verdict.head),
-            "review status publication was not confirmed",
-        )
-
 
 def status_url(repository, head):
     return f"https://api.github.com/repos/{repository}/statuses/{head}"
@@ -476,7 +451,7 @@ def bounded_review(api, number, head, skipped, original):
                 head, "failure", "The target PR has unresolved review threads"
             )
         # Git objects are immutable, but PR heads, bases, metadata and review
-        # statuses are not. Re-read every live reference before publication.
+        # statuses are not. Re-read every live reference before success.
         proof.recheck(api)
         for chunk, review in reviews:
             record = latest_review_record(api, chunk.head)
@@ -506,7 +481,7 @@ def bounded_review(api, number, head, skipped, original):
         raise GateError(str(error)) from error
 
 
-def verify(api, number, *, expected_head=None, publish=False):
+def verify(api, number, *, expected_head=None):
     pull = current_pull(api, number)
     if pull is None:
         return None
@@ -514,45 +489,24 @@ def verify(api, number, *, expected_head=None, publish=False):
     require(
         expected_head is None or expected_head == head, "requested PR head is stale"
     )
-    if publish:
-        api.publish(
-            Verdict(
-                head, "pending", "Checking current review completion and review threads"
-            )
-        )
-    try:
-        verdict, review = completed_review(api, number, head)
-        if coverage.large_skip(review):
-            verdict = bounded_review(api, number, head, review, verdict)
-        elif verdict.state == "success":
-            verdict = ordinary_review(api, number, pull, review)
-        current = current_pull(api, number)
+    verdict, review = completed_review(api, number, head)
+    if coverage.large_skip(review):
+        verdict = bounded_review(api, number, head, review, verdict)
+    elif verdict.state == "success":
+        verdict = ordinary_review(api, number, pull, review)
+    current = current_pull(api, number)
+    require(
+        current is not None and current["head"]["sha"] == head,
+        "PR head changed during review verification",
+    )
+    if verdict.state == "success":
         require(
-            current is not None and current["head"]["sha"] == head,
-            "PR head changed during review verification",
+            (current.get("base") or {}).get("sha")
+            == (pull.get("base") or {}).get("sha")
+            and current.get("changed_files") == pull.get("changed_files"),
+            "PR base or changed-file scope changed during review verification",
         )
-        if verdict.state == "success":
-            require(
-                (current.get("base") or {}).get("sha")
-                == (pull.get("base") or {}).get("sha")
-                and current.get("changed_files") == pull.get("changed_files"),
-                "PR base or changed-file scope changed during review verification",
-            )
-        if publish:
-            api.publish(verdict)
-        return verdict
-    except GateError:
-        if publish:
-            current = current_pull(api, number)
-            if current is not None:
-                api.publish(
-                    Verdict(
-                        current["head"]["sha"],
-                        "failure",
-                        "Review verification failed; a fresh check is required",
-                    )
-                )
-        raise
+    return verdict
 
 
 def ordinary_review(api, number, pull, review):
@@ -587,72 +541,6 @@ def ordinary_review(api, number, pull, review):
     )
 
 
-def linked_targets(api, numbers):
-    targets = set()
-    for pull in api.pages("pulls?state=open"):
-        if not target_pull(api, pull):
-            continue
-        try:
-            batches = coverage.batch_numbers(pull.get("body"))
-        except coverage.CoverageError:
-            # The target's own refresh will fail closed on malformed metadata.
-            continue
-        if numbers.intersection(batches):
-            require(positive_integer(pull.get("number")), "invalid linked PR number")
-            targets.add(pull["number"])
-    return targets
-
-
-def candidates(api, event_name, event):
-    repository = event.get("repository") or {}
-    require(
-        repository.get("full_name") == api.repository
-        and repository.get("id") == api.repository_id,
-        "event repository differs from the trusted repository",
-    )
-    if event_name == "status":
-        # This excludes our own status events and lookalike status publishers.
-        if event.get("context") != REVIEW_CONTEXT or not authentic(event.get("sender")):
-            return []
-        head = event.get("sha")
-        require(
-            isinstance(head, str) and SHA.fullmatch(head), "invalid status event head"
-        )
-        pulls = api.pages(f"commits/{head}/pulls")
-        targets, chunks = set(), set()
-        for pull in pulls:
-            require(isinstance(pull, dict), "invalid associated PR response")
-            if (pull.get("head") or {}).get("sha") != head:
-                continue
-            if target_pull(api, pull):
-                targets.add(pull["number"])
-            elif coverage.same_repository(api, (pull.get("base") or {}).get("repo")):
-                chunks.add(pull["number"])
-        require(
-            all(positive_integer(number) for number in targets | chunks),
-            "invalid associated PR number",
-        )
-        if chunks:
-            targets.update(linked_targets(api, chunks))
-        return sorted(targets)
-    if event_name == "pull_request_target":
-        number = event.get("number")
-    elif event_name == "issue_comment":
-        issue = event.get("issue") or {}
-        if not issue.get("pull_request"):
-            return []
-        number = issue.get("number")
-        require(positive_integer(number), "event has no valid pull request number")
-        return sorted({number} | linked_targets(api, {number}))
-    elif event_name in {"schedule", "workflow_dispatch"}:
-        pulls = api.pages("pulls?state=open")
-        return sorted({pull["number"] for pull in pulls if target_pull(api, pull)})
-    else:
-        raise GateError("unsupported review gate event")
-    require(positive_integer(number), "event has no valid pull request number")
-    return [number]
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -660,69 +548,25 @@ def main(argv=None):
         default=os.environ.get("GITHUB_REPOSITORY"),
         required=not os.environ.get("GITHUB_REPOSITORY"),
     )
-    parser.add_argument("--pr", type=int)
+    parser.add_argument("--pr", type=int, required=True)
     parser.add_argument(
-        "--head",
-        help="require this exact final commit in the read-only pre-merge check",
-    )
-    parser.add_argument(
-        "--publish", action="store_true", help="trusted Actions workflow only"
+        "--head", help="require this exact final commit in the pre-merge check"
     )
     args = parser.parse_args(argv)
     if args.head is not None:
-        require(
-            bool(SHA.fullmatch(args.head)) and args.pr is not None,
-            "--head requires --pr and a full commit",
-        )
-    if args.publish:
-        require(
-            os.environ.get("GITHUB_ACTIONS") == "true"
-            and args.repository == os.environ.get("GITHUB_REPOSITORY")
-            and os.environ.get("GITHUB_REF") == "refs/heads/main"
-            and args.pr is None
-            and args.head is None,
-            "publication is restricted to the trusted workflow event",
-        )
-    else:
-        require(args.pr is not None, "read-only pre-merge verification requires --pr")
-    api = GitHub(args.repository)
-    numbers = (
-        [args.pr]
-        if args.pr is not None
-        else candidates(
-            api,
-            os.environ.get("GITHUB_EVENT_NAME"),
-            json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text()),
-        )
+        require(bool(SHA.fullmatch(args.head)), "--head requires a full commit")
+    verdict = verify(GitHub(args.repository), args.pr, expected_head=args.head)
+    require(
+        verdict is not None,
+        "PR is not open against this repository's main or release branch",
     )
-    passed, errors = True, []
-    for number in numbers:
-        try:
-            verdict = verify(api, number, expected_head=args.head, publish=args.publish)
-        except GateError as error:
-            if not args.publish:
-                raise
-            # One invalid or unavailable PR must not starve later refreshes.
-            errors.append((number, str(error)))
-            continue
-        if verdict is None:
-            require(
-                args.publish,
-                "PR is not open against this repository's main or release branch",
-            )
-            continue
-        print(f"PR #{number} {verdict.head}: {verdict.state}: {verdict.description}")
-        passed &= verdict.state == "success"
-    for number, message in errors:
-        print(f"review-completion: PR #{number}: {message}")
-    # In Actions the published commit context is the gate. A normal pending
-    # review is not an infrastructure failure of the updater workflow itself.
-    return 0 if not errors and (args.publish or passed) else 1
+    print(f"PR #{args.pr} {verdict.head}: {verdict.state}: {verdict.description}")
+    return 0 if verdict.state == "success" else 1
 
 
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except (GateError, OSError, KeyError, json.JSONDecodeError) as error:
+    except GateError as error:
         print(f"review-completion: {error}")
         raise SystemExit(1) from None
