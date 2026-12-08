@@ -71,9 +71,9 @@ Changelog = "https://github.com/elong0527/yamaa/releases/tag/yamaa-v0.9.0"
 test = [
   # Independent artifact, report and conformance readers, and the tables'
   # to_polars(). Polars before 2.0.0 returns None from Series methods on
-  # CPython 3.15. The locked Parquet 55.2.0 writer records only type-defined
-  # column orders, which Polars 1.35.2 reads; the IEEE 754 total-order form
-  # needs 1.43.2.
+  # CPython 3.15. yamaa's Parquet writer records only type-defined column
+  # orders, which Polars 1.35.2 reads; the IEEE 754 total-order form needs
+  # 1.43.2.
   "polars>=1.35.2; python_version < '3.15'",
   "polars>=2.0.0; python_version >= '3.15'",
   "pyyaml>=6.0.3",
@@ -161,10 +161,15 @@ preset = "default"
 exclude-newer = "7 days"
 
 # `make setup` installs a built wheel, which uv rebuilds only when a file listed
-# here changes. List every wheel input: the package files and the Rust
-# workspace that the extension compiles. Paths are relative to this directory.
-# uv walks everything under a glob's literal prefix, so no glob starts at `.`,
-# `..` or `../rust`, which hold `.venv`, `build` and `target`.
+# here changes. List every wheel input: the package files, the Rust workspace
+# that the extension compiles, and each file a crate embeds from outside its
+# `src/`, the adapters' data and the selftest cases' files (#3030 D108).
+# tools/validation/check_selftest_cases.py holds the `../benchmarks/` keys to
+# benchmarks/selftest.yaml, one key per case. A file that only `#[cfg(test)]`
+# code embeds, such as `yamaa-core/unicode`, is no wheel input. Paths are
+# relative to this directory. uv walks everything under a glob's literal
+# prefix, so no glob starts at `.`, `..` or `../rust`, which hold `.venv`,
+# `build` and `target`.
 cache-keys = [
   { file = "pyproject.toml" },
   { file = "README.md" },
@@ -184,7 +189,13 @@ cache-keys = [
   { file = "../rust/crates/yamaa-adapters/vendor/**" },
   { file = "../rust/crates/yamaa-adapters/schema/**" },
   { file = "../rust/crates/yamaa-adapters/casing/**" },
+  { file = "../rust/crates/yamaa-adapters/profile/**" },
   { file = "../rust/vendor/**" },
+  { file = "../benchmarks/adam-adae-analysis-time/**" },
+  { file = "../benchmarks/adam-adsl-xpt/**" },
+  { file = "../benchmarks/negative-transport-empty-string/**" },
+  { file = "../benchmarks/schema-source-xpt/**" },
+  { file = "../benchmarks/sdtm-dm-odm-snapshot/**" },
 ]
 
 [tool.uv.sources]
