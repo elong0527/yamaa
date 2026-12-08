@@ -50,3 +50,13 @@ reason = "PyO3 0.27.2 is the newest release that builds with the workspace's min
 id = "RUSTSEC-2026-0177"
 ignoreUntil = 2027-01-31
 reason = "PyO3 0.27.2 is the newest release that builds with the workspace's minimum Rust 1.82 (#3111), which stays the minimum through 1.0.0 for CRAN's two-year-old cargo rule (#3154). The fix arrived in 0.29.0, which needs Rust 1.83, and no 0.27 or 0.28 release carries it. The Python binding never calls PyCFunction::new_closure, and no other locked crate depends on PyO3."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0649"
+ignoreUntil = 2026-12-21
+reason = "serde_json 1.0.154 (fixed in 1.0.157) does not validate a RawValue that is deserialized from a serde_json Map or from another crate's deserializer. Outside tests, only yamaa-adapters and yamaa-application depend on serde_json, and every RawValue they deserialize comes from serde_json's own text deserializers (from_str, from_slice, Deserializer::from_str, Deserializer::from_slice and RawValue::from_string, which calls from_str), which the advisory says are not affected. serde_json 1.0.157 was published on 2026-12-07, inside the seven-day Cargo cooldown, and is no drop-in: it refuses an object whose first member name is $serde_json::private::RawValue, which yamaa admits as an ordinary object today, so the lock moves with that decision (#5232)."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0650"
+ignoreUntil = 2026-12-21
+reason = "serde_json 1.0.154 (fixed in 1.0.157) can overflow the stack when a serde_json Value is deserialized from input that nests $serde_json::private::RawValue objects. Outside tests, only yamaa-adapters and yamaa-application depend on serde_json, and no shipped code deserializes a serde_json Value: JSON text is admitted as a RawValue and read by json_wire's own decoder or by the Dataset-JSON reader's own visitors. The one serializer into a serde_json Value, json_wire::project, would parse a RawValue's text again, but only the leaves of json! reach it, and no shipped leaf holds a RawValue. serde_json 1.0.157 was published on 2026-12-07, inside the seven-day Cargo cooldown, and is no drop-in: it refuses an object whose first member name is $serde_json::private::RawValue, which yamaa admits as an ordinary object today, so the lock moves with that decision (#5232)."
