@@ -13,11 +13,18 @@ The set needs a negative case, so that selftest runs the issue path as well
 as the bytes. Its adapter claims are checked against the cases' files: each
 adapter of `ADAPTERS` is shown by a listed case or named under `uncovered`
 with its reason, never both.
+
+The extension embeds each listed case's files (#3030 D108), and `make setup`
+rebuilds it only when a file that one of the wheel's uv cache keys names
+changes. So the cache keys of `python/pyproject.toml` name each listed case's
+directory, `../benchmarks/<name>/**`, and no other directory under
+`benchmarks/`.
 """
 
 import argparse
 import re
 import sys
+import tomllib
 from pathlib import Path
 
 import yaml
@@ -40,6 +47,8 @@ ADAPTERS = {
     "xpt": (("expected", ".xpt"),),
 }
 READ_ERRORS = (OSError, UnicodeError, ValueError, yaml.YAMLError)
+PROJECT = "python/pyproject.toml"
+BENCHMARKS = "../benchmarks/"
 
 
 def load(path):
@@ -165,6 +174,33 @@ def check(root):
     return errors
 
 
+def cache_keys(root, cases):
+    """The wheel's cache keys' problems under `root`, as ERROR lines: a listed
+    case without its key, and a key under `benchmarks/` that no listed case
+    owns."""
+    try:
+        project = tomllib.loads((root / PROJECT).read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, tomllib.TOMLDecodeError) as error:
+        return [f"ERROR: {PROJECT}: {error}"]
+    named = {
+        key["file"]
+        for key in project.get("tool", {}).get("uv", {}).get("cache-keys", [])
+        if isinstance(key, dict)
+        and isinstance(key.get("file"), str)
+        and key["file"].startswith(BENCHMARKS)
+    }
+    owned = {f"{BENCHMARKS}{name}/**": name for name in cases}
+    field = f"{PROJECT}: [tool.uv] cache-keys"
+    return [
+        f'ERROR: {field}: no key {{ file = "{key}" }} for selftest case {name}'
+        for key, name in owned.items()
+        if key not in named
+    ] + [
+        f"ERROR: {field}: {key} is not a listed case's key"
+        for key in sorted(named - set(owned))
+    ]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -172,6 +208,8 @@ def main(argv=None):
     )
     args = parser.parse_args(argv)
     errors = check(args.root)
+    if not errors:
+        errors = cache_keys(args.root, load(args.root / LIST)["cases"])
     for error in errors:
         print(error)
     if errors:
