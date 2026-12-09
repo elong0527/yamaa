@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import tomllib
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -63,6 +63,11 @@ SCRATCH_CHECKOUT = {
         "LBTESTCD,SEX,ANRHI\nALT,F,33\n"
     ),
 }
+
+
+SEVEN_DAYS = 7 * 24 * 60 * 60
+# When a recorded lane starts: its clock reads this before its first command.
+LANE_START = datetime(2026, 12, 9, 6, 0, tzinfo=timezone.utc)
 
 
 def applicable(requirements, python):
@@ -364,19 +369,22 @@ class DependencyGraphsTests(unittest.TestCase):
         self.assertEqual([arguments for arguments, _ in cargo[1:4]], holds("1.82"))
 
     def lane_commands(
-        self, source, destination, effect=None, cooldown=None, environments=None
+        self, source, destination, effect=None, youngest=None, environments=None
     ):
         """Run a newest lane with each command recorded instead of run.
 
-        The lane's cooldown is `cooldown` rather than one read from crates.io,
-        and each command's environment is appended to `environments`.
+        The youngest release the canonical lock ships was published at
+        `youngest` rather than at a time read from crates.io, under a seven-day
+        cooldown, and the clock reads LANE_START plus ten seconds for each
+        command already recorded. Each command's environment, as it was when
+        the command ran, is appended to `environments`.
         """
         commands = []
 
         def record(arguments, cwd, env):
             commands.append((tuple(arguments), cwd))
             if environments is not None:
-                environments.append((tuple(arguments), env))
+                environments.append((tuple(arguments), dict(env or {})))
 
         def run(arguments, cwd=None, env=None, **_):
             record(arguments, cwd, env)
@@ -390,11 +398,17 @@ class DependencyGraphsTests(unittest.TestCase):
                 return json.dumps({"packages": []}).encode()
             return "" if text else b""
 
+        def clock():
+            return LANE_START + timedelta(seconds=10 * len(commands))
+
         with (
             mock.patch.object(dependency_graphs, "prepare", return_value="1.82"),
             mock.patch.object(
-                dependency_graphs, "lane_cooldown", return_value=cooldown
+                dependency_graphs,
+                "youngest_shipped",
+                return_value=(SEVEN_DAYS, youngest),
             ),
+            mock.patch.object(dependency_graphs, "now", clock),
             mock.patch.object(dependency_graphs.shutil, "which", return_value="x"),
             mock.patch.object(dependency_graphs.subprocess, "run", run),
             mock.patch.object(
@@ -404,45 +418,66 @@ class DependencyGraphsTests(unittest.TestCase):
             run_graph(source, destination, "newest", "3.12")
         return commands
 
-    def test_lane_resolves_every_cargo_command_under_its_cooldown(self):
-        # Internal seam: the environment run_graph gives the commands it runs,
+    def test_each_cargo_command_resolves_under_the_cooldown_measured_as_it_starts(
+        self,
+    ):
+        # Internal seam: the environment run_graph gives each command it runs,
         # which no fixture reader observes.
+        two_days = 2 * 24 * 60 * 60
         cases = (
-            ("the configured cooldown", None, None),
+            # No shipped release has a publication time: every command keeps
+            # the configured cooldown.
+            ("no shipped release has a time", None, lambda index: None),
+            # Every shipped release is older than the cooldown.
             (
-                "a cooldown the canonical lock shortens",
-                "187466 seconds",
-                "187466 seconds",
+                "every shipped release is older than the cooldown",
+                LANE_START - timedelta(seconds=SEVEN_DAYS),
+                lambda index: None,
+            ),
+            # The youngest shipped release is two days old when the lane
+            # starts; command `index` starts ten seconds per earlier command
+            # later, so its age is that much more.
+            (
+                "the youngest shipped release is inside the cooldown",
+                LANE_START - timedelta(seconds=two_days),
+                lambda index: f"{two_days + 10 * index} seconds",
             ),
         )
-        for label, cooldown, expected in cases:
+        for label, youngest, expected in cases:
             with (
                 self.subTest(case=label),
                 tempfile.TemporaryDirectory() as temporary,
                 mock.patch.dict(os.environ),
             ):
-                os.environ.pop("CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE", None)
+                os.environ.pop(dependency_graphs.AGE, None)
                 destination = Path(temporary) / "graph"
                 destination.mkdir()
                 environments = []
                 self.lane_commands(
-                    ROOT, destination, cooldown=cooldown, environments=environments
+                    ROOT, destination, youngest=youngest, environments=environments
                 )
-                ages = {
-                    arguments[:2]: environment.get(
-                        "CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE"
-                    )
+                cargo = [
+                    (arguments[:2], environment.get(dependency_graphs.AGE))
                     for arguments, environment in environments
                     if arguments[0] == "cargo"
-                }
+                ]
                 self.assertEqual(
-                    ages,
-                    {
-                        ("cargo", "generate-lockfile"): expected,
-                        ("cargo", "update"): expected,
-                        ("cargo", "metadata"): expected,
-                        ("cargo", "test"): expected,
-                    },
+                    cargo,
+                    [
+                        (arguments[:2], expected(index))
+                        for index, (arguments, _) in enumerate(environments)
+                        if arguments[0] == "cargo"
+                    ],
+                    label,
+                )
+                self.assertEqual(
+                    [command for command, _ in cargo],
+                    [
+                        ("cargo", "generate-lockfile"),
+                        *[("cargo", "update")] * 3,
+                        ("cargo", "metadata"),
+                        ("cargo", "test"),
+                    ],
                     label,
                 )
 
@@ -576,11 +611,12 @@ class LaneCooldownTests(unittest.TestCase):
                 '[registry]\nglobal-min-publish-age = "7 days"\n',
             )
             support.write(source, "rust/Cargo.lock", lock)
-            return dependency_graphs.lane_cooldown(
+            configured, youngest = dependency_graphs.youngest_shipped(
                 source,
-                COOLDOWN_NOW,
                 lambda name: "\n".join(map(json.dumps, index[name])) + "\n",
             )
+            self.assertEqual(configured, SEVEN_DAYS)
+            return dependency_graphs.lane_cooldown(configured, youngest, COOLDOWN_NOW)
 
     def test_a_lane_admits_the_youngest_release_the_canonical_lock_ships(self):
         cases = (
@@ -636,7 +672,7 @@ class LaneCooldownTests(unittest.TestCase):
         config = tomllib.loads((ROOT / ".cargo/config.toml").read_text())
         self.assertEqual(
             dependency_graphs.publish_age(config["registry"]["global-min-publish-age"]),
-            7 * 24 * 60 * 60,
+            SEVEN_DAYS,
         )
 
     def test_index_paths_follow_the_sparse_index_layout(self):

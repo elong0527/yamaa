@@ -56,6 +56,7 @@ HOLDS = (
 # age of the youngest release the canonical lock ships, so it never holds back
 # a release the repository ships, nor fails on a floor raised to one (#5259).
 CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
+AGE = "CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE"
 INDEX = "https://index.crates.io"
 # The units of a Cargo publish age, in seconds. Cargo also reads months, which
 # no cooldown here uses; an age written in them fails closed.
@@ -290,12 +291,10 @@ def published(name, version, fetch):
     raise ValueError(f"crates.io has no release {name} {version}")
 
 
-def lane_cooldown(source, now, fetch=fetch_index):
-    """The publish age a lane resolves under, or None to keep the configured one.
-
-    It is the configured cooldown, shortened to the age of the youngest
-    crates.io release that the canonical lock ships when that one is younger.
-    """
+def youngest_shipped(source, fetch=fetch_index):
+    """The configured cooldown, in seconds, and when crates.io published the
+    youngest release that the canonical lock ships, or None when no index
+    record of a shipped release has a time."""
     config = tomllib.loads((source / ".cargo/config.toml").read_text())
     configured = publish_age(config["registry"]["global-min-publish-age"])
     lock = tomllib.loads((source / "rust/Cargo.lock").read_text())
@@ -312,17 +311,35 @@ def lane_cooldown(source, now, fetch=fetch_index):
             if stamp is not None
         ]
     if not shipped:
-        return None
+        return configured, None
     stamp, name, version = max(shipped)
-    age = int((now - stamp).total_seconds())
-    if age >= configured:
-        return None
     print(
-        f"rust/Cargo.lock ships {name} {version}, published {stamp.isoformat()}, "
-        f"inside the cooldown: the lane admits releases {age} seconds or older",
+        f"rust/Cargo.lock ships {name} {version}, published {stamp.isoformat()}",
         flush=True,
     )
+    return configured, stamp
+
+
+def lane_cooldown(configured, youngest, started):
+    """The publish age of a Cargo command started at `started`, or None to
+    keep the configured one.
+
+    It is the configured cooldown, shortened to the age of the youngest
+    release the canonical lock ships when that one is younger. The age is
+    whole seconds, rounded down, so Cargo, which starts a moment later, still
+    admits that release and nothing published much after it.
+    """
+    if youngest is None:
+        return None
+    age = int((started - youngest).total_seconds())
+    if age >= configured:
+        return None
     return f"{max(age, 0)} seconds"
+
+
+def now():
+    """The current time, which lane tests replace."""
+    return datetime.now(timezone.utc)
 
 
 def run_graph(source, destination, graph, python, prepare_only=False):
@@ -342,15 +359,19 @@ def run_graph(source, destination, graph, python, prepare_only=False):
         msrv = prepare(source, destination, graph)
         if prepare_only:
             return
-        environment = os.environ | {
-            "CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS": "fallback"
-        }
-        cooldown = lane_cooldown(source, datetime.now(timezone.utc))
-        if cooldown is not None:
-            environment["CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE"] = cooldown
+        configured, youngest = youngest_shipped(source)
+
+        def environment():
+            """The lane's environment, its cooldown measured as a command starts."""
+            cooldown = lane_cooldown(configured, youngest, now())
+            return (
+                os.environ
+                | {"CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS": "fallback"}
+                | ({} if cooldown is None else {AGE: cooldown})
+            )
 
         def run(*arguments, cwd=destination):
-            subprocess.run(arguments, cwd=cwd, env=environment, check=True)
+            subprocess.run(arguments, cwd=cwd, env=environment(), check=True)
 
         rust = destination / "rust"
         run("cargo", "generate-lockfile", cwd=rust)
@@ -367,7 +388,7 @@ def run_graph(source, destination, graph, python, prepare_only=False):
                     "1",
                 ],
                 cwd=rust,
-                env=environment,
+                env=environment(),
             )
         )
         assert_msrv(metadata, msrv)
@@ -429,7 +450,7 @@ def run_graph(source, destination, graph, python, prepare_only=False):
             subprocess.check_output(
                 ["uv", "pip", "freeze", "--python", interpreter],
                 cwd=destination,
-                env=environment,
+                env=environment(),
                 text=True,
             )
         )
@@ -442,7 +463,7 @@ def run_graph(source, destination, graph, python, prepare_only=False):
                     'packages <- trimws(sub("[[:space:]]*[(][^)]*[)]", "", strsplit(read.dcf("R/yamaa/DESCRIPTION")[1,"Suggests"], ",", fixed=TRUE)[[1]])); for (package in packages) cat(package, as.character(packageVersion(package)), "\\n"); sessionInfo()',
                 ],
                 cwd=destination,
-                env=environment,
+                env=environment(),
                 text=True,
             )
         )
