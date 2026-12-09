@@ -34,7 +34,9 @@ fn text(value: Option<&Value>, field: &'static str) -> Result<String, Error> {
 }
 /// Read an renv lock: RFC 8259 JSON in any UTF-8 text, as `renv` writes
 /// it, under the bounds of every decoded document (unique member names, the
-/// shared depth and specification size). No YAML admission (SPEC-8) applies.
+/// shared depth and specification size), without an object whose first
+/// member name is serde_json's `$serde_json::private::RawValue`
+/// (`json_wire::decode`). No YAML admission (SPEC-8) applies.
 pub fn decode_renv(bytes: &[u8]) -> Result<RenvLock, Error> {
     yamaa_core::limits::Limits::spec_bytes(bytes.len()).map_err(Error::Limit)?;
     let root = json_wire::decode_unique(bytes).map_err(|refusal| match refusal {

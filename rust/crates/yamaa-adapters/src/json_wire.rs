@@ -76,7 +76,10 @@ pub fn encode_object(values: &Map<String, Value>) -> String {
 }
 
 /// Decode JSON text into the owned tree, admitting exact number tokens and
-/// the wire recursion budget.
+/// the wire recursion budget. serde_json's `RawValue`, which admits the text,
+/// refuses an object, at any depth, whose first member name is its private
+/// token `$serde_json::private::RawValue`, written plainly or through an
+/// escape (`unsupported nesting of RawValue`, #5232).
 pub fn decode(text: &str) -> Result<Value, Error> {
     serde_json::from_str::<WireValueOwned>(text).map(|wire| wire.0)
 }
@@ -89,7 +92,8 @@ pub fn decode_slice(bytes: &[u8]) -> Result<Value, Error> {
 /// Why `decode_unique` refused bytes.
 #[derive(Debug)]
 pub enum Refusal {
-    /// The bytes are no JSON text (RFC 8259).
+    /// The bytes are no JSON text (RFC 8259), or hold the object `decode`
+    /// refuses.
     Json(Error),
     /// A member name repeats in one object: `name`, decoded, whose second
     /// occurrence opens at byte `offset`.
@@ -102,7 +106,8 @@ pub enum Refusal {
 /// Decode JSON bytes into the owned tree as `decode_slice` does, refusing
 /// what a decoded document admits nowhere: a member name repeated in one
 /// object, and a node deeper than `Limits::YAML_DEPTH`. Any UTF-8 text and
-/// any escape RFC 8259 allows, a surrogate pair included, is admitted.
+/// any escape RFC 8259 allows, a surrogate pair included, is admitted, but
+/// text holding the object `decode` refuses is refused here too.
 pub fn decode_unique(bytes: &[u8]) -> Result<Value, Refusal> {
     serde_json::from_slice::<&RawValue>(bytes).map_err(Refusal::Json)?;
     // Only JSON whitespace may surround the value, so the whole is UTF-8 too.
@@ -526,14 +531,61 @@ mod tests {
     }
 
     #[test]
-    fn serde_private_token_shaped_objects_remain_ordinary_objects() {
-        for text in [
-            r#"{"$serde_json::private::Number":"99999999999999999999"}"#,
-            r#"{"$serde_json::private::RawValue":"[1,2]"}"#,
-        ] {
-            let value: Value = decode(text).unwrap();
-            assert!(value.is_object());
-            assert_eq!(encode(&value), text);
+    fn every_wire_decoder_refuses_only_an_object_opening_with_the_raw_value_token() {
+        // Seam: serde_json's `RawValue`, through which `decode`, `decode_slice`
+        // and `decode_unique` admit their text. From serde_json 1.0.157 its
+        // second scan refuses an object, at any depth, whose first member name
+        // is its private RawValue token, written plainly or through an escape,
+        // at the byte column of that name's opening quote in the admitted
+        // text; the Number token and a later member name stay ordinary (#5232).
+        let refused = |column: usize| -> Result<Value, String> {
+            Err(format!(
+                "unsupported nesting of RawValue at line 1 column {column}"
+            ))
+        };
+        let cases = [
+            (
+                "the Number token opening an object",
+                r#"{"$serde_json::private::Number":"99999999999999999999"}"#,
+                Ok(crate::json!({"$serde_json::private::Number": "99999999999999999999"})),
+            ),
+            (
+                "the RawValue token opening an object",
+                r#"{"$serde_json::private::RawValue":"[1,2]"}"#,
+                refused(2),
+            ),
+            (
+                "the RawValue token written through an escape",
+                r#"{"\u0024serde_json::private::RawValue":"[1,2]"}"#,
+                refused(2),
+            ),
+            (
+                "the RawValue token opening a member's object",
+                r#"{"a":{"$serde_json::private::RawValue":"[1,2]"}}"#,
+                refused(7),
+            ),
+            (
+                "the RawValue token as a later member name",
+                r#"{"a":1,"$serde_json::private::RawValue":"[1,2]"}"#,
+                Ok(crate::json!({"a": 1, "$serde_json::private::RawValue": "[1,2]"})),
+            ),
+        ];
+        for (label, text, expected) in cases {
+            let unique = decode_unique(text.as_bytes()).map_err(|refusal| match refusal {
+                Refusal::Json(error) => error.to_string(),
+                other => format!("{other:?}"),
+            });
+            let outcomes = [
+                ("decode", decode(text).map_err(|error| error.to_string())),
+                (
+                    "decode_slice",
+                    decode_slice(text.as_bytes()).map_err(|error| error.to_string()),
+                ),
+                ("decode_unique", unique),
+            ];
+            for (decoder, outcome) in outcomes {
+                assert_eq!(outcome, expected, "{label}, {decoder}");
+            }
         }
     }
 

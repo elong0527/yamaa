@@ -93,6 +93,12 @@
       "issues": [{"phase": "ingest", "condition": "source_dataset_json_invalid", "rule": "DSJSON-5", "spec_paths": ["input.SRC.path"], "context": {"dataset": "SRC", "path": "input/vs.json", "cause": "malformed"}}]
     },
     {
+      "case": "an_object_opening_with_serde_json_s_raw_value_token_is_malformed_even_in_a_skipped_column_member",
+      "operation": "build",
+      "input": {"files": {"spec.yaml": {"base": "spec"}, "input/vs.json": {"base": "vs_json", "edits": [{"from": "\"length\": 8, \"keySequence\": 1}", "to": "\"length\": 8, \"keySequence\": 1, \"origin\": {\"$serde_json::private::RawValue\": \"CRF\"}}"}]}}, "specification": "spec.yaml"},
+      "issues": [{"phase": "ingest", "condition": "source_dataset_json_invalid", "rule": "DSJSON-5", "spec_paths": ["input.SRC.path"], "context": {"dataset": "SRC", "path": "input/vs.json", "cause": "malformed"}}]
+    },
+    {
       "case": "a_dataset_json_1_0_file_is_refused_for_its_version",
       "operation": "build",
       "input": {"files": {"spec.yaml": {"base": "spec"}, "input/vs.json": {"base": "vs_json", "edits": [{"from": "\"datasetJSONVersion\": \"1.1.0\"", "to": "\"datasetJSONVersion\": \"1.0.0\""}]}}, "specification": "spec.yaml"},

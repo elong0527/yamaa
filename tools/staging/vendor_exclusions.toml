@@ -87,7 +87,7 @@
 "ryu-1.0.23" = [".github", "benches", "examples", "tests"]
 "semver-1.0.28" = [".github", "benches", "tests"]
 "seq-macro-0.3.6" = [".github", "tests"]
-"serde_json-1.0.154" = [".github", "tests"]
+"serde_json-1.0.157" = [".github", "tests"]
 "shlex-2.0.1" = [".github"]
 "simd-adler32-0.3.10" = [".github"]
 "slab-0.4.12" = ["tests"]
