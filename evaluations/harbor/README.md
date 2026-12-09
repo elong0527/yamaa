@@ -174,7 +174,10 @@ commits are compared separately.
 
 An opensas board's runtime is the release that `install-opensas.sh` names
 at the board's source commit. The image reference,
-`yamaa-harbor-agent-opensas:0.8`, does not change between releases. Upstream
+`yamaa-harbor-agent-opensas:0.8`, does not change between releases, so a
+local image can hold an older release than the commit pins. After checking
+out a commit, run `images build` and `images verify` again before running
+jobs: `verify` compares `opensas --version` with the pinned release. Upstream
 withdrew opensas v0.7.4, so a board whose source commit pins v0.7.4 keeps
 its rows as recorded, but its jobs cannot be rerun. Later commits pin
 v0.7.5, and their jobs form new boards.
