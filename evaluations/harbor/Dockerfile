@@ -61,8 +61,8 @@ ARG TARGETARCH
 COPY install-opensas.sh /tmp/install-opensas.sh
 COPY licenses/opensas/ /usr/local/share/licenses/opensas/
 RUN bash /tmp/install-opensas.sh "${TARGETARCH}" && rm /tmp/install-opensas.sh
-LABEL org.yamaa.harbor.opensas-version="0.7.4" \
-      org.yamaa.harbor.opensas-source="78998700540e3cb68e849dd3c9a38ddf74b5c22c"
+LABEL org.yamaa.harbor.opensas-version="0.7.5" \
+      org.yamaa.harbor.opensas-source="6e016515e201d15ce6c25a35873bae3cc9652628"
 
 FROM python-runtime AS agent-python
 COPY --from=opencode --chown=agent:agent /home/agent/ /home/agent/

@@ -1,14 +1,14 @@
 # opensas reference solutions
 
 The `result.sas` programs prepare the prompted derivation benchmarks for
-execution with the existing [opensas v0.7.4 release](https://github.com/kirha-ai/opensas/releases/tag/v0.7.4).
+execution with the existing [opensas v0.7.5 release](https://github.com/kirha-ai/opensas/releases/tag/v0.7.5).
 Each program reads `/app/input` and writes the CSV files requested by its full
 prompt to `/app/output`. The race/ethnicity solution writes both DM and SUPPDM.
 Identifiers are read as character values to preserve leading zeros; numeric
 measurements and sequence variables use explicit numeric input.
 
 The Harbor opensas track executes supported native CSV cases with the
-existing opensas v0.7.4 release. The image installs an unmodified release
+existing opensas v0.7.5 release. The image installs an unmodified release
 executable; these programs do not implement or modify an execution engine. Benchmarks
 without derivation prompts, including yamaa specification rejection cases,
 are outside this collection.
@@ -86,7 +86,9 @@ benchmark with no Harbor prompt, and run reports are not graded.
   where it sets the requested column order, as it would under SAS 9.4.
 - **Numeric text.** Standardized vital-sign text is formatted explicitly.
   BEST32 exposed floating-point artifacts, and field width alone did not give
-  the prompt's required significant-digit precision.
+  the prompt's required significant-digit precision. The format reaches PUTN
+  as the text `'32.10'`, because v0.7.5 formats `put(x, 32.10)` with one
+  decimal, as it would `32.1`.
 
 Track the findings and future execution prerequisites in
 [issue #1875](https://github.com/elong0527/yamaa/issues/1875); the runtime
