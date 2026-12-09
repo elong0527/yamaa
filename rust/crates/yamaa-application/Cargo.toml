@@ -24,7 +24,7 @@ yamaa-core = { path = "../yamaa-core" }
 # The application measurements' and resolved artifacts' JSON records, at the
 # adapters' releases.
 serde = { version = "1.0.228", features = ["derive"] }
-serde_json = { version = "1.0.145", features = ["raw_value"] }
+serde_json = { version = "1.0.157", features = ["raw_value"] }
 
 # The integration suite reads Parquet as the adapters' suite does, at the
 # adapters' releases: the test support writes Parquet inputs at test time

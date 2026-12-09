@@ -112,6 +112,10 @@ update resolves that crate again:
 CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow cargo update -p <crate> --precise <version>
 ```
 
+When the code or a test relies on what the new release changed, raise the
+crate's floor in every manifest that declares it to that release, so that the
+minimum dependency graph tests it too (#5259).
+
 `make check-repository` fails when a locked package that a supported target
 compiles needs a newer Rust than the workspace declares
 (`tools.packaging.check_minimum_rust`).
@@ -472,7 +476,11 @@ floor; the newest lane resolves every declared range with Cargo's MSRV
 fallback. Both then hold the few crates that the fallback selects although
 the workspace's Rust cannot build them, `HOLDS` in
 `tools/ci/dependency_graphs.py`, until the workspace rust-version lifts
-them. Each lane regenerates its copy's notices, builds its extension
+them. Both resolve under the dependency cooldown, shortened to the age of
+the youngest crates.io release the canonical lock ships when the bypass
+above took one, so a lane never holds back a release the lock ships or a
+floor raised to it; finding those ages reads the crates.io index. Each lane
+regenerates its copy's notices, builds its extension
 and runs the Rust, Python and R checks, and neither touches the checkout's
 locks. Run one locally into a new directory outside the checkout:
 

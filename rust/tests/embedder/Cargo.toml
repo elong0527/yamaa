@@ -27,7 +27,7 @@ yamaa = { path = "../../crates/yamaa", default-features = false, features = ["ya
 # unifies this path with the one yamaa-adapters declares into one package,
 # which tests/graph.rs checks.
 yamaa-saphyr-parser = { path = "../../vendor/saphyr-parser" }
-serde_json = "1.0.145"
+serde_json = "1.0.157"
 
 # The vendored parser's five compact-flow controls, compiled unchanged.
 [[test]]
