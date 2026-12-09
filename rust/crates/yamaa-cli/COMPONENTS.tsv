@@ -74,9 +74,9 @@ rustix	1.1.6	MIT	crates.io	descriptor-relative file IO and atomic publication on
 rustversion	1.0.23	MIT	crates.io	procedural macro: compiler version conditions in indoc's build script, which only the Python binding compiles, and in wasm-bindgen's, which no supported target compiles
 ryu	1.0.23	Apache-2.0	crates.io	shortest round-trip formatting of floating-point numbers (yamaa-core); arrow-cast uses it too
 semver	1.0.28	MIT	crates.io	build script: version parsing for rustc_version
-serde	1.0.229	MIT	crates.io	Serialize and Deserialize for the records that yamaa-adapters and yamaa-application write and read as JSON
-serde_core	1.0.229	MIT	crates.io	transitive dependency of serde, serde_json and toml: the serde traits
-serde_derive	1.0.229	MIT	crates.io	procedural macro: derive(Serialize, Deserialize) for the records of yamaa-adapters and yamaa-application
+serde	1.0.228	MIT	crates.io	Serialize and Deserialize for the records that yamaa-adapters and yamaa-application write and read as JSON
+serde_core	1.0.228	MIT	crates.io	transitive dependency of serde, serde_json and toml: the serde traits
+serde_derive	1.0.228	MIT	crates.io	procedural macro: derive(Serialize, Deserialize) for the records of yamaa-adapters and yamaa-application
 serde_json	1.0.157	MIT	crates.io	JSON reading and writing in yamaa-adapters: the core's JSON values, R renv.lock files, reports and artifact facts
 serde_spanned	1.0.4	MIT	crates.io	transitive dependency of toml: values with their source spans
 shlex	2.0.1	MIT	crates.io	build script: splits the compiler flags that cc reads from the environment
