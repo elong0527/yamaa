@@ -86,7 +86,9 @@ benchmark with no Harbor prompt, and run reports are not graded.
   where it sets the requested column order, as it would under SAS 9.4.
 - **Numeric text.** Standardized vital-sign text is formatted explicitly.
   BEST32 exposed floating-point artifacts, and field width alone did not give
-  the prompt's required significant-digit precision.
+  the prompt's required significant-digit precision. The format reaches PUTN
+  as the text `'32.10'`, because v0.7.5 formats `put(x, 32.10)` with one
+  decimal, as it would `32.1`.
 
 Track the findings and future execution prerequisites in
 [issue #1875](https://github.com/elong0527/yamaa/issues/1875); the runtime
