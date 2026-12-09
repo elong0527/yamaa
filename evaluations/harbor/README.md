@@ -172,6 +172,18 @@ unchanged task resources, timeouts, network and verifier. Export pins the
 full source commit in the board identity and metadata. Jobs from different
 commits are compared separately.
 
+An opensas board's runtime is the release that `install-opensas.sh` names
+at the board's source commit. The image reference,
+`yamaa-harbor-agent-opensas:0.8`, does not change between releases, so a
+local image can hold an older release than the commit pins. After checking
+out a commit, run `images build` and `images verify` again before running
+jobs: `verify` compares `opensas --version` with the pinned release. Upstream
+withdrew opensas v0.7.4, so a board whose source commit pins v0.7.4 keeps
+its rows as recorded, but its images can no longer be built from a fresh
+download. Only a machine that still holds a v0.7.4 image, or Docker's cache
+of its installation layer, can rerun its jobs. Later commits pin
+v0.7.5, and their jobs form new boards.
+
 Boards rank by mean per-task reward, then cell accuracy and cost per
 attempt. An errored trial counts as zero. A rank is a claim that a row
 scored below the first row of the rank above it, on the tasks both ran.

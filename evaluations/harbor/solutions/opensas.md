@@ -94,7 +94,7 @@ Track the findings and future execution prerequisites in
 [issue #1875](https://github.com/elong0527/yamaa/issues/1875); the runtime
 differences behind the remaining choices are reported upstream in
 [kirha-ai/opensas#14](https://github.com/kirha-ai/opensas/issues/14), and
-those still open on v0.7.4 are listed in
+those still open on v0.7.5 are listed in
 [issue #4055](https://github.com/elong0527/yamaa/issues/4055). No expected data
 or prompts were changed to accommodate runtime behavior.
 
