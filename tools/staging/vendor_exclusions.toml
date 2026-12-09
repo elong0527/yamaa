@@ -69,7 +69,7 @@
 "ordered-float-2.10.1" = [".github", "tests"]
 "parquet-55.2.0" = ["benches", "examples", "tests"]
 "paste-1.0.15" = [".github", "tests"]
-"pin-project-lite-0.2.17" = ["tests"]
+"pin-project-lite-0.2.19" = ["tests"]
 "pkg-config-0.3.34" = [".github", "tests"]
 "portable-atomic-1.15.0" = ["tests"]
 "proc-macro2-1.0.107" = [".github", "tests"]
