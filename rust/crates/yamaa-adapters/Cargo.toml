@@ -30,7 +30,7 @@ yamaa-core = { path = "../yamaa-core" }
 # toml 1.1 needs Rust 1.85; the workspace builds from 1.82.
 toml = { version = ">=0.9.8, <1.1", default-features = false, features = ["parse", "std", "serde"] }
 serde = { version = "1.0.228", features = ["derive"] }
-serde_json = { version = "1.0.145", features = ["raw_value"] }
+serde_json = { version = "1.0.157", features = ["raw_value"] }
 # Source parsing stays at the adapter boundary; the core accepts owned documents.
 # The vendored saphyr-parser 0.2.1 with the reviewed compact-flow fix (#2196).
 # A path dependency reaches every graph that builds this crate, including a

@@ -31,7 +31,7 @@ windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Syste
 # binary prints. `raw_value` keeps each issue's context as the exact text the
 # binary printed; the adapters already build serde_json with it, so the
 # workspace's features do not change.
-serde_json = { version = "1.0.145", features = ["raw_value"] }
+serde_json = { version = "1.0.157", features = ["raw_value"] }
 
 [lints]
 workspace = true
