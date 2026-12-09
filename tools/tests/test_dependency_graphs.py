@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import tomllib
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -362,24 +363,38 @@ class DependencyGraphsTests(unittest.TestCase):
         )
         self.assertEqual([arguments for arguments, _ in cargo[1:4]], holds("1.82"))
 
-    def lane_commands(self, source, destination, effect=None):
-        """Run a newest lane with each command recorded instead of run."""
+    def lane_commands(
+        self, source, destination, effect=None, cooldown=None, environments=None
+    ):
+        """Run a newest lane with each command recorded instead of run.
+
+        The lane's cooldown is `cooldown` rather than one read from crates.io,
+        and each command's environment is appended to `environments`.
+        """
         commands = []
 
-        def run(arguments, cwd=None, **_):
+        def record(arguments, cwd, env):
             commands.append((tuple(arguments), cwd))
+            if environments is not None:
+                environments.append((tuple(arguments), env))
+
+        def run(arguments, cwd=None, env=None, **_):
+            record(arguments, cwd, env)
             if effect is not None:
                 effect(arguments)
             return subprocess.CompletedProcess(arguments, 0)
 
-        def check_output(arguments, cwd=None, text=False, **_):
-            commands.append((tuple(arguments), cwd))
+        def check_output(arguments, cwd=None, env=None, text=False, **_):
+            record(arguments, cwd, env)
             if arguments[:2] == ["cargo", "metadata"]:
                 return json.dumps({"packages": []}).encode()
             return "" if text else b""
 
         with (
             mock.patch.object(dependency_graphs, "prepare", return_value="1.82"),
+            mock.patch.object(
+                dependency_graphs, "lane_cooldown", return_value=cooldown
+            ),
             mock.patch.object(dependency_graphs.shutil, "which", return_value="x"),
             mock.patch.object(dependency_graphs.subprocess, "run", run),
             mock.patch.object(
@@ -388,6 +403,48 @@ class DependencyGraphsTests(unittest.TestCase):
         ):
             run_graph(source, destination, "newest", "3.12")
         return commands
+
+    def test_lane_resolves_every_cargo_command_under_its_cooldown(self):
+        # Internal seam: the environment run_graph gives the commands it runs,
+        # which no fixture reader observes.
+        cases = (
+            ("the configured cooldown", None, None),
+            (
+                "a cooldown the canonical lock shortens",
+                "187466 seconds",
+                "187466 seconds",
+            ),
+        )
+        for label, cooldown, expected in cases:
+            with (
+                self.subTest(case=label),
+                tempfile.TemporaryDirectory() as temporary,
+                mock.patch.dict(os.environ),
+            ):
+                os.environ.pop("CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE", None)
+                destination = Path(temporary) / "graph"
+                destination.mkdir()
+                environments = []
+                self.lane_commands(
+                    ROOT, destination, cooldown=cooldown, environments=environments
+                )
+                ages = {
+                    arguments[:2]: environment.get(
+                        "CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE"
+                    )
+                    for arguments, environment in environments
+                    if arguments[0] == "cargo"
+                }
+                self.assertEqual(
+                    ages,
+                    {
+                        ("cargo", "generate-lockfile"): expected,
+                        ("cargo", "update"): expected,
+                        ("cargo", "metadata"): expected,
+                        ("cargo", "test"): expected,
+                    },
+                    label,
+                )
 
     def test_lane_regenerates_its_notices_before_it_builds_or_stages(self):
         """Notice checks in a lane cover the graph that the lane resolved."""
@@ -469,6 +526,134 @@ class DependencyGraphsTests(unittest.TestCase):
 
                 with self.assertRaisesRegex(RuntimeError, re.escape(changed)):
                     self.lane_commands(source, destination, write_checkout_input)
+
+
+# A canonical lock with two crates.io releases, a workspace member and a Git
+# package, which the cooldown never looks up.
+COOLDOWN_LOCK = """version = 4
+
+[[package]]
+name = "aged"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "fresh"
+version = "2.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "member"
+version = "0.1.0"
+
+[[package]]
+name = "from-git"
+version = "0.3.0"
+source = "git+https://example.invalid/from-git#0123456789"
+"""
+COOLDOWN_NOW = datetime(2026, 12, 9, 12, 0, tzinfo=timezone.utc)
+
+
+class LaneCooldownTests(unittest.TestCase):
+    # Internal seam: the cooldown a lane derives from the canonical lock and
+    # the crates.io index, which a lane run reads from the network.
+
+    def cooldown(self, fresh, lock=COOLDOWN_LOCK):
+        """The lane cooldown of a scratch checkout whose `fresh` 2.1.0 record is
+        `fresh`, beside a later release of it that the lock does not ship."""
+        index = {
+            "aged": [{"vers": "1.0.0", "pubtime": "2026-01-01T00:00:00Z"}],
+            "fresh": [
+                fresh,
+                {"vers": "2.2.0", "pubtime": "2026-12-09T11:00:00Z"},
+            ],
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            support.write(
+                source,
+                ".cargo/config.toml",
+                '[registry]\nglobal-min-publish-age = "7 days"\n',
+            )
+            support.write(source, "rust/Cargo.lock", lock)
+            return dependency_graphs.lane_cooldown(
+                source,
+                COOLDOWN_NOW,
+                lambda name: "\n".join(map(json.dumps, index[name])) + "\n",
+            )
+
+    def test_a_lane_admits_the_youngest_release_the_canonical_lock_ships(self):
+        cases = (
+            (
+                "every shipped release is older than the cooldown",
+                {"vers": "2.1.0", "pubtime": "2026-12-01T12:00:00Z"},
+                None,
+            ),
+            (
+                "the youngest shipped release is exactly as old as the cooldown",
+                {"vers": "2.1.0", "pubtime": "2026-12-02T12:00:00Z"},
+                None,
+            ),
+            # 2 days, 8 hours, 51 minutes and 45 seconds before COOLDOWN_NOW.
+            (
+                "the youngest shipped release is inside the cooldown",
+                {"vers": "2.1.0", "pubtime": "2026-12-07T03:08:15Z"},
+                "204705 seconds",
+            ),
+            (
+                "the index gives the shipped release no publication time",
+                {"vers": "2.1.0"},
+                None,
+            ),
+        )
+        for label, fresh, expected in cases:
+            with self.subTest(case=label):
+                self.assertEqual(self.cooldown(fresh), expected, label)
+
+    def test_a_shipped_release_the_index_does_not_list_fails_closed(self):
+        with self.assertRaisesRegex(
+            ValueError, re.escape("crates.io has no release fresh 2.1.0")
+        ):
+            self.cooldown({"vers": "2.0.0", "pubtime": "2026-12-07T03:08:15Z"})
+
+    def test_publish_ages_read_cargo_units_and_refuse_other_forms(self):
+        cases = (
+            ("45 seconds", 45),
+            ("90 minutes", 90 * 60),
+            ("36 hours", 36 * 60 * 60),
+            ("1 day", 24 * 60 * 60),
+            ("7days", 7 * 24 * 60 * 60),
+            ("2 weeks", 14 * 24 * 60 * 60),
+        )
+        for text, seconds in cases:
+            with self.subTest(case=text):
+                self.assertEqual(dependency_graphs.publish_age(text), seconds, text)
+        for text in ("7", "7 d", "1 month", "seven days", "-1 day", ""):
+            with self.subTest(case=text), self.assertRaises(ValueError):
+                dependency_graphs.publish_age(text)
+
+    def test_the_repository_cooldown_is_seven_days(self):
+        config = tomllib.loads((ROOT / ".cargo/config.toml").read_text())
+        self.assertEqual(
+            dependency_graphs.publish_age(config["registry"]["global-min-publish-age"]),
+            7 * 24 * 60 * 60,
+        )
+
+    def test_index_paths_follow_the_sparse_index_layout(self):
+        # The layout of the Cargo book's "Index Format": one- and two-letter
+        # names under their length, three-letter names under 3 and their first
+        # letter, and longer names under their first two pairs of letters, all
+        # in lowercase.
+        cases = (
+            ("a", "1/a"),
+            ("ab", "2/ab"),
+            ("abc", "3/a/abc"),
+            ("serde_json", "se/rd/serde_json"),
+            ("Cargo", "ca/rg/cargo"),
+        )
+        for name, path in cases:
+            with self.subTest(case=name):
+                self.assertEqual(dependency_graphs.index_path(name), path, name)
 
 
 if __name__ == "__main__":

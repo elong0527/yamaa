@@ -7,7 +7,12 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import tomllib
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 
 from packaging.requirements import Requirement
@@ -43,6 +48,24 @@ HOLDS = (
     ("const-random", "0.1.18", "1.85"),
     ("const-random-macro", "0.1.16", "1.85"),
 )
+# Cargo's dependency cooldown, registry.global-min-publish-age in
+# .cargo/config.toml, holds back releases younger than it whenever a lock is
+# resolved, a lane's included (#4795). An advisory can make the canonical lock
+# take a younger release through CONTRIBUTING.md's bypass, and a manifest
+# floor rise to it. A lane then resolves under a cooldown no longer than the
+# age of the youngest release the canonical lock ships, so it never holds back
+# a release the repository ships, nor fails on a floor raised to one (#5259).
+CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
+INDEX = "https://index.crates.io"
+# The units of a Cargo publish age, in seconds. Cargo also reads months, which
+# no cooldown here uses; an age written in them fails closed.
+PUBLISH_AGE_UNITS = {
+    "second": 1,
+    "minute": 60,
+    "hour": 60 * 60,
+    "day": 24 * 60 * 60,
+    "week": 7 * 24 * 60 * 60,
+}
 IGNORED = {
     ".git",
     ".venv",
@@ -225,6 +248,83 @@ def assert_msrv(metadata, msrv):
         raise ValueError(f"Graph exceeds Rust {msrv}: {', '.join(incompatible)}")
 
 
+def publish_age(text):
+    """The seconds of a Cargo publish age such as `7 days`; fail on other forms."""
+    match = re.fullmatch(r"(\d+) ?(second|minute|hour|day|week)s?", text.strip())
+    if not match:
+        raise ValueError(f"Cargo publish age needs a number and a unit: {text!r}")
+    return int(match[1]) * PUBLISH_AGE_UNITS[match[2]]
+
+
+def index_path(name):
+    """A crate's file in the crates.io sparse index."""
+    name = name.lower()
+    if len(name) <= 2:
+        return f"{len(name)}/{name}"
+    if len(name) == 3:
+        return f"3/{name[0]}/{name}"
+    return f"{name[:2]}/{name[2:4]}/{name}"
+
+
+def fetch_index(name):
+    """A crate's sparse index file: one JSON record for each of its releases."""
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(
+                f"{INDEX}/{index_path(name)}", timeout=60
+            ) as response:
+                return response.read().decode()
+        except urllib.error.URLError:
+            if attempt == 2:
+                raise
+            time.sleep(5 * (attempt + 1))
+
+
+def published(name, version, fetch):
+    """When crates.io published a release, or None when its record has no time."""
+    for line in fetch(name).splitlines():
+        record = json.loads(line) if line.strip() else {}
+        if record.get("vers") == version:
+            stamp = record.get("pubtime")
+            return datetime.fromisoformat(stamp) if stamp else None
+    raise ValueError(f"crates.io has no release {name} {version}")
+
+
+def lane_cooldown(source, now, fetch=fetch_index):
+    """The publish age a lane resolves under, or None to keep the configured one.
+
+    It is the configured cooldown, shortened to the age of the youngest
+    crates.io release that the canonical lock ships when that one is younger.
+    """
+    config = tomllib.loads((source / ".cargo/config.toml").read_text())
+    configured = publish_age(config["registry"]["global-min-publish-age"])
+    lock = tomllib.loads((source / "rust/Cargo.lock").read_text())
+    releases = sorted(
+        (package["name"], package["version"])
+        for package in lock.get("package", [])
+        if package.get("source") == CRATES_IO
+    )
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        times = pool.map(lambda release: published(*release, fetch), releases)
+        shipped = [
+            (stamp, name, version)
+            for stamp, (name, version) in zip(times, releases)
+            if stamp is not None
+        ]
+    if not shipped:
+        return None
+    stamp, name, version = max(shipped)
+    age = int((now - stamp).total_seconds())
+    if age >= configured:
+        return None
+    print(
+        f"rust/Cargo.lock ships {name} {version}, published {stamp.isoformat()}, "
+        f"inside the cooldown: the lane admits releases {age} seconds or older",
+        flush=True,
+    )
+    return f"{max(age, 0)} seconds"
+
+
 def run_graph(source, destination, graph, python, prepare_only=False):
     if not prepare_only:
         missing = [
@@ -245,6 +345,9 @@ def run_graph(source, destination, graph, python, prepare_only=False):
         environment = os.environ | {
             "CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS": "fallback"
         }
+        cooldown = lane_cooldown(source, datetime.now(timezone.utc))
+        if cooldown is not None:
+            environment["CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE"] = cooldown
 
         def run(*arguments, cwd=destination):
             subprocess.run(arguments, cwd=cwd, env=environment, check=True)
