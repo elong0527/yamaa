@@ -20,8 +20,10 @@ flow with plausible ODM naming, not records from a real study.
 
 - `SVSEQ` numbers each subject's visits in date order.
 - `VISIT` is the visit name carried on the study event, e.g. Week 2.
-- `VISITNUM` is the planned visit number. Distinct numbers starting at
-  99.1 identify a subject's unscheduled visits.
+- `VISITNUM` is the visit number carried on the study event. An
+  unscheduled visit takes the number of the planned visit before it plus
+  a decimal, so subject 001's two unscheduled visits between baseline
+  (1) and week 2 (2) are 1.1 and 1.2.
 - `VISITDY` is the planned study day of the visit; it stays empty for
   unscheduled visits, which carry no plan.
 - `SVSTDTC` is the start date of the visit, the earliest form date among

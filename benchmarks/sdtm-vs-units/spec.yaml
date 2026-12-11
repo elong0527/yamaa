@@ -10,6 +10,10 @@ output:
   path: vs.csv
   columns: [STUDYID, DOMAIN, USUBJID, VSSEQ, VISIT, VSTESTCD, VSTEST, VSORRES,
             VSORRESU, VSSTRESN, VSSTRESC, VSSTRESU, VSSTAT]
+  # A result missing from the form gives a record only when the form says
+  # the test was not done (VSPERF N); with no answer, nothing was collected
+  # and no record is created (SDTMIG 3.3, "Tests Not Done").
+  filter: "VSORRES IS NOT NULL OR VSSTAT = 'NOT DONE'"
 
 columns:
   - name: STUDYID
@@ -87,10 +91,11 @@ columns:
   - name: VSSTAT
     type: str
     label: Completion Status
-    # NOT DONE when no result was collected.
+    # NOT DONE when the form records the test as not done and holds no
+    # result.
     derivation:
       case:
-        - when: "VS_RAW.VSORRES IS NULL"
+        - when: "VS_RAW.VSORRES IS NULL AND VS_RAW.VSPERF = 'N'"
           then: "'NOT DONE'"
 
 # One row template per test, so the output holds all HEIGHT records, then

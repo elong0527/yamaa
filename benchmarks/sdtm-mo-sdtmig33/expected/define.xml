@@ -67,7 +67,7 @@
         </Description>
         <def:Origin Type="Assigned" Source="Sponsor"/>
       </ItemDef>
-      <ItemDef OID="IT.MO.MOORRES" Name="MOORRES" DataType="text" Length="8" SASFieldName="MOORRES">
+      <ItemDef OID="IT.MO.MOORRES" Name="MOORRES" DataType="text" Length="14" SASFieldName="MOORRES">
         <Description>
           <TranslatedText xml:lang="en">Result or Finding in Original Units</TranslatedText>
         </Description>
@@ -77,7 +77,7 @@
           </def:DocumentRef>
         </def:Origin>
       </ItemDef>
-      <ItemDef OID="IT.MO.MOSTRESC" Name="MOSTRESC" DataType="text" Length="8" SASFieldName="MOSTRESC">
+      <ItemDef OID="IT.MO.MOSTRESC" Name="MOSTRESC" DataType="text" Length="14" SASFieldName="MOSTRESC">
         <Description>
           <TranslatedText xml:lang="en">Character Result/Finding in Std Format</TranslatedText>
         </Description>

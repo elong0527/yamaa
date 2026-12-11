@@ -13,9 +13,10 @@ EPOCH is the trial period of the subject's element in progress at the
 collection date-time: the element whose start is on or before the collection
 and whose end is on or after it. A date-only collection is compared by date,
 with no time assumed: the element whose start date is on or before it and
-whose end date is on or after it. A reading that falls in two elements
-belongs to the later one. EPOCH is blank when the reading has no date or
-only a partial one, or when it falls outside every element.
+whose end date is on or after it. A date-time that falls in two elements, at
+a shared boundary, belongs to the later one; a date alone that falls in two
+elements cannot be placed. EPOCH is blank then, when the reading has no date
+or only a partial one, or when it falls outside every element.
 """
 
 import csv
@@ -62,14 +63,17 @@ def covers(element, collection):
 def derive_epoch(collection, elements):
     """Return the EPOCH of the element in progress at the collection.
 
-    When two elements cover the collection, at a shared boundary instant
-    or on a shared boundary date, the later element (the one starting at
-    the boundary) wins.
+    When two elements cover a date-time, at a shared boundary instant, the
+    later element (the one starting at the boundary) wins. When two
+    elements cover a date alone, the date cannot say which, and EPOCH is
+    blank.
     """
     if collection is None:
         return ""
     matches = [element for element in elements if covers(element, collection)]
     if not matches:
+        return ""
+    if not isinstance(collection, datetime) and len(matches) > 1:
         return ""
     later = max(matches, key=lambda element: element["start"])
     return later["epoch"]

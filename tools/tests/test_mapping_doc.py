@@ -543,7 +543,7 @@ class LookupResolutionTests(unittest.TestCase):
         self.assertIn("the last AE record", rule)
         self.assertIn("matching on STUDYID and USUBJID", rule)
         self.assertIn("where AE.AEOUT = 'FATAL'", rule)
-        self.assertIn("ordered by AE.ASTDT then AE.AESEQ", rule)
+        self.assertIn("ordered by AE.AESTDTC then AE.AESEQ", rule)
 
     def test_range_match_reads_as_an_inclusive_window(self):
         rule = method_column("sdtm-vs-epoch-from-subject-elements")["EPOCH"]

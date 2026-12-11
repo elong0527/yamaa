@@ -1,2 +1,2 @@
-Study,Title,Phase,Randomized,PlannedSubjects
-PK201,A randomized phase II study of ZX-201,Phase 2,Yes,48
+Study,Title,Phase,Randomized,PlannedSubjects,Blinding,Sponsor,SponsorDUNS,StudyStart,StudyEnd
+PK201,A randomized phase II study of ZX-201,Phase 2,Yes,48,Double-blind,ZX Biosciences Inc.,812345674,2025-03-10,2026-09-30

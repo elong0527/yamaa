@@ -3,8 +3,8 @@ source_data <- read.csv("/app/input/morphology.csv", stringsAsFactors = FALSE,
 required <- c("STUDYID", "USUBJID", "SEQ", "RESULT", "DATE")
 stopifnot(all(required %in% names(source_data)))
 standard_result <- rep(NA_character_, nrow(source_data))
-standard_result[which(source_data$RESULT == "normal")] <- "NORMAL"
-standard_result[which(source_data$RESULT == "abnormal")] <- "ABNORMAL"
+standard_result[which(source_data$RESULT == "small cell")] <- "SMALL CELL"
+standard_result[which(source_data$RESULT == "non-small cell")] <- "NON-SMALL CELL"
 mo <- data.frame(
   STUDYID = source_data$STUDYID,
   DOMAIN = rep("MO", nrow(source_data)),

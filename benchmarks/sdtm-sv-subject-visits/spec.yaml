@@ -173,9 +173,12 @@ verifications:
       id: visits-span-their-form-dates
       require: "SVSTDTC IS NOT NULL AND SVENDTC IS NOT NULL
         AND SVSTDTC <= SVENDTC"
+  # A planned visit has a whole visit number; an unscheduled visit's number
+  # has a decimal part after the planned visit before it.
   - assert:
       id: planned-visits-carry-their-plan
-      require: "NOT (VISITNUM < 99 AND (VISITDY IS NULL OR TAETORD IS NULL))"
+      require: "NOT (VISITNUM = FLOOR(VISITNUM)
+        AND (VISITDY IS NULL OR TAETORD IS NULL))"
   - assert:
       id: unplanned-visits-carry-a-description
-      require: "NOT (VISITNUM >= 99 AND SVUPDES IS NULL)"
+      require: "NOT (VISITNUM <> FLOOR(VISITNUM) AND SVUPDES IS NULL)"

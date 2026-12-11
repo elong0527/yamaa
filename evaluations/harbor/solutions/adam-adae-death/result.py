@@ -13,12 +13,13 @@ Rules:
   death date in DM; it has no value on every other event.
 - DTHCAUS is the coded term (AEDECOD) of the subject's fatal event;
   it has no value when no event of the subject was reported fatal.
-- DTHDT is the start date of the subject's fatal event. When the subject
-  has no fatal event, DTHDT is the death date recorded in DM. It has no
-  value when the subject has neither a fatal event nor a DM death date.
+- ASTDT is the event's start date, AESTDTC.
+- DTHDT is the death date recorded in DM (DTHDTC). When DM has none, it is
+  the end date of the subject's fatal event. It has no value when there is
+  neither.
 - When a subject has more than one fatal event, the fatal event with
-  the latest start date supplies DTHCAUS and DTHDT; a tie on start date
-  goes to the fatal event with the highest AESEQ.
+  the latest start date supplies DTHCAUS and that end date; a tie on start
+  date goes to the fatal event with the highest AESEQ.
 """
 
 import csv
@@ -38,18 +39,18 @@ dm_rows = read_rows(f"{INPUT_DIR}/dm.csv")
 # Death date recorded in DM, per subject (only non-empty values count).
 dm_death = {}
 for row in dm_rows:
-    if row["DTHDT"] != "":
-        dm_death[row["USUBJID"]] = row["DTHDT"]
+    if row["DTHDTC"] != "":
+        dm_death[row["USUBJID"]] = row["DTHDTC"]
 
-# Chosen fatal event per subject: latest ASTDT, tie broken by highest AESEQ.
+# Chosen fatal event per subject: latest AESTDTC, tie broken by highest AESEQ.
 chosen_fatal = {}
 for row in ae_rows:
     if row["AEOUT"] != "FATAL":
         continue
     subject = row["USUBJID"]
     current = chosen_fatal.get(subject)
-    if current is None or (row["ASTDT"], int(row["AESEQ"])) > (
-        current["ASTDT"],
+    if current is None or (row["AESTDTC"], int(row["AESEQ"])) > (
+        current["AESTDTC"],
         int(current["AESEQ"]),
     ):
         chosen_fatal[subject] = row
@@ -64,9 +65,11 @@ def death_cause(subject):
 
 
 def death_date(subject):
+    if subject in dm_death:
+        return dm_death[subject]
     if subject in chosen_fatal:
-        return chosen_fatal[subject]["ASTDT"]
-    return dm_death.get(subject, "")
+        return chosen_fatal[subject]["AEENDTC"]
+    return ""
 
 
 fieldnames = ["STUDYID", "USUBJID", "AESEQ", "AEDECOD", "ASTDT", "DTHFL", "DTHCAUS", "DTHDT"]
@@ -81,7 +84,7 @@ with open(OUTPUT_FILE, "w", newline="", encoding="utf-8") as handle:
                 "USUBJID": subject,
                 "AESEQ": row["AESEQ"],
                 "AEDECOD": row["AEDECOD"],
-                "ASTDT": row["ASTDT"],
+                "ASTDT": row["AESTDTC"],
                 "DTHFL": death_flag(subject),
                 "DTHCAUS": death_cause(subject),
                 "DTHDT": death_date(subject),

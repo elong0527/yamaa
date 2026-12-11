@@ -6,7 +6,10 @@ review:
     - Vital signs collected in mixed units must be standardized to one unit per
       test before analysis.
     - Three subjects cover height in cm, weight in kg and pounds, temperature in
-      Celsius and Fahrenheit, and a temperature not collected.
-    - 175 LB becomes 79.37866475 kg with no rounding, 98.6 F becomes 37 C, and
-      the temperature not collected is NOT DONE with no unit; records are
-      grouped by test rather than kept in collection order.
+      Celsius and Fahrenheit, a temperature the form records as not done, and
+      a weight left blank with no answer to whether it was done.
+    - 175 LB becomes 79.37866475 kg with no rounding, 98.6 F becomes 37 C, the
+      temperature recorded as not done (VSPERF N) is NOT DONE with no unit,
+      and the blank weight gives no record, as SDTMIG asks when Done/Not Done
+      was not captured; records are grouped by test rather than kept in
+      collection order.

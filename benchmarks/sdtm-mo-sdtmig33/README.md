@@ -10,7 +10,8 @@ Variables:
 - `MOSEQ` identifies a finding within a subject.
 - `MOTESTCD` and `MOTEST` identify the cell type assessment.
 - `MOORRES` retains the collected result.
-- `MOSTRESC` reports NORMAL or ABNORMAL.
+- `MOSTRESC` reports the standardized cell type: `SMALL CELL` for a
+  collected `small cell` and `NON-SMALL CELL` for `non-small cell`.
 - `MODTC` retains the collection date.
 
 Note: `project.yaml` declares SDTMIG 3.3. The data-definition document

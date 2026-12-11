@@ -7,8 +7,8 @@
 """Build the SDTM VS dataset from VS_RAW with unit standardization.
 
 Reads /app/input/vs_raw.csv and writes /app/output/vs.csv with one
-record per collected vital-signs measurement. Standard units: cm for
-height, kg for weight, C for temperature.
+record per collected vital-signs measurement or test recorded as not
+done. Standard units: cm for height, kg for weight, C for temperature.
 """
 
 import csv
@@ -61,13 +61,16 @@ def main():
             stresc = stresn
             stresu = STANDARD_UNIT[testcd]
             stat = ""
-        else:
+        elif row.get("VSPERF", "").strip() == "N":
             orres = ""
             orresu = ""
             stresn = ""
             stresc = ""
             stresu = ""
             stat = "NOT DONE"
+        else:
+            # No result and no answer to whether the test was done: no record.
+            continue
         out_rows.append({
             "DOMAIN": "VS",
             "STUDYID": row["STUDYID"],

@@ -10,5 +10,7 @@ review:
       a partial date, and a reading before the first element.
     - On the first-dose day subject 101's 08:00 reading is SCREENING and the
       10:30 reading TREATMENT. The date-only reading that day is compared by
-      date, with no time assumed, and it matches both elements, so it belongs
-      to the later one, TREATMENT, as a reading exactly on a boundary does.
+      date, with no time assumed, and it matches both elements. The date alone
+      cannot say whether it was taken before or after the dose, so its EPOCH
+      stays empty rather than guessing; a reading exactly on a boundary moment
+      still belongs to the later element.

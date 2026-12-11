@@ -5,8 +5,12 @@ review:
   concerns:
     - Trial Summary is required in every submission and describes the protocol
       parameters with controlled terms reviewers can search.
-    - One protocol export carries the title, phase, randomization decision and
-      planned enrollment of a phase 2 study.
-    - Phase 2 is published as PHASE II TRIAL with NCI code C15601 and Yes as Y
-      with C49488, while the title and planned enrollment carry no code; a
-      missing protocol parameter stops the run.
+    - One trial metadata export carries the title, phase, randomization,
+      planned enrollment, blinding, sponsor, and study start and end dates of
+      a phase 2 study, including the parameters SDTMIG Appendix C1 lists for
+      every trial summary, such as TBLIND, SPONSOR, SSTDTC and SENDTC.
+    - Phase 2 is published as PHASE II TRIAL with NCI code C15601, Yes as Y
+      with C49488 and Double-blind as DOUBLE BLIND with C15228. The sponsor is
+      coded by its DUNS number, the dates name ISO 8601 with no code, and the
+      title and planned enrollment carry no code; a missing parameter stops
+      the run.

@@ -3,8 +3,8 @@
 **Goal:** carry each collected vital-signs result with its actual
 collection datetime, and add the planned time point it was
 scheduled for and the dose it is timed from: `VSTESTCD`,
-`VSORRES`, `VSDTC`, `VSDY`, `VSTPT`, `VSTPTNUM`, `VSELTM`,
-`VSTPTREF`, and `VSRFTDTC`.
+`VSTEST`, `VSORRES`, `VSSTRESC`, `VSDTC`, `VSDY`, `VSTPT`,
+`VSTPTNUM`, `VSELTM`, `VSTPTREF`, and `VSRFTDTC`.
 
 **Input:** long-form Operational Data Model (ODM) data with one row
 per collected item, carrying the collection form (`FormOID`), the
@@ -24,13 +24,16 @@ datetime rides along on the dosing form `FO.EX`.
 - `VSTESTCD` is the test short name, looked up from the test
   dictionary by item: `PULSE`, `SYSBP`, or `DIABP`. Items with no
   dictionary entry (the datetime and dosing items) give no record.
+- `VSTEST` is the test name from the test dictionary: `Pulse`,
+  `Systolic Blood Pressure`, or `Diastolic Blood Pressure`.
 - `VSORRES` is the result in original units, the value on the
   test's item row within the form.
 - `VSORRESU` is the original unit from the test dictionary:
   `beats/min` or `mmHg`.
-- `VSSTRESN` is the numeric result in standard units; pulse and
-  blood pressure were collected in standard units, so it equals
-  the original result.
+- `VSSTRESC` is the result in standard format as text; pulse and
+  blood pressure were collected in standard units, so it is the
+  original result written as a number (`72`).
+- `VSSTRESN` is the same standard result as a number.
 - `VSSTRESU` is the standard unit, carried from the original
   unit.
 - `VSDTC` is the actual collection datetime from the form's

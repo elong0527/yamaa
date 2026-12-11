@@ -30,9 +30,9 @@ FORM_TIMEPOINTS = {
 TEST_ORDER = {"PULSE": 0, "SYSBP": 1, "DIABP": 2}
 
 COLUMNS = [
-    "STUDYID", "DOMAIN", "USUBJID", "VSSEQ", "VSTESTCD", "VSORRES",
-    "VSORRESU", "VSSTRESN", "VSSTRESU", "VISIT", "VSDTC", "VSDY", "VSTPT",
-    "VSTPTNUM", "VSELTM", "VSTPTREF", "VSRFTDTC",
+    "STUDYID", "DOMAIN", "USUBJID", "VSSEQ", "VSTESTCD", "VSTEST", "VSORRES",
+    "VSORRESU", "VSSTRESC", "VSSTRESN", "VSSTRESU", "VISIT", "VSDTC", "VSDY",
+    "VSTPT", "VSTPTNUM", "VSELTM", "VSTPTREF", "VSRFTDTC",
 ]
 
 
@@ -67,7 +67,8 @@ def main():
         )
 
     dictionary = {
-        row["ItemOID"]: (row["VSTESTCD"], row["UNIT"]) for row in mapping_rows
+        row["ItemOID"]: (row["VSTESTCD"], row["VSTEST"], row["UNIT"])
+        for row in mapping_rows
     }
 
     # The first-dose datetime on each subject's dosing form is the reference
@@ -105,7 +106,7 @@ def main():
             datetime.strptime(vsdtc[:10], "%Y-%m-%d").date() if vsdtc else None
         )
         vsdy = study_day(collection_date, reference_start.get(subject))
-        for item_oid, (testcd, unit) in dictionary.items():
+        for item_oid, (testcd, test, unit) in dictionary.items():
             if item_oid not in items:
                 continue
             value = items[item_oid]
@@ -121,8 +122,10 @@ def main():
                     "VSTPTREF": "FIRST DOSE",
                     "VSRFTDTC": first_dose.get(subject, ""),
                     "VSTESTCD": testcd,
+                    "VSTEST": test,
                     "VSORRES": value,
                     "VSORRESU": unit,
+                    "VSSTRESC": numeric_text(value),
                     "VSSTRESN": numeric_text(value),
                     "VSSTRESU": unit,
                     "VSDTC": vsdtc,

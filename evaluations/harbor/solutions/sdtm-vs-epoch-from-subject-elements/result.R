@@ -71,8 +71,9 @@ vs <- vs_raw |>
     EPOCH = pmap_chr(
       list(USUBJID, moment, day),
       function(usubjid, coll, coll_day) {
-        # A date-time is placed by moment, a date alone by calendar date;
-        # when two elements match, the later one wins.
+        # A date-time is placed by moment, a date alone by calendar date.
+        # When two elements match a date-time, the later one wins; when two
+        # match a date alone, the date cannot place the reading.
         if (!is.na(coll)) {
           hits <- se |> filter(USUBJID == usubjid, start <= coll, coll <= end)
         } else if (!is.na(coll_day)) {
@@ -82,7 +83,7 @@ vs <- vs_raw |>
           return(NA_character_)
         }
         hits <- hits |> arrange(start)
-        if (nrow(hits) == 0) {
+        if (nrow(hits) == 0 || (is.na(coll) && nrow(hits) > 1)) {
           return(NA_character_)
         }
         hits$EPOCH[nrow(hits)]
