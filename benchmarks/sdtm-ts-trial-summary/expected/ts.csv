@@ -3,3 +3,7 @@ PK201,TS,1,TITLE,Trial Title,A randomized phase II study of ZX-201,,
 PK201,TS,2,TPHASE,Trial Phase Classification,PHASE II TRIAL,C15601,CDISC
 PK201,TS,3,RANDOM,Trial is Randomized,Y,C49488,CDISC
 PK201,TS,4,PLANSUB,Planned Number of Subjects,48,,
+PK201,TS,5,TBLIND,Trial Blinding Schema,DOUBLE BLIND,C15228,CDISC
+PK201,TS,6,SPONSOR,Clinical Study Sponsor,ZX Biosciences Inc.,812345674,DUNS
+PK201,TS,7,SSTDTC,Study Start Date,2025-03-10,,ISO 8601
+PK201,TS,8,SENDTC,Study End Date,2026-09-30,,ISO 8601

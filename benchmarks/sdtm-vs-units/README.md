@@ -7,8 +7,9 @@ plus a completion status: `VSTESTCD`, `VSTEST`, `VSORRES`,
 `VSORRESU`, `VSSTRESN`, `VSSTRESC`, `VSSTRESU`, and `VSSTAT`.
 
 **Input:** collected vital-signs rows, each with a test code and
-name, the result as collected with its unit, and study, subject,
-sequence, and visit identifiers.
+name, the result as collected with its unit, whether the test was
+performed (`VSPERF`: `Y`, `N`, or blank when not answered), and
+study, subject, sequence, and visit identifiers.
 
 **Variables:**
 
@@ -35,11 +36,13 @@ sequence, and visit identifiers.
   the test (a weight in `cm`) stops the run instead of being
   carried through as the standard unit. Blank when no result was
   collected.
-- `VSSTAT` is `NOT DONE` when no result was collected, blank
-  otherwise.
+- `VSSTAT` is `NOT DONE` when the form records the test as not
+  performed (`VSPERF` `N`) and holds no result, blank otherwise.
 
 **Note:** records are grouped by test rather than kept in
 collection order: all heights first, then all weights, then all
-temperatures, each in collection order. A record whose result was
-never collected carries `VSSTAT` `NOT DONE`, no original unit,
-and no standardized value.
+temperatures, each in collection order. A test recorded as not
+performed carries `VSSTAT` `NOT DONE`, no original unit, and no
+standardized value. A row with no result and no answer to whether
+the test was performed gives no record: nothing says the test was
+not done, so SDTM creates no record for it.

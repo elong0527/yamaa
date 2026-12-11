@@ -4,8 +4,9 @@
 adjustment (`DOSADJFL`).
 
 **Input:** subject list plus exposure (EX) records carrying the
-reason for a dose adjustment (`EXADJ`), exposure as collected
-(EC) records carrying the same reason (`ECADJ`), and
+reason for a dose adjustment (`EXADJ`, such as `ADVERSE EVENT`),
+exposure as collected (EC) records carrying the same reason
+(`ECADJ`), and
 findings-about (FA) records carrying a test code (`FATESTCD`),
 the object of the finding (`FAOBJ`), and its result
 (`FASTRESC`).

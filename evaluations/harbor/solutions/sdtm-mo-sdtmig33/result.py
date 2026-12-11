@@ -20,7 +20,10 @@ COLUMNS = [
 
 def main():
     source = pd.read_csv(INPUT_PATH, dtype=str, keep_default_na=False)
-    standard_results = {"normal": "NORMAL", "abnormal": "ABNORMAL"}
+    standard_results = {
+        "small cell": "SMALL CELL",
+        "non-small cell": "NON-SMALL CELL",
+    }
     mo = pd.DataFrame(
         {
             "DOMAIN": "MO",

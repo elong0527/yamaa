@@ -8,10 +8,10 @@ define:
 review:
   concerns:
     - Morphology findings such as cell type need the collected result kept
-      beside a standardized NORMAL or ABNORMAL, here in a submission declaring
-      SDTMIG 3.3.
-    - Two subjects each have one lower-case cell type result, with the define
-      document for the transport file as part of the expected output.
-    - The standardized result only upper-cases the collected text (normal
-      becomes NORMAL), which a reviewer may question for a cell type test whose
-      result would usually name the cell type.
+      beside its standardized form, here in a submission declaring SDTMIG 3.3.
+    - Two subjects each have one lower-case cell type result, small cell and
+      non-small cell, with the define document for the transport file as part
+      of the expected output.
+    - The result names the cell type, as the test name Cell Type says, and the
+      standardized result is the upper-case form of the collected text (small
+      cell becomes SMALL CELL).

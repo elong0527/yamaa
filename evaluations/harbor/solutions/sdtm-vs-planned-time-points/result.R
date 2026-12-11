@@ -53,6 +53,7 @@ doses <- odm |>
   filter(FormOID == "FO.EX", ItemOID == "IT.EX.EXSTDTC") |>
   select(SubjectKey, VSRFTDTC = Value)
 test_map <- setNames(mapping$VSTESTCD, mapping$ItemOID)
+name_map <- setNames(mapping$VSTEST, mapping$ItemOID)
 unit_map <- setNames(mapping$UNIT, mapping$ItemOID)
 
 forms <- odm |>
@@ -80,9 +81,11 @@ results <- odm |>
     VSELTM = point$vseltm,
     VSTPTREF = "FIRST DOSE",
     VSTESTCD = test_map[[ItemOID]],
+    VSTEST = name_map[[ItemOID]],
     VSORRES = Value,
     VSORRESU = unit_map[[ItemOID]],
     VSSTRESN = suppressWarnings(as.numeric(Value)),
+    VSSTRESC = format(VSSTRESN, scientific = FALSE, trim = TRUE),
     VSSTRESU = VSORRESU,
     VSDTC = vsdtc,
     ref = ref_map[[SubjectKey]],
@@ -105,7 +108,7 @@ results <- odm |>
     DOMAIN = "VS",
     USUBJID = SubjectKey,
     VSSEQ,
-    VSTESTCD, VSORRES, VSORRESU, VSSTRESN, VSSTRESU,
+    VSTESTCD, VSTEST, VSORRES, VSORRESU, VSSTRESC, VSSTRESN, VSSTRESU,
     VISIT = "DAY 1",
     VSDTC, VSDY, VSTPT, VSTPTNUM, VSELTM, VSTPTREF, VSRFTDTC
   )

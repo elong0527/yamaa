@@ -4,8 +4,8 @@ model: ADaM
 domain: ADAE
 keys: [STUDYID, USUBJID, AESEQ]
 input:
-  AE: {path: input/ae.csv, types: {ASTDT: date}}
-  DM: {path: input/dm.csv, types: {DTHDT: date}, key: [STUDYID, USUBJID]}
+  AE: {path: input/ae.csv, types: {AESTDTC: date, AEENDTC: date}}
+  DM: {path: input/dm.csv, types: {DTHDTC: date}, key: [STUDYID, USUBJID]}
 base: AE
 
 output:
@@ -17,7 +17,7 @@ intermediates:
     dataset: AE
     key: [STUDYID, USUBJID]
     filter: "AE.AEOUT = 'FATAL'"
-    order_by: [AE.ASTDT, AE.AESEQ]
+    order_by: [AE.AESTDTC, AE.AESEQ]
     keep: last
 
 columns:
@@ -44,10 +44,11 @@ columns:
   - name: ASTDT
     type: date
     label: Analysis Start Date
-    derivation: AE.ASTDT
+    derivation: AE.AESTDTC
 
   # The subject's fatal event: the latest by start date, ties broken by
-  # the highest sequence number.
+  # the highest sequence number. The event closest to death names the
+  # cause, a sponsor rule the statistical analysis plan would state.
   - name: DTHAESEQ
     type: int
     label: Sequence Number of the Fatal Event
@@ -58,19 +59,20 @@ columns:
     label: Cause of Death
     derivation: DEATHEV.AEDECOD
 
-  # The fatal event's start date wins; demographics fills in otherwise.
+  # The confirmed death date in demographics wins. A fatal event ends on the
+  # date of death, so its end date fills in when demographics has none.
   - name: DTHDT
     type: date
     label: Date of Death
     derivation:
       first_available:
-        sources: [DEATHEV.ASTDT, DM.DTHDT]
+        sources: [DM.DTHDTC, DEATHEV.AEENDTC]
 
   - name: DTHFL
     type: str
     label: Death Flag
     derivation:
-      flag: "DTHDT IS NOT NULL"
+      flag: "DTHCAUS IS NOT NULL OR DTHDT IS NOT NULL"
     verifications:
       - allowed_values:
           values: [Y]
@@ -82,7 +84,11 @@ verifications:
   - assert:
       id: fatal-event-carries-its-own-cause
       when: "AESEQ = DTHAESEQ"
-      require: "DTHCAUS = AEDECOD AND DTHDT = ASTDT"
+      require: "DTHCAUS = AEDECOD"
+  - assert:
+      id: death-is-not-before-the-fatal-event
+      when: "AESEQ = DTHAESEQ AND DTHDT IS NOT NULL"
+      require: "DTHDT >= ASTDT"
   - assert:
       id: no-cause-without-a-fatal-event
       when: "DTHCAUS IS NOT NULL"

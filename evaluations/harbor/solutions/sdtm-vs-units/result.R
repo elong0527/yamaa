@@ -60,6 +60,8 @@ vs <- raw |>
       .default = 3L
     )
   ) |>
+  # No result and no answer to whether the test was done: no record.
+  filter(has_result | (!is.na(VSPERF) & VSPERF == "N")) |>
   arrange(test_ord, USUBJID, VSSEQ) |>
   select(
     STUDYID, DOMAIN, USUBJID, VSSEQ, VISIT, VSTESTCD, VSTEST, VSORRES,

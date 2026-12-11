@@ -6,7 +6,7 @@ keys: [STUDYID, TSSEQ]
 input:
   PROTOCOL:
     path: input/protocol.csv
-    types: {PlannedSubjects: int}
+    types: {PlannedSubjects: int, StudyStart: date, StudyEnd: date}
 
 output:
   path: ts.csv
@@ -99,9 +99,55 @@ rows:
       TSVALCD: null
       TSVCDREF: null
 
+  - id: blinding
+    derivations:
+      TSSEQ: 5
+      TSPARMCD: "'TBLIND'"
+      TSPARM: "'Trial Blinding Schema'"
+      TSVAL:
+        mapping:
+          source: PROTOCOL.Blinding
+          dict: {Double-blind: DOUBLE BLIND}
+      TSVALCD:
+        mapping:
+          source: PROTOCOL.Blinding
+          dict: {Double-blind: C15228}
+      TSVCDREF: "'CDISC'"
+
+  # The sponsor's name, coded by its Data Universal Numbering System (DUNS)
+  # number.
+  - id: sponsor
+    derivations:
+      TSSEQ: 6
+      TSPARMCD: "'SPONSOR'"
+      TSPARM: "'Clinical Study Sponsor'"
+      TSVAL: PROTOCOL.Sponsor
+      TSVALCD: PROTOCOL.SponsorDUNS
+      TSVCDREF: "'DUNS'"
+
+  # A date is written in ISO 8601 and names that standard as its reference,
+  # with no code.
+  - id: study-start
+    derivations:
+      TSSEQ: 7
+      TSPARMCD: "'SSTDTC'"
+      TSPARM: "'Study Start Date'"
+      TSVAL: PROTOCOL.StudyStart
+      TSVALCD: null
+      TSVCDREF: "'ISO 8601'"
+
+  - id: study-end
+    derivations:
+      TSSEQ: 8
+      TSPARMCD: "'SENDTC'"
+      TSPARM: "'Study End Date'"
+      TSVAL: PROTOCOL.StudyEnd
+      TSVALCD: null
+      TSVCDREF: "'ISO 8601'"
+
 verifications:
-  - row_count: {min: 4, max: 4}
+  - row_count: {min: 8, max: 8}
   - assert:
       id: coded-parameters-name-their-terminology
       when: "TSVALCD IS NOT NULL"
-      require: "TSVCDREF = 'CDISC'"
+      require: "TSVCDREF IS NOT NULL"

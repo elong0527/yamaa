@@ -9,6 +9,8 @@ review:
     - Seven subjects cover one fatal event, two fatal events on different
       days and on the same day, a death known only from demographics, an
       event with no outcome, and no death.
-    - The fatal event's start date is the date of death even when
-      demographics records a later one (KN189-102 died on 2024-03-01, not
-      2024-03-05); demographics gives the date only when no event was fatal.
+    - The death date comes from demographics (DTHDTC), so KN189-102 died on
+      2024-03-05, four days after its fatal event started. When demographics
+      has no date, the fatal event's end date gives it (KN189-107,
+      2024-04-03). Of several fatal events, the latest by start date names the
+      cause, a sponsor rule the statistical analysis plan states.

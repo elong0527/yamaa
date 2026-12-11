@@ -8,12 +8,13 @@ SVSTDY, SVENDY, TAETORD, EPOCH, SVUPDES
 DOMAIN is "SV" on every record. STUDYID is the study OID and USUBJID the
 subject key, each as given in ODM. Each study event occurrence for a subject
 gives one record, and a repeated unscheduled event gives a record of its own.
-VISIT is the visit name carried on the study event. VISITNUM is the planned
-visit number carried on the study event, and distinct numbers starting at
-99.1 identify a subject's unscheduled visits. VISITDY is the planned study
-day carried on the study event, and it has no value for an unscheduled visit,
-which carries no plan. SVSTDTC is the earliest of the form dates the visit's
-VS, LB and EX forms carry, and SVENDTC is the latest of them, so a visit
+VISIT is the visit name carried on the study event. VISITNUM is the visit
+number carried on the study event; an unscheduled visit carries the number of
+the planned visit before it plus a decimal, such as 1.1 and 1.2 after visit 1.
+VISITDY is the planned study day carried on the study event, and it has no
+value for an unscheduled visit, which carries no plan. SVSTDTC is the
+earliest of the form dates the visit's VS, LB and EX forms carry, and SVENDTC
+is the latest of them, so a visit
 whose forms were collected on different days spans them. SVSTDY is the study
 day of the visit start and SVENDY the study day of the visit end, each
 counted from the subject's RFSTDTC in DM. TAETORD is the planned order of the

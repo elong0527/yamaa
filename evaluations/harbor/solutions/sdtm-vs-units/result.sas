@@ -3,12 +3,14 @@
    Execute with the existing opensas runtime: opensas /app/output/result.sas. */
 
 data vs_raw;
-  length STUDYID USUBJID VISIT VSTESTCD VSTEST VSORRES VSORRESU $1024;
+  length STUDYID USUBJID VISIT VSTESTCD VSTEST VSORRES VSORRESU VSPERF $1024;
   infile "/app/input/vs_raw.csv" dsd dlm="," firstobs=2 truncover lrecl=32767;
-  input STUDYID : $char1024. USUBJID : $char1024. VSSEQ VISIT : $char1024. VSTESTCD : $char1024. VSTEST : $char1024. VSORRES : $char1024. VSORRESU : $char1024.;
+  input STUDYID : $char1024. USUBJID : $char1024. VSSEQ VISIT : $char1024. VSTESTCD : $char1024. VSTEST : $char1024. VSORRES : $char1024. VSORRESU : $char1024. VSPERF : $char1024.;
 run;
 
 data result; set vs_raw; length DOMAIN $2 VSSTRESC VSSTRESU VSSTAT $1024; DOMAIN='VS'; VSSTRESN=.; VSSTRESC=''; VSSTRESU=''; VSSTAT='';
+/* No result and no answer to whether the test was done: no record. */
+if missing(VSORRES) and VSPERF ne 'N' then delete;
 if missing(VSORRES) then do; VSSTAT='NOT DONE'; VSORRESU=''; end;
 else do; VALUE=input(VSORRES,best32.); VSORRES=strip(put(VALUE,best15.)); VSSTRESN=VALUE;
 if VSTESTCD='HEIGHT' then VSSTRESU='cm'; else if VSTESTCD='WEIGHT' then do; VSSTRESU='kg'; if VSORRESU='LB' then VSSTRESN=VALUE*0.45359237; end;

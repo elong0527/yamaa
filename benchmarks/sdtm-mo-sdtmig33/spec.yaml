@@ -123,8 +123,8 @@ columns:
     mapping:
       source: MORPH.RESULT
       dict:
-        normal: NORMAL
-        abnormal: ABNORMAL
+        small cell: SMALL CELL
+        non-small cell: NON-SMALL CELL
   submission:
     core: Exp
     role: Result Qualifier

@@ -1,5 +1,6 @@
 Following CDISC SDTM standards, use the provided VS_RAW dataset to create a VS
-dataset with one record per collected vital-signs measurement.
+dataset with one record per collected vital-signs measurement or test recorded
+as not done.
 
 The output dataset should contain the following columns in this order:
 STUDYID, DOMAIN, USUBJID, VSSEQ, VISIT, VSTESTCD, VSTEST, VSORRES, VSORRESU,

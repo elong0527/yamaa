@@ -8,7 +8,8 @@ review:
     - Ten subjects cover adjustments in exposure, exposure as collected and
       findings about, records without an adjustment, findings that do not
       qualify, a subject in no source, a record for a subject not in ADSL, and
-      the same subject in another study.
+      the same subject in another study. EXADJ and ECADJ hold the reason for
+      the adjustment, such as ADVERSE EVENT, so any filled reason counts.
     - A subject with records but no adjustment is N while one absent from all
       three sources stays empty (AB42-004), and a pre-specified or other-object
       finding does not qualify (AB42-008).

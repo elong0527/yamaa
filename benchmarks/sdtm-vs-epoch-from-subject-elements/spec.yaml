@@ -31,11 +31,25 @@ intermediates:
     order_by: [SE.SESTDTC]
     keep: last
 
-  # A reading collected as a date alone is compared by date: the element
+  # A reading collected as a date alone is compared by date: the elements
   # whose start date is on or before that date and whose end date is on or
-  # after it. On a date shared by two elements, the later element wins, as
-  # it does on a shared boundary moment.
+  # after it. SE_DAY keeps the earliest such element and SE_DAY_LAST the
+  # latest; when they differ, as on a first-dose day that ends screening and
+  # starts treatment, the date alone cannot place the reading.
   - id: SE_DAY
+    dataset: SE
+    key: [STUDYID, USUBJID]
+    between:
+      value: VSDAY
+      lower: SESTDT
+      upper: SEENDT
+    order_by: [SE.SESTDTC]
+    keep: first
+    derivations:
+      SESTDT: {to_date: {source: SESTDTC}}
+      SEENDT: {to_date: {source: SEENDTC}}
+
+  - id: SE_DAY_LAST
     dataset: SE
     key: [STUDYID, USUBJID]
     between:
@@ -159,12 +173,22 @@ columns:
           then:
             to_date: {source: VSDTC}
 
+  # The epoch of a reading collected as a date alone: the one element its
+  # date falls in. A date that falls in two elements has none.
+  - name: DAYEPOCH
+    type: str
+    label: Epoch of a Reading Collected Without a Time
+    derivation:
+      case:
+        - when: "SE_DAY.SESTDTC = SE_DAY_LAST.SESTDTC"
+          then: SE_DAY.EPOCH
+
   - name: EPOCH
     type: str
     label: Epoch
     derivation:
       first_available:
-        sources: [ELEM.EPOCH, SE_DAY.EPOCH]
+        sources: [ELEM.EPOCH, DAYEPOCH]
     submission:
       core: Perm
       role: Timing
@@ -177,7 +201,10 @@ columns:
         USUBJID, where VSDTM falls within SESTDTC to SEENDTC, ordered by
         SE.SESTDTC. A reading collected as a date without a time is matched
         by date instead, where the date falls within the start and end dates
-        of SESTDTC and SEENDTC. No match yields blank.
+        of SESTDTC and SEENDTC, and takes EPOCH only when exactly one SE
+        record matches; a date that matches two elements, such as the
+        first-dose day, cannot say which, and yields blank. No match yields
+        blank.
 
 verifications:
   - row_count:

@@ -58,7 +58,7 @@
     "benchmark": "sdtm-vs-units",
     "derivation": "#5184. (F - 32) * 5 / 9: 99.586 F is 37.54777..., 100.5 F 38.05555..., 98.24 F 36.8 and 212 F 100. VSSTRESC rounds to ten decimals and drops trailing zeros and a bare decimal point.",
     "files": {
-      "input/vs_raw.csv": "STUDYID,USUBJID,VSSEQ,VISIT,VSTESTCD,VSTEST,VSORRES,VSORRESU\nYAMAA-01,YAMAA-01-101,1,WEEK 2,TEMP,Temperature,99.586,F\nYAMAA-01,YAMAA-01-101,2,WEEK 2,TEMP,Temperature,100.5,F\nYAMAA-01,YAMAA-01-101,3,WEEK 2,TEMP,Temperature,98.24,F\nYAMAA-01,YAMAA-01-101,4,WEEK 2,TEMP,Temperature,212,F\n"
+      "input/vs_raw.csv": "STUDYID,USUBJID,VSSEQ,VISIT,VSTESTCD,VSTEST,VSORRES,VSORRESU,VSPERF\nYAMAA-01,YAMAA-01-101,1,WEEK 2,TEMP,Temperature,99.586,F,Y\nYAMAA-01,YAMAA-01-101,2,WEEK 2,TEMP,Temperature,100.5,F,Y\nYAMAA-01,YAMAA-01-101,3,WEEK 2,TEMP,Temperature,98.24,F,Y\nYAMAA-01,YAMAA-01-101,4,WEEK 2,TEMP,Temperature,212,F,Y\n"
     },
     "rows": {
       "vs.csv": [

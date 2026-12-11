@@ -11,9 +11,9 @@ base: ODM
 
 output:
   path: vs.csv
-  columns: [STUDYID, DOMAIN, USUBJID, VSSEQ, VSTESTCD, VSORRES, VSORRESU,
-    VSSTRESN, VSSTRESU, VISIT, VSDTC, VSDY, VSTPT, VSTPTNUM, VSELTM, VSTPTREF,
-    VSRFTDTC]
+  columns: [STUDYID, DOMAIN, USUBJID, VSSEQ, VSTESTCD, VSTEST, VSORRES,
+    VSORRESU, VSSTRESC, VSSTRESN, VSSTRESU, VISIT, VSDTC, VSDY, VSTPT,
+    VSTPTNUM, VSELTM, VSTPTREF, VSRFTDTC]
   order_by: [STUDYID, USUBJID, VSSEQ]
 
 # The subject's first-dose date-time, from the dosing form's start item: the
@@ -113,6 +113,10 @@ columns:
       - allowed_values:
           values: [PULSE, SYSBP, DIABP]
 
+  - name: VSTEST
+    type: str
+    label: Vital Signs Test Name
+
   - name: ORD_TEST
     type: int
     label: Test order within a time point
@@ -153,6 +157,12 @@ columns:
     type: float
     label: Numeric Result/Finding in Standard Units
     derivation: VSORRES
+
+  # The standard result written as text, so it always agrees with VSSTRESN.
+  - name: VSSTRESC
+    type: str
+    label: Character Result/Finding in Std Format
+    derivation: VSSTRESN
 
   - name: VSSTRESU
     type: str
@@ -209,6 +219,7 @@ rows:
     filter: "VSTESTCD IS NOT NULL"
     derivations:
       VSTESTCD: VS_MAP.VSTESTCD
+      VSTEST: VS_MAP.VSTEST
       VSORRES:
         aggregate: "ONLY(ODM.Value)"
       VSORRESU: VS_MAP.UNIT

@@ -15,7 +15,17 @@ Randomized"; Randomized "Yes" has TSVAL "Y" and TSVALCD "C49488".
 For planned enrollment, TSSEQ is 4, TSPARMCD is "PLANSUB", and TSPARM is
 "Planned Number of Subjects"; TSVAL is PlannedSubjects as integer text with no
 decimal point.
-TSVCDREF is "CDISC" for phase and randomization.
+For blinding, TSSEQ is 5, TSPARMCD is "TBLIND", and TSPARM is its CDISC
+parameter name; Blinding "Double-blind" has TSVAL "DOUBLE BLIND" and TSVALCD
+"C15228".
+For the sponsor, TSSEQ is 6, TSPARMCD is "SPONSOR", and TSPARM is "Clinical
+Study Sponsor"; TSVAL is Sponsor, TSVALCD is SponsorDUNS, and TSVCDREF is
+"DUNS".
+For the study start date, TSSEQ is 7, TSPARMCD is "SSTDTC", and TSPARM is
+"Study Start Date"; TSVAL is StudyStart. For the study end date, TSSEQ is 8,
+TSPARMCD is "SENDTC", and TSPARM is "Study End Date"; TSVAL is StudyEnd. Both
+dates are in ISO 8601 form, TSVALCD has no value, and TSVCDREF is "ISO 8601".
+TSVCDREF is "CDISC" for phase, randomization and blinding.
 For title and planned enrollment, TSVALCD has no value, and TSVCDREF has no
 value.
 

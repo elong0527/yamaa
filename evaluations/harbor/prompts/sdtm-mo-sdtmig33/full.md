@@ -7,8 +7,8 @@ STUDYID, DOMAIN, USUBJID, MOSEQ, MOTESTCD, MOTEST, MOORRES, MOSTRESC, MODTC
 Use SDTMIG 3.3. DOMAIN is "MO". MOSEQ is the finding identifier supplied
 by SEQ within each subject. MOTESTCD is "CELLTYPE" and MOTEST is "Cell Type".
 MOORRES is the collected RESULT, and MODTC is the collection DATE.
-MOSTRESC is "NORMAL" for a RESULT of "normal" and "ABNORMAL" for a RESULT
-of "abnormal".
+MOSTRESC is "SMALL CELL" for a RESULT of "small cell" and "NON-SMALL CELL"
+for a RESULT of "non-small cell".
 
 Read the source datasets from /app/input and save the completed dataset as
 /app/output/mo.csv.
