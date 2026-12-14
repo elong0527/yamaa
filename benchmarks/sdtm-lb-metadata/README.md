@@ -29,5 +29,10 @@ the collection date rides along in the same visit group.
 
 **Note:** a test with no collected entry produces no record, so the
 records are only results actually reported. The per-value
-submission metadata is validated when the specification loads;
-the engine output is unaffected by it.
+submission metadata is validated when the specification loads and
+leaves the data unchanged. It is published in the data-definition
+document `define.xml`, composed beside the data with the exchange
+file `lb.json` that it points at: `LBORRESU` keeps the shared
+codelist and refers to a value list with one entry per test code,
+each selected by its `LBTESTCD` value and naming its own codelist
+and origin.
