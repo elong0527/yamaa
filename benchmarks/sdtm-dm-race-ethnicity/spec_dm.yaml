@@ -32,16 +32,18 @@ columns:
     label: Subject Identifier for the Study
     derivation: USUBJID
 
-  # The alphabetically first and last race a subject marked. They differ
-  # exactly when several distinct races were marked, and both are blank when
-  # no race was marked.
+  # The alphabetically first and last race a subject marked. A refusal or a
+  # non-answer is not a race, so it is left out here. They differ exactly
+  # when several distinct races were marked, and both are blank when no race
+  # was marked.
   - name: RACEMIN
     type: str
     label: Alphabetically First Reported Race
     derivation:
       aggregate:
         key: {StudyOID: STUDYID, SubjectKey: USUBJID}
-        filter: "ODM.ItemOID = 'IT.DM.RACE'"
+        filter: "ODM.ItemOID = 'IT.DM.RACE'
+          AND ODM.Value NOT IN ('Not reported', 'Subject refused')"
         expr: "MIN(ODM.Value)"
 
   - name: RACESINGLE
@@ -50,8 +52,27 @@ columns:
     derivation:
       aggregate:
         key: {StudyOID: STUDYID, SubjectKey: USUBJID}
-        filter: "ODM.ItemOID = 'IT.DM.RACE'"
+        filter: "ODM.ItemOID = 'IT.DM.RACE'
+          AND ODM.Value NOT IN ('Not reported', 'Subject refused')"
         expr: "MAX(ODM.Value)"
+
+  # A refusal or a non-answer, which counts only when no race was marked.
+  - name: RACENONE
+    type: str
+    label: Race Refused or Not Reported
+    derivation:
+      aggregate:
+        key: {StudyOID: STUDYID, SubjectKey: USUBJID}
+        filter: "ODM.ItemOID = 'IT.DM.RACE'
+          AND ODM.Value IN ('Not reported', 'Subject refused')"
+        expr: "MAX(ODM.Value)"
+
+  - name: RACEANSWER
+    type: str
+    label: Collected Race Answer
+    derivation:
+      first_available:
+        sources: [RACESINGLE, RACENONE]
 
   # One ethnicity record per subject; a second one stops the run.
   - name: ETHNICRAW
@@ -63,8 +84,9 @@ columns:
         filter: "ODM.ItemOID = 'IT.DM.ETHNIC'"
         expr: "ONLY(ODM.Value)"
 
-  # Several distinct races give MULTIPLE. Otherwise the one race is mapped to
-  # controlled terms, and no race or an answer not listed gives a blank.
+  # Several distinct races give MULTIPLE. Otherwise the one race, or else the
+  # refusal or non-answer, is mapped to controlled terms, and no race or an
+  # answer not listed gives a blank.
   - name: RACE
     type: str
     label: Race
@@ -74,7 +96,7 @@ columns:
           then: "'MULTIPLE'"
         - otherwise:
             mapping:
-              source: RACESINGLE
+              source: RACEANSWER
               dict:
                 "American Indian or Alaska Native": AMERICAN INDIAN
                   OR ALASKA NATIVE
@@ -82,6 +104,7 @@ columns:
                 "Black or African American": BLACK OR AFRICAN AMERICAN
                 "Native Hawaiian or Other Pacific Islander": NATIVE HAWAIIAN
                   OR OTHER PACIFIC ISLANDER
+                "Pacific Islander": NATIVE HAWAIIAN OR OTHER PACIFIC ISLANDER
                 "White": WHITE
                 "Other, specify: Fijian": OTHER
                 "Not reported": NOT REPORTED

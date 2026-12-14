@@ -21,6 +21,7 @@ race_map <- c(
   "Black or African American" = "BLACK OR AFRICAN AMERICAN",
   "American Indian or Alaska Native" = "AMERICAN INDIAN OR ALASKA NATIVE",
   "Native Hawaiian or Other Pacific Islander" = "NATIVE HAWAIIAN OR OTHER PACIFIC ISLANDER",
+  "Pacific Islander" = "NATIVE HAWAIIAN OR OTHER PACIFIC ISLANDER",
   "Other, specify: Fijian" = "OTHER",
   "Subject refused" = "UNKNOWN",
   "Not reported" = "NOT REPORTED"
@@ -46,13 +47,25 @@ subjects <- odm |>
     USUBJID = SubjectKey
   )
 
-race_distinct <- odm |>
+# A refusal or non-answer is not a race: marked beside a race, it is left
+# out, and it gives RACE only when no race was marked.
+non_answers <- c("Not reported", "Subject refused")
+
+race_answers <- odm |>
   filter(ItemOID == "IT.DM.RACE", Value != "", !is.na(Value)) |>
   distinct(StudyOID, SubjectKey, Value)
+
+race_distinct <- race_answers |>
+  filter(!Value %in% non_answers)
 
 race_per_subject <- race_distinct |>
   group_by(StudyOID, SubjectKey) |>
   summarise(answers = list(sort(unique(Value))), .groups = "drop")
+
+non_answer_per_subject <- race_answers |>
+  filter(Value %in% non_answers) |>
+  group_by(StudyOID, SubjectKey) |>
+  summarise(non_answer = max(Value), .groups = "drop")
 
 ethnic_per_subject <- odm |>
   filter(ItemOID == "IT.DM.ETHNIC", Value != "", !is.na(Value)) |>
@@ -61,13 +74,14 @@ ethnic_per_subject <- odm |>
 
 dm <- subjects |>
   left_join(race_per_subject, by = c("StudyOID", "SubjectKey")) |>
+  left_join(non_answer_per_subject, by = c("StudyOID", "SubjectKey")) |>
   left_join(ethnic_per_subject, by = c("StudyOID", "SubjectKey")) |>
   rowwise() |>
   mutate(
     DOMAIN = "DM",
     SUBJID = USUBJID,
     RACE = if (is.null(answers) || length(answers) == 0 || all(is.na(answers))) {
-      NA_character_
+      map_term(non_answer, race_map)
     } else if (length(answers) >= 2) {
       "MULTIPLE"
     } else {

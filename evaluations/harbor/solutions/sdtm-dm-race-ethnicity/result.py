@@ -23,10 +23,14 @@ RACE_MAP = {
     "Asian": "ASIAN",
     "Black or African American": "BLACK OR AFRICAN AMERICAN",
     "American Indian or Alaska Native": "AMERICAN INDIAN OR ALASKA NATIVE",
+    "Pacific Islander": "NATIVE HAWAIIAN OR OTHER PACIFIC ISLANDER",
     "Other, specify: Fijian": "OTHER",
     "Not reported": "NOT REPORTED",
     "Subject refused": "UNKNOWN",
 }
+
+# Not races: marked beside a race, they are left out.
+NON_ANSWERS = {"Not reported", "Subject refused"}
 
 ETHNIC_MAP = {
     "Hispanic or Latino": "HISPANIC OR LATINO",
@@ -69,11 +73,15 @@ def main():
     dm_rows = []
     suppdm_rows = []
     for (studyid, usubjid), entry in subjects.items():
-        distinct_races = sorted(set(entry["races"]))
+        answers = sorted(set(entry["races"]))
+        distinct_races = [a for a in answers if a not in NON_ANSWERS]
+        non_answers = [a for a in answers if a in NON_ANSWERS]
         if len(distinct_races) > 1:
             race = "MULTIPLE"
         elif len(distinct_races) == 1:
             race = RACE_MAP.get(distinct_races[0], "")
+        elif non_answers:
+            race = RACE_MAP[non_answers[-1]]
         else:
             race = ""
         ethnic = ETHNIC_MAP.get(entry["ethnic"], "") if entry["ethnic"] else ""
