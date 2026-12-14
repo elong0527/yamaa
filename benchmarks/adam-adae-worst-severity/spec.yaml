@@ -89,9 +89,11 @@ columns:
             - AESEQ
           filter: "TRTEMFL = 'Y' AND ASEVN IS NOT NULL"
 
+  # The within-preferred-term flag of the ADaM occurrence data structure;
+  # a subject-level flag would be AOCCIFL.
   - name: AOCCPIFL
     type: str
-    label: First Occurrence of Maximum Severity Flag
+    label: 1st Max Sev./Int. Occur Within PT Flag
     derivation:
       flag: "AWSRNK = 1"
 
