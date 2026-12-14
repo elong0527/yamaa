@@ -1,18 +1,19 @@
 # Event Findings
 
-**Goal:** derive `FASEQ`, `FATESTCD`, `FATEST`, `FAOBJ`, `FACAT`,
-`FAORRES`, `FAORRESU`, `FASTRESC`, `FASTRESN`, `FASTRESU`,
-`FALNKID`, and `FADTC` for findings collected about individual
-adverse events on a supplementary form, in Findings About (FA).
+**Goal:** derive `FASEQ`, `FASPID`, `FATESTCD`, `FATEST`, `FAOBJ`,
+`FACAT`, `FAORRES`, `FAORRESU`, `FASTRESC`, `FASTRESN`, `FASTRESU`,
+and `FADTC` for findings collected about individual adverse events on
+a supplementary form, in Findings About (FA).
 
 **Input:** long-form Operational Data Model (ODM) item data: one row per
 collected item, identified by study (`StudyOID`), subject (`SubjectKey`),
 event (`StudyEventOID` plus its repeat key), item group, and item
 (`ItemOID`), with the collected answer in `Value`. Each adverse event is one
 event occurrence, and the findings collected about it ride on the same
-occurrence. The findings form's `IT.FA.AELNKID` item carries the link
-identifier shared with the adverse event record, whose term is the
-`IT.AE.AETERM` item on that same occurrence. The study and subject
+occurrence. The findings form's `IT.FA.AESPID` item names the adverse
+event it is about by that event's sponsor-defined identifier (the AE
+form's `IT.AE.AESPID`, which becomes `AESPID`), and the event's term is
+the `IT.AE.AETERM` item on that same occurrence. The study and subject
 identifiers come straight from the ODM rows; no demographics input is
 needed.
 
@@ -21,6 +22,9 @@ needed.
 - `FASEQ` numbers the subject's records by linked event, then by test
   order (`LOC`, `SIZE`, `BIOPSY`); the collected result breaks any
   remaining ties so the numbering is fully determined.
+- `FASPID` is the sponsor-defined identifier of the linked adverse
+  event, the same value as its `AESPID`, tying each finding to its
+  specific event.
 - `FATESTCD` is `LOC` for the location record, `SIZE` for the size
   record, and `BIOPSY` for the biopsy record. A test with no answer on
   the form has no record.
@@ -35,11 +39,10 @@ needed.
 - `FASTRESN` is the measured size as a number, on `SIZE` records
   only.
 - `FASTRESU` is the size unit, on `SIZE` records only.
-- `FALNKID` carries the link identifier shared with the linked
-  adverse event record, tying each finding to its specific event.
 - `FADTC` is the date the findings form was collected.
 
 **Note:** an adverse event with no findings form has no FA records. Two
 events can share the same term, so `FAOBJ` alone does not distinguish them;
-`FALNKID` is what ties each finding to its specific event record. A finding
-whose event term is absent stops the run.
+`FASPID` is what ties each finding to its specific event record, and the
+related records dataset (RELREC) relates the two domains on `FASPID` and
+`AESPID`. A finding whose event term is absent stops the run.

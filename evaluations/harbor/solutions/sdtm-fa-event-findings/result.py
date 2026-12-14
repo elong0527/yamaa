@@ -18,9 +18,9 @@ INPUT_DIR = "/app/input"
 OUTPUT_DIR = "/app/output"
 
 COLUMNS = [
-    "STUDYID", "DOMAIN", "USUBJID", "FASEQ", "FATESTCD", "FATEST",
-    "FAOBJ", "FACAT", "FAORRES", "FAORRESU", "FASTRESC", "FASTRESN",
-    "FASTRESU", "FALNKID", "FADTC",
+    "STUDYID", "DOMAIN", "USUBJID", "FASEQ", "FASPID", "FATESTCD",
+    "FATEST", "FAOBJ", "FACAT", "FAORRES", "FAORRESU", "FASTRESC",
+    "FASTRESN", "FASTRESU", "FADTC",
 ]
 
 TEST_ORDER = {"LOC": 0, "SIZE": 1, "BIOPSY": 2}
@@ -96,7 +96,7 @@ def main():
     records = []
     for form in fa_forms:
         items = form["items"]
-        lnkid = items.get("IT.FA.AELNKID", "")
+        spid = items.get("IT.FA.AESPID", "")
         ae_key = (form["study"], form["subject"], form["event"],
                   form["event_repeat"])
         ae_form = ae_by_event.get(ae_key)
@@ -128,6 +128,7 @@ def main():
                     "STUDYID": form["study"],
                     "USUBJID": form["subject"],
                     "FASEQ": "",
+                    "FASPID": spid,
                     "FATESTCD": testcd,
                     "FATEST": TEST_NAMES[testcd],
                     "FAOBJ": faobj,
@@ -137,7 +138,6 @@ def main():
                     "FASTRESC": orres,
                     "FASTRESN": stresn,
                     "FASTRESU": stresu,
-                    "FALNKID": lnkid,
                     "FADTC": fadtc,
                 },
             })

@@ -2,8 +2,8 @@ Following CDISC SDTM standards, use the provided ODM dataset to create an FA
 dataset with one record per finding about an adverse event.
 
 The output dataset should contain the following columns in this order:
-STUDYID, DOMAIN, USUBJID, FASEQ, FATESTCD, FATEST, FAOBJ, FACAT, FAORRES,
-FAORRESU, FASTRESC, FASTRESN, FASTRESU, FALNKID, FADTC
+STUDYID, DOMAIN, USUBJID, FASEQ, FASPID, FATESTCD, FATEST, FAOBJ, FACAT,
+FAORRES, FAORRESU, FASTRESC, FASTRESN, FASTRESU, FADTC
 
 DOMAIN is "FA". FATESTCD is "LOC" for the location record, "SIZE" for
 the size record, and "BIOPSY" for the biopsy record. FATEST is
