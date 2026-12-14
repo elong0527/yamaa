@@ -12,7 +12,8 @@ input:
 
 output:
   path: cm.csv
-  columns: [STUDYID, DOMAIN, USUBJID, CMSEQ, CMTRT, CMDECOD, CMCLAS, CMCLASCD]
+  columns: [STUDYID, DOMAIN, USUBJID, CMSEQ, CMTRT, CMDECOD, CMINDC, CMCLAS,
+            CMCLASCD]
   order_by: [USUBJID, CMSEQ]
 
 intermediates:
@@ -52,6 +53,10 @@ columns:
     type: str
     label: Reported Name of the Medication
 
+  - name: CMINDC
+    type: str
+    label: Indication
+
   # Working keys for the WHODRUG lookup; not in the output.
   - name: DRUG_RECORD_NO
     type: int
@@ -63,7 +68,8 @@ columns:
 
   # CODING is read at the same subject and sequence number. Its drug record
   # and ATC code pick one dictionary row (a drug has one row per ATC code);
-  # a record with no coding, or a code not in the extract, stays blank.
+  # a record with no coding, or a code not in the extract, stays blank. The
+  # coder codes each record to the one ATC code that fits its indication.
   - name: CMDECOD
     type: str
     label: Standardized Medication Name
@@ -88,6 +94,10 @@ rows:
       CMTRT:
         aggregate:
           filter: "ODM.ItemOID = 'IT.CM.CMTRT'"
+          expr: "ONLY(ODM.Value)"
+      CMINDC:
+        aggregate:
+          filter: "ODM.ItemOID = 'IT.CM.CMINDC'"
           expr: "ONLY(ODM.Value)"
       DRUG_RECORD_NO: CODING_REC.DRUG_RECORD_NO
       ATC_CODE: CODING_REC.ATC_CODE

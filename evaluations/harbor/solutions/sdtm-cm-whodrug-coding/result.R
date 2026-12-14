@@ -23,9 +23,10 @@ whodrug <- read_csv(
 
 # One record per reported medication; the repeat number is the sequence
 # number. The preferred name comes from the drug record the coder chose,
-# and the class from the ATC code assigned for this use, so the same drug
-# record can give a different class on different records. No coding, or a
-# code not in the extract, leaves the coded variables empty.
+# and the class from the one ATC code assigned for the record's indication,
+# so the same drug record can give a different class on different records.
+# The indication is kept as reported. No coding, or a code not in the
+# extract, leaves the coded variables empty.
 reported <- odm |>
   filter(ItemGroupOID == "IG.CM") |>
   pivot_wider(
@@ -38,9 +39,10 @@ reported <- odm |>
     STUDYID = StudyOID,
     USUBJID = SubjectKey,
     CMSEQ = as.integer(ItemGroupRepeatKey),
-    CMTRT = `IT.CM.CMTRT`
+    CMTRT = `IT.CM.CMTRT`,
+    CMINDC = `IT.CM.CMINDC`
   ) |>
-  select(STUDYID, USUBJID, CMSEQ, CMTRT)
+  select(STUDYID, USUBJID, CMSEQ, CMTRT, CMINDC)
 
 cm <- reported |>
   left_join(coding, by = c("STUDYID", "USUBJID", "CMSEQ")) |>
@@ -55,7 +57,9 @@ cm <- reported |>
     CMCLASCD = if_else(is.na(CMDECOD), NA_character_, ATC_CLASS_CODE)
   ) |>
   arrange(USUBJID, CMSEQ) |>
-  select(STUDYID, DOMAIN, USUBJID, CMSEQ, CMTRT, CMDECOD, CMCLAS, CMCLASCD)
+  select(
+    STUDYID, DOMAIN, USUBJID, CMSEQ, CMTRT, CMDECOD, CMINDC, CMCLAS, CMCLASCD
+  )
 
 dir.create("/app/output", showWarnings = FALSE)
 write_csv(cm, "/app/output/cm.csv", na = "")
