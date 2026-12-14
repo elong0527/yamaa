@@ -16,9 +16,8 @@ so every record has one.
   in upper case. The separators are the blank, slash, hyphen, open
   parenthesis, period and tab, so `NON-CARDIAC CHEST PAIN` gives
   `Non-Cardiac Chest Pain`. A letter after any other character stays in
-  lower case: `INVESTIGATOR'S DECISION` gives `Investigator's Decision`,
-  `2ND DEGREE BURN` gives `2nd Degree Burn` and `PAIN,BACK` gives
-  `Pain,back`.
+  lower case: `BELL'S PALSY` gives `Bell's Palsy`, `2ND DEGREE BURN`
+  gives `2nd Degree Burn` and `PAIN,BACK` gives `Pain,back`.
 - `AETERMPB` is the same with its own list of separators, which replaces
   the standard one: the blank, slash, hyphen, open parenthesis, period,
   comma and open bracket. So `PAIN,BACK` gives `Pain,Back` and
@@ -27,3 +26,9 @@ so every record has one.
 
 **Note:** only the plain English letters A to Z change case; every other
 character is unchanged.
+
+**Purpose:** a submitted ADAE does not usually carry proper-case copies of
+the reported term; the listing or narrative program converts the case when
+it prints the term. The benchmark derives the two copies as variables so
+that the conversion rule, which must match SAS `PROPCASE`, can be checked
+record by record.
