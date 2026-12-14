@@ -5,8 +5,8 @@ domain: ADAE
 keys: [STUDYID, USUBJID, AESEQ]
 input:
   AE: {path: input/ae.csv, types: {AESEQ: int}}
-  SUPP: {path: input/supp.csv, types: {AESEQ: int},
-         key: [STUDYID, USUBJID, AESEQ]}
+  SEV_RAW: {path: input/sev_raw.csv, types: {AESEQ: int},
+            key: [STUDYID, USUBJID, AESEQ]}
 base: AE
 
 output:
@@ -34,9 +34,9 @@ columns:
     label: Dictionary-Derived Term
     derivation: AE.AEDECOD
 
-  # SUPP is matched on the dataset keys it carries (STUDYID, USUBJID,
-  # AESEQ); an event with no supplemental record gets no severity.
+  # SEV_RAW is matched on the dataset keys it carries (STUDYID, USUBJID,
+  # AESEQ); an event with no severity record gets no severity.
   - name: AESEV
     type: str
     label: Severity/Intensity
-    derivation: SUPP.AESEV
+    derivation: SEV_RAW.AESEV

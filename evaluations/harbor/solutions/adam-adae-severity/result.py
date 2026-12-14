@@ -16,16 +16,16 @@ OUTPUT_COLUMNS = ["STUDYID", "USUBJID", "AESEQ", "AEDECOD", "AESEV"]
 def main():
     severity_by_event = {}
 
-    with (INPUT_DIR / "supp.csv").open(newline="", encoding="utf-8") as supp_file:
-        supp_reader = csv.DictReader(supp_file)
-        for supp_row in supp_reader:
+    with (INPUT_DIR / "sev_raw.csv").open(newline="", encoding="utf-8") as sev_file:
+        sev_reader = csv.DictReader(sev_file)
+        for sev_row in sev_reader:
             event_key = (
-                supp_row["STUDYID"],
-                supp_row["USUBJID"],
-                supp_row["AESEQ"],
+                sev_row["STUDYID"],
+                sev_row["USUBJID"],
+                sev_row["AESEQ"],
             )
             if event_key not in severity_by_event:
-                severity_by_event[event_key] = supp_row.get("AESEV") or ""
+                severity_by_event[event_key] = sev_row.get("AESEV") or ""
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
