@@ -14,5 +14,7 @@ Variables:
   collected `small cell` and `NON-SMALL CELL` for `non-small cell`.
 - `MODTC` retains the collection date.
 
-Note: `project.yaml` declares SDTMIG 3.3. The data-definition document
-records that guide and points to the SAS Transport version 5 dataset.
+Note: `project.yaml` declares SDTMIG 3.3, the last guide version with the
+morphology domain: SDTMIG 3.4 decommissioned it, and a study on 3.4 records
+these findings in other domains. The data-definition document records that
+guide and points to the SAS Transport version 5 dataset.
