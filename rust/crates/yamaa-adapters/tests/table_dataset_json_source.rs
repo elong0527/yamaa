@@ -328,7 +328,7 @@ mod table {
                     read += 1;
                 }
             }
-            assert_eq!(read, 10, "the ten Dataset-JSON goldens");
+            assert_eq!(read, 11, "the eleven Dataset-JSON goldens");
         }
 
         /// DSJSON-2: a `types` entry may restate the type a `dataType`
