@@ -8,9 +8,10 @@
 
 ONTRTFL is "Y" when the medication's analysis dates overlap the subject's
 treatment period (TRTSDT through TRTEDT, inclusive). A medication with a
-missing start or end date is treated as overlapping unless its known dates
-rule overlap out. A missing TRTEDT leaves the period open-ended, and a
-subject with no TRTSDT is never flagged.
+missing end date whose CMENRF is "BEFORE" ended before treatment; any
+other medication with a missing start or end date is treated as overlapping
+unless its known dates rule overlap out. A missing TRTEDT leaves the period
+open-ended, and a subject with no TRTSDT is never flagged.
 """
 
 import polars as pl
@@ -25,6 +26,7 @@ COLUMNS = [
     "CMTRT",
     "ASTDT",
     "AENDT",
+    "CMENRF",
     "TRTSDT",
     "TRTEDT",
     "ONTRTFL",
@@ -41,6 +43,7 @@ def read_csv(name):
             "CMTRT": pl.String,
             "CMSTDTC": pl.String,
             "CMENDTC": pl.String,
+            "CMENRF": pl.String,
             "TRTSDT": pl.String,
             "TRTEDT": pl.String,
         },
@@ -64,7 +67,10 @@ def main():
 
         ontrtfl = ""
         if trtsdt:
-            ends_before_start = bool(aendt) and aendt < trtsdt
+            if aendt:
+                ends_before_start = aendt < trtsdt
+            else:
+                ends_before_start = row["CMENRF"] == "BEFORE"
             starts_after_end = bool(astdt) and bool(trtedt) and astdt > trtedt
             if not ends_before_start and not starts_after_end:
                 ontrtfl = "Y"
@@ -77,6 +83,7 @@ def main():
                 "CMTRT": row["CMTRT"],
                 "ASTDT": astdt,
                 "AENDT": aendt,
+                "CMENRF": row["CMENRF"],
                 "TRTSDT": trtsdt,
                 "TRTEDT": trtedt,
                 "ONTRTFL": ontrtfl,
