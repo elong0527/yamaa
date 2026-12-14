@@ -7,7 +7,7 @@ input:
   ODM: input/odm.csv
   DM:
     path: input/dm.csv
-    types: {RFSTDTC: date}
+    types: {RFXSTDTC: date}
     key: [STUDYID, USUBJID]
   LB_MAPPING: input/lb_mapping.csv
 base: ODM
@@ -67,15 +67,15 @@ columns:
     label: Completion Status
     derivation: {odm: ODM.IT.LB.LBSTAT}
 
-  - name: RFSTDTC
+  - name: RFXSTDTC
     type: date
-    label: Subject Reference Start Date/Time
-    derivation: DM.RFSTDTC
+    label: Date/Time of First Study Treatment
+    derivation: DM.RFXSTDTC
 
   # Rank each record against the other results for the same subject,
-  # test, and specimen. Only records with a result, collected on or
-  # before the reference start date (or with no reference start at
-  # all), are ranked; the latest collection date wins, with the
+  # test, and specimen. Only records with a result, collected before the
+  # date of first study treatment, are ranked; a subject with no first
+  # treatment date has none. The latest collection date wins, with the
   # sequence number breaking ties.
   - name: LOBXRNK
     type: int
@@ -87,8 +87,7 @@ columns:
           order_by:
             - {variable: LBDTC, direction: desc}
             - {variable: LBSEQ, direction: desc}
-          filter: >-
-            LBORRES IS NOT NULL AND (RFSTDTC IS NULL OR LBDTC <= RFSTDTC)
+          filter: "LBORRES IS NOT NULL AND LBDTC < RFXSTDTC"
 
   - name: LBLOBXFL
     type: str
@@ -113,8 +112,8 @@ rows:
 
 verifications:
   - row_count:
-      min: 14
-      max: 14
+      min: 15
+      max: 15
   - assert:
       id: flagged-record-has-a-result
       when: "LBLOBXFL = 'Y'"

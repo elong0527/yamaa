@@ -16,15 +16,15 @@ the result as collected, and has no value on a record that was not
 done. LBDTC is the collection date as collected. LBSTAT is the
 completion status as collected, "NOT DONE" on a record without a
 result. LBLOBXFL is "Y" on the latest record with a result in the
-series whose collection date falls on or before the subject's
-reference start date in DM, and has no value on every other record. A
-record without a result never carries the flag, even when it carries
-the latest date. A subject with no reference start date has the flag
-on the latest record with a result, since no record falls after
-exposure. Dates compare at day precision, so a record collected on the
-day of the reference start date still qualifies. Of two results
-collected on the same date, the one with the higher LBSEQ carries the
-flag.
+series whose collection date falls before the subject's date of first
+study treatment (RFXSTDTC in DM), and has no value on every other
+record. A record without a result never carries the flag, even when it
+carries the latest date. A subject with no date of first study
+treatment has no flag on any record. Dates compare at day precision
+and the collection must be strictly before first treatment, so a
+record collected on the day of first treatment does not qualify. Of
+two results collected on the same date, the one with the higher LBSEQ
+carries the flag.
 
 Read the source datasets from /app/input and save the completed dataset as
 /app/output/lb.csv.
