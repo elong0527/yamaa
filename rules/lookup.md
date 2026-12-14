@@ -839,7 +839,7 @@ does. The pair's comparison ([LOOKUP-9](#lookup-9)) uses the expression's
 result type ([EXPR-14](expressions.md#expr-14)) before any record is matched;
 a result type decided per value is compared when each value is matched.
 
-Evidence: `adam-adlb-end-of-treatment`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/intermediates.json::a_computed_int_key_of_a_text_donor_column_is_refused_before_matching`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/intermediates.json::a_computed_int_key_of_an_int_donor_column_binds`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/intermediates.json::a_key_whose_type_is_decided_per_value_binds_and_is_compared_when_matched`.
+Evidence: `schema-lookup-padded-expression-key`, `adam-adlb-end-of-treatment`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/intermediates.json::a_computed_int_key_of_a_text_donor_column_is_refused_before_matching`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/intermediates.json::a_computed_int_key_of_an_int_donor_column_binds`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/intermediates.json::a_key_whose_type_is_decided_per_value_binds_and_is_compared_when_matched`.
 
 The result type is the expression's ordinary non-missing result: a local
 `missing`, `invalid` or `no_match` replacement takes no part, and a non-missing
@@ -925,7 +925,7 @@ template. A match value must be available during row construction; one
 available only during column derivation fails.
 
 Fails: `ungrouped_driver_field`, `unknown_field`, `phase_boundary`.
-Evidence: `negative-grouped-lookup-ungrouped-key`, `negative-grouped-range-ungrouped-value`, `negative-lookup-key-column-phase`, `negative-lookup-match-column-phase`, `rust/crates/yamaa-core/tests/relations_reference_scope.rs`, `schema-lookup-source-range-driver`, `schema-lookup-source-range-default`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/lookup_model.json`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/check_row_phase_boundaries.json`, `rust/crates/yamaa-core/src/specification/declared_keys.rs::a_row_template_s_join_matches_the_driver_on_the_declared_key`.
+Evidence: `negative-grouped-lookup-ungrouped-key`, `negative-grouped-range-ungrouped-value`, `negative-lookup-key-column-phase`, `negative-lookup-match-column-phase`, `rust/crates/yamaa-core/tests/relations_reference_scope.rs`, `schema-lookup-padded-expression-key`, `schema-lookup-source-range-driver`, `schema-lookup-source-range-default`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/lookup_model.json`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/check_row_phase_boundaries.json`, `rust/crates/yamaa-core/src/specification/declared_keys.rs::a_row_template_s_join_matches_the_driver_on_the_declared_key`.
 
 In ungrouped row construction each retained input record builds one candidate
 row ([ROW-3](rows.md#row-3)). The input record's fields are

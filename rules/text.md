@@ -38,7 +38,7 @@ it does not truncate longer text. A missing source yields missing. A width
 below one fails as `invalid_field_type`.
 
 Fails: `invalid_field_type`, `engine_rejected`.
-Evidence: `negative-str-pad-width`, `rust/crates/yamaa-application/tests/fixtures/text_pad_reference.json`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/text_pad.json::a_present_value_padded_one_byte_past_the_text_limit_refuses_the_run`, `rust/crates/yamaa-core/tests/text_value_limit.rs`.
+Evidence: `negative-str-pad-width`, `schema-lookup-padded-expression-key`, `rust/crates/yamaa-application/tests/fixtures/text_pad_reference.json`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/text_pad.json::a_present_value_padded_one_byte_past_the_text_limit_refuses_the_run`, `rust/crates/yamaa-core/tests/text_value_limit.rs`.
 
 An unknown source or a failed conversion reports its existing condition.
 

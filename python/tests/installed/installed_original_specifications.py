@@ -1164,7 +1164,7 @@ columns:
                     if name in tuple(TRUTH["row_driver_cases"]):
                         self.assertEqual(issues(yamaa.spec(entry).check()), expected)
             # Public Check admits metadata without inspecting missing study files.
-            original = root / "adam-adlb-supplb-padded-key"
+            original = root / "schema-lookup-padded-expression-key"
             shutil.rmtree(original / "input")
             self.assertEqual(issues(yamaa.spec(original / "spec.yaml").check()), [])
             self.assertFalse((original / "input").exists())
