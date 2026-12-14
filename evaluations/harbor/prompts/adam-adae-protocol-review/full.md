@@ -2,26 +2,27 @@ Following CDISC ADaM standards, use the provided AE dataset to create an ADAE
 dataset with one record per adverse event.
 
 The output dataset should contain the following columns in this order:
-STUDYID, USUBJID, AESEQ, ASTDT, ASTDT2, REVIEWFL
+STUDYID, USUBJID, AESEQ, AESPID, ASTDT, ASTDTM, REVIEWFL
 
-ASTDT is the analysis start date, taken from the collected start date
-(AESTDTC) as it stands; it has no value when no start date was collected.
-ASTDT2 is the calendar date of the collected start datetime (AESTDTM);
-it has no value when no start datetime was collected.
+ASTDT is the date of the collected start (AESTDTC), whether or not a time
+follows it; it has no value when AESTDTC has no value. ASTDTM is AESTDTC
+as a date and time, a start collected without seconds falling on second
+zero, when AESTDTC holds a time; it has no value when AESTDTC holds a date
+alone or has no value.
 
-REVIEWFL is "Y" when the event clears all three review checks, and "N"
-otherwise. The checks are a review window, a term pattern, and a score
-floor.
-- the review window: the collected start date falls in January 2025, or
-  the collected start datetime is at or after 09:30 on 1 February 2025;
-- the term pattern: the reported term (AETERM) begins with the literal
-  text "INF_", where the underscore is a literal character, so
-  "INFXREACTION" does not qualify;
-- the score floor: the protocol review score (SCORE) is -1.5 or higher.
+REVIEWFL is "Y" when the event meets all three review criteria, and "N"
+otherwise:
+- the review window: the event started from 09:30 on 1 January 2025
+  through the end of 31 January 2025. A start on 1 January is in the
+  window only when its time was collected and is 09:30 or later; a start
+  collected as 1 January without a time cannot be shown in the window. A
+  start from 2 to 31 January is in the window, with or without a time;
+- the infusion-reaction log: AESPID begins with the literal text "INF_",
+  where the underscore is a literal character, so an AESPID beginning
+  "INFC_" does not qualify;
+- fever: the highest temperature (MAXTEMP) is 38.0 or higher.
 
-An event with neither a start date nor a start datetime known cannot
-fall in a window, so its REVIEWFL is "N". An event whose score has no
-value does not clear the score check, so its REVIEWFL is "N".
+An event with no start, or with no MAXTEMP, has REVIEWFL "N".
 
 Read the source datasets from /app/input and save the completed dataset as
 /app/output/adae.csv.

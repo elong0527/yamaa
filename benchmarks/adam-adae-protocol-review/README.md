@@ -1,27 +1,38 @@
 # Protocol Review Flags
 
-**Goal:** one row per adverse event (AE), flagging the events a
-protocol reviewer needs to look at (`REVIEWFL`).
+**Goal:** one row per adverse event (AE), flagging the infusion
+reactions with fever that started while a suspect drug lot was in
+use, which the protocol asks the medical monitor to review
+(`REVIEWFL`).
 
 **Input:** adverse event records carrying the reported term
-(`AETERM`), a protocol review score (`SCORE`), the collected start
-date (`AESTDTC`, empty when never collected), and the collected
-start datetime (`AESTDTM`, empty when never collected).
+(`AETERM`), the sponsor's line identifier (`AESPID`), the collected
+start (`AESTDTC`: a date, or a date and time, empty when never
+collected), and the highest body temperature recorded during the
+event (`MAXTEMP`, in degrees Celsius, from the infusion-reaction
+form; empty when not recorded).
 
 **Variables:**
 
-- `ASTDT` is the analysis start date, taken from the collected start
-  date as it stands. It is empty when no start date was collected.
-- `ASTDT2` is the calendar date of the collected start datetime. It
-  is empty when no start datetime was collected.
-- `REVIEWFL` is `Y` when the event clears all three review checks;
+- `ASTDT` is the analysis start date: the date of the collected
+  start, whether or not a time was collected with it. It is empty
+  when no start was collected.
+- `ASTDTM` is the analysis start date and time, filled only when a
+  time was collected; a start collected as a date alone gets no
+  time.
+- `REVIEWFL` is `Y` when the event meets all three review criteria;
   anything else is `N`.
 
-**Note:** the three checks are a review window, a term pattern, and
-a score floor. The window is either the collected start date falling
-in January 2025, or the collected start datetime falling at or after
-09:30 on 1 February 2025. The reported term must begin with the
-literal text `INF_` (the underscore is a literal character, so
-`INFXREACTION` does not match). The protocol review score must be
--1.5 or higher. An event with neither a start date nor a start
-datetime known cannot fall in a window, so it is `N`.
+**Note:** a drug lot later found out of specification was infused
+from 09:30 on 1 January 2025 until it was withdrawn at the end of
+31 January 2025. The protocol asks for medical review of each
+infusion reaction with fever that started in that period. The
+window is checked to the minute when a time was collected; a start
+collected as 1 January alone cannot be placed before or after 09:30,
+so it cannot be shown in the window and is `N`, as is an event with
+no start. Infusion reactions are recorded on their own log, whose
+identifiers begin with the literal text `INF_`; infections are
+recorded on another log, whose identifiers begin `INFC_`, and must
+not be taken for infusion reactions. Fever is a highest temperature
+of 38.0 degrees or more; an event with no recorded temperature is
+`N`.
