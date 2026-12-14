@@ -3,11 +3,14 @@ standard: ADaM
 domain: ADAE
 review:
   concerns:
-    - Safety narratives and listings look back at a subject's earlier serious
-      events and previous event when describing each adverse event.
-    - Five subjects cover several serious events, a serious event with no coded
-      term, a subject whose only serious event comes later, a subject with none,
-      and single-event subjects.
-    - A serious event's own prior and first serious fields stay empty even after
-      an earlier serious event (subject 101's NAUSEA), and the serious records
-      are listed before the non-serious ones rather than in sequence order.
+    - Medical review reads each non-serious adverse event against the serious
+      events before it, as a possible complication of them, and safety
+      narratives describe the event that came just before.
+    - Five subjects cover several serious events, an event recorded after
+      later-starting events, events starting the same day, a subject whose
+      only serious event comes later, a subject with none, and single-event
+      subjects.
+    - Events are ordered by start date, not sequence number, so subject 101's
+      MYALGIA (sequence 7) follows NAUSEA rather than PNEUMONIA; a serious
+      event's own prior and first serious fields stay empty (subject 101's
+      NAUSEA), and the serious records are listed before the non-serious ones.
