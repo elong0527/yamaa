@@ -3,7 +3,8 @@ standard: ADaM
 domain: ADAE
 review:
   concerns:
-    - Medical reviewers read adverse event listings worst severity first, so the
+    - Medical reviewers read adverse event listings worst severity first; the
+      output is the listing's input rather than the submitted ADAE, so the
       order itself is part of the deliverable.
     - Two subjects with eleven events cover three severities, ties on date and
       severity, events with no onset date, and events with no severity.
