@@ -8,7 +8,7 @@ library(dplyr, warn.conflicts = FALSE)
 library(readr)
 
 cm <- read_csv(
-  "/app/input/cm.csv",
+  "/app/input/cm_raw.csv",
   col_types = cols(CMSEQ = col_integer(), .default = col_character())
 )
 
@@ -52,10 +52,11 @@ read_start <- function(text) {
 adcm <- cm |>
   mutate(
     ASTDTC = vapply(CMSTDAT, read_start, character(1), USE.NAMES = FALSE),
-    # A month alone starts on its first day.
-    ASTDT = if_else(nchar(ASTDTC) == 7, paste0(ASTDTC, "-01"), ASTDTC)
+    # A month alone starts on its first day, which was supplied.
+    ASTDT = if_else(nchar(ASTDTC) == 7, paste0(ASTDTC, "-01"), ASTDTC),
+    ASTDTF = if_else(!is.na(ASTDTC) & nchar(ASTDTC) == 7, "D", NA_character_)
   ) |>
-  select(STUDYID, USUBJID, CMSEQ, CMTRT, CMSTDAT, ASTDTC, ASTDT)
+  select(STUDYID, USUBJID, CMSEQ, CMTRT, CMSTDAT, ASTDTC, ASTDT, ASTDTF)
 
 dir.create("/app/output", showWarnings = FALSE)
 write_csv(adcm, "/app/output/adcm.csv", na = "")

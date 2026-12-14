@@ -4,37 +4,37 @@ model: ADaM
 domain: ADCM
 keys: [STUDYID, USUBJID, CMSEQ]
 input:
-  CM: input/cm.csv
+  CM_RAW: input/cm_raw.csv
 
 output:
   path: adcm.csv
-  columns: [STUDYID, USUBJID, CMSEQ, CMTRT, CMSTDAT, ASTDTC, ASTDT]
+  columns: [STUDYID, USUBJID, CMSEQ, CMTRT, CMSTDAT, ASTDTC, ASTDT, ASTDTF]
 
 columns:
   - name: STUDYID
     type: str
     label: Study Identifier
-    derivation: CM.STUDYID
+    derivation: CM_RAW.STUDYID
 
   - name: USUBJID
     type: str
     label: Unique Subject Identifier
-    derivation: CM.USUBJID
+    derivation: CM_RAW.USUBJID
 
   - name: CMSEQ
     type: int
     label: Sequence Number
-    derivation: CM.CMSEQ
+    derivation: CM_RAW.CMSEQ
 
   - name: CMTRT
     type: str
     label: Reported Name of Drug, Medication, or Therapy
-    derivation: CM.CMTRT
+    derivation: CM_RAW.CMTRT
 
   - name: CMSTDAT
     type: str
     label: Collected Start Date
-    derivation: CM.CMSTDAT
+    derivation: CM_RAW.CMSTDAT
 
   # The sites wrote the start in five spellings, and a slashed date reads
   # month first. A start in any other spelling stops the run.
@@ -43,7 +43,7 @@ columns:
     label: Analysis Start Date Text
     derivation:
       date_text:
-        source: CM.CMSTDAT
+        source: CM_RAW.CMSTDAT
         forms: [iso, ddmonyyyy, mdy_slash, yyyymmdd, monyyyy]
 
   # A month alone is completed to the first day of that month.
@@ -55,3 +55,15 @@ columns:
         type: date
         source: ASTDTC
         day: first
+
+  # D: only a month was collected, so the day was supplied.
+  - name: ASTDTF
+    type: str
+    label: Analysis Start Date Imputation Flag
+    derivation:
+      imputation_flag:
+        source: ASTDT
+        part: date
+    verifications:
+      - allowed_values:
+          values: ["D"]
