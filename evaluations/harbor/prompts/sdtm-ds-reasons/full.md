@@ -18,7 +18,8 @@ STUDYID, DOMAIN, USUBJID, DSSEQ, DSCAT, DSSCAT, DSTERM, DSDECOD, DSSTDTC
 - DSDECOD is "COMPLETED" when the completion flag for the
   milestone is "COMPLETED", and the collected controlled code
   otherwise.
-- The collected controlled code is "ADVERSE EVENT" or "OTHER".
+- The collected controlled code is "ADVERSE EVENT", "LOST TO FOLLOW-UP" or
+  "OTHER".
 - DSSTDTC is the start date collected for the milestone.
 - The completion flag, reason text, controlled code, and start date
   of a milestone are collected as separate items, and the record
