@@ -6,8 +6,10 @@ and one sponsor-defined customized query (CQ) grouping.
 
 **Input:** one row per collected adverse event with the reported term
 `AETERM` and the Medical Dictionary for Regulatory Activities
-(MedDRA) coded term `AEDECOD`. A query dictionary lists each coded
-term under its query groupings.
+(MedDRA) coded term `AEDECOD`, which every event carries. A query
+dictionary lists each coded term under its query groupings: the
+standardized queries as MedDRA version 27.1 defines them, reduced to
+the terms the study coded, and the sponsor's own grouping.
 
 **Variables:**
 
@@ -33,5 +35,4 @@ sponsor grouping at the same time, each shown in its own place:
 Stevens-Johnson syndrome carries both the skin-reaction grouping and
 the sponsor grouping. Two events with the same coded term always show
 the same grouping entries: both nausea events carry the sponsor
-grouping. An event still awaiting coding, with no `AEDECOD`, belongs
-to no grouping.
+grouping.

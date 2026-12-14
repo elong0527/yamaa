@@ -21,8 +21,7 @@ the sponsor-defined customized query grouping the event's coded term
 belongs to, and has no value when the coded term is not listed under it;
 no code or scope applies to that grouping. An event can belong to a
 standardized grouping and to the sponsor grouping at the same time, each
-shown in its own columns. An event with no AEDECOD belongs to no
-grouping, so all seven grouping columns have no value for it.
+shown in its own columns.
 
 Read the source datasets from /app/input and save the completed dataset as
 /app/output/adae.csv.
