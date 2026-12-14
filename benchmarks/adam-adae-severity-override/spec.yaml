@@ -29,8 +29,8 @@ columns:
   # Two approved corrections reassign events to SEVERE: event 2 of
   # subject CATH-01-001 (reported MODERATE), and event 1 of subject
   # CATH-01-003 (severity unreported). Every other event keeps its
-  # reported severity in upper case; a missing severity with no
-  # applicable correction stays empty.
+  # reported severity; a missing severity with no applicable correction
+  # stays empty.
   - name: ASEV
     type: str
     label: Analysis Severity/Intensity
@@ -40,13 +40,10 @@ columns:
           then: "'SEVERE'"
         - when: "USUBJID = 'CATH-01-003' AND AESEQ = 1"
           then: "'SEVERE'"
-        - otherwise:
-            str_case:
-              source: AE.AESEV
-              to: upper
+        - otherwise: AE.AESEV
     verifications:
       - allowed_values:
-          values: [MILD, MODERATE, SEVERE, LIFE-THREATENING]
+          values: [MILD, MODERATE, SEVERE]
 
   - name: ASEVN
     type: int
@@ -58,11 +55,10 @@ columns:
           MILD: 1
           MODERATE: 2
           SEVERE: 3
-          LIFE-THREATENING: 4
     verifications:
       - range:
           min: 1
-          max: 4
+          max: 3
 
 verifications:
   - row_count:

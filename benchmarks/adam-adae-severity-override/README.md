@@ -6,16 +6,17 @@ adverse event analysis dataset (ADAE), applying an approved severity
 correction.
 
 **Input:** collected AE records carrying the study, subject, and
-event sequence identifiers and the reported severity `AESEV`.
+event sequence identifiers and the reported severity `AESEV`, in the
+SDTM controlled terminology (`MILD`, `MODERATE`, `SEVERE`).
 
 **Variables:**
 
-- `ASEV`: analysis severity in upper case (`MILD`, `MODERATE`,
-  `SEVERE`, `LIFE-THREATENING`); an approved correction reassigns
-  any event it covers to `SEVERE`. An event with no reported
-  severity and no applicable correction leaves `ASEV` empty.
-- `ASEVN`: numeric rank of `ASEV`, from `1` (`MILD`) to `4`
-  (`LIFE-THREATENING`). An event with no `ASEV` value has no rank.
+- `ASEV`: analysis severity, the reported severity unless an
+  approved correction reassigns the event it covers to `SEVERE`. An
+  event with no reported severity and no applicable correction
+  leaves `ASEV` empty.
+- `ASEVN`: numeric rank of `ASEV`: `1` (`MILD`), `2` (`MODERATE`)
+  or `3` (`SEVERE`). An event with no `ASEV` value has no rank.
 
 **Note:** `ASEVN` reflects the corrected `ASEV`, so a corrected
 event carries both the corrected severity and its matching rank. A

@@ -14,20 +14,18 @@ ae <- read_csv(
 
 adae <- ae |>
   mutate(
-    ASEV = toupper(AESEV),
     # Approved corrections reassign two events to SEVERE, including one
     # whose severity was unreported.
     ASEV = if_else(
       (USUBJID == "CATH-01-001" & AESEQ == 2L) |
         (USUBJID == "CATH-01-003" & AESEQ == 1L),
       "SEVERE",
-      ASEV
+      AESEV
     ),
     ASEVN = case_when(
       ASEV == "MILD" ~ 1L,
       ASEV == "MODERATE" ~ 2L,
-      ASEV == "SEVERE" ~ 3L,
-      ASEV == "LIFE-THREATENING" ~ 4L
+      ASEV == "SEVERE" ~ 3L
     )
   ) |>
   select(STUDYID, USUBJID, AESEQ, ASEV, ASEVN)
