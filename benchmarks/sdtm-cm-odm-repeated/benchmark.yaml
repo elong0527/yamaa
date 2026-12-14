@@ -9,5 +9,6 @@ review:
       an ongoing cetirizine; subject 0002 has a topical hydrocortisone and an
       occurrence with no treatment name.
     - The same drug reported at two visits stays two records (subject 0001's
-      acetaminophen is CMSEQ 1 and 3), and the occurrence with no name gives no
-      record although it has a date and route.
+      acetaminophen is CMSEQ 1 and 3), and the occurrence with no name is kept
+      with CMTRT UNKNOWN (subject 0002's CMSEQ 2), so its start date and route
+      are not lost.

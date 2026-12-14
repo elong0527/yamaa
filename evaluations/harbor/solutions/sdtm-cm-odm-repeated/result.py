@@ -50,8 +50,8 @@ records = []
 for (studyid, usubjid, visit, visit_rep, form_rep), items in courses.items():
     cmtrt = items.get("CMTRT", "")
     if not cmtrt:
-        # A course with no reported treatment name contributes no record.
-        continue
+        # A course with no reported treatment name is kept as UNKNOWN.
+        cmtrt = "UNKNOWN"
     records.append(
         {
             "STUDYID": studyid,
