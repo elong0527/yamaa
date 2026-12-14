@@ -12,37 +12,39 @@ raw <- read_csv(
   col_types = cols(
     LBSEQ = col_integer(),
     LBSTRESN = col_double(),
+    LBSTNRLO = col_double(),
     .default = col_character()
   )
 )
 
-toxgrade <- function(test, sex, value) {
+# The fixed CTCAE v5.0 bands first; grade 1 then runs up to below the
+# record's lower limit of normal, and grade 0 is at or above it.
+toxgrade <- function(test, value, lower_normal) {
   if (is.na(value)) return(NA_character_)
   if (test == "ANC") {
     if (value < 0.5) return("4")
     if (value < 1.0) return("3")
     if (value < 1.5) return("2")
-    if (value < 1.8) return("1")
-    return("0")
-  }
-  if (test == "HGB") {
-    if (!sex %in% c("M", "F")) return(NA_character_)
+  } else if (test == "HGB") {
     if (value < 8.0) return("3")
     if (value < 10.0) return("2")
-    limit <- if (sex == "M") 13.5 else 12.0
-    if (value < limit) return("1")
-    return("0")
+  } else {
+    return(NA_character_)
   }
-  NA_character_
+  if (is.na(lower_normal)) return(NA_character_)
+  if (value < lower_normal) return("1")
+  "0"
 }
 
 lb <- raw |>
-  filter(LBTESTCD %in% c("ANC", "HGB"), !(LBTESTCD == "HGB" & !SEX %in% c("M", "F"))) |>
+  filter(LBTESTCD %in% c("ANC", "HGB")) |>
   rowwise() |>
-  mutate(LBTOXGR = toxgrade(LBTESTCD, SEX, LBSTRESN)) |>
+  mutate(LBTOXGR = toxgrade(LBTESTCD, LBSTRESN, LBSTNRLO)) |>
   ungroup() |>
   mutate(DOMAIN = "LB") |>
-  select(STUDYID, DOMAIN, USUBJID, LBSEQ, LBTESTCD, LBSTRESN, LBTOXGR) |>
+  select(
+    STUDYID, DOMAIN, USUBJID, LBSEQ, LBTESTCD, LBSTRESN, LBSTNRLO, LBTOXGR
+  ) |>
   arrange(STUDYID, USUBJID, LBSEQ)
 
 dir.create("/app/output", showWarnings = FALSE)

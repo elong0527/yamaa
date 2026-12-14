@@ -4,10 +4,14 @@ domain: LB
 review:
   concerns:
     - Hematology toxicity grades drive safety tables and dose decisions, and
-      they come from the CTCAE v5.0 bands for each test.
-    - Five subjects cover neutrophil counts on every band edge (0.5, 1.0, 1.5
-      and 1.8), hemoglobin for both sexes at the same value, and an
-      independently recorded grade for each result.
-    - Each band includes its lower limit, so a neutrophil count of exactly 0.5
-      is grade 3 and 1.8 is grade 0, and hemoglobin of 12.5 is grade 1 for a man
-      but grade 0 for a woman.
+      they come from the CTCAE v5.0 criteria for each test, where grade 1
+      starts below the lab's own lower limit of normal.
+    - Five subjects cover neutrophil counts on every fixed band edge (0.5,
+      1.0, 1.5) and at the lower limit of normal, two labs with different
+      neutrophil limits, and hemoglobin against a man's and a woman's lab
+      range, each with an independently recorded grade.
+    - Grade 1 and 0 follow the reported lower limit of normal, not one fixed
+      value, so a neutrophil count of 1.9 is grade 1 where the limit is 2.0
+      (subject 402), and hemoglobin of 12.5 is grade 1 against 13.5 but
+      grade 0 against 12.0; hemoglobin grades at most 3, since its grade 4
+      is clinical.
