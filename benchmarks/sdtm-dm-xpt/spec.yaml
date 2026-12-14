@@ -63,13 +63,15 @@ columns:
             - document: acrf
               pages: {type: PhysicalRef, refs: "1"}
 
+  # Collected to the minute, so a partial date-time kept as its text.
   - name: RFSTDTC
-    type: date
+    type: str
     label: Subject Reference Start Date/Time
     derivation: DM_RAW.RFSTDTC
     submission:
       core: Exp
       role: Record Qualifier
+      data_type: partialDatetime
       origins:
         - type: Collected
           source: Investigator

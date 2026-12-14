@@ -44,7 +44,8 @@ DM_VARIABLES = [
     character("RACE", "Race", 25),
     character("COUNTRY", "Country", 3),
 ]
-# sdtm-dm-xpt/expected/dm.csv; an SDTM date is its canonical text.
+# sdtm-dm-sdtmig33/expected/dm.csv and schema-define-2-0/expected/dm.csv; an
+# SDTM date is its canonical text.
 DM_ROWS = [
     [
         "CATH",
@@ -85,6 +86,20 @@ DM_ROWS = [
         "ASIAN",
         "CAN",
     ],
+]
+
+# sdtm-dm-xpt/expected/dm.csv: the same subjects with the reference start
+# collected to the minute, a partial datetime kept as its collected text.
+DM_XPT_VARIABLES = [
+    *DM_VARIABLES[:4],
+    character("RFSTDTC", "Subject Reference Start Date/Time", 16),
+    *DM_VARIABLES[5:],
+]
+DM_XPT_ROWS = [
+    [*row[:4], start, *row[5:]]
+    for row, start in zip(
+        DM_ROWS, ["2025-01-08T08:30", "2025-01-15T09:05", None], strict=True
+    )
 ]
 
 ADSL_VARIABLES = [
@@ -156,7 +171,7 @@ GOLDENS = [
         ZE_VARIABLES,
         ZE_ROWS,
     ),
-    ("sdtm-dm-xpt", "dm.xpt", "DM", "Demographics", DM_VARIABLES, DM_ROWS),
+    ("sdtm-dm-xpt", "dm.xpt", "DM", "Demographics", DM_XPT_VARIABLES, DM_XPT_ROWS),
     (
         "adam-adsl-xpt",
         "adsl.xpt",
