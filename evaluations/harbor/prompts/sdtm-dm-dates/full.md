@@ -14,11 +14,13 @@ latest exposure end date, and has no value when no exposure record of
 the subject carries an end date. RFSTDTC is the first exposure date: the
 same date as RFXSTDTC, with no value whenever RFXSTDTC has no value.
 
-RFPENDTC is the last date the subject is known to have participated:
-the latest of the informed consent date, the last exposure end date,
-the latest disposition date, and the latest adverse event end date.
-Every disposition record counts, whatever its category, and its date is
-the record's start date. A date that has no value is left out.
+RFPENDTC is the last date the subject is known to have participated
+after informed consent: the latest of the last exposure end date, the
+latest disposition date, and the latest adverse event end date. Every
+disposition record counts, whatever its epoch, and its date is the
+record's start date. A date that has no value is left out, so a subject
+with none of these dates, known only to have consented, has no value
+for RFPENDTC.
 
 RFENDTC is the end of the subject's reference period: it is the same
 date as RFPENDTC, and it has no value whenever RFSTDTC has no value, so

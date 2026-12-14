@@ -40,7 +40,7 @@ ex_sum <- ex |>
     RFXENDTC = as.Date(ifelse(is.infinite(as.numeric(RFXENDTC)), NA, RFXENDTC), origin = "1970-01-01")
   )
 
-# Every disposition record counts, whatever its category.
+# Every disposition record counts, whatever its epoch.
 ds_sum <- ds |>
   mutate(DSSTDTC = suppressWarnings(as.Date(DSSTDTC))) |>
   group_by(STUDYID, USUBJID) |>
@@ -70,10 +70,9 @@ dm <- dm_raw |>
   mutate(
     DOMAIN = "DM",
     RFSTDTC = RFXSTDTC,
-    RFPENDTC = pmax(
-      as.Date(RFICDTC, format = "%Y-%m-%d"), RFXENDTC, DS_MAX, AE_MAX,
-      na.rm = TRUE
-    ),
+    # The last participation date after consent: a subject known only to
+    # have consented has none.
+    RFPENDTC = pmax(RFXENDTC, DS_MAX, AE_MAX, na.rm = TRUE),
     RFPENDTC = as.Date(ifelse(is.infinite(as.numeric(RFPENDTC)), NA, RFPENDTC), origin = "1970-01-01"),
     RFENDTC = ifelse(!is.na(RFSTDTC), as.character(RFPENDTC), NA),
     RFENDTC = suppressWarnings(as.Date(RFENDTC, origin = "1970-01-01"))

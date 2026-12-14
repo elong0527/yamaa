@@ -68,7 +68,7 @@ def main():
             ex_ends.setdefault(k, []).append((end, clean(row.get("EXENDTC"))))
 
     # Per-subject latest disposition date: every disposition record counts,
-    # whatever its category, and the date is the record's start date.
+    # whatever its epoch, and the date is the record's start date.
     ds_event_dates = {}
     for row in ds:
         d = parse_date(row.get("DSSTDTC"))
@@ -99,10 +99,9 @@ def main():
         rfxendtc = latest(ex_ends.get(k, []))
         rfstdtc = rfxstdtc
 
+        # The last participation date after consent: a subject known only
+        # to have consented has none.
         candidates = []
-        consent = parse_date(row.get("RFICDTC"))
-        if consent is not None:
-            candidates.append((consent, clean(row.get("RFICDTC"))))
         if ex_ends.get(k):
             candidates.append(max(ex_ends[k]))
         if ds_event_dates.get(k):
