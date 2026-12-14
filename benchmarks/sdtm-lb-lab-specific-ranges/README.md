@@ -19,9 +19,10 @@ dates it was in effect, the unit and the lower and upper limits.
   may carry different ranges for the same test.
 - `LBSTRESN` is the numeric result in standard units from the
   `IT.LB.LBSTRESN` item; missing when the result was not collected.
-- `LBORRESU` is the unit of the reference entry for the result's lab, test
-  code and sex whose age band holds the subject's age at collection and
-  which was in effect on the collection date; blank, like both limits, when
+- `LBSTRESU` is the standard unit, the unit of the reference entry for
+  the result's lab, test code and sex whose age band holds the subject's
+  age at collection and which was in effect on the collection date; the
+  result and both limits are in that unit. Blank, like both limits, when
   no entry matches.
 - `LBSTNRLO` is the lower reference limit in standard units from that
   entry.
@@ -30,6 +31,8 @@ dates it was in effect, the unit and the lower and upper limits.
 - `LBNRIND` is `LOW` when the result is below the lower limit, `HIGH`
   when it is above the upper limit, and `NORMAL` otherwise; blank when
   the result or either reference limit is missing.
+- `LBDTC` is the collection date from the `IT.LB.LBDTC` item, the date
+  that selects the age band and the range in effect.
 
 **Note:** when a lab revises a range, the entry in effect on the collection
 date wins -- a result collected on the first day of the new range is judged

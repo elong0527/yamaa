@@ -94,10 +94,11 @@ for (subj, repkey), lab in labs.items():
             "SEX": sex,
             "LBNAM": lbnam,
             "LBSTRESN": stresn,
-            "LBORRESU": unit,
+            "LBSTRESU": unit,
             "LBSTNRLO": lo,
             "LBSTNRHI": hi,
             "LBNRIND": nrind,
+            "LBDTC": lbdtc,
         }
     )
 
@@ -112,10 +113,11 @@ lb = pl.DataFrame(
         "SEX": pl.String,
         "LBNAM": pl.String,
         "LBSTRESN": pl.Float64,
-        "LBORRESU": pl.String,
+        "LBSTRESU": pl.String,
         "LBSTNRLO": pl.Float64,
         "LBSTNRHI": pl.Float64,
         "LBNRIND": pl.String,
+        "LBDTC": pl.String,
     },
 ).sort(["STUDYID", "USUBJID", "LBSEQ"])
 

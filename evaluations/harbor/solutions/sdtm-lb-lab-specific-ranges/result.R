@@ -100,10 +100,11 @@ one_lab <- function(study, subj, igrep) {
     SEX = sex,
     LBNAM = lbnam,
     LBSTRESN = stresn,
-    LBORRESU = unit,
+    LBSTRESU = unit,
     LBSTNRLO = lo,
     LBSTNRHI = hi,
-    LBNRIND = nrind
+    LBNRIND = nrind,
+    LBDTC = lbdtc
   )
 }
 
