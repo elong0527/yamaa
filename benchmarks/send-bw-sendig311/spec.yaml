@@ -159,7 +159,8 @@ columns:
 - name: BWSTRESC
   type: str
   label: Standardized Result in Character Format
-  derivation: BWSTRESN
+  derivation:
+    str_decimal: {source: BWSTRESN, decimals: 1}
   submission:
     core: Exp
     role: Result Qualifier
@@ -167,7 +168,7 @@ columns:
     origins:
     - type: Derived
       source: Sponsor
-    method: The standardized numeric result written as text.
+    method: The standardized numeric result written to one decimal place.
 
 - name: BWSTRESU
   type: str

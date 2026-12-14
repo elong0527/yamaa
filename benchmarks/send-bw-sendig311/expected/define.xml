@@ -110,7 +110,7 @@
       </MethodDef>
       <MethodDef OID="MT.BW.BWSTRESC" Name="BW.BWSTRESC" Type="Computation">
         <Description>
-          <TranslatedText xml:lang="en">The standardized numeric result written as text.</TranslatedText>
+          <TranslatedText xml:lang="en">The standardized numeric result written to one decimal place.</TranslatedText>
         </Description>
       </MethodDef>
       <MethodDef OID="MT.BW.BWSTRESN" Name="BW.BWSTRESN" Type="Computation">
