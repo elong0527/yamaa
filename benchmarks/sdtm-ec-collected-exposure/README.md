@@ -7,7 +7,7 @@ day, carrying `ECSEQ`, `ECTRT`, `ECMOOD`, `ECOCCUR`, `ECREASND`, `ECDOSE`,
 
 **Input:** a daily dosing log, one row per subject per day, carrying
 the date, tablets taken, whether the dose was taken, the reason a dose
-was missed, and any dose adjustment.
+was missed, and the reason a dose was adjusted.
 
 **Variables:**
 
@@ -23,10 +23,10 @@ was missed, and any dose adjustment.
   not taken.
 - `ECSTDTC` and `ECENDTC` are the dosing day, since one record covers
   one day.
-- `ECADJ` is the adjustment reason the log records for that day, for
-  example `DOSE REDUCED`; blank when the day records none.
+- `ECADJ` is the reason the log records for adjusting that day's dose,
+  for example `ADVERSE EVENT`; blank when the dose was not adjusted.
 
-**Note:** a dose reduced after an adverse event carries the adjustment
-reason (`DOSE REDUCED`), not the event. A missed day keeps the
-treatment's unit, form, frequency, and route with no dose and the
-missed reason.
+**Note:** a dose reduced because of an adverse event carries the reason
+(`ADVERSE EVENT`), while the reduction itself shows in `ECDOSE`. A
+missed day keeps the treatment's unit, form, frequency, and route with
+no dose and the missed reason.

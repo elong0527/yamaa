@@ -26,7 +26,7 @@ ec <- log |>
     ECROUTE = "ORAL",
     ECSTDTC = suppressWarnings(as.Date(LOGDATE)),
     ECENDTC = suppressWarnings(as.Date(LOGDATE)),
-    ECADJ = na_if(DOSE_ADJ, "")
+    ECADJ = na_if(ADJREAS, "")
   ) |>
   arrange(STUDYID, USUBJID, ECSTDTC) |>
   group_by(STUDYID, USUBJID) |>

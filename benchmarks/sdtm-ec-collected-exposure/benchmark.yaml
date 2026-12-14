@@ -8,5 +8,6 @@ review:
     - Two subjects over five days each cover full doses, a missed day with its
       reason, and a reduction from two tablets to one recorded on three days.
     - A missed day is still a record, not taken, with its reason and no dose
-      (subject 001 on 2025-01-05), and a reduced dose carries DOSE REDUCED as
-      the adjustment reason rather than the adverse event behind it.
+      (subject 001 on 2025-01-05), and a dose reduced because of an adverse
+      event carries ADVERSE EVENT as the adjustment reason, the reduction
+      itself showing in the dose (subject 002 from 2025-01-04).

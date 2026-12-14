@@ -66,7 +66,7 @@ def main() -> None:
                 "ECROUTE": "ORAL",
                 "ECSTDTC": row["LOGDATE"],
                 "ECENDTC": row["LOGDATE"],
-                "ECADJ": row["DOSE_ADJ"],
+                "ECADJ": row["ADJREAS"],
             }
         )
 
