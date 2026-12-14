@@ -46,9 +46,10 @@ columns:
 
   # Complete a year-and-month start to the 15th, moved up to first exposure
   # when that falls later in the collected month; an exposure date outside
-  # the collected month moves nothing. A year alone, non-date text, or
-  # nothing gives no date. (Month precision is the minimum accepted, so no
-  # month is ever supplied, and none is written.)
+  # the collected month moves nothing. A year alone or nothing gives no
+  # date. (Month precision is the minimum accepted, so no month is ever
+  # supplied, and none is written.) AESTDTC is ISO 8601 text, so no
+  # handler for other text is declared: such a value stops the run.
   - name: ASTDT
     type: date
     label: Analysis Start Date
@@ -58,8 +59,6 @@ columns:
         source: AESTDTC
         day: 15
         not_before: TRTSDT
-        # handlers are explicit: an omitted one is fatal
-        invalid: null
 
   - name: ASTDTC
     type: str
@@ -68,8 +67,8 @@ columns:
 
   # The last day the collected start allows: December 31 of a year alone,
   # the month's last day for a year and month. A supplied day can precede
-  # first exposure only when this does too. Non-date text and a missing
-  # start allow every day, so they give no latest day.
+  # first exposure only when this does too. A missing start allows every
+  # day, so it gives no latest day.
   - name: ASTDTL
     type: date
     label: Latest Analysis Start Date Allowed
@@ -79,7 +78,6 @@ columns:
         source: AESTDTC
         month: 12
         day: last
-        invalid: null
 
   # D: the collected start carried a year and month, so the day was
   # supplied, whether or not first exposure then moved it.
@@ -96,9 +94,10 @@ columns:
 
   # Conservative: an event is treatment emergent unless the collected start
   # shows it began before first exposure, that is unless the last day it
-  # allows precedes TRTSDT. A missing or unreadable start shows nothing, and
-  # a year alone shows it only when the whole year precedes TRTSDT. A subject
-  # with no first exposure has no treatment-emergent event.
+  # allows precedes TRTSDT. A missing start shows nothing, and a year alone
+  # shows it only when the whole year precedes TRTSDT. A subject with no
+  # first exposure has no treatment-emergent event. The study's
+  # treatment-emergent period has no end, so first exposure alone bounds it.
   - name: TRTEMFL
     type: str
     label: Treatment Emergent Analysis Flag
