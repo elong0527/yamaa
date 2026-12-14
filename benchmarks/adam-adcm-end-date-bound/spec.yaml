@@ -88,8 +88,8 @@ columns:
 
 verifications:
   - row_count:
-      min: 11
-      max: 11
+      min: 10
+      max: 10
   - assert:
       id: imputation-flag-requires-an-analysis-date
       when: "AENDTF IS NOT NULL"

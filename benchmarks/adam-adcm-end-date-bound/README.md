@@ -29,8 +29,9 @@ died.
 inside the collected month or year. When the last day of the collected
 month or year falls after `DTHDT`, the date moves back to the date of
 death, which the collected month or year still allows, and the flag
-still records what was supplied. When the whole collected month begins
-after the date of death, no day it allows could reach it, so the end
-stays on the last day of that month rather than moving into a month
-nobody recorded. A fully collected date is left exactly as collected
-even when it falls after `DTHDT`.
+still records what was supplied. A month or year that ends before the
+death keeps its last day. An end collected after the date of death, as a
+full date or as a month or year that begins after it, is a data error to
+query with the site, not one the analysis date corrects: a full date
+stays as collected and a month or year keeps its last day, rather than
+moving into a period nobody recorded.
