@@ -518,13 +518,13 @@ mod execution {
 
         /// A seam the replay cannot reach: the benchmark
         /// `adam-adlb-supplb-padded-key`'s own files, run by
-        /// `support::benchmarks::reproduce`. It selects through a padded
-        /// expression key without a filter, checks clean and saves the bytes
-        /// it states. The twin with an integer filter beside an expression
-        /// key is `declarative_case_predicates.json`'s
-        /// `a_valid_expression_key_filter_selects_and_saves`.
+        /// `support::benchmarks::reproduce`. Its key matches a typed
+        /// derivation of each donor record, the padded text read as an
+        /// integer, behind a filter and a unique check, and its pivot spreads
+        /// the qualifier names into columns; it checks clean and saves the
+        /// bytes it states.
         #[test]
-        fn a_padded_expression_key_reproduces_its_benchmark() {
+        fn a_derived_integer_key_reproduces_its_benchmark() {
             crate::support::benchmarks::reproduce("adam-adlb-supplb-padded-key");
         }
     }
@@ -782,9 +782,10 @@ columns:
         /// A seam the replay cannot reach: the native reader of
         /// `fixtures/row_intermediate_reference.json`, which the installed
         /// Python and R suites also read.
-        /// The two originals copy `adam-adlb-supplb-padded-key` and
-        /// `adam-adlb-end-of-treatment`, whose saved bytes their
-        /// `expected/adlb.csv` pins; what no benchmark pins is each run's
+        /// The two originals copy `adam-adlb-end-of-treatment`, whose saved
+        /// bytes its `expected/adlb.csv` pins, and the row-template form
+        /// `adam-adlb-supplb-padded-key` had before its review rework, whose
+        /// bytes the copy carries; what no benchmark pins is each run's
         /// complete handler ledger, and the authored cases' complete reports.
         #[test]
         fn complete_independent_record_contexts_and_unchanged_original() {

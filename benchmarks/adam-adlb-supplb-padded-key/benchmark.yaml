@@ -3,11 +3,17 @@ standard: ADaM
 domain: ADLB
 review:
   concerns:
-    - Supplemental lab qualifiers are joined back by sequence number, which
-      SUPPLB stores as space-padded text.
-    - Four subjects cover matches with different padding widths, a sequence
-      shared by two subjects, a zero-padded key, an orphan qualifier, and a
-      record with no qualifier.
-    - Only the exact space-padded key matches, so subject 102's zero-padded
-      00000259 is ignored, the same sequence for two subjects keeps each
-      subject's value, and the orphan qualifier adds nothing.
+    - Investigators record on the case report form whether an abnormal
+      laboratory result is clinically significant, with a comment, and SDTM
+      keeps both in SUPPLB; tables of abnormal results read them from ADLB,
+      one column per qualifier.
+    - SUPPLB has its full structure (RDOMAIN, IDVAR, IDVARVAL, QNAM, QLABEL,
+      QVAL, QORIG, QEVAL) for two qualifiers, and the data cover a sequence
+      number padded with blanks and one not padded, one sequence number shared
+      by two subjects, a qualifier whose laboratory record does not exist, and
+      records with no qualifier.
+    - The sequence number is matched as a number, so subject 101's LBCLSIG,
+      whose IDVARVAL is padded to eight characters, and its LBCOMM, written
+      without padding, both reach record 7; subject 101's record 12 takes
+      nothing from subject 102's record 12; and one qualifier given twice for a
+      record stops the run as a data issue instead of being chosen silently.

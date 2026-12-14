@@ -40,9 +40,15 @@ proc sql; create table joined as select a.*,b.DOSENUM,b.DSTART from events as a 
 data window;
   set joined;
   onset=input(ASTDTM,e8601dt.); start=input(DSTART,e8601dt.);
+  day=.;
+  if not missing(ASTDT) then day=input(ASTDT,yymmdd10.);
   /* A window opens at the dose start and closes 24 hours later, the
-     closing moment itself outside. */
-  if not missing(onset) and not missing(start) and onset>=start and onset<start+86400;
+     closing moment itself outside. An onset collected as a date alone is
+     inside when some moment of that day falls in the window. */
+  if not missing(start) and (
+    (not missing(onset) and onset>=start and onset<start+86400) or
+    (missing(onset) and not missing(day) and
+      day>=datepart(start) and day<=datepart(start+86399)));
 run;
 proc sort data=window; by STUDYID USUBJID AESEQ start; run;
 data picked;

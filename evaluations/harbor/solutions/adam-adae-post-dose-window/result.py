@@ -54,17 +54,29 @@ def main():
         astdtm = row["AESTDTC"].strip() if has_time else ""
         dose24fl = ""
         dosenum = ""
-        if onset is not None and has_time:
+        if onset is not None:
             subject_doses = doses.get(row["USUBJID"], [])
-            if subject_doses and onset >= subject_doses[0]:
+            if has_time:
                 holding = [
                     number
                     for number, start in enumerate(subject_doses, start=1)
                     if start <= onset < start + timedelta(hours=24)
                 ]
-                if holding:
-                    dose24fl = "Y"
-                    dosenum = str(max(holding))
+            else:
+                # A date alone is inside when some moment of that day falls
+                # in the 24 hours: the last moment inside is one second
+                # before the end.
+                day = onset.date()
+                holding = [
+                    number
+                    for number, start in enumerate(subject_doses, start=1)
+                    if start.date()
+                    <= day
+                    <= (start + timedelta(hours=24, seconds=-1)).date()
+                ]
+            if holding:
+                dose24fl = "Y"
+                dosenum = str(max(holding))
         out_rows.append(
             {
                 "STUDYID": row["STUDYID"],

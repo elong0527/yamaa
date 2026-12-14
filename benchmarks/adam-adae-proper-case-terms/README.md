@@ -6,7 +6,8 @@ SAS `PROPCASE` function writes it: once with its standard word separators
 an open bracket (`AETERMPB`).
 
 **Input:** collected adverse event (AE) records carrying the reported
-term (`AETERM`), recorded in capitals.
+term (`AETERM`), recorded in capitals. SDTM requires the reported term,
+so every record has one.
 
 **Variables:**
 
@@ -17,12 +18,12 @@ term (`AETERM`), recorded in capitals.
   `Non-Cardiac Chest Pain`. A letter after any other character stays in
   lower case: `INVESTIGATOR'S DECISION` gives `Investigator's Decision`,
   `2ND DEGREE BURN` gives `2nd Degree Burn` and `PAIN,BACK` gives
-  `Pain,back`. A missing term gives `Not Reported`.
+  `Pain,back`.
 - `AETERMPB` is the same with its own list of separators, which replaces
   the standard one: the blank, slash, hyphen, open parenthesis, period,
   comma and open bracket. So `PAIN,BACK` gives `Pain,Back` and
   `RASH [LEFT ARM]` gives `Rash [Left Arm]`, where `AETERMPC` gives
-  `Rash [left Arm]`. A missing term gives `Not Reported`.
+  `Rash [left Arm]`.
 
 **Note:** only the plain English letters A to Z change case; every other
 character is unchanged.

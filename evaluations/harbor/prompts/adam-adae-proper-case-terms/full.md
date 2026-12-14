@@ -17,8 +17,7 @@ case. A letter after any other character stays in lower case.
   its separators.
 
 Only the plain English letters A to Z change case; every other character
-is unchanged. AETERMPC and AETERMPB are "Not Reported" when AETERM has no
-value.
+is unchanged.
 
 Read the source datasets from /app/input and save the completed dataset as
 /app/output/adae.csv.

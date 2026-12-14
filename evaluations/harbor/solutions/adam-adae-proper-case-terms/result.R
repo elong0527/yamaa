@@ -11,14 +11,10 @@ ae <- read.csv(
 )
 
 # The first character, and each character that directly follows one of the
-# delimiters, in upper case; every other letter in lower case. A term with no
-# value is "Not Reported".
+# delimiters, in upper case; every other letter in lower case.
 propcase <- function(terms, delimiters) {
   separators <- strsplit(delimiters, "")[[1]]
   vapply(terms, function(term) {
-    if (is.na(term)) {
-      return("Not Reported")
-    }
     characters <- strsplit(term, "")[[1]]
     previous <- c("", head(characters, -1))
     raise <- seq_along(characters) == 1 | previous %in% separators

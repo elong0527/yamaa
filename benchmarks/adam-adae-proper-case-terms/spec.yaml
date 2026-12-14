@@ -30,6 +30,9 @@ columns:
     type: str
     label: Reported Term for the Adverse Event
     derivation: AE.AETERM
+    # SDTM requires the reported term, so every event carries one.
+    verifications:
+      - not_missing
 
   # Proper case as SAS PROPCASE writes it: every letter lowered, then the
   # first character and each character after a blank, slash, hyphen, open
@@ -42,7 +45,6 @@ columns:
       str_case:
         source: AETERM
         to: proper
-        missing: Not Reported
     verifications:
       - not_missing
 
@@ -56,6 +58,5 @@ columns:
         source: AETERM
         to: proper
         delimiters: " /-(.,["
-        missing: Not Reported
     verifications:
       - not_missing

@@ -7,19 +7,51 @@
 library(dplyr, warn.conflicts = FALSE)
 library(readr)
 
-raw <- read_csv(
-  "/app/input/adpp_raw.csv",
-  col_types = cols(
-    APERIOD = col_integer(),
-    AVAL = col_double(),
-    .default = col_character()
-  )
+pp <- read_csv(
+  "/app/input/pp.csv",
+  col_types = cols(PPSTRESN = col_double(), .default = col_character())
 )
-adsl <- read_csv("/app/input/adsl.csv", col_types = cols(.default = col_character()))
+adsl <- read_csv(
+  "/app/input/adsl.csv",
+  col_types = cols(.default = col_character())
+)
 compare <- read_csv(
   "/app/input/compare.csv",
   col_types = cols(COMPNO = col_integer(), .default = col_character())
 )
+
+# The period whose ADSL start and end dates hold the date of the dose the
+# profile follows, and the treatment actually given in it. ISO 8601 dates
+# compare as text.
+periods <- bind_rows(lapply(1:3, function(number) {
+  suffix <- sprintf("%02d", number)
+  adsl |>
+    transmute(
+      STUDYID, USUBJID,
+      APERIOD = number,
+      START = .data[[paste0("AP", suffix, "SDT")]],
+      END = .data[[paste0("AP", suffix, "EDT")]],
+      TRTA = .data[[paste0("TRT", suffix, "A")]]
+    )
+})) |>
+  filter(!is.na(START), !is.na(END))
+
+raw <- pp |>
+  mutate(REFDT = substr(PPRFTDTC, 1, 10)) |>
+  inner_join(periods, by = c("STUDYID", "USUBJID"), relationship = "many-to-many") |>
+  filter(REFDT >= START, REFDT <= END) |>
+  transmute(
+    STUDYID, USUBJID,
+    PARAMCD = PPTESTCD,
+    PARAM = case_when(
+      PPTESTCD == "CMAX" ~ "Max Conc (ng/mL)",
+      PPTESTCD == "AUCIFO" ~ "AUC Infinity Obs (h*ng/mL)"
+    ),
+    APERIOD = as.integer(APERIOD),
+    TRTA,
+    AVAL = PPSTRESN
+  )
+stopifnot(nrow(raw) == nrow(pp))
 
 keys <- c("STUDYID", "USUBJID", "PARAMCD")
 stopifnot(!anyDuplicated(raw[c(keys, "TRTA")]))

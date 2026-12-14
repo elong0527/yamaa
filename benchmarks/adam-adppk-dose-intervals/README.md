@@ -10,7 +10,9 @@ the first (`ADDL`).
 frequency (`EXDOSFRQ`: `QD` once a day, `BID` twice a day, `ONCE` a single
 dose) and the start and end of dosing (`EXSTDTC`, `EXENDTC`), each
 collected with or without a time of day. A record with a dose above zero
-gives one dose record, identified by its sequence number (`EXSEQ`).
+gives one dose record, identified by its sequence number (`EXSEQ`). The
+subject-level dataset (ADSL) gives the date of the data cut-off
+(`DCUTDT`).
 
 **Variables:**
 
@@ -25,8 +27,8 @@ gives one dose record, identified by its sequence number (`EXSEQ`).
 - `ADDL`: the number of administrations after the first, one every
   interval of the frequency (24 hours for `QD`, 12 for `BID`) for as long
   as the next one is not after the end of dosing. An end with no time of
-  day covers its whole day. 0 for a single dose and for a record with no
-  end.
+  day covers its whole day. A record with no end is still ongoing, so its
+  dosing runs to the end of the data cut-off day. 0 for a single dose.
 
 **Note:** the end of dosing only bounds the administrations and is not one
 itself, so a record ending before the day's dose time has its last

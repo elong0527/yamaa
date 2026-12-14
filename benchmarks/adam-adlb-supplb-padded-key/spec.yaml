@@ -4,52 +4,73 @@ model: ADaM
 domain: ADLB
 keys: [STUDYID, USUBJID, LBSEQ]
 input:
-  LB: {path: input/lb.csv, types: {LBSEQ: int}}
+  LB: {path: input/lb.csv, types: {LBSEQ: int, LBSTRESN: float}}
   SUPPLB: input/supplb.csv
+base: LB
 
 output:
   path: adlb.csv
-  columns: [STUDYID, USUBJID, LBSEQ, QVAL, QVAL_NAMED]
+  columns: [STUDYID, USUBJID, LBSEQ, PARAMCD, AVAL, LBCLSIG, LBCOMM]
 
 intermediates:
-  - id: SUP_EP
+  # The laboratory record's supplemental qualifiers, one lookup for both:
+  # each qualifier name is a column holding that qualifier's value for the
+  # record, or missing when the record has none. The sequence a qualifier
+  # points to is read as a number, whatever blanks pad it, and one name
+  # given twice for one record stops the run.
+  - id: SUPP
     dataset: SUPPLB
-    key:
-      STUDYID: LB.STUDYID
-      USUBJID: LB.USUBJID
-      IDVARVAL: {str_pad: {source: LBSEQ, width: 8}}
+    key: {STUDYID: LB.STUDYID, USUBJID: LB.USUBJID, IDSEQ: LB.LBSEQ}
+    filter: "SUPPLB.RDOMAIN = 'LB' AND SUPPLB.IDVAR = 'LBSEQ'"
+    pivot: {name: QNAM, value: QVAL, fields: [LBCLSIG, LBCOMM]}
+    derivations:
+      IDSEQ:
+        type: int
+        derivation:
+          str_replace: {source: IDVARVAL, pattern: " ", replacement: ""}
+    verifications:
+      - unique: [STUDYID, USUBJID, IDSEQ, QNAM]
 
 columns:
-  - {name: STUDYID, type: str, label: Study Identifier, derivation: LB.STUDYID}
+  - name: STUDYID
+    type: str
+    label: Study Identifier
+    derivation: LB.STUDYID
 
   - name: USUBJID
     type: str
-    label: Subject Identifier
+    label: Unique Subject Identifier
     derivation: LB.USUBJID
 
-  - {name: LBSEQ, type: int, label: Sequence Number, derivation: LB.LBSEQ}
-  - {name: QVAL, type: str, label: Supplemental Value}
+  - name: LBSEQ
+    type: int
+    label: Sequence Number
+    derivation: LB.LBSEQ
 
-  - name: QVAL_NAMED
+  - name: PARAMCD
     type: str
-    label: Supplemental Value by Named Intermediate
-    derivation: SUP_EP.QVAL
+    label: Parameter Code
+    derivation: LB.LBTESTCD
 
-rows:
-  # yamaa-lint: allow repeated_row_derivation -- the row phase reads are tested
-  # QVAL reads the lookup in each template, against QVAL_NAMED, which reads
-  # it in the column phase.
-  - id: low_sequence
-    dataset: LB
-    filter: "LB.LBSEQ < 200"
-    derivations: {QVAL: SUP_EP.QVAL}
+  - name: AVAL
+    type: float
+    label: Analysis Value
+    derivation: LB.LBSTRESN
 
-  - id: high_sequence
-    dataset: LB
-    filter: "LB.LBSEQ >= 200"
-    derivations: {QVAL: SUP_EP.QVAL}
+  - name: LBCLSIG
+    type: str
+    label: Clinically Significant
+    derivation: SUPP.LBCLSIG
+    verifications:
+      - allowed_values:
+          values: [Y, N]
+
+  - name: LBCOMM
+    type: str
+    label: Investigator Comment
+    derivation: SUPP.LBCOMM
 
 verifications:
   - row_count:
-      min: 6
-      max: 6
+      min: 5
+      max: 5

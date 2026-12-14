@@ -1,22 +1,29 @@
 # Records Each Planned Treatment Comparison Uses
 
-**Goal:** flag, for each planned test-versus-reference comparison of a
-three-period crossover, the pharmacokinetic (PK) parameter records the
+**Goal:** place each pharmacokinetic (PK) parameter record of a
+three-period crossover in its period with the treatment actually given
+(`APERIOD`, `TRTA`), flag the records each planned test-versus-reference
 comparison uses (`ANL01FL`, `ANL02FL`), and carry the planned sequence
 (`TRTSEQP`).
 
-**Input:** one record per PK parameter, subject and period with the
-actual treatment (`TRTA`) and the value (`AVAL`); the subject-level
-dataset with the planned sequence; and a table of the planned
-comparisons, each with its number (`COMPNO`), test treatment
-(`TESTTRT`) and reference treatment (`REFTRT`).
+**Input:** the SDTM PK parameters (PP), one record per parameter and
+profile, with the date and time of the dose the profile follows
+(`PPRFTDTC`); the subject-level dataset (ADSL) with the planned sequence
+and, for each period, its start and end dates and the treatment actually
+given; and a table of the planned comparisons, each with its number
+(`COMPNO`), test treatment (`TESTTRT`) and reference treatment
+(`REFTRT`).
 
 **Variables:**
 
-- `APERIOD` and `TRTA` are the record's period and the treatment
-  actually given in it, unchanged.
+- `PARAMCD` is the parameter code (`PPTESTCD`) and `PARAM` its name with
+  its unit.
+- `APERIOD` is the period whose start and end dates hold the date of the
+  dose the profile follows, and `TRTA` the treatment the subject actually
+  received in that period.
 - `TRTSEQP` is the subject's planned sequence of treatments.
-- `AVAL` is the parameter value, unchanged.
+- `AVAL` is the parameter value in standard units (`PPSTRESN`); empty for
+  a parameter that could not be calculated.
 - `ANL01FL` is `Y` on the records comparison 1 uses and empty on every
   other record; `ANL02FL` does the same for comparison 2. A record is
   used when its treatment is one of the comparison's two treatments,

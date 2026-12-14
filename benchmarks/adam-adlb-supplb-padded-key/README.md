@@ -1,19 +1,31 @@
-# Join a Numeric Sequence to a Padded Supplemental Key
+# Supplemental Laboratory Qualifiers Joined by Sequence Number
 
-**Goal:** carry the supplemental qualifier value onto each analysis
-laboratory row (`QVAL`, `QVAL_NAMED`).
+**Goal:** carry each laboratory record's supplemental qualifiers onto its
+analysis row, one column per qualifier: whether the investigator judged
+the result clinically significant (`LBCLSIG`) and the investigator's
+comment (`LBCOMM`).
 
-**Input:** laboratory records carry a numeric sequence number; supplemental
-records carry the same sequence as eight-character, space-padded text. Two
-subjects may share a sequence number.
+**Input:** laboratory (LB) records with their sequence number (`LBSEQ`),
+test code and result in standard units; and the supplemental qualifiers
+(SUPPLB), one record per qualifier, naming the related domain (`RDOMAIN`),
+the identifying variable (`IDVAR`) and its value (`IDVARVAL`), the
+qualifier's name (`QNAM`) and its value (`QVAL`). `IDVARVAL` holds the
+sequence number as text, and some records pad it with leading blanks to
+eight characters.
 
 **Variables:**
 
-- `QVAL` is the qualifier value from the supplemental record whose study,
-  subject, and padded sequence all match; empty when nothing matches.
-- `QVAL_NAMED` holds the same value from the same match, taken again once
-  every laboratory row exists; empty when nothing matches.
+- `PARAMCD` and `AVAL` are the test code and the result in standard
+  units.
+- `LBCLSIG` is the record's `LBCLSIG` qualifier: `Y` when the
+  investigator judged the result clinically significant, `N` when not;
+  empty when the record has none.
+- `LBCOMM` is the record's `LBCOMM` qualifier, the investigator's
+  comment; empty when the record has none.
 
-**Note:** the padding must be exact: a zero-padded key does not match the
-space-padded form, and a supplemental record with no laboratory record
-changes nothing. Rows in both sequence ranges use the same match.
+**Note:** a qualifier belongs to the laboratory record of the same subject
+whose sequence number equals its `IDVARVAL` read as a number, so leading
+blanks do not matter and another subject's record with the same number
+never takes it. A qualifier whose laboratory record does not exist adds
+nothing, and the same qualifier given twice for one record is a data
+issue that stops the run.

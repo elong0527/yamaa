@@ -1,5 +1,5 @@
-Following CDISC ADaM standards, use the provided EX dataset to create an ADPPK
-dataset with one record per EX record with a dose (EXDOSE) above zero.
+Following CDISC ADaM standards, use the provided ADSL and EX datasets to create
+an ADPPK dataset with one record per EX record with a dose (EXDOSE) above zero.
 
 The output dataset should contain the following columns in this order:
 STUDYID, USUBJID, EXSEQ, ADTM, ATMF, EVID, AMT, II, ADDL

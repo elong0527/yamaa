@@ -9,6 +9,9 @@ import csv
 INPUT_DIR = "/app/input"
 OUTPUT_DIR = "/app/output"
 
+COLUMNS = ["STUDYID", "USUBJID", "LBSEQ", "PARAMCD", "AVAL", "LBCLSIG", "LBCOMM"]
+QUALIFIERS = ("LBCLSIG", "LBCOMM")
+
 
 def main():
     with open(f"{INPUT_DIR}/lb.csv", newline="") as f:
@@ -16,32 +19,35 @@ def main():
     with open(f"{INPUT_DIR}/supplb.csv", newline="") as f:
         supp_rows = list(csv.DictReader(f))
 
-    # Index SUPPLB by (STUDYID, USUBJID, IDVARVAL) exactly as collected:
-    # IDVARVAL must equal the LBSEQ padded with spaces to eight characters.
-    supp = {}
+    # Each laboratory record's qualifiers by name. IDVARVAL is the LBSEQ as
+    # text, sometimes padded with leading blanks, so it is read as a number.
+    qualifiers = {}
     for row in supp_rows:
-        key = (row["STUDYID"], row["USUBJID"], row["IDVARVAL"])
-        supp[key] = row["QVAL"]
+        if row["RDOMAIN"] != "LB" or row["IDVAR"] != "LBSEQ":
+            continue
+        key = (row["STUDYID"], row["USUBJID"], int(row["IDVARVAL"].strip()))
+        names = qualifiers.setdefault(key, {})
+        if row["QNAM"] in names:
+            raise ValueError(f"{key}: {row['QNAM']} given twice")
+        names[row["QNAM"]] = row["QVAL"]
 
     out_rows = []
     for row in lb_rows:
-        padded = row["LBSEQ"].rjust(8)
-        key = (row["STUDYID"], row["USUBJID"], padded)
-        qval = supp.get(key, "")
-        out_rows.append(
-            {
-                "STUDYID": row["STUDYID"],
-                "USUBJID": row["USUBJID"],
-                "LBSEQ": row["LBSEQ"],
-                "QVAL": qval,
-                "QVAL_NAMED": qval,
-            }
-        )
+        key = (row["STUDYID"], row["USUBJID"], int(row["LBSEQ"]))
+        names = qualifiers.get(key, {})
+        out = {
+            "STUDYID": row["STUDYID"],
+            "USUBJID": row["USUBJID"],
+            "LBSEQ": row["LBSEQ"],
+            "PARAMCD": row["LBTESTCD"],
+            "AVAL": row["LBSTRESN"],
+        }
+        for name in QUALIFIERS:
+            out[name] = names.get(name, "")
+        out_rows.append(out)
 
     with open(f"{OUTPUT_DIR}/adlb.csv", "w", newline="") as f:
-        writer = csv.DictWriter(
-            f, fieldnames=["STUDYID", "USUBJID", "LBSEQ", "QVAL", "QVAL_NAMED"]
-        )
+        writer = csv.DictWriter(f, fieldnames=COLUMNS)
         writer.writeheader()
         writer.writerows(out_rows)
 

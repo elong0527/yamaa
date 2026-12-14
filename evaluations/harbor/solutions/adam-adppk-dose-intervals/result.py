@@ -31,6 +31,10 @@ def parse(dtc):
 def derive(row):
     start, start_has_time = parse(row["EXSTDTC"])
     end, end_has_time = parse(row["EXENDTC"])
+    if end is None:
+        # A record with no end is still ongoing: dosing runs to the end of
+        # the data cut-off day.
+        end, end_has_time = parse(row["DCUTDT"])
     if end is not None and not end_has_time:
         end += timedelta(days=1) - timedelta(seconds=1)
 
@@ -59,7 +63,14 @@ def main():
         keep_default_na=False,
         na_values={"EXDOSE": [""]},
     )
-    ex = ex[ex["EXDOSE"] > 0].reset_index(drop=True)
+    adsl = pd.read_csv(
+        "/app/input/adsl.csv",
+        dtype=str,
+        keep_default_na=False,
+    )[["STUDYID", "USUBJID", "DCUTDT"]]
+    ex = ex[ex["EXDOSE"] > 0].merge(adsl, on=["STUDYID", "USUBJID"], how="left")
+    ex["DCUTDT"] = ex["DCUTDT"].fillna("")
+    ex = ex.reset_index(drop=True)
     derived = ex.apply(derive, axis=1)
     out = pd.concat([ex[["STUDYID", "USUBJID", "EXSEQ"]], derived], axis=1)
     out["AMT"] = ex["EXDOSE"]
