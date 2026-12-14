@@ -3,7 +3,7 @@ dataset with one record per skin compartment per subject.
 
 The output dataset should contain the following columns in this order:
 STUDYID, DOMAIN, USUBJID, LBSEQ, LBTESTCD, LBTEST, LBSPEC, LBLOC, LBORRES,
-LBORRESU, LBSTRESN, LBSTAT
+LBORRESU, LBSTRESC, LBSTRESN, LBSTRESU, LBSTAT
 
 DOMAIN is "LB" on every record. LBTESTCD is "IL13" and LBTEST is
 "Interleukin 13" on every record. LBSPEC is "SKIN" on every record.

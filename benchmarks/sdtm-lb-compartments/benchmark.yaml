@@ -4,10 +4,12 @@ domain: LB
 review:
   concerns:
     - Skin biomarker studies measure a cytokine in lesional and non-lesional
-      skin, and LB must show which compartments exist and which samples were
-      analysed.
-    - Three subjects cover both compartments measured, a lesional sample not
-      analysed, and a cohort with no lesional skin (NONAD).
-    - Subject 0002's missing lesional result becomes a NOT DONE record that
-      keeps the unit, while subject 0003 gets no lesional record because a NONAD
-      subject has no lesional compartment.
+      skin, and LB must show which compartments exist and which samples the
+      site reported as not done.
+    - Three subjects cover both compartments measured, a lesional sample the
+      site marked not done, and a cohort with no lesional skin (NONAD), with
+      the standard result and unit beside the collected ones.
+    - Subject 0002's lesional sample is NOT DONE only because the site marked
+      it so, and the record keeps the unit; a blank result without that mark
+      would stop the run for a site query, while subject 0003 gets no
+      lesional record because a NONAD subject has no lesional compartment.
