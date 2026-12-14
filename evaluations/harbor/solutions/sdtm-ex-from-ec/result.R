@@ -36,7 +36,7 @@ ec_wide <- ec_forms |>
     STRENGTHMG = suppressWarnings(as.numeric(Value[ItemOID == "IT.EC.STRENGTHMG"][1])),
     DOSEMKG = suppressWarnings(as.numeric(Value[ItemOID == "IT.EC.DOSEMKG"][1])),
     KIT = Value[ItemOID == "IT.EC.KIT"][1],
-    AUCTARGET = suppressWarnings(as.numeric(Value[ItemOID == "IT.EC.AUCTARGET"][1])),
+    DOSEMG = suppressWarnings(as.numeric(Value[ItemOID == "IT.EC.DOSEMG"][1])),
     ECSTDTC = Value[ItemOID == "IT.EC.ECSTDTC"][1],
     ECENDTC = Value[ItemOID == "IT.EC.ECENDTC"][1],
     .groups = "drop"
@@ -55,10 +55,10 @@ ex <- ec_wide |>
       FORM == "TABLET" ~ TABLETS * STRENGTHMG,
       FORM == "INFUSION" ~ DOSEMKG * WEIGHT,
       FORM == "KITDOSE" ~ unname(kit_dose[KIT]),
-      FORM == "AUCDOSE" ~ AUCTARGET,
+      FORM == "AUCDOSE" ~ DOSEMG,
       .default = NA_real_
     ),
-    EXDOSU = ifelse(FORM == "AUCDOSE", "AUC", "mg"),
+    EXDOSU = "mg",
     FORMREPEAT = suppressWarnings(as.integer(FormRepeatKey)),
     EXSTDTC_DATE = suppressWarnings(as.Date(na_if(ECSTDTC, "")))
   ) |>

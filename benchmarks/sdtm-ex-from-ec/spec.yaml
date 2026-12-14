@@ -109,7 +109,9 @@ intermediates:
       FormRepeatKey: ODM.FormRepeatKey
     filter: "ODM.ItemOID = 'IT.EC.DOSEMKG'"
 
-  - id: EC_AUCTARGET
+  # An AUC-targeted form also collects the target AUC, which plans the dose
+  # but is not the amount given, so only the milligrams given are read.
+  - id: EC_DOSEMG
     dataset: ODM
     key:
       StudyOID: ODM.StudyOID
@@ -117,7 +119,7 @@ intermediates:
       StudyEventOID: ODM.StudyEventOID
       FormOID: ODM.FormOID
       FormRepeatKey: ODM.FormRepeatKey
-    filter: "ODM.ItemOID = 'IT.EC.AUCTARGET'"
+    filter: "ODM.ItemOID = 'IT.EC.DOSEMG'"
 
   - id: EC_KIT
     dataset: ODM
@@ -189,10 +191,10 @@ columns:
     label: Dose in mg per kg as collected
     derivation: EC_DOSEMKG.Value
 
-  - name: AUCTARGET
+  - name: DOSEMG
     type: float
-    label: AUC target as collected
-    derivation: EC_AUCTARGET.Value
+    label: Dose given in mg as collected
+    derivation: EC_DOSEMG.Value
 
   - name: KIT
     type: str
@@ -235,7 +237,7 @@ columns:
         - when: "FORM = 'INFUSION'"
           then: "DOSEMKG * WT_KG"
         - when: "FORM = 'AUCDOSE'"
-          then: AUCTARGET
+          then: DOSEMG
         - otherwise: KIT_DOSE
     verifications:
       - not_missing
@@ -243,14 +245,7 @@ columns:
   - name: EXDOSU
     type: str
     label: Dose Units
-    derivation:
-      case:
-        - when: "FORM = 'AUCDOSE'"
-          then: "'AUC'"
-        - otherwise: "'mg'"
-    verifications:
-      - allowed_values:
-          values: [mg, AUC]
+    derivation: "'mg'"
 
   - name: EXSTDTC
     type: date

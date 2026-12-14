@@ -40,7 +40,7 @@ ec_wide = (
         pl.col("Value").filter(pl.col("ItemOID") == "IT.EC.STRENGTHMG").first().alias("STRENGTHMG"),
         pl.col("Value").filter(pl.col("ItemOID") == "IT.EC.DOSEMKG").first().alias("DOSEMKG"),
         pl.col("Value").filter(pl.col("ItemOID") == "IT.EC.KIT").first().alias("KIT"),
-        pl.col("Value").filter(pl.col("ItemOID") == "IT.EC.AUCTARGET").first().alias("AUCTARGET"),
+        pl.col("Value").filter(pl.col("ItemOID") == "IT.EC.DOSEMG").first().alias("DOSEMG"),
         pl.col("Value").filter(pl.col("ItemOID") == "IT.EC.ECSTDTC").first().alias("ECSTDTC"),
         pl.col("Value").filter(pl.col("ItemOID") == "IT.EC.ECENDTC").first().alias("ECENDTC"),
     )
@@ -87,8 +87,8 @@ for row in ec_wide.to_dicts():
         dosu = "mg"
     elif form == "AUCDOSE":
         trt = row["ECTRT"] or None
-        dose = num(row["AUCTARGET"])
-        dosu = "AUC"
+        dose = num(row["DOSEMG"])
+        dosu = "mg"
     else:
         trt = row["ECTRT"] or None
         dose = None
