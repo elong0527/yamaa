@@ -193,7 +193,7 @@ def test_different_source_events_with_the_same_term_do_not_share_worsening(
         if row["USUBJID"] == "P7-101" and row["AESEQ"] == "2":
             row.update(AESTDTC="2025-03-03T06:00:00", AEENDTC="2025-03-04T06:00:00")
     for row in fa:
-        if row["USUBJID"] == "P7-101" and row["FALNKID"] == "AE-2":
+        if row["USUBJID"] == "P7-101" and row["FASPID"] == "AE-2":
             row["FADTC"] = "2025-03-03T06:00:00"
     rows = _worsening_rows(tmp_path, worsening_track, ae, fa)
     assert all(row["TRTEMFL"] == "" for row in _event_rows(rows, sequence="2"))
@@ -210,7 +210,7 @@ def test_missing_pretreatment_dimension_cannot_establish_worsening(
     for row in fa:
         if (
             row["USUBJID"] == subject
-            and row["FALNKID"] == "AE-1"
+            and row["FASPID"] == "AE-1"
             and row["FATESTCD"] == dimension
             and row["FADTC"] < "2025-03-04T09:00:00"
         ):
@@ -226,7 +226,7 @@ def test_missing_pretreatment_dimension_cannot_establish_worsening(
 def test_worsening_uses_the_last_pretreatment_state(tmp_path, worsening_track):
     fa = _input("adam-adae-worsening-emergence", "fa.csv")
     for row in fa:
-        if row["USUBJID"] != "P7-101" or row["FALNKID"] != "AE-1":
+        if row["USUBJID"] != "P7-101" or row["FASPID"] != "AE-1":
             continue
         if row["FADTC"] == "2025-03-04T11:00:00":
             row.update(FADTC="2025-03-04T08:00:00", FASTRESC="SEVERE")

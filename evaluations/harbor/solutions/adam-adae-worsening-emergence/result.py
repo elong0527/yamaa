@@ -45,10 +45,10 @@ def main():
     for row in adsl:
         trtsdtm[row["USUBJID"]] = row["TRTSDTM"]
 
-    # FA findings per (subject, link id): lists of (time, value) per test.
+    # FA findings per (subject, sponsor id): lists of (time, value) per test.
     findings = {}
     for row in fa:
-        key = (row["USUBJID"], row["FALNKID"])
+        key = (row["USUBJID"], row["FASPID"])
         entry = findings.setdefault(key, {"SEV": [], "TOXGR": [], "times": set()})
         when = parse_dt(row["FADTC"])
         entry["times"].add(when)
@@ -88,7 +88,7 @@ def main():
         aseq = 0
         for ev in subj_events:
             onset = parse_dt(ev["AESTDTC"])
-            entry = findings.get((subj, ev["AELNKID"]), {"SEV": [], "TOXGR": [], "times": set()})
+            entry = findings.get((subj, ev["AESPID"]), {"SEV": [], "TOXGR": [], "times": set()})
             starts = sorted({onset} | entry["times"])
 
             periods = []

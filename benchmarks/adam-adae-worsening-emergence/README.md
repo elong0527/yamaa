@@ -4,12 +4,14 @@
 and mark treatment-emergent periods (`TRTEMFL`).
 
 **Input:** AE holds one record per event, with its sequence (`AESEQ`),
-term (`AEDECOD`), overall start/end (`AESTDTC`, `AEENDTC`) and maximum
-severity/grade (`AESEV`, `AETOXGR`). Findings About (FA) holds severity
-(`SEV`) and toxicity-grade (`TOXGR`) findings at onset and each collected
-change time (`FADTC`). `FALNKID` matches the event's `AELNKID`. The
-subject-level analysis dataset (ADSL) supplies first exposure (`TRTSDTM`),
-empty for an untreated subject.
+sponsor identifier (`AESPID`), term (`AEDECOD`), overall start/end
+(`AESTDTC`, `AEENDTC`) and maximum on the one scale the event was
+assessed on: severity (`AESEV`) or toxicity grade (`AETOXGR`). Findings
+About (FA) holds that scale's findings, severity (`SEV`) or toxicity
+grade (`TOXGR`), at onset and each collected change time (`FADTC`);
+`FASPID` matches the event's `AESPID`. The subject-level analysis
+dataset (ADSL) supplies first exposure (`TRTSDTM`), empty for an
+untreated subject.
 
 **Variables:**
 
@@ -20,7 +22,8 @@ empty for an untreated subject.
   ongoing event's last end stays empty.
 - `ASEV` and `ATOXGRN` hold the period's severity and numeric toxicity
   grade (1 through 5). Each persists until that dimension changes;
-  without an earlier collected value it stays empty.
+  without an earlier collected value it stays empty, so the scale an
+  event was not assessed on stays empty throughout.
 - `TRTEMFL` is `Y` for events starting at or after first exposure. For
   an ongoing pre-treatment event, it starts at the first post-exposure
   increase over the last pre-treatment severity or grade and remains
@@ -28,7 +31,8 @@ empty for an untreated subject.
   untreated subjects' periods stay empty.
 
 **Note:** findings are collected effective change times, rather than
-visit assessments from which a change time must be inferred. Simultaneous
-severity and grade changes create one period. Missing comparison values
-show no worsening for that dimension. Separate events sharing a term
-remain separate. Periods are continuous with end equal to next start.
+visit assessments from which a change time must be inferred. Findings
+collected at one time create one period. Missing comparison values show
+no worsening for that dimension, so only the scale an event was assessed
+on can make it emergent. Separate events sharing a term remain separate.
+Periods are continuous with end equal to next start.

@@ -7,7 +7,7 @@ STUDYID, USUBJID, ASEQ, AESEQ, AEDECOD, AESTDTC, AEENDTC, ASTDTM, AENDTM,
 TRTSDTM, AESEV, AETOXGR, ASEV, ATOXGRN, TRTEMFL
 
 A period starts at the event's onset and at each change time collected in
-FA, where FALNKID matches the event's AELNKID, and the FA times are
+FA, where FASPID matches the event's AESPID, and the FA times are
 collected effective change times used as they stand. Severity and grade
 findings collected at the same time form a single period. Separate events
 that share a term remain separate events. Every period of an event holds

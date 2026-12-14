@@ -1,19 +1,19 @@
 /* opensas reference for yamaa's adam-adae-worsening-emergence benchmark.
    Construct periods from one AE and its collected, dated FA findings. */
 data ae;
-  length STUDYID USUBJID AELNKID AEDECOD AESTDTC AEENDTC AESEV AETOXGR $1024;
+  length STUDYID USUBJID AESPID AEDECOD AESTDTC AEENDTC AESEV AETOXGR $1024;
   infile '/app/input/ae.csv' dsd dlm=',' firstobs=2 truncover lrecl=32767;
   input STUDYID : $char1024. USUBJID : $char1024. AESEQ
-    AELNKID : $char1024. AEDECOD : $char1024. AESTDTC : $char1024.
+    AESPID : $char1024. AEDECOD : $char1024. AESTDTC : $char1024.
     AEENDTC : $char1024. AESEV : $char1024. AETOXGR : $char1024.;
   if lengthn(AESTDTC)=16 then AESTDTC=cats(AESTDTC,':00');
   if lengthn(AEENDTC)=16 then AEENDTC=cats(AEENDTC,':00');
 run;
 data fa;
-  length STUDYID USUBJID FALNKID FATESTCD FAOBJ FASTRESC FADTC $1024;
+  length STUDYID USUBJID FASPID FATESTCD FAOBJ FASTRESC FADTC $1024;
   infile '/app/input/fa.csv' dsd dlm=',' firstobs=2 truncover lrecl=32767;
   input STUDYID : $char1024. USUBJID : $char1024. FASEQ
-    FALNKID : $char1024. FATESTCD : $char1024. FAOBJ : $char1024.
+    FASPID : $char1024. FATESTCD : $char1024. FAOBJ : $char1024.
     FASTRESC : $char1024. FADTC : $char1024.;
   if lengthn(FADTC)=16 then FADTC=cats(FADTC,':00');
   SEVRANK=.;
@@ -32,16 +32,16 @@ data adsl;
 run;
 proc sql;
   create table changes as
-    select STUDYID,USUBJID,FALNKID,FADTC as ASTDTM,
+    select STUDYID,USUBJID,FASPID,FADTC as ASTDTM,
       max(SEVRANK) as SEVCOLN,
       max(case when FATESTCD='TOXGR' then input(FASTRESC,best32.)
         else . end) as GRDCOL
-    from fa group by STUDYID,USUBJID,FALNKID,FADTC;
+    from fa group by STUDYID,USUBJID,FASPID,FADTC;
   create table joined as
     select a.*,c.ASTDTM,c.SEVCOLN,c.GRDCOL,b.TRTSDTM
     from changes as c inner join ae as a
       on c.STUDYID=a.STUDYID and c.USUBJID=a.USUBJID
-        and c.FALNKID=a.AELNKID
+        and c.FASPID=a.AESPID
     left join adsl as b
       on a.STUDYID=b.STUDYID and a.USUBJID=b.USUBJID;
 quit;

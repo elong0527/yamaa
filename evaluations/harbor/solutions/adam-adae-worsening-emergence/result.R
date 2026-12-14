@@ -35,7 +35,7 @@ for (i in seq_len(nrow(ae))) {
   onset <- normalize(event$AESTDTC)
   ending <- normalize(event$AEENDTC)
   findings <- fa[fa$STUDYID == study & fa$USUBJID == subject &
-                   fa$FALNKID == event$AELNKID, ]
+                   fa$FASPID == event$AESPID, ]
   times <- sort(unique(findings$FADTC))
   sevs <- rep(NA_character_, length(times))
   grades <- rep(NA_integer_, length(times))
