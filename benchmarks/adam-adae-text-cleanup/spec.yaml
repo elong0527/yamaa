@@ -33,7 +33,8 @@ columns:
     derivation: AE.AESPID
 
   # The three digits after "AE-" become the number; a missing identifier
-  # gives 0 and any other shape gives -1.
+  # stays missing, so it never reads as a real number such as AE-000's 0, and
+  # any other shape gives -1.
   - name: AEREFNUM
     type: int
     label: Adverse Event Reference Number
@@ -42,10 +43,8 @@ columns:
         source: AESPID
         pattern: '^AE-([0-9]{3})$'
         group: 1
-        missing: '0'
         no_match: '-1'
     verifications:
-      - not_missing
       - range:
           min: -1
           max: 999
