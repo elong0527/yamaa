@@ -10,6 +10,8 @@ output:
   path: lb.csv
   columns: [STUDYID, DOMAIN, USUBJID, LBSEQ, LBTESTCD, LBTEST, LBORRES,
             LBORRESU, LBSTRESN, LBSTRESU, LBSTAT, LBDTC]
+  # Records are listed by subject, then sequence number.
+  order_by: [STUDYID, USUBJID, LBSEQ]
 
 columns:
   - name: STUDYID

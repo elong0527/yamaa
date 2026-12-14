@@ -12,7 +12,8 @@ and one creatinine item, whichever were collected.
 **Variables:**
 
 - `LBSEQ` numbers the records within a subject by collection
-  date, then test code.
+  date, then test code; the records are listed by subject, then
+  `LBSEQ`.
 - `LBTESTCD` is `CA` for calcium rows and `CREAT` for creatinine
   rows.
 - `LBTEST` is `Calcium` when the test code is `CA` and
