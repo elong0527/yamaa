@@ -393,19 +393,26 @@ def test_repeated_checklist_uses_last_collected_answer(tmp_path, language, answe
 
 
 @pytest.mark.parametrize(
-    "name,file,seq,severity,flag",
+    "name,file,seq,severity,start,flag",
     [
-        ("adam-adae-worst-severity", "adae_raw.csv", "AESEQ", "AESEV", "AOCCPIFL"),
-        ("adam-adce-worst-toxicity", "ce.csv", "CESEQ", "CESEV", "AOCCFL"),
+        (
+            "adam-adae-worst-severity",
+            "adae_raw.csv",
+            "AESEQ",
+            "AESEV",
+            "ASTDT",
+            "AOCCPIFL",
+        ),
+        ("adam-adce-worst-toxicity", "ce.csv", "CESEQ", "CESEV", "CESTDTC", "AOCCIFL"),
     ],
 )
 def test_missing_date_does_not_win_a_severity_tie(
-    tmp_path, language, name, file, seq, severity, flag
+    tmp_path, language, name, file, seq, severity, start, flag
 ):
     template = _input(name, file)[0]
     records = [
-        {**template, seq: "1", severity: "SEVERE", "ASTDT": ""},
-        {**template, seq: "2", severity: "SEVERE", "ASTDT": "2025-01-01"},
+        {**template, seq: "1", severity: "SEVERE", start: ""},
+        {**template, seq: "2", severity: "SEVERE", start: "2025-01-01"},
     ]
     output = "adae.csv" if seq == "AESEQ" else "adce.csv"
     rows = _run(tmp_path, name, language, {file: records})[output]

@@ -12,7 +12,7 @@ ce = (
     pl.read_csv("/app/input/ce.csv", infer_schema=False)
     .with_columns(
         pl.col("CESEQ").cast(pl.Int64),
-        pl.col("ASTDT").str.to_date(strict=False),
+        ASTDT=pl.col("CESTDTC").str.to_date(strict=False),
     )
 )
 
@@ -26,13 +26,13 @@ adce = ce.with_columns(
     .then(3)
     .otherwise(None)
     .cast(pl.Int64),
-).with_columns(ATOXGRN=pl.col("ASEVN"))
+)
 
-# The graded event with the greatest grade per subject; ties break by
+# The event with the greatest severity per subject; ties break by
 # earliest date, then lowest sequence, so at most one per subject.
 best = (
-    adce.filter(pl.col("ATOXGRN").is_not_null())
-    .sort(["ATOXGRN", "ASTDT", "CESEQ"], descending=[True, False, False], nulls_last=True)
+    adce.filter(pl.col("ASEVN").is_not_null())
+    .sort(["ASEVN", "ASTDT", "CESEQ"], descending=[True, False, False], nulls_last=True)
     .unique("USUBJID", keep="first", maintain_order=True)
     .select("USUBJID", "CESEQ")
     .with_columns(BEST=pl.lit("Y"))
@@ -40,7 +40,7 @@ best = (
 
 adce = (
     adce.join(best, on=["USUBJID", "CESEQ"], how="left")
-    .with_columns(AOCCFL=pl.col("BEST"))
+    .with_columns(AOCCIFL=pl.col("BEST"))
     .select(
         "STUDYID",
         "USUBJID",
@@ -49,8 +49,7 @@ adce = (
         "ASTDT",
         "ASEV",
         "ASEVN",
-        "ATOXGRN",
-        "AOCCFL",
+        "AOCCIFL",
     )
 )
 

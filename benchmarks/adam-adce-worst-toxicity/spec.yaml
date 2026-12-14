@@ -4,12 +4,11 @@ model: ADaM
 domain: ADCE
 keys: [STUDYID, USUBJID, CESEQ]
 input:
-  CE: {path: input/ce.csv, types: {ASTDT: date}}
+  CE: {path: input/ce.csv, types: {CESTDTC: date}}
 
 output:
   path: adce.csv
-  columns: [STUDYID, USUBJID, CESEQ, CETERM, ASTDT, ASEV, ASEVN, ATOXGRN,
-            AOCCFL]
+  columns: [STUDYID, USUBJID, CESEQ, CETERM, ASTDT, ASEV, ASEVN, AOCCIFL]
 
 columns:
   - name: STUDYID
@@ -32,10 +31,11 @@ columns:
     label: Reported Term for Clinical Event
     derivation: CE.CETERM
 
+  # The collected start date, read as a date.
   - name: ASTDT
     type: date
     label: Analysis Start Date
-    derivation: CE.ASTDT
+    derivation: CE.CESTDTC
 
   - name: ASEV
     type: str
@@ -56,20 +56,12 @@ columns:
       - allowed_values:
           values: [1, 2, 3]
 
-  - name: ATOXGRN
+  # Number each subject's events with a severity: worst first, then
+  # earliest start, then lowest CESEQ. AOCCIFL marks number 1; an event
+  # with no severity is left out, so it is never flagged.
+  - name: WSEVSEQ
     type: int
-    label: Analysis Toxicity Grade (N)
-    derivation: ASEVN
-    verifications:
-      - allowed_values:
-          values: [1, 2, 3]
-
-  # Number each subject's graded events: worst grade first, then earliest
-  # start, then lowest CESEQ. AOCCFL marks number 1; an ungraded event is
-  # left out, so it is never flagged.
-  - name: WGRSEQ
-    type: int
-    label: Worst Grade Sequence Number
+    label: Worst Severity Sequence Number
     derivation:
       row_number:
         window:
@@ -80,11 +72,11 @@ columns:
             - CESEQ
           filter: "ASEVN IS NOT NULL"
 
-  - name: AOCCFL
+  - name: AOCCIFL
     type: str
-    label: Worst Grade Occurrence Flag
+    label: 1st Max Sev./Int. Occurrence Flag
     derivation:
-      flag: "WGRSEQ = 1"
+      flag: "WSEVSEQ = 1"
     verifications:
       - allowed_values:
           values: [Y]
@@ -94,12 +86,12 @@ verifications:
       min: 11
       max: 11
   - assert:
-      id: worst-grade-flag-requires-a-graded-event
-      when: "AOCCFL = 'Y'"
+      id: worst-severity-flag-requires-a-severity
+      when: "AOCCIFL = 'Y'"
       require: "ASEV IS NOT NULL"
   - row_count:
-      id: worst-grade-flag-is-unique-within-subject
+      id: worst-severity-flag-is-unique-within-subject
       group_by: [STUDYID, USUBJID]
-      filter: "AOCCFL = 'Y'"
+      filter: "AOCCIFL = 'Y'"
       min: 0
       max: 1
