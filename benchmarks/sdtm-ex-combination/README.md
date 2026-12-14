@@ -14,11 +14,12 @@ and adjustment reason.
 - `EXSEQ` is the order of the administration within the subject,
   numbered by start date and then, on the same date, by treatment
   name.
-- `EXDOSU` is the dose unit as collected; milligrams (`mg`),
-  milligrams per square metre (`mg/m2`), and area under the curve
-  (`AUC`) remain distinct.
-- `EXADJ` is the adjustment reason as collected (for example
-  `DOSE INTERRUPTED`); blank when none was reported.
+- `EXDOSU` is the unit of the administered dose as collected;
+  milligrams (`mg`) and milligrams per square metre (`mg/m2`) remain
+  distinct. A dose targeted at an area under the curve, as for
+  carboplatin, is the milligrams given, not the target.
+- `EXADJ` is the reason collected for adjusting the dose (for example
+  `ADVERSE EVENT`); blank when none was reported.
 
 **Note:** a saline placebo component is administered, so it keeps its
 `EXDOSE` of `0`; a zero dose is not an uncollected dose.
