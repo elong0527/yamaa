@@ -97,14 +97,19 @@ def main():
 
     records.sort(key=lambda r: (r["STUDYID"], r["USUBJID"], r["AESEQ"]))
 
-    # First treatment-emergent event per subject by ASTDTM, lower AESEQ on ties.
+    # First treatment-emergent event per subject by ASTDTM, lower AESEQ on
+    # ties; an event with no ASTDTM comes after every dated one.
+    def order(rec):
+        dated = rec["ASTDTM"] is not None
+        return (not dated, rec["ASTDTM"] if dated else datetime.min, rec["AESEQ"])
+
     first = {}
     for rec in records:
-        if rec["TRTEMFL"] != "Y" or rec["ASTDTM"] is None:
+        if rec["TRTEMFL"] != "Y":
             continue
         key = (rec["STUDYID"], rec["USUBJID"])
         best = first.get(key)
-        if best is None or (rec["ASTDTM"], rec["AESEQ"]) < (best["ASTDTM"], best["AESEQ"]):
+        if best is None or order(rec) < order(best):
             first[key] = rec
     for rec in first.values():
         rec["AOCCFL"] = "Y"
