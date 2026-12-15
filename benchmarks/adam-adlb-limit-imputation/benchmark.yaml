@@ -4,7 +4,9 @@ domain: ADLB
 review:
   concerns:
     - Viral load results reported as below or above a limit must become numbers
-      for analysis, with the substituted values identified.
+      for analysis, with the substituted values identified and the collected
+      text kept in LBSTRESC rather than in AVALC, which would not map one to
+      one onto AVAL.
     - One subject's eleven results cover plain numbers, strict and inclusive
       inequalities, an equals sign, zero, a missing result, a decimal, and
       limits of 1 and 0.

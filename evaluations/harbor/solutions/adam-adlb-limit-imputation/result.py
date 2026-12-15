@@ -42,12 +42,12 @@ def main():
             "USUBJID": r["USUBJID"],
             "LBSEQ": r["LBSEQ"],
             "PARAMCD": r["LBTESTCD"],
-            "AVALC": r["LBSTRESC"],
+            "LBSTRESC": r["LBSTRESC"],
             "AVAL": aval,
             "AVALU": r["LBSTRESU"],
             "DTYPE": dtype,
         })
-    fields = ["STUDYID", "USUBJID", "LBSEQ", "PARAMCD", "AVALC", "AVAL", "AVALU", "DTYPE"]
+    fields = ["STUDYID", "USUBJID", "LBSEQ", "PARAMCD", "LBSTRESC", "AVAL", "AVALU", "DTYPE"]
     with open("/app/output/adlb.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()

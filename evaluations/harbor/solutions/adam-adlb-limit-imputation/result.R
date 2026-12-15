@@ -22,9 +22,8 @@ lb <- read_csv(
 based <- lb |>
   mutate(
     PARAMCD = LBTESTCD,
-    AVALC = LBSTRESC,
     AVALU = LBSTRESU,
-    LIMITVAL = as.numeric(sub("^[<>=]+", "", AVALC))
+    LIMITVAL = as.numeric(sub("^[<>=]+", "", LBSTRESC))
   )
 
 # Only a strict inequality receives the one-unit offset; an inclusive
@@ -32,20 +31,23 @@ based <- lb |>
 adlb <- based |>
   mutate(
     AVAL = case_when(
-      !is.na(AVALC) & startsWith(AVALC, "<") & !startsWith(AVALC, "<=") ~
+      !is.na(LBSTRESC) & startsWith(LBSTRESC, "<") &
+        !startsWith(LBSTRESC, "<=") ~
         LIMITVAL - 1,
-      !is.na(AVALC) & startsWith(AVALC, ">") & !startsWith(AVALC, ">=") ~
+      !is.na(LBSTRESC) & startsWith(LBSTRESC, ">") &
+        !startsWith(LBSTRESC, ">=") ~
         LIMITVAL + 1,
       .default = LIMITVAL
     ),
     DTYPE = if_else(
-      !is.na(AVALC) & (startsWith(AVALC, "<") | startsWith(AVALC, ">")),
+      !is.na(LBSTRESC) &
+        (startsWith(LBSTRESC, "<") | startsWith(LBSTRESC, ">")),
       "IMPUTATION",
       NA_character_
     )
   ) |>
   select(
-    STUDYID, USUBJID, LBSEQ, PARAMCD, AVALC, AVAL, AVALU, DTYPE
+    STUDYID, USUBJID, LBSEQ, PARAMCD, LBSTRESC, AVAL, AVALU, DTYPE
   )
 
 dir.create("/app/output", showWarnings = FALSE)

@@ -12,26 +12,25 @@ data result;
   length DTYPE $1024;
   set lb;
   PARAMCD = LBTESTCD;
-  AVALC = LBSTRESC;
   AVALU = LBSTRESU;
   /* The numeric boundary: the number after any inequality or "=" prefix. */
-  NUMTXT = AVALC;
+  NUMTXT = LBSTRESC;
   if substr(NUMTXT, 1, 2) in ('<=', '>=') then NUMTXT = substr(NUMTXT, 3);
   else if substr(NUMTXT, 1, 1) in ('<', '>', '=') then NUMTXT = substr(NUMTXT, 2);
   if NUMTXT ne '' then LIMITVAL = input(NUMTXT, best32.);
   else LIMITVAL = .;
   /* Only a strict inequality receives the one-unit offset. */
-  if missing(AVALC) then AVAL = .;
-  else if substr(AVALC, 1, 2) in ('<=', '>=') then AVAL = LIMITVAL;
-  else if substr(AVALC, 1, 1) = '<' then AVAL = LIMITVAL - 1;
-  else if substr(AVALC, 1, 1) = '>' then AVAL = LIMITVAL + 1;
+  if missing(LBSTRESC) then AVAL = .;
+  else if substr(LBSTRESC, 1, 2) in ('<=', '>=') then AVAL = LIMITVAL;
+  else if substr(LBSTRESC, 1, 1) = '<' then AVAL = LIMITVAL - 1;
+  else if substr(LBSTRESC, 1, 1) = '>' then AVAL = LIMITVAL + 1;
   else AVAL = LIMITVAL;
-  if substr(AVALC, 1, 1) in ('<', '>') then DTYPE = 'IMPUTATION';
+  if substr(LBSTRESC, 1, 1) in ('<', '>') then DTYPE = 'IMPUTATION';
   else DTYPE = '';
   drop NUMTXT LIMITVAL;
 run;
 
 proc sql;
-  create table final as select STUDYID, USUBJID, LBSEQ, PARAMCD, AVALC, AVAL, AVALU, DTYPE from result;
+  create table final as select STUDYID, USUBJID, LBSEQ, PARAMCD, LBSTRESC, AVAL, AVALU, DTYPE from result;
 quit;
 proc export data=final outfile="/app/output/adlb.csv" dbms=csv replace; run;
