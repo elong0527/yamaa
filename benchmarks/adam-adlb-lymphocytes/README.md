@@ -2,7 +2,8 @@
 
 **Goal:** add absolute differential records (`LYM`, `NEUT`,
 `MONO`, `EOS`, `BASO`) whose analysis value (`AVAL`) is the
-white blood cell count times the matching differential fraction.
+white blood cell count times the matching differential fraction,
+marked as calculated (`DTYPE` is `CALCULATION`).
 
 **Input:** SDTM laboratory records (`LB`) carrying the subject
 identifier (`USUBJID`), visit (`VISIT`), test code (`LBTESTCD`),
@@ -22,6 +23,9 @@ differentials, and unrelated parameters.
 - `PARAM`: the collected test name on a collected record; on an
   added absolute record, the absolute test's name with its
   unit, such as `Lymphocytes Abs (10^9/L)`.
+- `DTYPE`: `CALCULATION` on an added absolute record, so a
+  calculated count is told apart from an absolute count the lab
+  reported for the same parameter; blank on a collected record.
 
 **Note:** one record is added per subject, visit, and
 differential: only when both a `WBC` count and that differential's

@@ -11,7 +11,7 @@ input:
 
 output:
   path: adlb.csv
-  columns: [USUBJID, PARAMCD, AVAL, PARAM, VISIT]
+  columns: [USUBJID, PARAMCD, AVAL, PARAM, VISIT, DTYPE]
 
 columns:
   - name: USUBJID
@@ -52,6 +52,12 @@ columns:
     type: float
     label: Analysis Value
 
+  # An absolute parameter can hold records the lab reported beside records
+  # calculated here, so a calculated record says so.
+  - name: DTYPE
+    type: str
+    label: Derivation Type
+
 rows:
   # Every collected record, unchanged.
   - id: collected
@@ -62,6 +68,7 @@ rows:
       FRACVAL: null
       EXISTING_ABS_COUNT: null
       AVAL: LB.LBSTRESN
+      DTYPE: null
 
   # One absolute record per subject, visit, and differential that has a WBC
   # count and a fraction result and no absolute record yet. ONLY() stops the
@@ -91,6 +98,7 @@ rows:
           filter: "LB.LBTESTCD = 'LYM'"
           expr: "COUNT(LB.*)"
       AVAL: "WBCVAL * FRACVAL"
+      DTYPE: "'CALCULATION'"
 
   - id: derived_neut
     group_by: [LB.USUBJID, LB.VISIT]
@@ -114,6 +122,7 @@ rows:
           filter: "LB.LBTESTCD = 'NEUT'"
           expr: "COUNT(LB.*)"
       AVAL: "WBCVAL * FRACVAL"
+      DTYPE: "'CALCULATION'"
 
   - id: derived_mono
     group_by: [LB.USUBJID, LB.VISIT]
@@ -137,6 +146,7 @@ rows:
           filter: "LB.LBTESTCD = 'MONO'"
           expr: "COUNT(LB.*)"
       AVAL: "WBCVAL * FRACVAL"
+      DTYPE: "'CALCULATION'"
 
   - id: derived_eos
     group_by: [LB.USUBJID, LB.VISIT]
@@ -160,6 +170,7 @@ rows:
           filter: "LB.LBTESTCD = 'EOS'"
           expr: "COUNT(LB.*)"
       AVAL: "WBCVAL * FRACVAL"
+      DTYPE: "'CALCULATION'"
 
   - id: derived_baso
     group_by: [LB.USUBJID, LB.VISIT]
@@ -183,6 +194,7 @@ rows:
           filter: "LB.LBTESTCD = 'BASO'"
           expr: "COUNT(LB.*)"
       AVAL: "WBCVAL * FRACVAL"
+      DTYPE: "'CALCULATION'"
 
 verifications:
   - row_count:
