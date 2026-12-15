@@ -53,12 +53,20 @@ doses <- ex |>
   select(STUDYID, USUBJID, DOSENUM, STARTM, ENDM)
 
 # A window opens at the dose start and closes 24 hours later, the
-# closing moment itself outside. When two windows hold the onset, the
-# later dose is counted.
+# closing moment itself outside. An onset collected as a date alone is
+# inside when some moment of that day falls in the window. When two
+# windows hold the onset, the later dose is counted.
 picked <- events |>
-  mutate(ONSETM = ymd_hms(ASTDTM, tz = "UTC")) |>
+  mutate(
+    ONSETM = ymd_hms(ASTDTM, tz = "UTC", quiet = TRUE),
+    ONSETD = ymd(ASTDT, quiet = TRUE)
+  ) |>
   inner_join(doses, by = c("STUDYID", "USUBJID"), relationship = "many-to-many") |>
-  filter(!is.na(ONSETM), ONSETM >= STARTM, ONSETM < ENDM) |>
+  filter(
+    (!is.na(ONSETM) & ONSETM >= STARTM & ONSETM < ENDM) |
+      (is.na(ONSETM) & !is.na(ONSETD) &
+        ONSETD >= as_date(STARTM) & ONSETD <= as_date(ENDM - seconds(1)))
+  ) |>
   arrange(STUDYID, USUBJID, AESEQ, STARTM) |>
   group_by(STUDYID, USUBJID, AESEQ) |>
   slice_tail(n = 1) |>

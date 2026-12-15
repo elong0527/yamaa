@@ -15,6 +15,12 @@ ex <- read_csv(
   col_types = cols(.default = col_character()),
   na = c("", "NA")
 )
+adsl <- read_csv(
+  "/app/input/adsl.csv",
+  col_types = cols(.default = col_character()),
+  na = c("", "NA")
+) %>%
+  select(STUDYID, USUBJID, DCUTDT)
 
 has_time <- function(x) !is.na(x) & str_detect(x, "T[0-9]{2}")
 
@@ -39,10 +45,14 @@ adppk <- ex %>%
     EXDOSE = as.numeric(EXDOSE)
   ) %>%
   filter(!is.na(EXDOSE), EXDOSE > 0) %>%
+  left_join(adsl, by = c("STUDYID", "USUBJID")) %>%
   mutate(
+    # A record with no end is still ongoing: dosing runs to the end of the
+    # data cut-off day.
+    ENDDTC = coalesce(EXENDTC, DCUTDT),
     start = to_datetime(EXSTDTC),
-    end_time = has_time(EXENDTC),
-    end = to_datetime(EXENDTC),
+    end_time = has_time(ENDDTC),
+    end = to_datetime(ENDDTC),
     interval = case_when(
       EXDOSFRQ == "QD" ~ 24,
       EXDOSFRQ == "BID" ~ 12,

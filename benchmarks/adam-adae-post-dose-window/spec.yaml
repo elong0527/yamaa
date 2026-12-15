@@ -17,12 +17,18 @@ intermediates:
   # The dose whose window holds the onset. Doses are numbered per subject
   # in order of start. A window opens at the dose start and closes 24 hours
   # later, the closing moment itself outside; datetimes are whole seconds,
-  # so the last second before the close is the inclusive upper bound. When
-  # two windows hold the onset, the later dose start wins.
+  # so the last second before the close is the inclusive upper bound. An
+  # onset with a time must fall inside the window. An onset recorded as a
+  # date alone is taken as inside when its day overlaps the window, from
+  # the day of the dose start to the day of the window's last second: the
+  # conservative reading. When two windows hold the onset, the later dose
+  # start wins.
   - id: DOSEWIN
     dataset: EX
     key: [STUDYID, USUBJID]
-    between: {value: ASTDTM, lower: EXSTDTC, upper: WINLAST}
+    between: {value: ASTDT, lower: WINFIRSTDT, upper: WINLASTDT}
+    filter: "ADAE.ASTDTM IS NULL OR
+      (ADAE.ASTDTM >= EX.EXSTDTC AND ADAE.ASTDTM <= EX.WINLAST)"
     order_by: [EX.EXSTDTC]
     keep: last
     derivations:
@@ -35,6 +41,12 @@ intermediates:
         shift: {type: datetime, source: EXSTDTC, amount: 24, unit: hour}
       WINLAST:
         shift: {type: datetime, source: WINEND, amount: -1, unit: second}
+      WINFIRSTDT:
+        to_date:
+          source: EXSTDTC
+      WINLASTDT:
+        to_date:
+          source: WINLAST
 
 columns:
   - name: STUDYID
@@ -75,8 +87,7 @@ columns:
         source: AE.AESTDTC
 
   # Only an onset collected with a time is a moment; no time is imputed,
-  # so a date alone leaves the onset moment empty and the event outside
-  # every window.
+  # so a date alone leaves the onset moment empty.
   - name: ASTDTM
     type: datetime
     label: Analysis Start Date/Time
@@ -101,9 +112,9 @@ columns:
 
 verifications:
   - row_count:
-      min: 8
-      max: 8
+      min: 9
+      max: 9
   - assert:
-      id: flagged-onset-has-a-time
+      id: flagged-onset-has-a-date
       when: "DOSE24FL = 'Y'"
-      require: "ASTDTM IS NOT NULL"
+      require: "ASTDT IS NOT NULL"

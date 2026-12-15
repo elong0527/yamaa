@@ -517,7 +517,7 @@ mod execution {
         }
 
         /// A seam the replay cannot reach: the benchmark
-        /// `adam-adlb-supplb-padded-key`'s own files, run by
+        /// `schema-lookup-padded-expression-key`'s own files, run by
         /// `support::benchmarks::reproduce`. It selects through a padded
         /// expression key without a filter, checks clean and saves the bytes
         /// it states. The twin with an integer filter beside an expression
@@ -525,7 +525,7 @@ mod execution {
         /// `a_valid_expression_key_filter_selects_and_saves`.
         #[test]
         fn a_padded_expression_key_reproduces_its_benchmark() {
-            crate::support::benchmarks::reproduce("adam-adlb-supplb-padded-key");
+            crate::support::benchmarks::reproduce("schema-lookup-padded-expression-key");
         }
     }
     mod declarative_intermediate_ranges {
@@ -782,7 +782,7 @@ columns:
         /// A seam the replay cannot reach: the native reader of
         /// `fixtures/row_intermediate_reference.json`, which the installed
         /// Python and R suites also read.
-        /// The two originals copy `adam-adlb-supplb-padded-key` and
+        /// The two originals copy `schema-lookup-padded-expression-key` and
         /// `adam-adlb-end-of-treatment`, whose saved bytes their
         /// `expected/adlb.csv` pins; what no benchmark pins is each run's
         /// complete handler ledger, and the authored cases' complete reports.
@@ -805,7 +805,7 @@ columns:
                 )
                 .unwrap();
                 for (path, input) in case["inputs"].as_object().unwrap() {
-                    let path = if name.starts_with("adam-") {
+                    let path = if reference["originals"].get(name.as_str()).is_some() {
                         fixture.0.join("input").join(path)
                     } else {
                         fixture.0.join(path)
@@ -850,7 +850,7 @@ columns:
                     assert!(result.save().unwrap());
                     let output = if matches!(
                         name.as_str(),
-                        "adam-adlb-supplb-padded-key" | "adam-adlb-end-of-treatment"
+                        "schema-lookup-padded-expression-key" | "adam-adlb-end-of-treatment"
                     ) {
                         "adlb.csv"
                     } else {

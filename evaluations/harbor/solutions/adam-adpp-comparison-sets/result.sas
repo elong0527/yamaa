@@ -2,18 +2,58 @@
    Reads the benchmark inputs and derives the requested output.
    Execute with the existing opensas runtime: opensas /app/output/result.sas. */
 
-data raw;
-  length STUDYID USUBJID PARAMCD PARAM TRTA $200;
-  infile "/app/input/adpp_raw.csv" dsd dlm="," firstobs=2 truncover lrecl=32767;
-  input STUDYID : $char200. USUBJID : $char200. PARAMCD : $char200.
-        PARAM : $char200. APERIOD TRTA : $char200. AVAL;
+data pp;
+  length STUDYID DOMAIN USUBJID PPTESTCD PPTEST PPORRES PPORRESU PPSTRESC
+         PPSTRESU PPSTAT PPREASND PPSPEC PPRFTDTC $200;
+  infile "/app/input/pp.csv" dsd dlm="," firstobs=2 truncover lrecl=32767;
+  input STUDYID : $char200. DOMAIN : $char200. USUBJID : $char200. PPSEQ
+        PPTESTCD : $char200. PPTEST : $char200. PPORRES : $char200.
+        PPORRESU : $char200. PPSTRESC : $char200. PPSTRESN
+        PPSTRESU : $char200. PPSTAT : $char200. PPREASND : $char200.
+        PPSPEC : $char200. PPRFTDTC : $char200.;
   ORD = _n_;
 run;
 
 data adsl;
-  length STUDYID USUBJID TRTSEQP $200;
+  length STUDYID USUBJID TRTSEQP TRT01A TRT02A TRT03A $200
+         AP01SDT AP01EDT AP02SDT AP02EDT AP03SDT AP03EDT $10;
   infile "/app/input/adsl.csv" dsd dlm="," firstobs=2 truncover lrecl=32767;
-  input STUDYID : $char200. USUBJID : $char200. TRTSEQP : $char200.;
+  input STUDYID : $char200. USUBJID : $char200. TRTSEQP : $char200.
+        TRT01A : $char200. TRT02A : $char200. TRT03A : $char200.
+        AP01SDT : $char10. AP01EDT : $char10. AP02SDT : $char10.
+        AP02EDT : $char10. AP03SDT : $char10. AP03EDT : $char10.;
+run;
+
+/* The period whose ADSL start and end dates hold the date of the dose the
+   profile follows, and the treatment actually given in it. ISO 8601 dates
+   compare as text. */
+proc sql;
+  create table ppsl as
+    select p.*, a.TRT01A, a.TRT02A, a.TRT03A, a.AP01SDT, a.AP01EDT,
+           a.AP02SDT, a.AP02EDT, a.AP03SDT, a.AP03EDT
+    from pp as p left join adsl as a
+      on p.STUDYID = a.STUDYID and p.USUBJID = a.USUBJID;
+quit;
+
+data raw;
+  length PARAMCD PARAM TRTA $200 REFDT $10;
+  set ppsl;
+  PARAMCD = PPTESTCD;
+  if PARAMCD = 'CMAX' then PARAM = 'Max Conc (ng/mL)';
+  else if PARAMCD = 'AUCIFO' then PARAM = 'AUC Infinity Obs (h*ng/mL)';
+  REFDT = substr(PPRFTDTC, 1, 10);
+  if AP01SDT ne ' ' and AP01SDT <= REFDT and REFDT <= AP01EDT then do;
+    APERIOD = 1; TRTA = TRT01A;
+  end;
+  else if AP02SDT ne ' ' and AP02SDT <= REFDT and REFDT <= AP02EDT then do;
+    APERIOD = 2; TRTA = TRT02A;
+  end;
+  else if AP03SDT ne ' ' and AP03SDT <= REFDT and REFDT <= AP03EDT then do;
+    APERIOD = 3; TRTA = TRT03A;
+  end;
+  else abort;
+  AVAL = PPSTRESN;
+  keep STUDYID USUBJID PARAMCD PARAM APERIOD TRTA AVAL ORD;
 run;
 
 data compare;

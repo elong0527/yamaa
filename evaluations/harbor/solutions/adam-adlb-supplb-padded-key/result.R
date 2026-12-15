@@ -6,30 +6,33 @@
 
 library(dplyr, warn.conflicts = FALSE)
 library(readr)
-library(stringr)
+library(tidyr)
 
 lb <- read_csv(
   "/app/input/lb.csv",
-  col_types = cols(LBSEQ = col_integer(), .default = col_character())
+  col_types = cols(LBSEQ = col_integer(), LBSTRESN = col_double(),
+                   .default = col_character())
 )
 supp <- read_csv(
   "/app/input/supplb.csv",
-  col_types = cols(.default = col_character()),
-  trim_ws = FALSE
+  col_types = cols(.default = col_character())
 )
 
-# The qualifier value whose IDVARVAL is the laboratory sequence number as
-# eight characters, right-aligned and space-padded. Zero-padded keys do
-# not match; a supplemental record with no laboratory record adds no row.
+# Each laboratory record's qualifiers, one column per name. IDVARVAL is
+# the LBSEQ as text, sometimes padded with leading blanks, so it is read
+# as a number.
+qualifiers <- supp |>
+  filter(RDOMAIN == "LB", IDVAR == "LBSEQ") |>
+  mutate(LBSEQ = as.integer(trimws(IDVARVAL))) |>
+  select(STUDYID, USUBJID, LBSEQ, QNAM, QVAL)
+stopifnot(!anyDuplicated(qualifiers[c("STUDYID", "USUBJID", "LBSEQ", "QNAM")]))
+qualifiers <- qualifiers |>
+  pivot_wider(names_from = QNAM, values_from = QVAL)
+
 adlb <- lb |>
-  mutate(PADDED_KEY = str_pad(as.character(LBSEQ), width = 8, side = "left", pad = " ")) |>
-  left_join(
-    supp |> select(STUDYID, USUBJID, IDVARVAL, QVAL),
-    by = c("STUDYID", "USUBJID", "PADDED_KEY" = "IDVARVAL")
-  ) |>
-  mutate(QVAL_NAMED = QVAL) |>
-  arrange(LBSEQ, USUBJID) |>
-  select(STUDYID, USUBJID, LBSEQ, QVAL, QVAL_NAMED)
+  left_join(qualifiers, by = c("STUDYID", "USUBJID", "LBSEQ")) |>
+  transmute(STUDYID, USUBJID, LBSEQ, PARAMCD = LBTESTCD, AVAL = LBSTRESN,
+            LBCLSIG, LBCOMM)
 
 dir.create("/app/output", showWarnings = FALSE)
 write_csv(adlb, "/app/output/adlb.csv", na = "")

@@ -1,5 +1,5 @@
-Following CDISC ADaM standards, use the provided EX dataset to create an ADPPK
-dataset with one record per EX record with a dose (EXDOSE) above zero.
+Following CDISC ADaM standards, use the provided ADSL and EX datasets to create
+an ADPPK dataset with one record per EX record with a dose (EXDOSE) above zero.
 
 The output dataset should contain the following columns in this order:
 STUDYID, USUBJID, EXSEQ, ADTM, ATMF, EVID, AMT, II, ADDL
@@ -9,6 +9,7 @@ repeated administrations of one dose, and is identified by the EXSEQ of
 that EX record. The dosing frequency (EXDOSFRQ) is "QD" once a day, "BID"
 twice a day or "ONCE" a single dose. The start and the end of dosing
 (EXSTDTC, EXENDTC) are each collected with or without a time of day.
+ADSL gives the date of the data cut-off (DCUTDT).
 
 - ADTM is the date/time of the first administration, in the form
   YYYY-MM-DDThh:mm:ss: the start of dosing as collected, with seconds 00.
@@ -24,8 +25,9 @@ twice a day or "ONCE" a single dose. The start and the end of dosing
   exactly at the end counts. An end with no time of day covers its whole
   day. The end only bounds the administrations and is not one itself, so
   a record ending before the day's dose time has its last administration
-  the day before. ADDL is 0 for a single dose and for a record with no
-  end.
+  the day before. A record with no end is still ongoing, so its dosing
+  runs to the end of the data cut-off day, DCUTDT. ADDL is 0 for a single
+  dose.
 - II is the hours between administrations, 24 or 12, and 0 when ADDL is
   0, since a record of one dose has no interval.
 

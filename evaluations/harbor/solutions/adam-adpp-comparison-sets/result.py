@@ -4,9 +4,11 @@
 # would write it. Harbor's oracle agent runs it to check that the prompt can
 # be solved and that the grader scores a correct answer 1.
 
-"""Build ADPP from ADPP_RAW, ADSL, and COMPARE.
+"""Build ADPP from PP, ADSL, and COMPARE.
 
-One record per subject, parameter, and period. ANL01FL / ANL02FL mark
+One record per subject, parameter, and period. The period is the one whose
+ADSL start and end dates hold the date of the dose the profile follows, and
+TRTA the treatment ADSL records as given in it. ANL01FL / ANL02FL mark
 the records used by comparison 1 / comparison 2: a record is used when
 its treatment is one of the comparison's two treatments, its own AVAL
 is evaluable (present and greater than zero), and the same subject has
@@ -31,12 +33,42 @@ def evaluable(value):
     return float(value) > 0
 
 
+PARAM = {"CMAX": "Max Conc (ng/mL)", "AUCIFO": "AUC Infinity Obs (h*ng/mL)"}
+
+
+def period_of(subject, day):
+    """The period whose start and end dates hold the day, and its treatment."""
+    for number in (1, 2, 3):
+        start = subject[f"AP{number:02d}SDT"]
+        end = subject[f"AP{number:02d}EDT"]
+        if start and end and start <= day <= end:
+            return number, subject[f"TRT{number:02d}A"]
+    raise ValueError(f"{subject['USUBJID']}: no period holds {day}")
+
+
 def main():
-    raw = read_csv("adpp_raw.csv")
+    pp = read_csv("pp.csv")
     adsl = read_csv("adsl.csv")
     compare = read_csv("compare.csv")
 
-    trtseqp = {row["USUBJID"]: row["TRTSEQP"] for row in adsl}
+    subjects = {row["USUBJID"]: row for row in adsl}
+    raw = []
+    for row in pp:
+        subject = subjects[row["USUBJID"]]
+        # ISO 8601 dates compare as text.
+        aperiod, trta = period_of(subject, row["PPRFTDTC"][:10])
+        raw.append(
+            {
+                "STUDYID": row["STUDYID"],
+                "USUBJID": row["USUBJID"],
+                "PARAMCD": row["PPTESTCD"],
+                "PARAM": PARAM[row["PPTESTCD"]],
+                "APERIOD": str(aperiod),
+                "TRTA": trta,
+                "TRTSEQP": subject["TRTSEQP"],
+                "AVAL": row["PPSTRESN"],
+            }
+        )
     comparisons = {
         int(row["COMPNO"]): (row["TESTTRT"], row["REFTRT"]) for row in compare
     }
@@ -71,7 +103,7 @@ def main():
                 "PARAM": row["PARAM"],
                 "APERIOD": row["APERIOD"],
                 "TRTA": row["TRTA"],
-                "TRTSEQP": trtseqp.get(row["USUBJID"], ""),
+                "TRTSEQP": row["TRTSEQP"],
                 "AVAL": row["AVAL"],
                 "ANL01FL": "Y" if used(row, 1) else "",
                 "ANL02FL": "Y" if used(row, 2) else "",

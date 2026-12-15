@@ -93,7 +93,7 @@ local({
       check_issue_frame(check_spec(entry)$issues,truth$issues,paste("the check of",label))
     }
   }
-  original <- file.path(directory,"adam-adlb-supplb-padded-key")
+  original <- file.path(directory,"schema-lookup-padded-expression-key")
   unlink(file.path(original,"input"),recursive=TRUE)
   stopifnot("the padded-key case checks without its input"=nrow(check_spec(file.path(original,"spec.yaml"))$issues)==0L,
     "the check creates no input"=!file.exists(file.path(original,"input")))

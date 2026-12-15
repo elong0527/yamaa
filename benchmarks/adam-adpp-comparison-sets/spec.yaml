@@ -4,10 +4,14 @@ model: ADaM
 domain: ADPP
 keys: [STUDYID, USUBJID, PARAMCD, APERIOD]
 input:
-  ADPP_RAW: {path: input/adpp_raw.csv, types: {APERIOD: int, AVAL: float}}
-  ADSL: {path: input/adsl.csv, key: [STUDYID, USUBJID]}
+  PP: {path: input/pp.csv, types: {PPSEQ: int, PPSTRESN: float}}
+  ADSL:
+    path: input/adsl.csv
+    types: {AP01SDT: date, AP01EDT: date, AP02SDT: date, AP02EDT: date,
+            AP03SDT: date, AP03EDT: date}
+    key: [STUDYID, USUBJID]
   COMPARE: {path: input/compare.csv, types: {COMPNO: int}}
-base: ADPP_RAW
+base: PP
 
 output:
   path: adpp.csv
@@ -17,6 +21,32 @@ output:
 # Each planned comparison is read by its number; a missing or repeated
 # comparison stops the run.
 intermediates:
+  # The subject's period whose start and end dates hold the date of the
+  # dose the profile follows, and the treatment actually given in it.
+  - id: PERIOD
+    dataset: ADSL
+    key: [STUDYID, USUBJID]
+    derivations:
+      REFDT:
+        to_date:
+          source: PP.PPRFTDTC
+      APERIOD:
+        case:
+          - when: "REFDT >= AP01SDT AND REFDT <= AP01EDT"
+            then: 1
+          - when: "REFDT >= AP02SDT AND REFDT <= AP02EDT"
+            then: 2
+          - when: "REFDT >= AP03SDT AND REFDT <= AP03EDT"
+            then: 3
+      TRTA:
+        case:
+          - when: "APERIOD = 1"
+            then: TRT01A
+          - when: "APERIOD = 2"
+            then: TRT02A
+          - when: "APERIOD = 3"
+            then: TRT03A
+
   - id: COMP01
     dataset: COMPARE
     key: {COMPNO: 1}
@@ -35,32 +65,41 @@ columns:
   - name: STUDYID
     type: str
     label: Study Identifier
-    derivation: ADPP_RAW.STUDYID
+    derivation: PP.STUDYID
 
   - name: USUBJID
     type: str
     label: Unique Subject Identifier
-    derivation: ADPP_RAW.USUBJID
+    derivation: PP.USUBJID
 
   - name: PARAMCD
     type: str
     label: Parameter Code
-    derivation: ADPP_RAW.PARAMCD
+    derivation: PP.PPTESTCD
 
   - name: PARAM
     type: str
     label: Parameter
-    derivation: ADPP_RAW.PARAM
+    derivation:
+      mapping:
+        source: PARAMCD
+        dict:
+          CMAX: Max Conc (ng/mL)
+          AUCIFO: AUC Infinity Obs (h*ng/mL)
+    verifications:
+      - not_missing
 
   - name: APERIOD
     type: int
     label: Period
-    derivation: ADPP_RAW.APERIOD
+    derivation: PERIOD.APERIOD
 
   - name: TRTA
     type: str
     label: Actual Treatment
-    derivation: ADPP_RAW.TRTA
+    derivation: PERIOD.TRTA
+    verifications:
+      - not_missing
 
   - name: TRTSEQP
     type: str
@@ -70,56 +109,66 @@ columns:
   - name: AVAL
     type: float
     label: Analysis Value
-    derivation: ADPP_RAW.AVAL
+    derivation: PP.PPSTRESN
 
-  # The comparison's other treatment for a record of one of its two
-  # treatments; no value for a treatment the comparison does not involve.
-  - name: PARTNER1
-    type: str
-    label: Other Treatment of Comparison 1
-    derivation:
-      case:
-        - when: "TRTA = COMP01.TESTTRT"
-          then: COMP01.REFTRT
-        - when: "TRTA = COMP01.REFTRT"
-          then: COMP01.TESTTRT
+  # Each comparison's two treatments, on every record.
+  - {name: TEST1, type: str, label: Test Treatment of Comparison 1,
+     derivation: COMP01.TESTTRT}
 
-  - name: PARTNER2
-    type: str
-    label: Other Treatment of Comparison 2
-    derivation:
-      case:
-        - when: "TRTA = COMP02.TESTTRT"
-          then: COMP02.REFTRT
-        - when: "TRTA = COMP02.REFTRT"
-          then: COMP02.TESTTRT
+  - {name: REF1, type: str, label: Reference Treatment of Comparison 1,
+     derivation: COMP01.REFTRT}
 
-  # The same subject's value of the same parameter under that other
-  # treatment; ONLY() stops the run on a replicated treatment.
-  - name: PAVAL1
+  - {name: TEST2, type: str, label: Test Treatment of Comparison 2,
+     derivation: COMP02.TESTTRT}
+
+  - {name: REF2, type: str, label: Reference Treatment of Comparison 2,
+     derivation: COMP02.REFTRT}
+
+  # The same subject's value of the same parameter under each treatment of
+  # a comparison; ONLY() stops the run on a replicated treatment.
+  - name: TVAL1
     type: float
-    label: Partner Value in Comparison 1
+    label: Value Under the Test Treatment of Comparison 1
     derivation:
       aggregate:
-        key: {STUDYID: STUDYID, USUBJID: USUBJID, PARAMCD: PARAMCD,
-              TRTA: PARTNER1}
-        expr: "ONLY(ADPP_RAW.AVAL)"
+        filter: "TRTA = TEST1"
+        group_by: [STUDYID, USUBJID, PARAMCD]
+        expr: "ONLY(AVAL)"
 
-  - name: PAVAL2
+  - name: RVAL1
     type: float
-    label: Partner Value in Comparison 2
+    label: Value Under the Reference Treatment of Comparison 1
     derivation:
       aggregate:
-        key: {STUDYID: STUDYID, USUBJID: USUBJID, PARAMCD: PARAMCD,
-              TRTA: PARTNER2}
-        expr: "ONLY(ADPP_RAW.AVAL)"
+        filter: "TRTA = REF1"
+        group_by: [STUDYID, USUBJID, PARAMCD]
+        expr: "ONLY(AVAL)"
 
-  # A complete pair: both values present and greater than 0.
+  - name: TVAL2
+    type: float
+    label: Value Under the Test Treatment of Comparison 2
+    derivation:
+      aggregate:
+        filter: "TRTA = TEST2"
+        group_by: [STUDYID, USUBJID, PARAMCD]
+        expr: "ONLY(AVAL)"
+
+  - name: RVAL2
+    type: float
+    label: Value Under the Reference Treatment of Comparison 2
+    derivation:
+      aggregate:
+        filter: "TRTA = REF2"
+        group_by: [STUDYID, USUBJID, PARAMCD]
+        expr: "ONLY(AVAL)"
+
+  # A record of one of the comparison's treatments, in a complete pair: both
+  # values present and greater than 0.
   - name: ANL01FL
     type: str
     label: Analysis Flag 01
     derivation:
-      flag: "AVAL > 0 AND PAVAL1 > 0"
+      flag: "(TRTA = TEST1 OR TRTA = REF1) AND TVAL1 > 0 AND RVAL1 > 0"
     verifications:
       - allowed_values:
           values: [Y]
@@ -128,7 +177,7 @@ columns:
     type: str
     label: Analysis Flag 02
     derivation:
-      flag: "AVAL > 0 AND PAVAL2 > 0"
+      flag: "(TRTA = TEST2 OR TRTA = REF2) AND TVAL2 > 0 AND RVAL2 > 0"
     verifications:
       - allowed_values:
           values: [Y]

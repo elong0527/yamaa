@@ -7,6 +7,7 @@ input:
   EX:
     path: input/ex.csv
     types: {EXSEQ: int, EXDOSE: float}
+  ADSL: {path: input/adsl.csv, key: [STUDYID, USUBJID]}
 base: EX
 filter: "EX.EXDOSE > 0"
 
@@ -64,8 +65,8 @@ columns:
     derivation: EX.EXDOSE
 
   # The last moment dosing covers: the end as collected, the end of its day
-  # when no time was collected, and the first administration itself when
-  # the record has no end.
+  # when no time was collected, and, for a record with no end, the end of
+  # the data cut-off day, since dosing is still ongoing at the cut-off.
   - name: ENDCOL
     type: datetime
     label: End of Dosing as Collected
@@ -75,12 +76,21 @@ columns:
         source: EX.EXENDTC
         time: last
 
+  - name: CUTEND
+    type: datetime
+    label: End of the Data Cut-off Day
+    derivation:
+      impute:
+        type: datetime
+        source: ADSL.DCUTDT
+        time: last
+
   - name: AENDTM
     type: datetime
     label: Analysis End Date/Time
     derivation:
       first_available:
-        sources: [ENDCOL, ADTM]
+        sources: [ENDCOL, CUTEND]
 
   - name: FREQH
     type: int

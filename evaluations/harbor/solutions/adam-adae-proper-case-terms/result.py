@@ -34,17 +34,15 @@ def main():
 
     out_rows = []
     for row in rows:
-        term = row.get("AETERM") or ""
+        term = row["AETERM"]
         out_rows.append(
             {
                 "STUDYID": row["STUDYID"],
                 "USUBJID": row["USUBJID"],
                 "AESEQ": row["AESEQ"],
                 "AETERM": term,
-                "AETERMPC": propcase(term, DEFAULT) if term else "Not Reported",
-                "AETERMPB": (
-                    propcase(term, COMMA_AND_BRACKET) if term else "Not Reported"
-                ),
+                "AETERMPC": propcase(term, DEFAULT),
+                "AETERMPB": propcase(term, COMMA_AND_BRACKET),
             }
         )
 

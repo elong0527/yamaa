@@ -2,16 +2,36 @@
    Reads the benchmark inputs and derives the requested output.
    Execute with the existing opensas runtime: opensas /app/output/result.sas. */
 
-data adppk;
+data adsl;
+  infile "/app/input/adsl.csv" dsd dlm=',' firstobs=2 truncover;
+  length STUDYID $20 USUBJID $40 DCUTDT $30;
+  input STUDYID $ USUBJID $ DCUTDT $;
+  DCUTDT = strip(compress(DCUTDT, '0D'x));
+run;
+
+data ex;
   infile "/app/input/ex.csv" dsd dlm=',' firstobs=2 truncover;
   length STUDYID $20 USUBJID $40 EXSEQ 8 EXTRT $40 EXDOSE 8 EXDOSU $20
-         EXDOSFRQ $20 EXSTDTC $30 EXENDTC $30
-         ADTM $19 ATMF $1 EVID 8 AMT 8 II 8 ADDL 8;
+         EXDOSFRQ $20 EXSTDTC $30 EXENDTC $30;
   input STUDYID $ USUBJID $ EXSEQ EXTRT $ EXDOSE EXDOSU $ EXDOSFRQ $ EXSTDTC $ EXENDTC $;
+run;
+
+proc sql;
+  create table exsl as select a.*, b.DCUTDT from ex as a left join adsl as b
+    on a.STUDYID = b.STUDYID and a.USUBJID = b.USUBJID
+    order by a.STUDYID, a.USUBJID, a.EXSEQ;
+quit;
+
+data adppk;
+  set exsl;
+  length ADTM $19 ATMF $1 EVID 8 AMT 8 II 8 ADDL 8;
   EXSTDTC = strip(compress(EXSTDTC, '0D'x));
   EXENDTC = strip(compress(EXENDTC, '0D'x));
   EXDOSFRQ = upcase(strip(compress(EXDOSFRQ, '0D'x)));
   if EXDOSE > 0;
+  /* A record with no end is still ongoing: dosing runs to the end of the
+     data cut-off day. */
+  if EXENDTC = ' ' then EXENDTC = DCUTDT;
 
   stdt = input(substr(EXSTDTC, 1, 10), yymmdd10.);
   if index(EXSTDTC, 'T') = 11 and length(EXSTDTC) >= 16 then do;
