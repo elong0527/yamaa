@@ -4,7 +4,7 @@
 # would write it. Harbor's oracle agent runs it to check that the prompt can
 # be solved and that the grader scores a correct answer 1.
 
-"""Build ADCM from CM, reading a free-text start date in five spellings."""
+"""Build ADCM from CM_RAW, reading a free-text start date in five spellings."""
 
 import csv
 import re
@@ -62,16 +62,26 @@ def read_start(text):
 
 
 def main():
-    with open(f"{INPUT_DIR}/cm.csv", newline="") as handle:
+    with open(f"{INPUT_DIR}/cm_raw.csv", newline="") as handle:
         cm = list(csv.DictReader(handle))
-    fieldnames = ["STUDYID", "USUBJID", "CMSEQ", "CMTRT", "CMSTDAT", "ASTDTC", "ASTDT"]
+    fieldnames = [
+        "STUDYID",
+        "USUBJID",
+        "CMSEQ",
+        "CMTRT",
+        "CMSTDAT",
+        "ASTDTC",
+        "ASTDT",
+        "ASTDTF",
+    ]
     with open(f"{OUTPUT_DIR}/adcm.csv", "w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
         writer.writeheader()
         for row in cm:
             astdtc = read_start(row["CMSTDAT"])
-            # A month alone starts on its first day.
-            astdt = astdtc + "-01" if len(astdtc) == 7 else astdtc
+            # A month alone starts on its first day, which was supplied.
+            month_alone = len(astdtc) == 7
+            astdt = astdtc + "-01" if month_alone else astdtc
             writer.writerow(
                 {
                     "STUDYID": row["STUDYID"],
@@ -81,6 +91,7 @@ def main():
                     "CMSTDAT": row["CMSTDAT"],
                     "ASTDTC": astdtc,
                     "ASTDT": astdt,
+                    "ASTDTF": "D" if month_alone else "",
                 }
             )
 

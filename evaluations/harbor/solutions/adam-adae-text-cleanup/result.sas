@@ -11,7 +11,7 @@ run;
 data result;
   length AETERMLO AERELLC AREL $1024;
   set ae;
-  if missing(AESPID) then AEREFNUM=0;
+  if missing(AESPID) then AEREFNUM=.;
   else if prxmatch('/^AE-[0-9]{3}$/',strip(AESPID)) then AEREFNUM=input(substr(AESPID,4,3),best32.);
   else AEREFNUM=-1;
   AETERMLO=lowcase(AETERM); AERELLC=lowcase(AEREL);

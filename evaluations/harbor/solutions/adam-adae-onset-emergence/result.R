@@ -71,10 +71,11 @@ adae <- ae %>%
     )
   )
 
-# AOCCFL: earliest treatment-emergent event with an ASTDTM, lower AESEQ on ties.
+# AOCCFL: earliest treatment-emergent event by ASTDTM, lower AESEQ on ties;
+# an event with no ASTDTM comes after every dated one.
 first_te <- adae %>%
-  filter(TRTEMFL == "Y", !is.na(ASTDTM)) %>%
-  arrange(USUBJID, ASTDTM, AESEQ) %>%
+  filter(TRTEMFL == "Y") %>%
+  arrange(USUBJID, is.na(ASTDTM), ASTDTM, AESEQ) %>%
   group_by(USUBJID) %>%
   slice(1) %>%
   ungroup() %>%

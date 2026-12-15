@@ -25,10 +25,11 @@ windows:
     order_by: [ASTDTM]
 
 intermediates:
-  # The collected link identifies an occurrence, even if terms repeat.
+  # The sponsor-defined identifier the findings share with their event
+  # identifies an occurrence, even if terms repeat.
   - id: EVENT
     dataset: AE
-    key: [STUDYID, USUBJID, AELNKID]
+    key: [STUDYID, USUBJID, AESPID]
     require_match: true
 
 columns:
@@ -40,9 +41,9 @@ columns:
     type: str
     label: Unique Subject Identifier
 
-  - name: AELNKID
+  - name: AESPID
     type: str
-    label: Event Link Identifier
+    label: Sponsor-Defined Identifier
 
   - name: AESEQ
     type: int
@@ -127,11 +128,12 @@ columns:
         source: ASEV
         dict: {MILD: 1, MODERATE: 2, SEVERE: 3}
 
-  - name: PRETRTFL
+  # Select, for each scale, the last collected state strictly before first
+  # exposure; an event assessed on the other scale has none. A decrease
+  # after exposure alone must not create a TE period.
+  - name: PRESEVFL
     type: str
-    label: Last Pretreatment Segment Flag
-    # Select the last collected state strictly before first exposure.
-    # A severity decrease after exposure alone must not create a TE period.
+    label: Last Pretreatment Severity Segment Flag
     derivation:
       baseline_flag:
         date: ASTDTM
@@ -141,12 +143,24 @@ columns:
           group_by: [STUDYID, USUBJID, AESEQ]
           filter: "ASTDTM < TRTSDTM"
 
+  - name: PREGRDFL
+    type: str
+    label: Last Pretreatment Grade Segment Flag
+    derivation:
+      baseline_flag:
+        date: ASTDTM
+        reference: TRTSDTM
+        source: ATOXGRN
+        window:
+          group_by: [STUDYID, USUBJID, AESEQ]
+          filter: "ASTDTM < TRTSDTM"
+
   - name: PRESEV
     type: int
     label: Severity Immediately Before First Exposure
     derivation:
       aggregate:
-        filter: "PRETRTFL = 'Y'"
+        filter: "PRESEVFL = 'Y'"
         group_by: [STUDYID, USUBJID, AESEQ]
         expr: "MAX(ASEVN)"
 
@@ -155,7 +169,7 @@ columns:
     label: Toxicity Grade Immediately Before First Exposure
     derivation:
       aggregate:
-        filter: "PRETRTFL = 'Y'"
+        filter: "PREGRDFL = 'Y'"
         group_by: [STUDYID, USUBJID, AESEQ]
         expr: "MAX(ATOXGRN)"
 
@@ -200,11 +214,11 @@ rows:
   # Pivot the two dimensions at each event/time into one analysis period.
   - id: severity_periods
     dataset: FA
-    group_by: [FA.STUDYID, FA.USUBJID, FA.FALNKID, FA.FADTC]
+    group_by: [FA.STUDYID, FA.USUBJID, FA.FASPID, FA.FADTC]
     derivations:
       STUDYID: {aggregate: "MAX(FA.STUDYID)"}
       USUBJID: {aggregate: "MAX(FA.USUBJID)"}
-      AELNKID: {aggregate: "MAX(FA.FALNKID)"}
+      AESPID: {aggregate: "MAX(FA.FASPID)"}
       ASTDTM: {aggregate: "MAX(FA.FADTC)"}
       SEVCOL:
         aggregate:

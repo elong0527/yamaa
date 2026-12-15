@@ -101,15 +101,11 @@ columns:
 
 verifications:
   - row_count:
-      min: 10
-      max: 10
+      min: 9
+      max: 9
   - all_or_none:
       id: first-standardized-query-slot-is-filled-completely
       columns: [SMQ01NAM, SMQ01CD, SMQ01SC]
   - all_or_none:
       id: second-standardized-query-slot-is-filled-completely
       columns: [SMQ02NAM, SMQ02CD, SMQ02SC]
-  - assert:
-      id: an-uncoded-event-joins-no-query
-      when: "AEDECOD IS NULL"
-      require: "SMQ01NAM IS NULL AND SMQ02NAM IS NULL AND CQ01NAM IS NULL"

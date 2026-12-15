@@ -26,7 +26,6 @@ RANKS = {
     "MILD": 1,
     "MODERATE": 2,
     "SEVERE": 3,
-    "LIFE-THREATENING": 4,
 }
 
 
@@ -42,7 +41,7 @@ def main():
         if key in CORRECTIONS:
             asev = CORRECTIONS[key]
         elif reported:
-            asev = reported.upper()
+            asev = reported
         else:
             asev = ""
         asevn = RANKS[asev] if asev else ""

@@ -1,9 +1,9 @@
 PREFIX,GRPNAME,GRPID,SCOPE,TERM
-SMQ01,Severe Cutaneous Adverse Reactions,20000020,BROAD,RASH
-SMQ01,Severe Cutaneous Adverse Reactions,20000020,BROAD,ERYTHEMA MULTIFORME
-SMQ01,Severe Cutaneous Adverse Reactions,20000020,NARROW,STEVENS-JOHNSON SYNDROME
-SMQ02,Hepatic Disorders,20000006,NARROW,HEPATITIS
-SMQ02,Hepatic Disorders,20000006,NARROW,HEPATIC FAILURE
+SMQ01,Severe cutaneous adverse reactions (SMQ),20000020,BROAD,SKIN EXFOLIATION
+SMQ01,Severe cutaneous adverse reactions (SMQ),20000020,NARROW,ERYTHEMA MULTIFORME
+SMQ01,Severe cutaneous adverse reactions (SMQ),20000020,NARROW,STEVENS-JOHNSON SYNDROME
+SMQ02,Drug related hepatic disorders - comprehensive search (SMQ),20000006,NARROW,HEPATITIS
+SMQ02,Drug related hepatic disorders - comprehensive search (SMQ),20000006,NARROW,HEPATIC FAILURE
 CQ01,Sponsor Adverse Events of Special Interest,,,DIARRHOEA
 CQ01,Sponsor Adverse Events of Special Interest,,,NAUSEA
 CQ01,Sponsor Adverse Events of Special Interest,,,STEVENS-JOHNSON SYNDROME

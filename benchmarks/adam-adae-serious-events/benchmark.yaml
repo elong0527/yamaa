@@ -4,7 +4,8 @@ domain: ADAE
 review:
   concerns:
     - Serious adverse event listings and tables start from the subset of events
-      recorded as serious.
+      recorded as serious; the submitted ADAE keeps every event and marks the
+      serious ones, so this output is the reporting subset, not ADAE itself.
     - Five subjects cover serious and non-serious events, a subject with no
       serious event, and an event whose seriousness was never recorded.
     - An event whose seriousness was never recorded (subject 105's RUNNY NOSE)

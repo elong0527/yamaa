@@ -39,7 +39,10 @@ data events;
     else if onset>=treatment and (upcase(EOTSTT)='ONGOING' or (not missing(window_end) and onset<=window_end)) then TRTEMFL='Y';
   end;
 run;
-proc sort data=events(where=(TRTEMFL='Y' and not missing(onset))) out=eligible; by STUDYID USUBJID onset AESEQ; run;
+/* The earliest treatment-emergent event by onset, lower AESEQ on ties; an
+   event with a missing onset sorts after every dated one. */
+data eligible; set events(where=(TRTEMFL='Y')); undated=missing(onset); run;
+proc sort data=eligible; by STUDYID USUBJID undated onset AESEQ; run;
 data firstevent; set eligible; by STUDYID USUBJID; if first.USUBJID; keep STUDYID USUBJID AESEQ; run;
 proc sql; create table result as select a.*,case when not missing(b.AESEQ) then 'Y' else '' end as AOCCFL from events as a left join firstevent as b on a.STUDYID=b.STUDYID and a.USUBJID=b.USUBJID and a.AESEQ=b.AESEQ; quit;
 

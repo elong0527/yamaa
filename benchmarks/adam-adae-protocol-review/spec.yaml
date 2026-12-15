@@ -6,12 +6,12 @@ keys: [STUDYID, USUBJID, AESEQ]
 input:
   AE:
     path: input/ae.csv
-    types: {AESEQ: int, AESTDTC: date, AESTDTM: datetime, SCORE: float}
+    types: {AESEQ: int, MAXTEMP: float}
 base: AE
 
 output:
   path: adae.csv
-  columns: [STUDYID, USUBJID, AESEQ, ASTDT, ASTDT2, REVIEWFL]
+  columns: [STUDYID, USUBJID, AESEQ, AESPID, ASTDT, ASTDTM, REVIEWFL]
 
 columns:
   - name: STUDYID
@@ -29,31 +29,57 @@ columns:
     label: Sequence Number
     derivation: AE.AESEQ
 
+  - name: AESPID
+    type: str
+    label: Sponsor-Defined Identifier
+    derivation: AE.AESPID
+
+  # The date of the collected start, whether or not a time follows it.
   - name: ASTDT
     type: date
     label: Analysis Start Date
-    derivation: AE.AESTDTC
-
-  - name: ASTDT2
-    type: date
-    label: Analysis Start Date from Datetime
     derivation:
-      to_date: {source: AE.AESTDTM}
+      to_date:
+        source: AE.AESTDTC
 
-  # Three checks: a review window (January 2025 by date, or from 09:30 on
-  # 1 February 2025 by datetime), a term starting with the literal text INF_
-  # ('!' escapes the underscore), and a score floor. An event with no known
-  # start cannot be shown in the window, so it falls through to N.
+  # minute or second when the start was collected with a time of day, day
+  # for a date alone.
+  - name: ASTTPR
+    type: str
+    label: Start Date/Time Collected Precision
+    derivation:
+      precision:
+        type: datetime
+        source: AE.AESTDTC
+
+  # The start date and time, only when a time was collected: no time is
+  # supplied to a start collected as a date alone.
+  - name: ASTDTM
+    type: datetime
+    label: Analysis Start Date/Time
+    derivation:
+      case:
+        - when: "ASTTPR IN ('minute', 'second')"
+          then: AE.AESTDTC
+
+  # Three checks: the start falls in the window the suspect lot was in use
+  # (from 09:30 on 1 January 2025 to the end of 31 January 2025), the event
+  # was recorded on the infusion-reaction log (an identifier starting with
+  # the literal text INF_; '!' escapes the underscore, so the infection
+  # log's INFC_ does not match), and the highest temperature shows fever.
+  # A start that cannot be shown inside the window, such as a date alone on
+  # 1 January, falls through to N.
   - name: REVIEWFL
     type: str
     label: Protocol Review Flag
     derivation:
       case:
         - when: >-
-            (ASTDT BETWEEN DATE '2025-01-01' AND DATE '2025-01-31'
-              OR AE.AESTDTM >= DATETIME '2025-02-01T09:30')
-            AND AE.AETERM LIKE 'INF!_%' ESCAPE '!'
-            AND AE.SCORE >= -1.5
+            ASTDT BETWEEN DATE '2025-01-01' AND DATE '2025-01-31'
+            AND (ASTDT > DATE '2025-01-01'
+              OR ASTDTM >= DATETIME '2025-01-01T09:30')
+            AND AE.AESPID LIKE 'INF!_%' ESCAPE '!'
+            AND AE.MAXTEMP >= 38.0
           then: "'Y'"
         - otherwise: "'N'"
     verifications:

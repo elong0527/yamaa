@@ -4,18 +4,19 @@
 
 data cm;
   length STUDYID USUBJID CMTRT CMSTDAT $1024;
-  infile "/app/input/cm.csv" dsd dlm="," firstobs=2 truncover lrecl=32767;
+  infile "/app/input/cm_raw.csv" dsd dlm="," firstobs=2 truncover lrecl=32767;
   input STUDYID : $char1024. USUBJID : $char1024. CMSEQ CMTRT : $char1024. CMSTDAT : $char1024.;
 run;
 
 /* The start is read in five spellings: YYYY-MM-DD, DDMONYYYY and MONYYYY
    (the month in any letter case), MM/DD/YYYY with the month first, and
-   YYYYMMDD. MONYYYY gives a month alone, which starts on its first day. */
+   YYYYMMDD. MONYYYY gives a month alone, which starts on its first day,
+   flagged in ASTDTF as a supplied day. */
 data result;
-  length ASTDTC $10 ASTDT $10 TEXT $1024;
+  length ASTDTC $10 ASTDT $10 ASTDTF $1 TEXT $1024;
   set cm;
   TEXT=upcase(strip(CMSTDAT));
-  ASTDTC=''; ASTDT='';
+  ASTDTC=''; ASTDT=''; ASTDTF='';
   len=lengthn(TEXT);
   day=.;
   if len=10 and substr(TEXT, 5, 1)='-' then day=input(TEXT, yymmdd10.);
@@ -27,6 +28,7 @@ data result;
     if not missing(first) then do;
       ASTDTC=substr(put(first, yymmdd10.), 1, 7);
       ASTDT=put(first, yymmdd10.);
+      ASTDTF='D';
     end;
   end;
   if not missing(day) then do;
@@ -36,6 +38,6 @@ data result;
 run;
 
 proc sql;
-  create table final as select STUDYID, USUBJID, CMSEQ, CMTRT, CMSTDAT, ASTDTC, ASTDT from result;
+  create table final as select STUDYID, USUBJID, CMSEQ, CMTRT, CMSTDAT, ASTDTC, ASTDT, ASTDTF from result;
 quit;
 proc export data=final outfile="/app/output/adcm.csv" dbms=csv replace; run;

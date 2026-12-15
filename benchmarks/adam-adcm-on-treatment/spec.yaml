@@ -11,8 +11,8 @@ base: CM
 
 output:
   path: adcm.csv
-  columns: [STUDYID, USUBJID, CMSEQ, CMTRT, ASTDT, AENDT, TRTSDT, TRTEDT,
-            ONTRTFL]
+  columns: [STUDYID, USUBJID, CMSEQ, CMTRT, ASTDT, AENDT, CMENRF, TRTSDT,
+            TRTEDT, ONTRTFL]
 
 columns:
   - name: STUDYID
@@ -45,6 +45,11 @@ columns:
     label: Analysis End Date
     derivation: CM.CMENDTC
 
+  - name: CMENRF
+    type: str
+    label: End Relative to Reference Period
+    derivation: CM.CMENRF
+
   - name: TRTSDT
     type: date
     label: Date of First Exposure to Treatment
@@ -56,8 +61,10 @@ columns:
     derivation: ADSL.TRTEDT
 
   # Overlap with the treatment period: the medication neither ends before
-  # treatment starts nor starts after it ends. A missing medication date or
-  # treatment end leaves that side open; no treatment start means no flag.
+  # treatment starts nor starts after it ends. A missing end recorded as
+  # ending before the reference period, which starts with treatment, ends
+  # before treatment; any other missing medication date or treatment end
+  # leaves that side open; no treatment start means no flag.
   - name: ONTRTFL
     type: str
     label: On Treatment Record Flag
@@ -65,15 +72,16 @@ columns:
       flag: >
             TRTSDT IS NOT NULL AND
             (TRTEDT IS NULL OR ASTDT IS NULL OR ASTDT <= TRTEDT) AND
-            (AENDT IS NULL OR AENDT >= TRTSDT)
+            (AENDT >= TRTSDT OR
+             (AENDT IS NULL AND (CMENRF IS NULL OR CMENRF <> 'BEFORE')))
     verifications:
       - allowed_values:
           values: [Y]
 
 verifications:
   - row_count:
-      min: 13
-      max: 13
+      min: 14
+      max: 14
   - assert:
       id: on-treatment-medication-has-treatment-start
       when: "ONTRTFL = 'Y'"

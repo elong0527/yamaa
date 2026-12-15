@@ -42,6 +42,8 @@ columns:
     label: Serious Event
     derivation: AE.AESER
 
+  # An onset collected to the minute is read at the start of that minute,
+  # its seconds taken as 00, the earliest moment it allows.
   - name: ASTDTM
     type: datetime
     label: Analysis Start Date/Time
@@ -102,8 +104,10 @@ columns:
       - allowed_values:
           values: [Y]
 
-  # Occurrence sequencing needs an orderable onset; a treatment-emergent
-  # event with a missing onset is flagged but cannot be sequenced.
+  # Treatment-emergent events in onset order. An event with a missing onset
+  # cannot be placed in time, so it follows every dated one: it is first
+  # only when the subject has no dated treatment-emergent event, and every
+  # subject with a treatment-emergent event has one first occurrence.
   - name: AOCCSEQ
     type: int
     label: Subject Occurrence Sequence Number
@@ -111,8 +115,8 @@ columns:
       row_number:
         window:
           group_by: [STUDYID, USUBJID]
-          order_by: [ASTDTM, AESEQ]
-          filter: "TRTEMFL = 'Y' AND ASTDTM IS NOT NULL"
+          order_by: [{variable: ASTDTM, nulls: last}, AESEQ]
+          filter: "TRTEMFL = 'Y'"
 
   - name: AOCCFL
     type: str
@@ -125,8 +129,8 @@ columns:
 
 verifications:
   - row_count:
-      min: 15
-      max: 15
+      min: 16
+      max: 16
   - assert:
       id: treatment-emergent-onset-is-not-before-first-dose
       when: "TRTEMFL = 'Y' AND ASTDTM IS NOT NULL"

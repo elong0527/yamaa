@@ -21,8 +21,10 @@ subject is untreated when TRTSDTM has no value.
   subject was treated. TRTEMFL has no value otherwise, and for every event of
   an untreated subject.
 - AOCCFL is "Y" on the subject's earliest treatment-emergent event by ASTDTM,
-  the lower AESEQ settling a tie at the same second. AOCCFL has no value on
-  every other record, a treatment-emergent event with no ASTDTM included.
+  the lower AESEQ settling a tie at the same second. A treatment-emergent
+  event with no ASTDTM comes after every one with an ASTDTM, so it is the
+  earliest only when the subject has no treatment-emergent event with an
+  ASTDTM. AOCCFL has no value on every other record.
 
 Read the source datasets from /app/input and save the completed dataset as
 /app/output/adae.csv.

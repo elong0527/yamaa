@@ -13,12 +13,12 @@ AESTDTC character date:
 - a year and month only is completed to the 15th of that month, except
   that when the 15th falls before TRTSDT within the same month ASTDT is
   TRTSDT; when the whole month falls before TRTSDT the 15th stands;
-- a year only, non-date text, or a missing value gives no ASTDT.
+- a year only or a missing value gives no ASTDT.
 
 ASTDTF is "D" when a day was supplied to complete a year and month.
 TRTEMFL is "Y" when ASTDT falls on or after TRTSDT. Without an ASTDT it
-follows the conservative convention: "Y" for a missing or non-date start
-and for a year only that is the year of TRTSDT or later. It is empty
+follows the conservative convention: "Y" for a missing start and for a
+year only that is the year of TRTSDT or later. It is empty
 when TRTSDT is missing.
 """
 

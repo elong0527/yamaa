@@ -2,7 +2,7 @@ Following CDISC ADaM standards, use the provided AE dataset to create an ADAE
 dataset with one record per adverse event.
 
 The output dataset should contain the following columns in this order:
-STUDYID, USUBJID, AESEQ, ASTDT, ASTDT2, REVIEWFL
+STUDYID, USUBJID, AESEQ, AESPID, ASTDT, ASTDTM, REVIEWFL
 
 REVIEWFL is "Y" or "N".
 

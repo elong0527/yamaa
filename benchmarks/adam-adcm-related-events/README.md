@@ -14,9 +14,11 @@ given for through a shared relationship identifier.
 - In RELAE, one record per adverse event a relationship names: `RELID` is the
   relationship, and `AETERM` the event's reported term, read from the
   subject's adverse event record with that sequence number (`AESEQ`).
-- `AESEQS` lists the sequence numbers of the medication's related adverse
-  events in increasing numeric order, separated by a comma and a space; blank
-  when the medication is related to no adverse event.
+- `AESEQS` is text for a medication listing, not a sequence number: it
+  lists the sequence numbers of the medication's related adverse events in
+  increasing numeric order, separated by a comma and a space; blank when the
+  medication is related to no adverse event. Each event's own `AESEQ` stays
+  a single number, in the adverse events and in RELAE.
 - `AETERMS` lists the reported terms of those events in alphabetical order,
   each term once, separated by a comma and a space; blank when there is none.
 - `AETERMN` is the number of different terms `AETERMS` lists; blank, not

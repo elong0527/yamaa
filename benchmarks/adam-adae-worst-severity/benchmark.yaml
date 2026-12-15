@@ -8,6 +8,8 @@ review:
     - Three subjects cover repeated headaches of different severities, ties on
       severity and date, events that are not treatment-emergent, and events with
       no severity.
-    - Ties go to the earliest date and then the lowest sequence (subject 0003's
-      headache on 2025-03-05, though collected second), and a severe rash that
-      was not treatment-emergent is never flagged.
+    - The flag is per subject and preferred term, so subject 0001's moderate
+      nausea is flagged beside its severe headache; ties go to the earliest
+      date and then the lowest sequence (subject 0003's headache on
+      2025-03-05, though collected second), and a severe rash that was not
+      treatment-emergent is never flagged.

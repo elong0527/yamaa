@@ -25,7 +25,9 @@ reported).
   one more.
 
 **Note:** an event with no reported severity sorts after every event
-with a reported severity, and events with no reported severity share
-one rank with each other because nothing tells them apart. A subject
-with a single event carries rank 1, and when none of a subject's
-events has a reported severity every event shares rank 1.
+with a reported severity. Events with no reported severity tie only
+with each other, because nothing tells them apart: they share the rank
+that follows the subject's reported events, never the rank of a
+reported event. A subject with a single event carries rank 1, and when
+none of a subject's events has a reported severity every event shares
+rank 1.

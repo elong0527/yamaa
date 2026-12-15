@@ -12,33 +12,32 @@ from datetime import date, datetime
 INPUT_CSV = "/app/input/ae.csv"
 OUTPUT_CSV = "/app/output/adae.csv"
 
-COLUMNS = ["STUDYID", "USUBJID", "AESEQ", "ASTDT", "ASTDT2", "REVIEWFL"]
+COLUMNS = ["STUDYID", "USUBJID", "AESEQ", "AESPID", "ASTDT", "ASTDTM", "REVIEWFL"]
+
+WINDOW_OPENS = datetime(2025, 1, 1, 9, 30)
+WINDOW_LAST_DAY = date(2025, 1, 31)
 
 
-def parse_date(text):
+def parse_start(text):
+    """Return (date, datetime or None) of an ISO 8601 date or date and time."""
+    if not text:
+        return None, None
     try:
-        return date.fromisoformat(text)
+        if "T" in text:
+            moment = datetime.fromisoformat(text)
+            return moment.date(), moment
+        return date.fromisoformat(text), None
     except ValueError:
-        return None
+        return None, None
 
 
-def parse_datetime(text):
-    try:
-        return datetime.fromisoformat(text)
-    except ValueError:
-        return None
-
-
-def in_window(aestdtc, aestdtm):
-    if aestdtc:
-        d = parse_date(aestdtc)
-        if d is not None and d.year == 2025 and d.month == 1:
-            return True
-    if aestdtm:
-        dt = parse_datetime(aestdtm)
-        if dt is not None and dt >= datetime(2025, 2, 1, 9, 30):
-            return True
-    return False
+def in_window(start_date, start_moment):
+    if start_date is None:
+        return False
+    if start_date == WINDOW_OPENS.date():
+        # On the opening day only a collected time can place the start.
+        return start_moment is not None and start_moment >= WINDOW_OPENS
+    return WINDOW_OPENS.date() < start_date <= WINDOW_LAST_DAY
 
 
 def main():
@@ -47,36 +46,31 @@ def main():
 
     out_rows = []
     for row in rows:
-        aestdtc = (row.get("AESTDTC") or "").strip()
-        aestdtm = (row.get("AESTDTM") or "").strip()
-        aeterm = row.get("AETERM") or ""
-        score_text = (row.get("SCORE") or "").strip()
+        start_date, start_moment = parse_start((row.get("AESTDTC") or "").strip())
+        aespid = row.get("AESPID") or ""
+        temperature = (row.get("MAXTEMP") or "").strip()
 
-        astdt = aestdtc
-        astdt2 = ""
-        if aestdtm:
-            dt = parse_datetime(aestdtm)
-            if dt is not None:
-                astdt2 = dt.date().isoformat()
-
-        window_ok = in_window(aestdtc, aestdtm)
-        term_ok = aeterm.startswith("INF_")
-        score_ok = False
-        if score_text:
+        log_ok = aespid.startswith("INF_")
+        fever = False
+        if temperature:
             try:
-                score_ok = float(score_text) >= -1.5
+                fever = float(temperature) >= 38.0
             except ValueError:
-                score_ok = False
+                fever = False
 
-        reviewfl = "Y" if (window_ok and term_ok and score_ok) else "N"
+        window_ok = in_window(start_date, start_moment)
+        reviewfl = "Y" if (window_ok and log_ok and fever) else "N"
 
         out_rows.append(
             {
                 "STUDYID": row.get("STUDYID", ""),
                 "USUBJID": row.get("USUBJID", ""),
                 "AESEQ": row.get("AESEQ", ""),
-                "ASTDT": astdt,
-                "ASTDT2": astdt2,
+                "AESPID": aespid,
+                "ASTDT": start_date.isoformat() if start_date else "",
+                "ASTDTM": start_moment.strftime("%Y-%m-%dT%H:%M:%S")
+                if start_moment
+                else "",
                 "REVIEWFL": reviewfl,
             }
         )

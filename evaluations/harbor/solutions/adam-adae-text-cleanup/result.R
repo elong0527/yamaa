@@ -18,7 +18,7 @@ adae <- ae |>
     # AE, a hyphen, and exactly three digits; missing is 0, any other shape
     # is -1, and the digits give the number.
     AEREFNUM = case_when(
-      is.na(AESPID) | AESPID == "" ~ 0L,
+      is.na(AESPID) | AESPID == "" ~ NA_integer_,
       str_detect(AESPID, "^AE-[0-9]{3}$") ~ suppressWarnings(as.integer(str_sub(AESPID, 4, 6))),
       .default = -1L
     ),

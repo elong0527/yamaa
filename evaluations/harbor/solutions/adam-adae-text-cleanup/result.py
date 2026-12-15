@@ -27,7 +27,7 @@ REFNUM_PATTERN = re.compile(r"^AE-(\d{3})$")
 
 def aerefnum(aespid):
     if aespid is None or aespid == "":
-        return 0
+        return None
     match = REFNUM_PATTERN.match(aespid)
     if match:
         return int(match.group(1))

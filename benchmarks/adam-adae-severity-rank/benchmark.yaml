@@ -9,4 +9,5 @@ review:
       reported ones, a single event, and a subject with no severities at all.
     - Ties share a rank and skip the ranks they would fill (subject 401's MILD
       is rank 4), the dense rank counts each severity once, and a missing
-      severity ranks after every reported one but counts as a level of its own.
+      severity ranks after every reported one but counts as a level of its own
+      (subject 403's two unreported events share rank 2 after its MODERATE).

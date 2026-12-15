@@ -11,17 +11,17 @@ ae <- read_csv(
   "/app/input/ae.csv",
   col_types = cols(AESEQ = col_integer(), .default = col_character())
 )
-supp <- read_csv(
-  "/app/input/supp.csv",
+sev_raw <- read_csv(
+  "/app/input/sev_raw.csv",
   col_types = cols(AESEQ = col_integer(), .default = col_character())
 ) |>
   select(STUDYID, USUBJID, AESEQ, AESEV)
 
 # Severity is matched on the study and subject identifiers together with
-# the event sequence number. An event with no supplemental record, or a
+# the event sequence number. An event with no severity record, or a
 # record carrying no severity, has no value.
 adae <- ae |>
-  left_join(supp, by = c("STUDYID", "USUBJID", "AESEQ")) |>
+  left_join(sev_raw, by = c("STUDYID", "USUBJID", "AESEQ")) |>
   mutate(AESEV = if_else(is.na(AESEV) | AESEV == "", NA_character_, AESEV)) |>
   select(STUDYID, USUBJID, AESEQ, AEDECOD, AESEV)
 

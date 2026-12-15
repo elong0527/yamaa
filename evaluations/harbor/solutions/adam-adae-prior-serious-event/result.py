@@ -13,43 +13,41 @@ ae = pl.read_csv("/app/input/ae.csv", infer_schema=False).with_columns(
 )
 
 records = []
-for subject, group in ae.sort(["USUBJID", "AESEQ"]).group_by("USUBJID", maintain_order=True):
-    rows = group.sort("AESEQ").to_dicts()
-    serious_seqs = [r["AESEQ"] for r in rows if r["AESER"] == "Y"]
-    first_seq = min(serious_seqs) if serious_seqs else None
-    first_term = next(
-        (r["AEDECOD"] for r in rows if r["AESEQ"] == first_seq), None
-    )
-    by_seq = {r["AESEQ"]: r for r in rows}
+for _, group in ae.group_by("USUBJID", maintain_order=True):
+    # A subject's events in start-date order, AESEQ ordering a same-day tie.
+    rows = sorted(group.to_dicts(), key=lambda r: (r["AESTDTC"] or "", r["AESEQ"]))
+    serious = [r for r in rows if r["AESER"] == "Y"]
+    first = serious[0] if serious else None
+    last_serious = None
+    previous = None
     for row in rows:
-        seq = row["AESEQ"]
-        earlier_serious = [s for s in serious_seqs if s < seq]
-        prior_seq = max(earlier_serious) if earlier_serious else None
-        prior_term = by_seq.get(prior_seq, {}).get("AEDECOD") if prior_seq else None
-        earlier_all = [r["AESEQ"] for r in rows if r["AESEQ"] < seq]
-        prev_seq = max(earlier_all) if earlier_all else None
-        prev_term = by_seq.get(prev_seq, {}).get("AEDECOD") if prev_seq else None
+        # Only an explicit N receives prior and first serious-event fields.
         is_nonserious = row["AESER"] == "N"
-        # Only an explicit N receives prior and first serious-event fields. A
-        # serious event with no coded term still counts for the flag and
-        # the sequence number, while the term fields stay empty.
         records.append(
             {
                 "STUDYID": row["STUDYID"],
                 "USUBJID": row["USUBJID"],
-                "AESEQ": seq,
+                "AESEQ": row["AESEQ"],
                 "AEDECOD": row["AEDECOD"],
                 "AESER": row["AESER"],
-                "PRIOR_SAEFL": None
-                if not is_nonserious or prior_seq is None
-                else "Y",
-                "PRIOR_SAEDECOD": None if not is_nonserious else prior_term,
-                "PRIOR_SAESEQ": None if not is_nonserious else prior_seq,
-                "FIRST_SAEDECOD": None if not is_nonserious else first_term,
-                "FIRST_SAESEQ": None if not is_nonserious else first_seq,
-                "PREV_AEDECOD": prev_term,
+                "ASTDT": row["AESTDTC"],
+                "PRIOR_SAEFL": "Y"
+                if is_nonserious and last_serious is not None
+                else None,
+                "PRIOR_SAEDECOD": last_serious["AEDECOD"]
+                if is_nonserious and last_serious
+                else None,
+                "PRIOR_SAESEQ": last_serious["AESEQ"]
+                if is_nonserious and last_serious
+                else None,
+                "FIRST_SAEDECOD": first["AEDECOD"] if is_nonserious and first else None,
+                "FIRST_SAESEQ": first["AESEQ"] if is_nonserious and first else None,
+                "PREV_AEDECOD": previous["AEDECOD"] if previous else None,
             }
         )
+        if row["AESER"] == "Y":
+            last_serious = row
+        previous = row
 
 adae = pl.DataFrame(
     records,
@@ -59,6 +57,7 @@ adae = pl.DataFrame(
         "AESEQ": pl.Int64,
         "AEDECOD": pl.String,
         "AESER": pl.String,
+        "ASTDT": pl.String,
         "PRIOR_SAEFL": pl.String,
         "PRIOR_SAEDECOD": pl.String,
         "PRIOR_SAESEQ": pl.Int64,

@@ -1,27 +1,26 @@
-# Worst Toxicity Flags
+# Worst Severity per Subject
 
-**Goal:** rank severity and flag the worst-graded clinical event
-(CE) for each subject, adding `ASEV`, `ASEVN`, `ATOXGRN` and
-`AOCCFL`.
+**Goal:** flag each subject's first clinical event (CE) of maximum
+severity, adding `ASTDT`, `ASEV`, `ASEVN` and `AOCCIFL`.
 
-**Input:** clinical event records carrying sequence number
-(`CESEQ`), reported term (`CETERM`), collected severity
-(`CESEV`), and analysis start date (`ASTDT`).
+**Input:** SDTM clinical event records carrying sequence number
+(`CESEQ`), reported term (`CETERM`), collected severity (`CESEV`),
+and start date (`CESTDTC`, a complete date).
 
 **Variables:**
 
+- `ASTDT`: analysis start date, the date the event started
+  (`CESTDTC`).
 - `ASEV`: analysis severity, carrying the collected severity
   (`CESEV`); blank when none was collected.
 - `ASEVN`: numeric rank of `ASEV`, `1` for MILD through `3` for
   SEVERE; blank when no severity was collected.
-- `ATOXGRN`: toxicity grade, equal to `ASEVN`, so a moderate
-  event reads grade `2`; blank when no severity was collected.
-- `AOCCFL`: `Y` on the graded event with the greatest `ATOXGRN`
-  for the subject; blank otherwise. Ties break by earliest
-  `ASTDT`, then lowest `CESEQ`, so at most one event per subject
-  is flagged.
+- `AOCCIFL`: the first occurrence of the maximum severity within the
+  subject: `Y` on the event with the greatest `ASEVN` for the
+  subject; blank otherwise. Ties break by earliest `ASTDT`, then
+  lowest `CESEQ`, so at most one event per subject is flagged.
 
-**Note:** an event without a grade can never be flagged, so a
-subject with no graded event has no flagged event. Grading stays
-separate from flagging so the grade means the same thing on every
-event while the flag answers a question about the subject.
+**Note:** an event without a severity can never be flagged, so a
+subject with no severity collected has no flagged event. The flag
+ranks the collected severity alone: severity is not a toxicity grade,
+and no grade is collected or inferred from it.

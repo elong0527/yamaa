@@ -4,11 +4,11 @@ model: ADaM
 domain: ADAE
 keys: [STUDYID, USUBJID, AESEQ]
 input:
-  AE: {path: input/ae.csv, types: {AESEQ: int}}
+  AE: {path: input/ae.csv, types: {AESEQ: int, AESTDTC: date}}
 
 output:
   path: adae.csv
-  columns: [STUDYID, USUBJID, AESEQ, AEDECOD, AESER, PRIOR_SAEFL,
+  columns: [STUDYID, USUBJID, AESEQ, AEDECOD, AESER, ASTDT, PRIOR_SAEFL,
             PRIOR_SAEDECOD, PRIOR_SAESEQ, FIRST_SAEDECOD, FIRST_SAESEQ,
             PREV_AEDECOD]
 
@@ -19,15 +19,22 @@ output:
 # inherits because a read through SELF names it; a column derived only
 # later is not on the records.
 intermediates:
-  # The subject's serious events before the current record's event,
-  # most recent first. The filter correlates with the current record's
-  # sequence number, so each record selects among the donors on its
-  # own terms.
+  # Events are ordered by start date; the sequence number, which carries
+  # no chronology of its own, orders only events that start the same day.
+  #
+  # The subject's serious events that started before the current record's
+  # event, most recent first. The filter correlates with the current
+  # record's start date and sequence number, so each record selects among
+  # the donors on its own terms.
   - id: PRIOR_SAE
     dataset: SELF
     key: [STUDYID, USUBJID]
-    filter: "SELF.AESER = 'Y' AND SELF.AESEQ < AE.AESEQ"
+    filter: >-
+      SELF.AESER = 'Y'
+      AND (SELF.ASTDT < AE.AESTDTC
+        OR (SELF.ASTDT = AE.AESTDTC AND SELF.AESEQ < AE.AESEQ))
     order_by:
+      - {variable: SELF.ASTDT, direction: desc}
       - {variable: SELF.AESEQ, direction: desc}
     keep: first
 
@@ -38,20 +45,23 @@ intermediates:
     key: [STUDYID, USUBJID]
     filter: "SELF.AESER = 'Y'"
     order_by:
+      - SELF.ASTDT
       - SELF.AESEQ
     keep: first
     verifications:
       - unique: [STUDYID, USUBJID, AESEQ]
 
-  # The subject's immediately preceding event, serious or not. Only a
-  # column derivation reads it, after both row templates have completed,
-  # so its donors hold the records of both. Bare donor fields name the
-  # completed record, never the current one.
+  # The subject's event that started immediately before, serious or not.
+  # Only a column derivation reads it, after both row templates have
+  # completed, so its donors hold the records of both. Bare donor fields
+  # name the completed record, never the current one.
   - id: PREV_AE
     dataset: SELF
     key: [STUDYID, USUBJID]
-    filter: "AESEQ < AE.AESEQ"
+    filter: >-
+      ASTDT < AE.AESTDTC OR (ASTDT = AE.AESTDTC AND AESEQ < AE.AESEQ)
     order_by:
+      - {variable: ASTDT, direction: desc}
       - {variable: AESEQ, direction: desc}
     keep: first
 
@@ -83,6 +93,11 @@ columns:
     type: str
     label: Serious Event
     derivation: AE.AESER
+
+  - name: ASTDT
+    type: date
+    label: Analysis Start Date
+    derivation: AE.AESTDTC
 
   - name: PRIOR_SAEFL
     type: str
@@ -125,8 +140,7 @@ rows:
   # One record per non-serious event, carrying the subject's most
   # recent earlier serious event and first serious event, read through
   # SELF from the records the first template completed. The flag tests
-  # the donor's sequence number, not its term: a serious event with no
-  # coded term still counts as a prior serious event.
+  # the donor's sequence number, which every record carries.
   - id: nonserious
     filter: "AE.AESER = 'N'"
     derivations:

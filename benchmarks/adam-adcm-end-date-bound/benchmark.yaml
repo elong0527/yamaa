@@ -6,9 +6,9 @@ review:
     - Medication end dates decide whether a drug was taken during treatment, and
       an imputed end must never fall after the subject's death.
     - Five subjects cover full, year-month and year-only ends, a leap-year
-      February, a missing end, a subject who did not die, and deaths inside and
-      before the collected month.
+      February, a missing end, a subject who did not die, and ends in, and
+      before, the month or year of death.
     - Subject 201's paracetamol ending 2024-03 is cut back to the 2024-03-12
-      death date, but subject 204's simvastatin ending 2024-05, a month after
-      death, stays on 2024-05-31 rather than moving into a month nobody
-      recorded.
+      death date, while subject 204's simvastatin, ending in the March before
+      an April death, keeps 2024-03-31; an end collected after death would
+      be queried with the site, so no record holds one.
