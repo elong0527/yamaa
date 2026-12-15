@@ -18,11 +18,11 @@
         <ItemRef ItemOID="IT.ADLB.USUBJID" OrderNumber="2" Mandatory="Yes" KeySequence="2"/>
         <ItemRef ItemOID="IT.ADLB.PARAMCD" OrderNumber="3" Mandatory="Yes" KeySequence="3"/>
         <ItemRef ItemOID="IT.ADLB.PARAM" OrderNumber="4" Mandatory="Yes"/>
-        <ItemRef ItemOID="IT.ADLB.ADT" OrderNumber="5" Mandatory="Yes" KeySequence="4"/>
+        <ItemRef ItemOID="IT.ADLB.ADT" OrderNumber="5" Mandatory="Yes" KeySequence="4" MethodOID="MT.ADLB.ADT"/>
         <ItemRef ItemOID="IT.ADLB.TRT01A" OrderNumber="6" Mandatory="Yes"/>
         <ItemRef ItemOID="IT.ADLB.ADY" OrderNumber="7" Mandatory="Yes" MethodOID="MT.ADLB.ADY"/>
         <ItemRef ItemOID="IT.ADLB.AVAL" OrderNumber="8" Mandatory="Yes"/>
-        <ItemRef ItemOID="IT.ADLB.ABLFL" OrderNumber="9" Mandatory="No"/>
+        <ItemRef ItemOID="IT.ADLB.ABLFL" OrderNumber="9" Mandatory="No" MethodOID="MT.ADLB.ABLFL"/>
         <ItemRef ItemOID="IT.ADLB.BASE" OrderNumber="10" Mandatory="No" MethodOID="MT.ADLB.BASE"/>
         <ItemRef ItemOID="IT.ADLB.CHG" OrderNumber="11" Mandatory="No" MethodOID="MT.ADLB.CHG"/>
         <def:Class Name="BASIC DATA STRUCTURE"/>
@@ -70,11 +70,7 @@
         <Description>
           <TranslatedText xml:lang="en">Analysis Date</TranslatedText>
         </Description>
-        <def:Origin Type="Predecessor">
-          <Description>
-            <TranslatedText xml:lang="en">LB.LBDTC</TranslatedText>
-          </Description>
-        </def:Origin>
+        <def:Origin Type="Derived" Source="Sponsor"/>
       </ItemDef>
       <ItemDef OID="IT.ADLB.TRT01A" Name="TRT01A" DataType="text" Length="7" SASFieldName="TRT01A">
         <Description>
@@ -106,11 +102,7 @@
         <Description>
           <TranslatedText xml:lang="en">Baseline Record Flag</TranslatedText>
         </Description>
-        <def:Origin Type="Predecessor">
-          <Description>
-            <TranslatedText xml:lang="en">LB.LBBLFL</TranslatedText>
-          </Description>
-        </def:Origin>
+        <def:Origin Type="Derived" Source="Sponsor"/>
       </ItemDef>
       <ItemDef OID="IT.ADLB.BASE" Name="BASE" DataType="float" Length="8" SignificantDigits="1" SASFieldName="BASE">
         <Description>
@@ -124,9 +116,19 @@
         </Description>
         <def:Origin Type="Derived" Source="Sponsor"/>
       </ItemDef>
+      <MethodDef OID="MT.ADLB.ADT" Name="ADLB.ADT" Type="Computation">
+        <Description>
+          <TranslatedText xml:lang="en">Date part of LB.LBDTC.</TranslatedText>
+        </Description>
+      </MethodDef>
       <MethodDef OID="MT.ADLB.ADY" Name="ADLB.ADY" Type="Computation">
         <Description>
           <TranslatedText xml:lang="en">Study day of ADT relative to TRTSDT, with no day zero.</TranslatedText>
+        </Description>
+      </MethodDef>
+      <MethodDef OID="MT.ADLB.ABLFL" Name="ADLB.ABLFL" Type="Computation">
+        <Description>
+          <TranslatedText xml:lang="en">Y on the latest record with a value on or before TRTSDT, within subject and parameter.</TranslatedText>
         </Description>
       </MethodDef>
       <MethodDef OID="MT.ADLB.BASE" Name="ADLB.BASE" Type="Computation">
@@ -136,7 +138,7 @@
       </MethodDef>
       <MethodDef OID="MT.ADLB.CHG" Name="ADLB.CHG" Type="Computation">
         <Description>
-          <TranslatedText xml:lang="en">Analysis value minus baseline after the first treatment date; missing on the baseline record and when no baseline exists.</TranslatedText>
+          <TranslatedText xml:lang="en">Analysis value minus baseline on every record other than the baseline record; missing on the baseline record and when no baseline exists.</TranslatedText>
         </Description>
       </MethodDef>
     </MetaDataVersion>

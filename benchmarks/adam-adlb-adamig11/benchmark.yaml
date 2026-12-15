@@ -9,10 +9,15 @@ review:
   concerns:
     - Lab analyses compare each result with the subject's baseline, here in a
       SAS transport submission declaring ADaMIG 1.1.
-    - Two subjects cover a flagged baseline before the first dose, a
-      post-baseline result, and a subject with no baseline.
-    - Change is calculated only after the first treatment date, so the baseline
-      record has an empty change rather than 0; the unit is part of the
-      parameter name, as ADaMIG has no unit variable; study day -1 is the day
-      before first treatment with no day zero; and subject 02, with no flagged
-      baseline, has no baseline or change.
+    - Two subjects cover a screening result and a later result before the
+      first dose, a post-baseline result, and a subject with no result before
+      treatment.
+    - Baseline is the latest result on or before the first treatment date,
+      set in the analysis dataset by the analysis plan rather than taken from
+      SDTM, so subject 01's day -1 result is baseline and its day -6
+      screening result is not. Change is given on every record other than the
+      baseline record, so that screening result has a change of 2 and the
+      baseline record none; the analysis date is the date part of the
+      collected date and time; the unit is part of the parameter name, as
+      ADaMIG has no unit variable; and subject 02, with no result before
+      treatment, has no baseline or change.

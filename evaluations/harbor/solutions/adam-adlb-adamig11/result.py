@@ -26,16 +26,22 @@ def main():
     # ADaM study day has no day zero.
     adlb["ADY"] = (day_difference + day_difference.ge(0)).astype("Int64")
     adlb["AVAL"] = pd.to_numeric(adlb["LBSTRESN"], errors="coerce")
-    adlb["ABLFL"] = adlb["LBBLFL"].where(adlb["LBBLFL"].eq("Y"), "")
 
     keys = ["STUDYID", "USUBJID", "PARAMCD"]
+    # Baseline: the latest record with a result on or before the first
+    # treatment date.
+    eligible = adlb["AVAL"].notna() & collection_date.le(treatment_date)
+    latest = collection_date.where(eligible).groupby(
+        [adlb[key] for key in keys]
+    ).transform("max")
+    is_baseline = eligible & collection_date.eq(latest)
+    adlb["ABLFL"] = is_baseline.map({True: "Y", False: ""})
     baseline = adlb.loc[adlb["ABLFL"].eq("Y"), keys + ["AVAL"]].rename(
         columns={"AVAL": "BASE"}
     )
     adlb = adlb.merge(baseline, on=keys, how="left", validate="many_to_one")
-    # Change only after the first treatment date.
-    after_treatment = pd.to_datetime(adlb["ADT"]) > pd.to_datetime(adlb["TRTSDT"])
-    adlb["CHG"] = (adlb["AVAL"] - adlb["BASE"]).where(after_treatment)
+    # Change on every record other than the baseline record.
+    adlb["CHG"] = (adlb["AVAL"] - adlb["BASE"]).where(adlb["ABLFL"].ne("Y"))
     columns = [
         "STUDYID",
         "USUBJID",
