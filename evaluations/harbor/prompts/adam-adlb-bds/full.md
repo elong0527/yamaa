@@ -21,10 +21,10 @@ start date for each subject and parameter, and has no value otherwise. A result
 collected on the treatment start date itself counts as baseline, and a subject
 with a single collected result for a parameter still gets a baseline flag. BASE
 is the AVAL of the flagged baseline record, repeated on every record for the
-same subject and parameter. CHG is AVAL minus BASE on a record collected after
-the treatment start date, and has no value on the baseline record. PCHG is 100
-times CHG divided by BASE, and has no value when CHG has no value or BASE is
-zero. AVAL, CHG, and PCHG are not rounded. ASEQ numbers the records within each
+same subject and parameter. CHG is AVAL minus BASE on every record other than
+the baseline record, and has no value on the baseline record. PCHG is 100 times
+CHG divided by BASE, and has no value when CHG has no value or BASE is zero.
+AVAL, CHG, and PCHG are not rounded. ASEQ numbers the records within each
 subject in order of PARAMCD and then ADT, starting at 1.
 
 Read the source datasets from /app/input and save the completed dataset as

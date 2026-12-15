@@ -33,7 +33,7 @@ data result;
   set combined; by STUDYID USUBJID;
   if first.USUBJID then ASEQ=0; ASEQ+1;
   if ADT=BASEDT and not missing(BASEDT) then ABLFL='Y';
-  if ADT > TRTSDT then CHG=AVAL-BASE;
+  if ABLFL ne 'Y' then CHG=AVAL-BASE;
   if not missing(CHG) and BASE ne 0 then PCHG=100*CHG/BASE;
 run;
 

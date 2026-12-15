@@ -27,8 +27,8 @@ dates and actual treatments.
   otherwise.
 - `BASE` is the `AVAL` of the flagged baseline record,
   repeated on every record for the same subject and parameter.
-- `CHG` is `AVAL` minus `BASE` on a record collected after the
-  treatment start date; empty on the baseline record.
+- `CHG` is `AVAL` minus `BASE` on every record other than the
+  baseline record; empty on the baseline record.
 - `PCHG` is 100 times `CHG` divided by `BASE`; empty wherever
   `CHG` is, and when the baseline value is zero, since the
   percentage is undefined.

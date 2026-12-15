@@ -72,8 +72,9 @@ with_flag <- base |>
   left_join(baseline_dates, by = c("STUDYID", "USUBJID", "PARAMCD")) |>
   mutate(ABLFL = if_else(!is.na(BASE_DT) & ADT == BASE_DT, "Y", NA_character_))
 
-# BASE repeats the flagged baseline value; CHG and PCHG follow only after
-# the treatment start date, with PCHG empty when the baseline is zero.
+# BASE repeats the flagged baseline value; CHG and PCHG follow on every
+# record other than the baseline record, with PCHG empty when the baseline
+# is zero.
 # Values are not rounded.
 baselines <- with_flag |>
   filter(ABLFL %in% "Y") |>
@@ -83,7 +84,7 @@ adlb_flagged <- with_flag |>
   select(-BASE_DT) |>
   left_join(baselines, by = c("STUDYID", "USUBJID", "PARAMCD")) |>
   mutate(
-    CHG = if_else(ADT > TRTSDT, AVAL - BASE, NA_real_),
+    CHG = if_else(is.na(ABLFL), AVAL - BASE, NA_real_),
     PCHG = if_else(
       is.na(CHG) | BASE == 0,
       NA_real_,
