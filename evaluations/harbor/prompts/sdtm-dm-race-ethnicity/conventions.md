@@ -8,7 +8,8 @@ The SUPPDM dataset should contain the following columns in this order:
 STUDYID, RDOMAIN, USUBJID, IDVAR, IDVARVAL, QNAM, QLABEL, QVAL, QORIG, QEVAL
 
 DOMAIN is "DM" and RDOMAIN is "DM". Each collected race answer gives the
-same name in upper case, except that "Other, specify: Fijian" gives
+same name in upper case, except that "Pacific Islander" gives "NATIVE
+HAWAIIAN OR OTHER PACIFIC ISLANDER", "Other, specify: Fijian" gives
 "OTHER" and "Subject refused" gives "UNKNOWN"; RACE also has no value.
 Each collected ethnicity answer gives the same name in upper case; ETHNIC
 also has no value. IDVAR is "USUBJID". QNAM is "RACE1", "RACE2", and so

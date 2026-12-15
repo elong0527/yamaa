@@ -3,11 +3,13 @@ standard: SDTM
 domain: LB
 review:
   concerns:
-    - The last observation before exposure is the usual SDTM baseline, which
-      change-from-baseline analyses start from.
-    - Two subjects cover four tests across serum and urine, results before, on
-      and after the first dose, a test not done, a subject with no first-dose
-      date, and two results on one day.
-    - A result on the day of first exposure qualifies (subject 101's ALT on
-      2026-01-15), a NOT DONE record never does, and subject 102, with no
-      first-dose date, has the later of two results on 2026-02-10 flagged.
+    - The last observation before exposure is the SDTM flag reviewers use to
+      see each subject's latest result before first treatment; it is not the
+      analysis baseline, which the statistical analysis plan defines in ADaM.
+    - Three subjects cover four tests across serum and urine, results before,
+      on and after the day of first treatment, a test not done, two results
+      on one day, and a subject never treated.
+    - A result on the day of first treatment does not qualify, so subject
+      101's ALT flag falls back past the NOT DONE record of 2026-01-14 to
+      2026-01-10; subject 102's later result of the two on 2026-02-10 is
+      flagged, and subject 103, with no first-treatment date, has no flag.

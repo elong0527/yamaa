@@ -26,7 +26,7 @@ data wide;
   if ItemOID='IT.CM.CMONGO' then CMONGO=Value;
   if last.ItemGroupRepeatKey then output;
 run;
-data prepared; set wide; if not missing(CMTRT); length DOMAIN $2 STUDYID USUBJID $1024; DOMAIN='CM'; STUDYID=StudyOID; USUBJID=SubjectKey;
+data prepared; set wide; if missing(CMTRT) then CMTRT='UNKNOWN'; length DOMAIN $2 STUDYID USUBJID $1024; DOMAIN='CM'; STUDYID=StudyOID; USUBJID=SubjectKey;
 if CMONGO='Y' then CMENDTC=''; VISITORD=2; if StudyEventOID='SCREENING' then VISITORD=0; if StudyEventOID='BASELINE' then VISITORD=1;
 VISITREP=input(StudyEventRepeatKey,best32.); IGREP=input(ItemGroupRepeatKey,best32.); run;
 proc sort data=prepared; by STUDYID USUBJID VISITORD VISITREP IGREP; run;

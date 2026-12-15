@@ -14,8 +14,9 @@ odm <- read_csv(
 )
 
 # One course per form repeat within a visit repeat: subject, visit, visit
-# repeat, and form repeat. A course without a reported treatment name gives
-# no record; a repeat number reused at a later visit starts a new course.
+# repeat, and form repeat. A course without a reported treatment name is
+# kept as UNKNOWN; a repeat number reused at a later visit starts a new
+# course.
 courses <- odm |>
   filter(ItemGroupOID == "IG.CM") |>
   pivot_wider(
@@ -28,13 +29,14 @@ courses <- odm |>
     values_fn = first
   ) |>
   mutate(
-    CMTRT = `IT.CM.CMTRT`,
+    CMTRT = if_else(
+      is.na(`IT.CM.CMTRT`) | `IT.CM.CMTRT` == "", "UNKNOWN", `IT.CM.CMTRT`
+    ),
     CMSTDTC = `IT.CM.CMSTDTC`,
     CMENDTC = `IT.CM.CMENDTC`,
     CMROUTE = `IT.CM.CMROUTE`,
     CMINDC = `IT.CM.CMINDC`
   ) |>
-  filter(!is.na(CMTRT) & CMTRT != "") |>
   # Courses run by visit (screening before baseline), visit repeat, and
   # form repeat; the same medication in two courses stays two records.
   mutate(

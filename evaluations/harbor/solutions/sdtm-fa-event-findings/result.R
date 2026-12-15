@@ -23,7 +23,7 @@ ae <- long |>
   pivot_wider(names_from = ItemOID, values_from = Value) |>
   rename(
     AETERM = `IT.AE.AETERM`,
-    AELNKID_AE = `IT.AE.AELNKID`
+    AESPID_AE = `IT.AE.AESPID`
   )
 
 fa_forms <- long |>
@@ -34,7 +34,7 @@ fa_forms <- long |>
   ) |>
   pivot_wider(names_from = ItemOID, values_from = Value) |>
   rename(
-    LINK_FA = `IT.FA.AELNKID`,
+    LINK_FA = `IT.FA.AESPID`,
     LOCATION = `IT.FA.LOCATION`,
     SIZE = `IT.FA.SIZE`,
     SIZEU = `IT.FA.SIZEU`,
@@ -49,7 +49,7 @@ fa <- fa_forms |>
   ) |>
   filter(!is.na(AETERM) & AETERM != "") |>
   mutate(
-    LINK = coalesce(LINK_FA, AELNKID_AE),
+    LINK = coalesce(LINK_FA, AESPID_AE),
     STUDYID = StudyOID.x,
     USUBJID = SubjectKey
   ) |>
@@ -85,7 +85,7 @@ fa <- fa_forms |>
       IS_SIZE, suppressWarnings(as.numeric(FAORRES)), NA_real_
     ),
     FASTRESU = if_else(IS_SIZE, SIZEU, NA_character_),
-    FALNKID = LINK,
+    FASPID = LINK,
     DOMAIN = "FA",
     TIE = FAORRES
   ) |>
@@ -94,8 +94,8 @@ fa <- fa_forms |>
   mutate(FASEQ = row_number()) |>
   ungroup() |>
   select(
-    STUDYID, DOMAIN, USUBJID, FASEQ, FATESTCD, FATEST, FAOBJ, FACAT,
-    FAORRES, FAORRESU, FASTRESC, FASTRESN, FASTRESU, FALNKID, FADTC
+    STUDYID, DOMAIN, USUBJID, FASEQ, FASPID, FATESTCD, FATEST, FAOBJ,
+    FACAT, FAORRES, FAORRESU, FASTRESC, FASTRESN, FASTRESU, FADTC
   )
 
 dir.create("/app/output", showWarnings = FALSE)

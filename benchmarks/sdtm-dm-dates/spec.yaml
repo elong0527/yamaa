@@ -68,7 +68,7 @@ columns:
     derivation: RFXSTDTC
 
   # Every disposition record is a contact with the subject, whatever its
-  # category: a protocol milestone counts as much as a disposition event.
+  # epoch: the end of follow-up counts as much as the end of treatment.
   - name: DSDT0
     type: date
     label: Latest Disposition Record Date
@@ -82,14 +82,14 @@ columns:
       aggregate: "MAX(AE.AEENDTC)"
 
   # The last date the subject is known to have participated: the latest
-  # date any of the subject's records carries. A missing one is skipped,
-  # and the consent date, which every subject has, is never missing.
+  # date any of the subject's records after consent carries. A missing one
+  # is skipped, so a subject known only to have consented has none.
   - name: RFPENDTC
     type: date
     label: Date/Time of Last Study Participation
     derivation:
       greatest:
-        sources: [RFICDTC, RFXENDTC, DSDT0, AEDT0]
+        sources: [RFXENDTC, DSDT0, AEDT0]
 
   # The reference period ends when the subject never started one: a subject
   # with no reference start date gets no reference end date either.
@@ -123,4 +123,5 @@ verifications:
       require: "RFENDTC >= RFXENDTC"
   - assert:
       id: participation-ends-no-earlier-than-consent
+      when: "RFPENDTC IS NOT NULL"
       require: "RFPENDTC >= RFICDTC"

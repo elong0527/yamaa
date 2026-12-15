@@ -9,5 +9,6 @@ review:
       adverse event but completing the study, and completing treatment but
       leaving the study; the input rows arrive in no order.
     - The subcategory names the milestone STUDY TREATMENT or STUDY, and only
-      ADVERSE EVENT and OTHER are accepted as collected reason codes, so subject
-      003's Moving abroad is reported as OTHER.
+      ADVERSE EVENT, LOST TO FOLLOW-UP and OTHER are accepted as collected
+      reason codes, so subject 003, who moved abroad and could not be
+      contacted, is reported as LOST TO FOLLOW-UP.

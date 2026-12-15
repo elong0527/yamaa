@@ -106,6 +106,7 @@ columns:
           "Black or African American": BLACK OR AFRICAN AMERICAN
           "Native Hawaiian or Other Pacific Islander": NATIVE HAWAIIAN
             OR OTHER PACIFIC ISLANDER
+          "Pacific Islander": NATIVE HAWAIIAN OR OTHER PACIFIC ISLANDER
           "White": WHITE
           "Other, specify: Fijian": OTHER
           "Not reported": NOT REPORTED
@@ -115,8 +116,7 @@ columns:
       - allowed_values:
           values: [AMERICAN INDIAN OR ALASKA NATIVE, ASIAN,
             BLACK OR AFRICAN AMERICAN,
-            NATIVE HAWAIIAN OR OTHER PACIFIC ISLANDER, WHITE,
-            OTHER, NOT REPORTED, UNKNOWN]
+            NATIVE HAWAIIAN OR OTHER PACIFIC ISLANDER, WHITE, OTHER]
 
   - name: QORIG
     type: str
@@ -131,11 +131,13 @@ columns:
 rows:
   # One candidate per distinct collected value of each subject's items, so a
   # race marked twice still yields one record. Only race values of subjects
-  # DM calls MULTIPLE are kept, however many races they reported.
+  # DM calls MULTIPLE are kept, however many races they reported; a refusal
+  # or a non-answer is not a race and gives no record.
   - id: reported_race
     dataset: ODM
     group_by: [ODM.StudyOID, ODM.SubjectKey, ODM.ItemOID, ODM.Value]
-    filter: "ITEMOID = 'IT.DM.RACE' AND DMRACE = 'MULTIPLE'"
+    filter: "ITEMOID = 'IT.DM.RACE' AND DMRACE = 'MULTIPLE'
+      AND QVALRAW NOT IN ('Not reported', 'Subject refused')"
     derivations:
       STUDYID: ODM.StudyOID
       USUBJID: ODM.SubjectKey
@@ -145,8 +147,8 @@ rows:
 
 verifications:
   - row_count:
-      min: 11
-      max: 11
+      min: 9
+      max: 9
   - assert:
       id: race-value-has-parent-identifier
       when: "QVAL IS NOT NULL"

@@ -4,11 +4,16 @@ model: SDTM
 domain: LB
 keys: [STUDYID, USUBJID, LBSEQ]
 input:
-  LB_RAW: {path: input/lb_raw.csv, types: {LBSTRESN: float}}
+  LB_RAW:
+    path: input/lb_raw.csv
+    types: {LBSTRESN: float, LBSTNRLO: float}
 
 output:
   path: lb.csv
-  columns: [STUDYID, DOMAIN, USUBJID, LBSEQ, LBTESTCD, LBSTRESN, LBTOXGR]
+  columns: [STUDYID, DOMAIN, USUBJID, LBSEQ, LBTESTCD, LBSTRESN, LBSTNRLO,
+            LBTOXGR]
+  # Records are listed by subject, then sequence number.
+  order_by: [STUDYID, USUBJID, LBSEQ]
 
 columns:
   - name: STUDYID
@@ -41,6 +46,12 @@ columns:
     label: Numeric Result/Finding in Standard Units
     derivation: LB_RAW.LBSTRESN
 
+  # The lower limit of normal the reporting lab gave for the result.
+  - name: LBSTNRLO
+    type: float
+    label: Reference Range Lower Limit-Std Units
+    derivation: LB_RAW.LBSTNRLO
+
   - name: LBTOXGR
     type: str
     label: Standard Toxicity Grade
@@ -52,48 +63,55 @@ columns:
     label: Reproduced Toxicity Grade
     derivation: LB_RAW.REPROGRADE
 
-# A result for any other test, or a hemoglobin result whose sex is not M
-# or F, matches no row template and gets no record. Each band includes its
-# lower break; a missing result stops the run.
+# A result for any other test matches no row template and gets no record.
+# Each band includes its lower limit. Grade 1 starts below the lab's own
+# lower limit of normal, and grade 0 is at or above it. A grade the result
+# and limit cannot decide (a missing result, or a result at or above the
+# grade 2 limit without a lower limit of normal) stays missing and fails the
+# agreement check.
 rows:
-  # CTCAE v5.0 neutrophil bands in 10^9/L, with a lab lower limit of
-  # normal of 1.8: below 0.5 grade 4, 0.5-<1.0 grade 3,
-  # 1.0-<1.5 grade 2, 1.5-<1.8 grade 1, and 1.8 or above grade 0.
+  # CTCAE v5.0 neutrophil count decreased, in 10^9/L: below 0.5 grade 4,
+  # 0.5-<1.0 grade 3, 1.0-<1.5 grade 2, 1.5 to below the lower limit of
+  # normal grade 1.
   - id: neutrophils
     filter: "LB_RAW.LBTESTCD = 'ANC'"
     derivations:
       LBTOXGR:
-        cut:
-          source: LB_RAW.LBSTRESN
-          breaks: [0.5, 1.0, 1.5, 1.8]
-          labels: ['4', '3', '2', '1', '0']
+        case:
+          - when: "LB_RAW.LBSTRESN < 0.5"
+            then: "'4'"
+          - when: "LB_RAW.LBSTRESN < 1.0"
+            then: "'3'"
+          - when: "LB_RAW.LBSTRESN < 1.5"
+            then: "'2'"
+          - when: "LB_RAW.LBSTRESN < LB_RAW.LBSTNRLO"
+            then: "'1'"
+          - when: "LB_RAW.LBSTRESN >= LB_RAW.LBSTNRLO"
+            then: "'0'"
 
-  # Below 8.0 grade 3, below 10.0 grade 2, below 13.5 grade 1, 13.5 and
-  # above grade 0.
-  - id: haemoglobin-male
-    filter: "LB_RAW.LBTESTCD = 'HGB' AND LB_RAW.SEX = 'M'"
+  # CTCAE v5.0 anemia, in g/dL: below 8.0 grade 3, 8.0-<10.0 grade 2, 10.0
+  # to below the lower limit of normal grade 1. Grade 4 has no laboratory
+  # limit (life-threatening consequences), so a result grades at most 3.
+  - id: hemoglobin
+    filter: "LB_RAW.LBTESTCD = 'HGB'"
     derivations:
       LBTOXGR:
-        cut:
-          source: LB_RAW.LBSTRESN
-          breaks: [8.0, 10.0, 13.5]
-          labels: ['3', '2', '1', '0']
-
-  # As for males, except that grade 0 starts at 12.0.
-  - id: haemoglobin-female
-    filter: "LB_RAW.LBTESTCD = 'HGB' AND LB_RAW.SEX = 'F'"
-    derivations:
-      LBTOXGR:
-        cut:
-          source: LB_RAW.LBSTRESN
-          breaks: [8.0, 10.0, 12.0]
-          labels: ['3', '2', '1', '0']
+        case:
+          - when: "LB_RAW.LBSTRESN < 8.0"
+            then: "'3'"
+          - when: "LB_RAW.LBSTRESN < 10.0"
+            then: "'2'"
+          - when: "LB_RAW.LBSTRESN < LB_RAW.LBSTNRLO"
+            then: "'1'"
+          - when: "LB_RAW.LBSTRESN >= LB_RAW.LBSTNRLO"
+            then: "'0'"
 
 verifications:
   - row_count:
-      min: 10
-      max: 10
-  # A grade that differs from the recorded one stops the run.
+      min: 12
+      max: 12
+  # A grade that differs from the recorded one, or one that cannot be
+  # decided, stops the run.
   - assert:
       id: reproduced-grade-agrees
       require: "LBTOXGR = REPROGRADE"

@@ -92,7 +92,7 @@ columns:
   - name: ECADJ
     type: str
     label: Reason for Dose Adjustment
-    derivation: LOG.DOSE_ADJ
+    derivation: LOG.ADJREAS
 
   - name: ECSEQ
     type: int

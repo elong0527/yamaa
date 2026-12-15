@@ -18,8 +18,8 @@ ECDOSU, ECDOSFRM, ECDOSFRQ, ECROUTE, ECSTDTC, ECENDTC, ECADJ
   ECROUTE is "ORAL" on every record, including a day the dose was not
   taken.
 - ECSTDTC and ECENDTC are both the dosing day.
-- ECADJ is the adjustment reason the log records for the day and has no
-  value when the day records none.
+- ECADJ is the reason the log records for adjusting the day's dose and
+  has no value when the dose was not adjusted.
 
 Read the source datasets from /app/input and save the completed dataset as
 /app/output/ec.csv.

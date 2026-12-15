@@ -806,11 +806,12 @@ class DashboardTests(unittest.TestCase):
                         "eight conditions cover a year-only start, no start, an "
                         "unanswered ongoing question, and ends before, on and "
                         "after screening.",
-                        "An answer of N with no end date means the condition ended "
-                        "before screening (subject 1002's asthma gets BEFORE), an "
-                        "end date after screening gets AFTER (subject 1004's gout), "
-                        "and only an unanswered question with no end date gets no "
-                        "end reference (subject 1003's diabetes).",
+                        "An answer of N says the condition was no longer active at "
+                        "screening, so with no end date it gets BEFORE rather than "
+                        "ONGOING (subject 1002's asthma), an end date after "
+                        "screening gets AFTER (subject 1004's gout), and only an "
+                        "unanswered question with no end date gets no end "
+                        "reference (subject 1003's diabetes).",
                     ),
                 ],
             ),
@@ -826,9 +827,9 @@ class DashboardTests(unittest.TestCase):
                         "Two animals each have two routine weighings and one "
                         "terminal weighing, exported out of date order, all in grams.",
                         "The sequence follows the weighing date, not the export "
-                        "order (animal 2001's 2026-03-09 weighing is BWSEQ 2), and a "
-                        "collected 281.0 is standardized to 281 with no unit "
-                        "conversion.",
+                        "order (animal 2001's 2026-03-09 weighing is BWSEQ 2), and the "
+                        "character result keeps one decimal place, so a collected "
+                        "281.0 stays 281.0 in BWSTRESC with no unit conversion.",
                     ),
                 ],
             ),

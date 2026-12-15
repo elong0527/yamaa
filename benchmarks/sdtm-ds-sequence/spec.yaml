@@ -9,6 +9,7 @@ input:
 output:
   path: ds.csv
   columns: [STUDYID, DOMAIN, USUBJID, DSSEQ, DSDECOD, DSCAT, DSDTC]
+  order_by: [STUDYID, USUBJID, DSSEQ]
 
 columns:
   - name: STUDYID
@@ -29,19 +30,15 @@ columns:
     label: Unique Subject Identifier
     derivation: DS_RAW.PATNUM
 
+  # SDTM keeps the date as collected: a partial date stays partial.
   - name: DSDTC
-    type: date
+    type: str
     label: Date/Time of Collection
-    derivation:
-      impute:
-        type: date
-        source: DS_RAW.DSDTCOL
-        month: 6
-        day: 15
-        invalid: null
+    derivation: DS_RAW.DSDTCOL
 
-  # Number on the completed collection date so a partial entry takes
-  # its chronological position among fully dated records.
+  # Number in the time order of the collected dates, which ISO 8601 text
+  # keeps, so a partial date takes its place by the period it names; a
+  # record with no date comes after the dated ones.
   - name: DSSEQ
     type: int
     label: Sequence Number
@@ -49,7 +46,8 @@ columns:
       row_number:
         window:
           group_by: [STUDYID, USUBJID]
-          order_by: [DSDTC]
+          order_by:
+            - {variable: DSDTC, nulls: last}
 
   - name: DSDECOD
     type: str
@@ -58,14 +56,15 @@ columns:
     verifications:
       - not_missing
       - allowed_values:
-          values: [COMPLETED, RANDOMIZED, ADVERSE EVENT, SCREEN FAILURE]
+          values: [INFORMED CONSENT OBTAINED, RANDOMIZED, COMPLETED,
+                   ADVERSE EVENT, SCREEN FAILURE]
 
   - name: DSCAT
     type: str
     label: Category for Disposition Event
     derivation:
       case:
-        - when: "DSDECOD = 'RANDOMIZED'"
+        - when: "DSDECOD IN ('INFORMED CONSENT OBTAINED', 'RANDOMIZED')"
           then: "'PROTOCOL MILESTONE'"
         - otherwise: "'DISPOSITION EVENT'"
     verifications:
@@ -77,8 +76,8 @@ rows:
 
 verifications:
   - row_count:
-      min: 7
-      max: 7
+      min: 9
+      max: 9
   - assert:
       id: randomized-record-is-a-milestone
       when: "DSDECOD = 'RANDOMIZED'"

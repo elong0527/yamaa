@@ -110,7 +110,7 @@ columns:
     verifications:
       - not_missing
       - allowed_values:
-          values: [COMPLETED, ADVERSE EVENT, OTHER]
+          values: [COMPLETED, ADVERSE EVENT, LOST TO FOLLOW-UP, OTHER]
 
   - name: DSSTDTC
     type: date

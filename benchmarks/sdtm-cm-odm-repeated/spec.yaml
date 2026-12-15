@@ -50,6 +50,11 @@ columns:
     type: str
     label: Source Item Group
 
+  # The treatment name as the site reported it; missing when left blank.
+  - name: TRTNAME
+    type: str
+    label: Treatment name as reported
+
   - name: CMTRT
     type: str
     label: Reported Name of Drug, Med, or Therapy
@@ -111,7 +116,7 @@ columns:
 rows:
   # One medication course is one form repeat within one visit repeat, so a
   # form repeat number reused at a later visit is a separate course. A
-  # course without a reported name gives no record.
+  # course without a reported name is kept, its name UNKNOWN.
   - id: collected-occurrence
     group_by:
       - ODM.StudyOID
@@ -120,15 +125,21 @@ rows:
       - ODM.StudyEventRepeatKey
       - ODM.ItemGroupOID
       - ODM.ItemGroupRepeatKey
-    filter: FORM = 'IG.CM' AND CMTRT IS NOT NULL
+    filter: FORM = 'IG.CM'
     derivations:
       FORM: ODM.ItemGroupOID
       # Each item's value comes from its own ODM record in the group; an
       # item not collected in the course is missing.
-      CMTRT:
+      TRTNAME:
         aggregate:
           filter: ODM.ItemOID = 'IT.CM.CMTRT'
           expr: ONLY(ODM.Value)
+      # The treatment name is required, so a course whose name was left
+      # blank keeps its dates and route under the name UNKNOWN.
+      CMTRT:
+        first_available:
+          sources: [TRTNAME]
+          missing: UNKNOWN
       CMSTDTC:
         aggregate:
           filter: ODM.ItemOID = 'IT.CM.CMSTDTC'
@@ -148,5 +159,5 @@ rows:
 
 verifications:
   - row_count:
-      min: 4
-      max: 4
+      min: 5
+      max: 5

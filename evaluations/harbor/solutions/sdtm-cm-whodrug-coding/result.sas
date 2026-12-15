@@ -22,15 +22,16 @@ run;
 
 proc sort data=odm out=ordered; by StudyOID SubjectKey ItemGroupRepeatKey; run;
 data wide;
-  length CMTRT $1024;
-  retain CMTRT;
+  length CMTRT CMINDC $1024;
+  retain CMTRT CMINDC;
   set ordered;
   where ItemGroupOID='IG.CM';
   by StudyOID SubjectKey ItemGroupRepeatKey;
   if first.ItemGroupRepeatKey then do;
-    CMTRT='';
+    CMTRT=''; CMINDC='';
   end;
     if ItemOID='IT.CM.CMTRT' then CMTRT=Value;
+  if ItemOID='IT.CM.CMINDC' then CMINDC=Value;
   if last.ItemGroupRepeatKey then output;
 run;
 data medications; set wide; length DOMAIN $2 STUDYID USUBJID $1024; DOMAIN='CM'; STUDYID=StudyOID; USUBJID=SubjectKey; CMSEQ=input(ItemGroupRepeatKey,best32.); run;
@@ -38,6 +39,6 @@ proc sql; create table result as select a.*,c.PREFERRED_NAME as CMDECOD,c.ATC_CL
 left join coding_output b on a.STUDYID=b.STUDYID and a.USUBJID=b.USUBJID and a.CMSEQ=b.CMSEQ
 left join whodrug_extract c on b.DRUG_RECORD_NO=c.DRUG_RECORD_NO and b.DRUG_CODE=c.DRUG_CODE and b.ATC_CODE=c.ATC_CODE; quit;
 proc sql;
-  create table final as select STUDYID, DOMAIN, USUBJID, CMSEQ, CMTRT, CMDECOD, CMCLAS, CMCLASCD from result;
+  create table final as select STUDYID, DOMAIN, USUBJID, CMSEQ, CMTRT, CMDECOD, CMINDC, CMCLAS, CMCLASCD from result;
 quit;
 proc export data=final outfile="/app/output/cm.csv" dbms=csv replace; run;

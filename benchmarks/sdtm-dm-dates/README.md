@@ -7,7 +7,8 @@ date (`RFPENDTC`), and reference end date (`RFENDTC`).
 
 **Input:** collected demographics rows with consent date, exposure
 rows with start and end dates and sequence number, disposition rows
-with category and start date, and adverse event rows with end date.
+with category, epoch and start date, and adverse event rows with end
+date.
 
 **Variables:**
 
@@ -20,11 +21,11 @@ with category and start date, and adverse event rows with end date.
 - `RFSTDTC` is the reference start date, taken here as the first
   exposure date, so it is missing whenever `RFXSTDTC` is.
 - `RFPENDTC` is the last date the subject is known to have
-  participated: the latest of the consent date, the last exposure end
-  date, the latest disposition date of any category (a protocol
-  milestone included), and the latest adverse event end date. A missing
-  one is skipped, and since every subject has a consent date, every
-  subject has a last participation date.
+  participated after consent: the latest of the last exposure end date,
+  the latest disposition date of any epoch (the end of follow-up after
+  treatment was stopped included), and the latest adverse event end
+  date. A missing one is skipped, so a subject known only to have
+  consented, with no later record, has no last participation date.
 - `RFENDTC` is the reference end date, the end of the subject's
   reference period. It is missing whenever `RFSTDTC` is missing, so
   a subject who never entered the reference period has no end date.

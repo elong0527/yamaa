@@ -5,11 +5,11 @@ review:
   concerns:
     - Reference dates anchor study days, treatment-emergent flags and exposure
       duration in every other domain, so DM must derive them consistently.
-    - Six records cover two exposure periods for one subject, an early
-      discontinuation followed by a milestone, a screen failure, a subject with
-      no data beyond consent, an exposure with no demographics, and the same
-      subject identifier in a second study.
-    - Every dated record counts toward the last participation date, so
-      subject 0002's week 4 milestone on 2025-03-10 is later than the
-      discontinuation on 2025-02-21 and wins, and subject 0006, with only a
-      consent date, gets that date but no reference start or end.
+    - Six records cover two exposure periods for one subject, a treatment
+      stopped early followed by a completed follow-up, a screen failure, a
+      subject with no data beyond consent, an exposure with no demographics,
+      and the same subject identifier in a second study.
+    - Every dated record after consent counts toward the last participation
+      date, so subject 0002's end of follow-up on 2025-03-10 is later than the
+      end of treatment for an adverse event on 2025-02-21 and wins, and subject
+      0006, with only a consent date, gets no last participation date.

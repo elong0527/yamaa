@@ -3,8 +3,10 @@ standard: SDTM
 domain: EX
 review:
   concerns:
-    - Infusion duration matters for regimens such as FOLFOX, where a 46-hour
-      fluorouracil infusion differs from a bolus of the same drug.
+    - EXDUR is rare in EX, kept only when the form collects how long one
+      administration lasted rather than its end time, as for FOLFOX, where a
+      46-hour fluorouracil infusion differs from a bolus of the same drug;
+      time on treatment for exposure tables comes from dose dates instead.
     - Six administrations cover 120, 90 and 45 minute infusions, a zero-minute
       bolus, a 46-hour continuous infusion and a duration not collected.
     - Durations use days as the largest part (2760 minutes is P1DT22H, not

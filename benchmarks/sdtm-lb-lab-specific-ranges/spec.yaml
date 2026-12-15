@@ -21,7 +21,7 @@ base: ODM
 output:
   path: lb.csv
   columns: [STUDYID, DOMAIN, USUBJID, LBSEQ, LBTESTCD, SEX, LBNAM, LBSTRESN,
-    LBORRESU, LBSTNRLO, LBSTNRHI, LBNRIND]
+    LBSTRESU, LBSTNRLO, LBSTNRHI, LBNRIND, LBDTC]
 
 intermediates:
   # Lab panel items, one row per (subject, event, panel repeat).
@@ -143,9 +143,10 @@ columns:
     label: Numeric Result/Finding in Standard Units
     derivation: LB_STRESN.Value
 
-  - name: LBORRESU
+  # The result and its reference range are both in standard units.
+  - name: LBSTRESU
     type: str
-    label: Original Units
+    label: Standard Units
     derivation: REFRANGE.UNIT
 
   - name: LBSTNRLO
@@ -183,4 +184,4 @@ verifications:
       max: 8
   - all_or_none:
       id: reference-dictionary-entry-is-complete
-      columns: [LBORRESU, LBSTNRLO, LBSTNRHI]
+      columns: [LBSTRESU, LBSTNRLO, LBSTNRHI]

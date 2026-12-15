@@ -18,7 +18,7 @@ dm <- read_csv(
   "/app/input/dm.csv",
   col_types = cols(.default = col_character())
 ) |>
-  mutate(RFSTDTC = na_if(RFSTDTC, ""))
+  mutate(RFXSTDTC = na_if(RFXSTDTC, ""))
 
 mapping <- read_csv(
   "/app/input/lb_mapping.csv",
@@ -64,9 +64,9 @@ lb <- pmap_dfr(
 
 flags <- lb |>
   filter(HAS, !is.na(LBDTC)) |>
-  left_join(dm |> select(USUBJID, RFSTDTC), by = "USUBJID") |>
-  mutate(DAYDATE = substr(LBDTC, 1, 10), REFDAY = substr(RFSTDTC, 1, 10)) |>
-  filter(is.na(REFDAY) | DAYDATE <= REFDAY) |>
+  left_join(dm |> select(USUBJID, RFXSTDTC), by = "USUBJID") |>
+  mutate(DAYDATE = substr(LBDTC, 1, 10), REFDAY = substr(RFXSTDTC, 1, 10)) |>
+  filter(!is.na(REFDAY), DAYDATE < REFDAY) |>
   arrange(USUBJID, LBTESTCD, LBSPEC, DAYDATE, LBSEQ) |>
   group_by(USUBJID, LBTESTCD, LBSPEC) |>
   slice_tail(n = 1) |>

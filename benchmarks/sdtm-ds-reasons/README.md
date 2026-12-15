@@ -32,7 +32,7 @@ All subjects, dates and reasons are invented fixtures.
   completion flag says so, else the collected reason text.
 - `DSDECOD` holds the controlled term: `COMPLETED` when
   completed, else the collected code, which must be
-  `ADVERSE EVENT` or `OTHER`.
+  `ADVERSE EVENT`, `LOST TO FOLLOW-UP` or `OTHER`.
 - `DSSTDTC` is the collected start date for that
   milestone.
 

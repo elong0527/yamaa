@@ -61,7 +61,7 @@
           </def:DocumentRef>
         </def:Origin>
       </ItemDef>
-      <ItemDef OID="IT.DM.RFSTDTC" Name="RFSTDTC" DataType="date" SASFieldName="RFSTDTC">
+      <ItemDef OID="IT.DM.RFSTDTC" Name="RFSTDTC" DataType="partialDatetime" SASFieldName="RFSTDTC">
         <Description>
           <TranslatedText xml:lang="en">Subject Reference Start Date/Time</TranslatedText>
         </Description>

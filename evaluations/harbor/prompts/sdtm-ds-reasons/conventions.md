@@ -10,7 +10,8 @@ STUDYID, DOMAIN, USUBJID, DSSEQ, DSCAT, DSSCAT, DSTERM, DSDECOD, DSSTDTC
 - DSSCAT is "STUDY TREATMENT" or "STUDY".
 - DSTERM is "COMPLETED" or the collected reason text.
 - DSDECOD is "COMPLETED" or the collected controlled code.
-- The collected controlled code is "ADVERSE EVENT" or "OTHER".
+- The collected controlled code is "ADVERSE EVENT", "LOST TO FOLLOW-UP" or
+  "OTHER".
 
 Read the source datasets from /app/input and save the completed dataset as
 /app/output/ds.csv.

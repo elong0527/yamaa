@@ -17,9 +17,10 @@ review:
     - Race and ethnicity drive subgroup analyses and diversity reporting, and
       SDTM puts MULTIPLE in DM with each reported race in SUPPDM.
     - Twelve subjects cover single races, two or three races, a race marked
-      twice, Other with free text, a refusal, Not reported, an answer outside
-      the sponsor's list, and missing ethnicity.
-    - Subject 112 marked Not reported and White and becomes MULTIPLE with NOT
-      REPORTED as one supplemental race; subject 111's Pacific Islander is
-      outside the list, so race stays blank, and races are numbered
-      alphabetically, not in report order.
+      twice, Other with free text, a refusal, Not reported alone and beside a
+      race, a Pacific Islander, an ethnicity answer outside the sponsor's
+      list, and missing ethnicity.
+    - Subject 112 marked Not reported and White and is WHITE, since a
+      non-answer beside a race is not a second race; subject 111's Pacific
+      Islander is NATIVE HAWAIIAN OR OTHER PACIFIC ISLANDER, and races are
+      numbered alphabetically, not in report order.

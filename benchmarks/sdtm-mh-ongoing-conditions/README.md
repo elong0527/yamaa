@@ -22,8 +22,10 @@ on the same form.
   end date gives `BEFORE` when it comes before the screening visit date,
   `COINCIDENT` when it is the same day, and `AFTER` when it comes later
   (the form was updated after screening). With no end date, an answer of
-  `N` gives `BEFORE`, since the condition had ended by screening; an
-  unanswered question leaves it empty.
+  `N` gives `BEFORE`, not `ONGOING`: the site recorded that the condition
+  was no longer active at screening, so it had ended before the visit
+  even though its end date is unknown. An unanswered question with no end
+  date leaves it empty.
 - `MHENTPT` names the visit the end reference is measured against,
   `SCREENING`; empty when there is no end reference.
 

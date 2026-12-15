@@ -10,7 +10,8 @@ One record per skin compartment per subject: every subject gets a
 non-lesional record, and a subject also gets a lesional record when a
 cohort is recorded for the subject and the cohort is not "NONAD".
 Within a subject the lesional record is sequenced before the
-non-lesional record.
+non-lesional record. LBSTAT is "NOT DONE" only where the site marked
+the compartment's sample not done (LESND or NLESND is "Y").
 """
 
 import csv
@@ -29,20 +30,18 @@ COLUMNS = [
     "LBLOC",
     "LBORRES",
     "LBORRESU",
+    "LBSTRESC",
     "LBSTRESN",
+    "LBSTRESU",
     "LBSTAT",
 ]
 
 
-def make_record(subject, seq, location, result, unit):
+def make_record(subject, seq, location, result, not_done, unit):
     """Assemble one LB record for a single compartment."""
     result = (result or "").strip()
-    if result:
-        numeric = float(result)
-        status = ""
-    else:
-        numeric = ""
-        status = "NOT DONE"
+    numeric = float(result) if result else ""
+    status = "NOT DONE" if (not_done or "").strip() == "Y" else ""
     return {
         "DOMAIN": "LB",
         "STUDYID": subject["STUDYID"],
@@ -54,7 +53,9 @@ def make_record(subject, seq, location, result, unit):
         "LBLOC": location,
         "LBORRES": result,
         "LBORRESU": unit,
+        "LBSTRESC": result,
         "LBSTRESN": numeric,
+        "LBSTRESU": unit,
         "LBSTAT": status,
     }
 
@@ -72,12 +73,26 @@ def main():
         if cohort and cohort != "NONAD":
             seq += 1
             records.append(
-                make_record(subject, seq, "LESIONAL", subject.get("LESRES"), unit)
+                make_record(
+                    subject,
+                    seq,
+                    "LESIONAL",
+                    subject.get("LESRES"),
+                    subject.get("LESND"),
+                    unit,
+                )
             )
         # Every subject has a non-lesional record.
         seq += 1
         records.append(
-            make_record(subject, seq, "NON-LESIONAL", subject.get("NLESRES"), unit)
+            make_record(
+                subject,
+                seq,
+                "NON-LESIONAL",
+                subject.get("NLESRES"),
+                subject.get("NLESND"),
+                unit,
+            )
         )
 
     with open(OUTPUT_CSV, "w", newline="") as handle:

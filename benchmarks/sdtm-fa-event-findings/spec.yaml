@@ -11,8 +11,8 @@ input:
 
 output:
   path: fa.csv
-  columns: [STUDYID, DOMAIN, USUBJID, FASEQ, FATESTCD, FATEST, FAOBJ, FACAT,
-            FAORRES, FAORRESU, FASTRESC, FASTRESN, FASTRESU, FALNKID, FADTC]
+  columns: [STUDYID, DOMAIN, USUBJID, FASEQ, FASPID, FATESTCD, FATEST, FAOBJ,
+            FACAT, FAORRES, FAORRESU, FASTRESC, FASTRESN, FASTRESU, FADTC]
   order_by: [FASEQ]
 
 intermediates:
@@ -81,9 +81,11 @@ columns:
     type: str
     label: Standard Units
 
-  - name: FALNKID
+  # The findings form names the adverse event it is about by the event's
+  # sponsor-defined identifier (AESPID), which RELREC relates on.
+  - name: FASPID
     type: str
-    label: Link Identifier
+    label: Sponsor-Defined Identifier
 
   - name: FADTC
     type: date
@@ -109,7 +111,7 @@ columns:
       row_number:
         window:
           group_by: [STUDYID, USUBJID]
-          order_by: [FALNKID, TESTORD, FAORRES]
+          order_by: [FASPID, TESTORD, FAORRES]
 
 rows:
   # yamaa-lint: allow repeated_row_derivation -- each test reads its occurrence
@@ -134,9 +136,9 @@ rows:
       FAORRESU: null
       FASTRESN: null
       FASTRESU: null
-      FALNKID:
+      FASPID:
         aggregate:
-          filter: "ODM.ItemOID = 'IT.FA.AELNKID'"
+          filter: "ODM.ItemOID = 'IT.FA.AESPID'"
           expr: "ONLY(ODM.Value)"
       FADTC:
         aggregate:
@@ -163,9 +165,9 @@ rows:
       FASTRESC: FAORRES
       FASTRESN: FAORRES
       FASTRESU: FAORRESU
-      FALNKID:
+      FASPID:
         aggregate:
-          filter: "ODM.ItemOID = 'IT.FA.AELNKID'"
+          filter: "ODM.ItemOID = 'IT.FA.AESPID'"
           expr: "ONLY(ODM.Value)"
       FADTC:
         aggregate:
@@ -188,9 +190,9 @@ rows:
       FAORRESU: null
       FASTRESN: null
       FASTRESU: null
-      FALNKID:
+      FASPID:
         aggregate:
-          filter: "ODM.ItemOID = 'IT.FA.AELNKID'"
+          filter: "ODM.ItemOID = 'IT.FA.AESPID'"
           expr: "ONLY(ODM.Value)"
       FADTC:
         aggregate:

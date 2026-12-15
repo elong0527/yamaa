@@ -7,10 +7,11 @@
 """Build the SDTM LB dataset from LB_RAW.
 
 One record per collected neutrophil (ANC) or hemoglobin (HGB) result,
-with LBTOXGR the standard toxicity grade from the band set for the
-test (and, for hemoglobin, the sex). Each band includes its lower
-limit and excludes its upper one. Results for any other test, and
-hemoglobin results with a sex other than "M" or "F", get no record.
+with LBTOXGR the CTCAE v5.0 toxicity grade for the test. The fixed
+bands come first; grade 1 then runs up to below the record's lower
+limit of normal (LBSTNRLO), and a result at or above it is grade 0.
+Each band includes its lower limit and excludes its upper one.
+Results for any other test get no record.
 """
 
 import csv
@@ -19,21 +20,26 @@ import os
 INPUT_DIR = "/app/input"
 OUTPUT_DIR = "/app/output"
 
-# (lower limit inclusive, grade) pairs in ascending order; a value
-# takes the grade of the last band whose lower limit it reaches.
-ANC_BANDS = [(0.0, "4"), (0.5, "3"), (1.0, "2"), (1.5, "1"), (1.8, "0")]
-HGB_BANDS = {
-    "M": [(0.0, "3"), (8.0, "2"), (10.0, "1"), (13.5, "0")],
-    "F": [(0.0, "3"), (8.0, "2"), (10.0, "1"), (12.0, "0")],
+# (upper limit exclusive, grade) pairs in ascending order: a value takes
+# the grade of the first band whose upper limit it is below.
+FIXED_BANDS = {
+    "ANC": [(0.5, "4"), (1.0, "3"), (1.5, "2")],
+    "HGB": [(8.0, "3"), (10.0, "2")],
 }
 
 
-def grade(value, bands):
-    result = None
-    for lower, band_grade in bands:
-        if value >= lower:
-            result = band_grade
-    return result
+def grade(value, bands, lower_normal):
+    for upper, band_grade in bands:
+        if value < upper:
+            return band_grade
+    if lower_normal is None:
+        return None
+    return "1" if value < lower_normal else "0"
+
+
+def number(text):
+    text = (text or "").strip()
+    return float(text) if text else None
 
 
 def main():
@@ -43,16 +49,12 @@ def main():
     out = []
     for row in rows:
         test = row["LBTESTCD"]
-        value = float(row["LBSTRESN"])
-        if test == "ANC":
-            toxgr = grade(value, ANC_BANDS)
-        elif test == "HGB":
-            bands = HGB_BANDS.get(row["SEX"])
-            if bands is None:
-                continue
-            toxgr = grade(value, bands)
-        else:
+        bands = FIXED_BANDS.get(test)
+        if bands is None:
             continue
+        value = number(row["LBSTRESN"])
+        lower_normal = number(row["LBSTNRLO"])
+        toxgr = None if value is None else grade(value, bands, lower_normal)
         out.append(
             {
                 "DOMAIN": "LB",
@@ -61,9 +63,11 @@ def main():
                 "LBSEQ": row["LBSEQ"],
                 "LBTESTCD": test,
                 "LBSTRESN": row["LBSTRESN"],
+                "LBSTNRLO": row["LBSTNRLO"],
                 "LBTOXGR": toxgr,
             }
         )
+    out.sort(key=lambda r: (r["STUDYID"], r["USUBJID"], int(r["LBSEQ"])))
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     columns = [
@@ -73,6 +77,7 @@ def main():
         "LBSEQ",
         "LBTESTCD",
         "LBSTRESN",
+        "LBSTNRLO",
         "LBTOXGR",
     ]
     with open(os.path.join(OUTPUT_DIR, "lb.csv"), "w", newline="") as f:

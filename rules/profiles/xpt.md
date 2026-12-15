@@ -153,7 +153,7 @@ character variable holding its canonical text
 ([VALUE-17](../values.md#value-17)). A character variable is as wide as
 [SUB-24](submission.md#sub-24) measures it, and a numeric one is 8 bytes.
 
-Evidence: `sdtm-dm-xpt`, `adam-adsl-xpt`, `rust/crates/yamaa-application/tests/submission_transport.rs::an_analysis_time_is_a_numeric_variable_with_its_time_format`.
+Evidence: `sdtm-dm-xpt`, `sdtm-dm-sdtmig33`, `adam-adsl-xpt`, `rust/crates/yamaa-application/tests/submission_transport.rs::an_analysis_time_is_a_numeric_variable_with_its_time_format`.
 
 A SAS time counts the seconds from midnight, from 0 through 86399. A SAS date and datetime count from midnight on 1960-01-01 on the same wall
 clock the value names; a value before the origin is negative. The canonical

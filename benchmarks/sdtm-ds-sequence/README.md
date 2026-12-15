@@ -3,7 +3,7 @@
 **Goal:** build one output record per collected disposition
 record, carrying `DSDECOD`, `DSCAT` and `DSDTC`, with `DSSEQ`
 numbering each subject's records from the earliest collection
-date.
+date, and the records listed by subject and `DSSEQ`.
 
 **Input:** one row per collected form, with the subject in the
 subject field, the recorded outcome in the outcome field, and the
@@ -12,16 +12,22 @@ feed any output column.
 
 **Variables:**
 
-- `DSSEQ` numbers the subject's records from the earliest
-  completed collection date. A partial entry such as `2024-01`
-  takes its position at the imputed 15th, after an earlier full
-  date in that month. A record with no date is numbered after
+- `DSSEQ` numbers the subject's records in the time order of
+  their collection dates, earliest first, whatever order the forms
+  were entered in. A date collected as a year and month alone takes
+  its place by that month. A record with no date is numbered after
   dated records.
-- `DSDECOD` copies the recorded outcome: `COMPLETED`, `RANDOMIZED`,
-  `ADVERSE EVENT` or `SCREEN FAILURE`.
-- `DSCAT` is `PROTOCOL MILESTONE` when the outcome is `RANDOMIZED`,
-  and `DISPOSITION EVENT` for any other outcome.
-- `DSDTC` is the collection date; a partial entry such as
-  `2024-01` is completed to the 15th of that month, and a year
-  alone is completed to June 15th. It is empty when the date is
-  missing or cannot be read.
+- `DSDECOD` copies the recorded outcome: `INFORMED CONSENT
+  OBTAINED`, `RANDOMIZED`, `COMPLETED`, `ADVERSE EVENT` or
+  `SCREEN FAILURE`.
+- `DSCAT` is `PROTOCOL MILESTONE` when the outcome is `INFORMED
+  CONSENT OBTAINED` or `RANDOMIZED`, and `DISPOSITION EVENT` for
+  any other outcome.
+- `DSDTC` is the collection date in ISO 8601 exactly as collected:
+  a date collected as a year and month alone stays partial, never
+  completed to a day. It is empty when no date was collected.
+
+**Note:** a subject who failed screening and was screened again
+keeps every record of both screenings: the first consent, the
+screen failure, the new consent and the randomization, numbered
+in that order by their dates.

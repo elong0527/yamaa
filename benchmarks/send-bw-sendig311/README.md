@@ -18,7 +18,9 @@ or terminal), date, weight and unit.
   `Terminal Body Weight`.
 - `BWORRES` and `BWORRESU` are the weight and unit as collected.
 - `BWSTRESN` is the collected weight as a number, and `BWSTRESC` that number
-  as text, so a collected `281.0` is standardized to `281`.
+  as text to one decimal place, the precision weights are collected at, so a
+  collected `281.0` keeps its `281.0` in `BWSTRESC` and is `281` in
+  `BWSTRESN`.
 - `BWSTRESU` is the collected unit; no weight is converted.
 - `BWDTC` is the date the animal was weighed.
 

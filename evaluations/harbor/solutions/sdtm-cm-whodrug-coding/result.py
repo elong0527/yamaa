@@ -8,9 +8,10 @@
 WHODrug coding output, and the WHODrug extract.
 
 One record per reported medication (the IT.CM.CMTRT item of each IG.CM
-item group in ODM). The coded variables come from the WHODrug extract row
-for the drug record and ATC code the coder assigned to that record; they
-stay blank when the reported name is not yet coded.
+item group in ODM, with its IT.CM.CMINDC indication). The coded variables
+come from the WHODrug extract row for the drug record and ATC code the
+coder assigned to that record; they stay blank when the reported name is
+not yet coded.
 """
 
 import polars as pl
@@ -25,6 +26,7 @@ COLUMNS = [
     "CMSEQ",
     "CMTRT",
     "CMDECOD",
+    "CMINDC",
     "CMCLAS",
     "CMCLASCD",
 ]
@@ -41,15 +43,25 @@ def main():
     whodrug = read_csv(f"{INPUT_DIR}/whodrug_extract.csv")
 
     # One record per reported medication: the CMTRT item of each CM item
-    # group. CMSEQ is the item group's repeat key within the subject.
+    # group, with the indication item of the same group. CMSEQ is the item
+    # group's repeat key within the subject.
+    group = ["StudyOID", "SubjectKey", "ItemGroupRepeatKey"]
     meds = odm.filter(pl.col("ItemOID") == "IT.CM.CMTRT")
-    cm = meds.select(
-        pl.lit("CM").alias("DOMAIN"),
-        pl.col("StudyOID").alias("STUDYID"),
-        pl.col("SubjectKey").alias("USUBJID"),
-        pl.col("ItemGroupRepeatKey").cast(pl.Int64).alias("CMSEQ"),
-        pl.col("Value").alias("CMTRT"),
-    ).sort(["USUBJID", "CMSEQ"], maintain_order=True)
+    indications = odm.filter(pl.col("ItemOID") == "IT.CM.CMINDC").select(
+        *group, pl.col("Value").alias("CMINDC")
+    )
+    cm = (
+        meds.join(indications, on=group, how="left")
+        .select(
+            pl.lit("CM").alias("DOMAIN"),
+            pl.col("StudyOID").alias("STUDYID"),
+            pl.col("SubjectKey").alias("USUBJID"),
+            pl.col("ItemGroupRepeatKey").cast(pl.Int64).alias("CMSEQ"),
+            pl.col("Value").alias("CMTRT"),
+            pl.col("CMINDC"),
+        )
+        .sort(["USUBJID", "CMSEQ"], maintain_order=True)
+    )
 
     # The drug record and ATC code the coder assigned to each record.
     cm = cm.join(

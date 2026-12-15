@@ -13,16 +13,17 @@ bx <- read_csv(
   col_types = cols(.default = col_character())
 )
 
-make_records <- function(study, subj, cohort, les, nles, unit) {
+make_records <- function(study, subj, cohort, les, lesnd, nles, nlesnd, unit) {
   locs <- list()
   if (!is.na(cohort) && cohort != "" && cohort != "NONAD") {
-    locs <- append(locs, list(list(loc = "LESIONAL", res = les)))
+    locs <- append(locs, list(list(loc = "LESIONAL", res = les, nd = lesnd)))
   }
-  locs <- append(locs, list(list(loc = "NON-LESIONAL", res = nles)))
+  locs <- append(locs, list(list(loc = "NON-LESIONAL", res = nles, nd = nlesnd)))
   imap(locs, function(entry, i) {
     res <- entry$res
     if (is.na(res) || res == "") res <- NA_character_
     num <- suppressWarnings(as.numeric(res))
+    not_done <- !is.na(entry$nd) && entry$nd == "Y"
     tibble(
       STUDYID = study,
       DOMAIN = "LB",
@@ -34,14 +35,19 @@ make_records <- function(study, subj, cohort, les, nles, unit) {
       LBLOC = entry$loc,
       LBORRES = res,
       LBORRESU = unit,
+      LBSTRESC = res,
       LBSTRESN = num,
-      LBSTAT = if_else(is.na(res), "NOT DONE", NA_character_)
+      LBSTRESU = unit,
+      LBSTAT = if_else(not_done, "NOT DONE", NA_character_)
     )
   }) |> bind_rows()
 }
 
 lb <- pmap_dfr(
-  list(bx$STUDYID, bx$USUBJID, bx$COHORT, bx$LESRES, bx$NLESRES, bx$RESU),
+  list(
+    bx$STUDYID, bx$USUBJID, bx$COHORT, bx$LESRES, bx$LESND, bx$NLESRES,
+    bx$NLESND, bx$RESU
+  ),
   make_records
 ) |>
   arrange(STUDYID, USUBJID, LBSEQ)

@@ -9,7 +9,9 @@ input:
 output:
   path: lb.csv
   columns: [STUDYID, DOMAIN, USUBJID, LBSEQ, LBTESTCD, LBTEST, LBSPEC, LBLOC,
-            LBORRES, LBORRESU, LBSTRESN, LBSTAT]
+            LBORRES, LBORRESU, LBSTRESC, LBSTRESN, LBSTRESU, LBSTAT]
+  # Records are listed by subject, then sequence number.
+  order_by: [STUDYID, USUBJID, LBSEQ]
 
 columns:
   - name: STUDYID
@@ -66,6 +68,13 @@ columns:
     label: Original Units
     derivation: BX_RAW.RESU
 
+  # The collected unit is the standard unit, so the standard result is the
+  # reported result as given.
+  - name: LBSTRESC
+    type: str
+    label: Character Result/Finding in Std Format
+    derivation: LBORRES
+
   # The result text read as a number: a blank stays missing, and a result
   # that is not a number stops the run.
   - name: LBSTRESN
@@ -73,13 +82,15 @@ columns:
     label: Numeric Result/Finding in Standard Units
     derivation: LBORRES
 
+  - name: LBSTRESU
+    type: str
+    label: Standard Units
+    derivation: BX_RAW.RESU
+
+  # NOT DONE only where the site marked the compartment's sample not done.
   - name: LBSTAT
     type: str
     label: Completion Status
-    derivation:
-      case:
-        - when: "LBORRES IS NULL"
-          then: "'NOT DONE'"
     verifications:
       - allowed_values:
           values: [NOT DONE]
@@ -91,12 +102,20 @@ rows:
     derivations:
       LBLOC: "'LESIONAL'"
       LBORRES: BX_RAW.LESRES
+      LBSTAT:
+        case:
+          - when: "BX_RAW.LESND = 'Y'"
+            then: "'NOT DONE'"
 
   # Every subject.
   - id: non_lesional
     derivations:
       LBLOC: "'NON-LESIONAL'"
       LBORRES: BX_RAW.NLESRES
+      LBSTAT:
+        case:
+          - when: "BX_RAW.NLESND = 'Y'"
+            then: "'NOT DONE'"
 
 verifications:
   - row_count:
@@ -110,3 +129,9 @@ verifications:
       id: collected-result-is-not-flagged
       when: "LBORRES IS NOT NULL"
       require: "LBSTAT IS NULL"
+  # A blank result the site did not mark not done is missing data that needs
+  # a query to the site, not a test not done.
+  - assert:
+      id: blank-result-is-marked-not-done
+      when: "LBORRES IS NULL"
+      require: "LBSTAT = 'NOT DONE'"

@@ -10,4 +10,5 @@ review:
       collected at all.
     - An empty entry gives no record (subject 101's day 8 calcium), while NOT
       DONE gives a record with no result or units (subject 101's day 15
-      creatinine); the sequence follows date, then test code.
+      creatinine); the sequence follows date, then test code, and the records
+      are listed by subject, then sequence.

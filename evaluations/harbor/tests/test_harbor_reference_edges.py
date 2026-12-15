@@ -597,7 +597,7 @@ def test_before_exposure_compares_dates_then_sequences(tmp_path, language):
     dm = _input(name, "dm.csv")
     for r in dm:
         if r["USUBJID"] == result["SubjectKey"]:
-            r["RFSTDTC"] = "2026-01-10T00:00"
+            r["RFXSTDTC"] = "2026-01-11T00:00"
     rows = _run(tmp_path, name, language, {"odm.csv": records, "dm.csv": dm})["lb.csv"]
     assert next(r for r in rows if r["LBSEQ"] == "1")["LBLOBXFL"] == ""
     assert next(r for r in rows if r["LBSEQ"] == "2")["LBLOBXFL"] == "Y"

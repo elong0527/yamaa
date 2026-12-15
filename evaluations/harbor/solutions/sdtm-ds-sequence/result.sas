@@ -8,11 +8,13 @@ data ds_raw;
   input STUDY : $char1024. PATNUM : $char1024. INSTANCE : $char1024. DSDECOD : $char1024. DSDTCOL : $char1024.;
 run;
 
-data prepared; set ds_raw; length DOMAIN $2 STUDYID USUBJID DSCAT DSDTC $1024; DOMAIN='DS'; D=.; DSDTC=''; STUDYID=STUDY; USUBJID=PATNUM;
-if DSDECOD='RANDOMIZED' then DSCAT='PROTOCOL MILESTONE'; else DSCAT='DISPOSITION EVENT';
-if lengthn(DSDTCOL)=10 then D=input(DSDTCOL,?? yymmdd10.); else if lengthn(DSDTCOL)=7 then D=input(cats(DSDTCOL,'-15'),?? yymmdd10.); else if lengthn(DSDTCOL)=4 then D=input(cats(DSDTCOL,'-06-15'),?? yymmdd10.);
-if not missing(D) then DSDTC=put(D,yymmdd10.); NODATE=missing(D); run;
-proc sort data=prepared; by STUDYID USUBJID NODATE D; run;
+/* DSDTC keeps the date exactly as collected, a partial date included; ISO
+   8601 text sorts in time order, so DSSEQ follows it. */
+data prepared; set ds_raw; length DOMAIN $2 STUDYID USUBJID DSCAT DSDTC $1024; DOMAIN='DS'; STUDYID=STUDY; USUBJID=PATNUM; DSDTC=DSDTCOL;
+if DSDECOD in ('INFORMED CONSENT OBTAINED', 'RANDOMIZED') then DSCAT='PROTOCOL MILESTONE'; else DSCAT='DISPOSITION EVENT';
+NODATE=missing(DSDTC);
+run;
+proc sort data=prepared; by STUDYID USUBJID NODATE DSDTC; run;
 data result; set prepared; by STUDYID USUBJID; retain DSSEQ;
   if first.USUBJID then DSSEQ=0;
   DSSEQ+1;

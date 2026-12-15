@@ -1,0 +1,31 @@
+{
+  "datasetJSONCreationDateTime": "2026-09-11T00:00:00",
+  "datasetJSONVersion": "1.1.0",
+  "fileOID": "STUDY01.sdtm.Define-XML_2.1.LB",
+  "sourceSystem": {"name": "yamaa", "version": "1.0"},
+  "studyOID": "STDY.STUDY01",
+  "metaDataVersionOID": "MDV.STUDY01.sdtm",
+  "metaDataRef": "define.xml",
+  "itemGroupOID": "IG.LB",
+  "records": 3,
+  "name": "LB",
+  "label": "Laboratory Tests",
+  "columns": [
+    {"itemOID": "IT.LB.STUDYID", "name": "STUDYID", "label": "Study Identifier", "dataType": "string", "length": 7, "keySequence": 1},
+    {"itemOID": "IT.LB.DOMAIN", "name": "DOMAIN", "label": "Domain Abbreviation", "dataType": "string", "length": 2},
+    {"itemOID": "IT.LB.USUBJID", "name": "USUBJID", "label": "Unique Subject Identifier", "dataType": "string", "length": 3, "keySequence": 2},
+    {"itemOID": "IT.LB.LBSEQ", "name": "LBSEQ", "label": "Sequence Number", "dataType": "integer", "length": 8, "keySequence": 3},
+    {"itemOID": "IT.LB.LBTESTCD", "name": "LBTESTCD", "label": "Lab Test or Examination Short Name", "dataType": "string", "length": 5},
+    {"itemOID": "IT.LB.LBTEST", "name": "LBTEST", "label": "Lab Test or Examination Name", "dataType": "string", "length": 10},
+    {"itemOID": "IT.LB.LBORRES", "name": "LBORRES", "label": "Result or Finding in Original Units", "dataType": "string", "length": 3},
+    {"itemOID": "IT.LB.LBORRESU", "name": "LBORRESU", "label": "Original Units", "dataType": "string", "length": 5},
+    {"itemOID": "IT.LB.LBSTRESN", "name": "LBSTRESN", "label": "Numeric Result/Finding in Standard Units", "dataType": "float", "length": 8},
+    {"itemOID": "IT.LB.LBSTRESU", "name": "LBSTRESU", "label": "Standard Units", "dataType": "string", "length": 5},
+    {"itemOID": "IT.LB.LBDTC", "name": "LBDTC", "label": "Date/Time of Specimen Collection", "dataType": "date"}
+  ],
+  "rows": [
+    ["STUDY01", "LB", "001", 2, "GLUC", "Glucose", "95", "mg/dL", 95, "mg/dL", "2025-01-01"],
+    ["STUDY01", "LB", "002", 1, "GLUC", "Glucose", "101", "mg/dL", 101, "mg/dL", "2025-01-02"],
+    ["STUDY01", "LB", "001", 1, "CREAT", "Creatinine", "0.9", "mg/dL", 0.9, "mg/dL", "2025-01-01"]
+  ]
+}

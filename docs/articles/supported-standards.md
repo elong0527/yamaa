@@ -110,7 +110,7 @@ an independent reader. The generated XML is checked against CDISC's XSD.
 | --- | --- | --- |
 | SDTMIG 3.3 | [Demographics](https://elong0527.github.io/yamaa/benchmark/sdtm-dm-sdtmig33.html) | A subset of DM: identifiers, `RFSTDTC` and demographics, without arm, death or other reference-date variables; a missing reference date; numeric and text transport |
 | SDTMIG 3.3 | [Subject visits](https://elong0527.github.io/yamaa/benchmark/sdtm-sv-sdtmig33.html) | The 3.3 visit layout, fractional visit numbers, a visit spanning days and an unplanned visit |
-| SDTMIG 3.3 | [Morphology](https://elong0527.github.io/yamaa/benchmark/sdtm-mo-sdtmig33.html) | The MO domain retained in 3.3, collected and standardized findings, and timing roles |
+| SDTMIG 3.3 | [Morphology](https://elong0527.github.io/yamaa/benchmark/sdtm-mo-sdtmig33.html) | The MO domain of 3.3, decommissioned in 3.4, with collected and standardized findings and timing roles |
 | ADaMIG 1.1 | [Subject-level analysis](https://elong0527.github.io/yamaa/benchmark/adam-adsl-adamig11.html) | Subject keys, treatment metadata, numeric dates and datetimes, and display formats |
 | ADaMIG 1.1 | [Laboratory analysis](https://elong0527.github.io/yamaa/benchmark/adam-adlb-adamig11.html) | BDS parameters, subject-level treatment joins, relative days, repeated baseline, change and absent baseline |
 | ADaMIG 1.1 | [Adverse-event analysis](https://elong0527.github.io/yamaa/benchmark/adam-adae-adamig11.html) | Occurrence data, partial onset times, imputation flags and numeric analysis date/time transport |
@@ -118,8 +118,9 @@ an independent reader. The generated XML is checked against CDISC's XSD.
 | SENDIG 3.1.1 | [Body weights](https://elong0527.github.io/yamaa/benchmark/send-bw-sendig311.html) | A nonclinical findings domain, routine and terminal weighings, standardized numeric results and unsourced collected origins |
 
 The existing submission benchmarks retain SDTMIG 3.4 and ADaMIG 1.3
-coverage. The new examples select the older content directly: MO remains a
-3.3 domain, and the 3.3 SV example carries no 3.4-only visit variables.
+coverage. The new examples select the older content directly: MO is a 3.3
+domain that SDTMIG 3.4 decommissioned, and the 3.3 SV example carries no
+3.4-only visit variables.
 
 This is generation and export compatibility. The engine checks the study's
 declared metadata and verifications; it does not contain the full catalog

@@ -6,9 +6,9 @@ STUDYID, DOMAIN, USUBJID, EXSEQ, EXTRT, EXDOSE, EXDOSU, EXSTDTC, EXENDTC, EXADJ
 
 DOMAIN is "EX". EXSEQ numbers each subject's administrations from 1, by
 start date, and on the same start date by treatment name. EXDOSU is the
-dose unit as collected, and "mg", "mg/m2", and "AUC" remain distinct.
-EXADJ is the adjustment reason as collected, for example "DOSE
-INTERRUPTED", and has no value when no reason was reported. An
+dose unit as collected, and "mg" and "mg/m2" remain distinct. EXADJ is
+the reason collected for adjusting the dose, for example "ADVERSE
+EVENT", and has no value when no reason was reported. An
 administered component with a dose of 0, such as a saline placebo, keeps
 0 as its EXDOSE: a zero dose is not an uncollected dose.
 

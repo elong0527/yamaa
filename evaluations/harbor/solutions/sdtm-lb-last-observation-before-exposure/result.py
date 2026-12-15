@@ -8,10 +8,10 @@
 
 One output record per laboratory result item group in the ODM extract.
 LBLOBXFL flags the last observation with a result, within each
-(LBTESTCD, LBSPEC) series for a subject, whose collection date falls on
-or before the subject's reference start date (RFSTDTC in DM). A subject
-without a reference start date has the flag on the latest record with a
-result in the series.
+(LBTESTCD, LBSPEC) series for a subject, whose collection date falls
+strictly before the subject's date of first study treatment (RFXSTDTC in
+DM), compared at day precision. A subject without a date of first study
+treatment has no flag.
 """
 
 import csv
@@ -54,7 +54,7 @@ def main():
 
     ref_start = {}
     for row in dm:
-        ref_start[row["USUBJID"]] = day(row["RFSTDTC"])
+        ref_start[row["USUBJID"]] = day(row["RFXSTDTC"])
 
     test_map = {row["ItemOID"]: (row["LBTESTCD"], row["LBSPEC"]) for row in mapping}
 
@@ -110,14 +110,16 @@ def main():
 
     for (usubjid, _testcd, _spec), idxs in series.items():
         ref = ref_start.get(usubjid)
+        if ref is None:
+            continue  # never treated: no observation before exposure
         candidates = []
         for idx in idxs:
             record = records[idx]
             if not record["LBORRES"]:
                 continue  # a record without a result never carries the flag
             collected = day(record["LBDTC"])
-            if ref is not None and (collected is None or collected > ref):
-                continue  # collected after the reference start date
+            if collected is None or collected >= ref:
+                continue  # not collected before first treatment
             candidates.append(idx)
         if not candidates:
             continue

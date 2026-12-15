@@ -8,7 +8,8 @@ define:
 review:
   concerns:
     - Morphology findings such as cell type need the collected result kept
-      beside its standardized form, here in a submission declaring SDTMIG 3.3.
+      beside its standardized form, here in a submission declaring SDTMIG 3.3,
+      the last guide with the MO domain, which SDTMIG 3.4 decommissioned.
     - Two subjects each have one lower-case cell type result, small cell and
       non-small cell, with the define document for the transport file as part
       of the expected output.

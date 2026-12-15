@@ -15,3 +15,9 @@ case report form collected it, the duration in whole minutes.
   `P1DT22H`, never `PT46H`. A bolus injection recorded as zero minutes is
   `PT0S`. Empty when the duration was not collected; it is never computed
   from the start date.
+
+**Note:** `EXDUR` is the length of one administration, such as one
+infusion, and SDTM keeps it only when the case report form collects a
+duration instead of an end time. A subject's overall time on
+treatment for exposure summaries is a different value, derived during
+analysis from the first and last dose dates.
