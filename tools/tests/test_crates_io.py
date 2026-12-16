@@ -179,9 +179,23 @@ class StageTests(unittest.TestCase):
                 crates_io.stage(destination, workspace)
             self.assertFalse(destination.exists())
 
-    @unittest.skipUnless(shutil.which("cargo"), "cargo is unavailable")
     def test_the_stage_is_the_command_lines_bundle_with_the_additions(self):
-        with tempfile.TemporaryDirectory() as directory:
+        # The seam is what this stage adds to the bundle and rewrites in it.
+        # Cargo trims the bundle's lock, which the bundle's own tests prove
+        # (test_engine_bundle.py); here the canonical lock stands in, so this
+        # test spawns nothing and reads no registry.
+        def untrimmed(workspace, canonical):
+            (workspace / "Cargo.lock").write_bytes(canonical.encode("utf-8"))
+            return canonical
+
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            mock.patch.object(engine_bundle, "trim_lock", side_effect=untrimmed),
+            mock.patch.object(engine_bundle, "verify_lock", return_value=[]),
+            mock.patch.object(
+                crates_io.subprocess, "run", side_effect=AssertionError("spawned")
+            ),
+        ):
             destination = Path(directory) / "rust"
             crates_io.stage(destination)
             staged = sorted(
