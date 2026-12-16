@@ -56,6 +56,7 @@ def main():
                 "AVAL": value_text,
                 "PARAM": row["LBTEST"],
                 "VISIT": visit,
+                "DTYPE": "",
             }
         )
         existing.add((subject, visit, testcd))
@@ -84,11 +85,12 @@ def main():
                     "AVAL": format_number(wbc[key] * fractions[frac_key]),
                     "PARAM": abs_name,
                     "VISIT": visit,
+                    "DTYPE": "CALCULATION",
                 }
             )
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)
-    fieldnames = ["USUBJID", "PARAMCD", "AVAL", "PARAM", "VISIT"]
+    fieldnames = ["USUBJID", "PARAMCD", "AVAL", "PARAM", "VISIT", "DTYPE"]
     with open(
         os.path.join(OUTPUT_DIR, "adlb.csv"), "w", newline=""
     ) as handle:

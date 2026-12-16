@@ -11,7 +11,6 @@ input:
   LB:
     path: input/lb.csv
     types:
-      LBDTC: date
       LBSTRESN: float
   ADSL:
     path: input/adsl.csv
@@ -85,16 +84,19 @@ columns:
     origins:
     - type: Assigned
 
+# The date part of the collected date and time, a numeric date.
 - name: ADT
   type: date
   label: Analysis Date
-  derivation: LB.LBDTC
+  derivation:
+    to_date:
+      source: LB.LBDTC
   submission:
     core: Cond
     mandatory: true
     origins:
-    - type: Predecessor
-      description: LB.LBDTC
+    - type: Derived
+    method: Date part of LB.LBDTC.
 
 - name: TRT01A
   type: str
@@ -140,17 +142,30 @@ columns:
     - type: Predecessor
       description: LB.LBSTRESN
 
+# Baseline is the latest result with a value on or before the first
+# treatment date, within subject and parameter, set here by the analysis
+# plan rather than taken from SDTM.
 - name: ABLFL
   type: str
   label: Baseline Record Flag
-  derivation: LB.LBBLFL
+  derivation:
+    baseline_flag:
+      window:
+        group_by:
+        - STUDYID
+        - USUBJID
+        - PARAMCD
+      date: ADT
+      reference: TRTSDT
+      source: AVAL
   submission:
     core: Cond
     mandatory: false
     length: 80
     origins:
-    - type: Predecessor
-      description: LB.LBBLFL
+    - type: Derived
+    method: Y on the latest record with a value on or before TRTSDT, within
+      subject and parameter.
 
 - name: BASE
   type: float
@@ -172,14 +187,14 @@ columns:
     - type: Derived
     method: Repeat the flagged baseline value within subject and parameter.
 
-# A change only after the first treatment date: none on the baseline record
-# or on any record before treatment.
+# A change on every record but the baseline record, a screening result
+# before baseline included; none when no baseline exists.
 - name: CHG
   type: float
   label: Change from Baseline
   derivation:
     case:
-    - when: ADT > TRTSDT
+    - when: ABLFL IS NULL
       then: AVAL - BASE
   submission:
     core: Cond
@@ -188,8 +203,9 @@ columns:
     significant_digits: 1
     origins:
     - type: Derived
-    method: Analysis value minus baseline after the first treatment date;
-      missing on the baseline record and when no baseline exists.
+    method: Analysis value minus baseline on every record other than the
+      baseline record; missing on the baseline record and when no baseline
+      exists.
 
 submission:
   label: Laboratory Analysis Dataset

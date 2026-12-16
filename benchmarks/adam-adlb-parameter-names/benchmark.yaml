@@ -7,6 +7,9 @@ review:
       dataset spells them the same way.
     - Two subjects cover ALT and AST at baseline and week 2, and an unscheduled
       visit numbered 99.
-    - A visit number the terminology does not list becomes Unscheduled (visit 99
-      for subject 102) rather than being left blank, and parameter names carry
-      their units, such as Alanine Aminotransferase (U/L).
+    - Each result is analysed at the visit it was collected at, with no
+      analysis windows by study day, so the analysis visit number is the
+      collected one. A visit number the terminology does not list becomes
+      Unscheduled (visit 99 for subject 102) rather than being left blank or
+      moved into a scheduled visit, and parameter names carry their units,
+      such as Alanine Aminotransferase (U/L).

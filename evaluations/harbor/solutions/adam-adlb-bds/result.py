@@ -92,8 +92,8 @@ def main():
             else:
                 base = baseline["AVAL"]
                 rec["BASE"] = base
-                # Change only after the treatment start date.
-                if rec["ADT"] > rec["TRTSDT"]:
+                # Change on every record other than the baseline record.
+                if rec is not baseline:
                     chg = rec["AVAL"] - base
                     rec["CHG"] = chg
                     rec["PCHG"] = None if base == 0 else 100.0 * chg / base

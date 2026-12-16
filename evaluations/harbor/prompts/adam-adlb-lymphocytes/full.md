@@ -2,7 +2,7 @@ Following CDISC ADaM standards, use the provided LB dataset to create an ADLB
 dataset with one record per subject per parameter per visit.
 
 The output dataset should contain the following columns in this order:
-USUBJID, PARAMCD, AVAL, PARAM, VISIT
+USUBJID, PARAMCD, AVAL, PARAM, VISIT, DTYPE
 
 Each LB record is a collected record in the output. On a collected record,
 PARAMCD is the test code, PARAM is the test name, and AVAL is the collected
@@ -18,7 +18,9 @@ Abs (10^9/L)". An absolute record is added for a subject, visit, and
 differential only when both a WBC count and that differential's fraction are
 present for the subject and visit and no record of that absolute parameter is
 already there. A differential with a fraction but no WBC count gains nothing,
-and an existing absolute record blocks only its own differential.
+and an existing absolute record blocks only its own differential. DTYPE is
+"CALCULATION" on an added absolute record and has no value on a collected
+record.
 
 Read the source datasets from /app/input and save the completed dataset as
 /app/output/adlb.csv.

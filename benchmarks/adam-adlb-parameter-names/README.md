@@ -19,4 +19,7 @@ test code, the numeric result and the visit number.
 
 **Note:** each name is stated once, beside its code in the study's
 terminology, and every dataset that names a parameter or a visit reads it
-from there, so no dataset can spell a name differently.
+from there, so no dataset can spell a name differently. The study analyses
+each result at the visit it was collected at: it assigns no analysis windows
+by study day, so the analysis visit is the collected visit, and an
+unscheduled result keeps its own visit rather than joining a scheduled one.

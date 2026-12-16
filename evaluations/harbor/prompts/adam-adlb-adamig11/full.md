@@ -6,14 +6,18 @@ STUDYID, USUBJID, PARAMCD, PARAM, ADT, TRT01A, ADY, AVAL, ABLFL, BASE, CHG
 
 Use ADaMIG 1.1.
 PARAM is "Alanine Aminotransferase (U/L)".
+ADT is the date part of the collection date and time, LBDTC.
 ADY is relative to the subject's first treatment date in ADSL.
+ABLFL is "Y" on the latest record with a result on or before the subject's
+first treatment date, for the same study, subject, and parameter, and has no
+value on every other record.
 BASE is the AVAL of the record with ABLFL "Y", repeated on every record for the
 same study, subject, and parameter.
 BASE has no value when no record is flagged "Y" for that study, subject, and
 parameter.
-CHG is AVAL minus BASE on a record collected after the subject's first
-treatment date. CHG has no value on the baseline record, on a record collected
-on or before the first treatment date, and when BASE has no value.
+CHG is AVAL minus BASE on every record other than the baseline record,
+including a record collected before the baseline record. CHG has no value on
+the baseline record and when BASE has no value.
 BASE and CHG are not rounded.
 
 Read the source datasets from /app/input and save the completed dataset as

@@ -3,10 +3,10 @@ standard: ADaM
 domain: ADLB
 review:
   concerns:
-    - End-of-treatment lab summaries use the protocol's endpoint record where
-      one is marked, and otherwise the last visit on treatment. Labs from the
-      safety follow-up period, after the end of treatment date (TRTEDT), are
-      not end-of-treatment values.
+    - In this study, end-of-treatment lab summaries use the protocol's
+      endpoint record where one is marked, and otherwise the last visit on
+      treatment. Labs from the safety follow-up period, after the end of
+      treatment date (TRTEDT), are not end-of-treatment values.
     - Five subjects cover an endpoint qualifier before the last visit, a
       follow-up visit after the end of treatment, a result on the end of
       treatment date, other qualifiers, an endpoint qualifier for a record that
@@ -16,4 +16,8 @@ review:
       treatment (2025-03-10), so visit 3 is flagged. The endpoint qualifier
       wins even when a later visit on treatment exists (subject 101's albumin
       at visit 2) and even when its result is missing (subject 104), matched
-      through the space-padded sequence text in SUPPLB.
+      through the space-padded sequence text in SUPPLB. The rule is the
+      study's own; a protocol whose end-of-treatment visit falls after the
+      last dose, or a summary of the last non-missing result within an
+      analysis window, which would take subject 104's visit 2, flags other
+      records.

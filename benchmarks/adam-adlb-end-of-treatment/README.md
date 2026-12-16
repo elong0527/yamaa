@@ -26,8 +26,12 @@ protocol endpoint qualifier is read.
 **Note:** a follow-up record never carries the flag, and a subject and test
 with only follow-up records has no flag. Among the records on treatment, the
 endpoint qualifier decides the choice even when a later visit exists, so the
-flag can sit before the subject's last visit. A record wins
-the flag even when its result is missing, and a group with a single record
-still gets the flag. Other
-qualifiers on the same record, and endpoint qualifiers for records the
-laboratory data does not hold, change nothing.
+flag can sit before the subject's last visit. A group with a single record
+still gets the flag. Other qualifiers on the same record, and endpoint
+qualifiers for records the laboratory data does not hold, change nothing.
+This selection rule is the study's own, set by its protocol and analysis
+plan: the endpoint-marked record is the designated end-of-treatment
+assessment, so it keeps the flag even when its result is missing, and the
+end-of-treatment period ends on the end of treatment date. A study whose
+end-of-treatment visit falls after the last dose, or whose summary takes the
+latest result with a value within an analysis window, flags other records.

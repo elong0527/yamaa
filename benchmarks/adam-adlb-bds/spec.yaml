@@ -72,14 +72,13 @@ columns:
         group_by: [STUDYID, USUBJID, PARAMCD]
         expr: "ONLY(AVAL)"
 
-  # A change only after the treatment start date: none on the baseline
-  # record, which is on or before it.
+  # A change on every record but the baseline record.
   - name: CHG
     type: float
     label: Change from Baseline
     derivation:
       case:
-        - when: "ADT > TRTSDT"
+        - when: "ABLFL IS NULL"
           then: "AVAL - BASE"
 
   # Empty wherever the change is, and NULLIF leaves it empty when the

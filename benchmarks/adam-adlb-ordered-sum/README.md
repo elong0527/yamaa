@@ -22,4 +22,8 @@ standardized result. The component values are deliberately simple
 **Note:** binary floating-point addition makes the total sensitive to
 that order: one subject's records stored as `0.1`, `0.2`, `0.3` total
 `0.6000000000000001`, while another subject's identical values stored as
-`0.3`, `0.2`, `0.1` total `0.6`.
+`0.3`, `0.2`, `0.1` total `0.6`. Both totals are numbers that differ only
+in the last binary digit, each written as the shortest text that reads
+back as that exact number. The total keeps the full precision of the
+addition, so a rerun reproduces it to the last digit; rounding belongs to
+the report, where both totals read `0.6` to one decimal place.

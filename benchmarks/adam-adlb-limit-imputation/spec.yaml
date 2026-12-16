@@ -8,7 +8,7 @@ input:
 
 output:
   path: adlb.csv
-  columns: [STUDYID, USUBJID, LBSEQ, PARAMCD, AVALC, AVAL, AVALU, DTYPE]
+  columns: [STUDYID, USUBJID, LBSEQ, PARAMCD, LBSTRESC, AVAL, AVALU, DTYPE]
 
 columns:
   - name: STUDYID
@@ -31,20 +31,24 @@ columns:
     label: Parameter Code
     derivation: LB.LBTESTCD
 
-  - name: AVALC
+  # The collected text is kept as SDTM reported it. AVALC is not used:
+  # "<=50" and "=50" both give AVAL 50, and ADaM asks for a one-to-one
+  # relationship between AVAL and AVALC within a parameter.
+  - name: LBSTRESC
     type: str
-    label: Analysis Value (C)
+    label: Character Result/Finding in Std Format
     derivation: LB.LBSTRESC
 
   # Extract just the numeric boundary. Conversion then gives a float;
-  # the original text stays in AVALC. Missing is explicit, while a reported
-  # value outside the authored grammar fails rather than losing its text.
+  # the original text stays in LBSTRESC. Missing is explicit, while a
+  # reported value outside the authored grammar fails rather than losing
+  # its text.
   - name: LIMITVAL
     type: float
     label: Numeric Result or Limit
     derivation:
       str_extract:
-        source: AVALC
+        source: LBSTRESC
         pattern: '^(?:[<>]=?|=)?([0-9]+(?:\.[0-9]+)?)$'
         group: 1
 
@@ -55,9 +59,9 @@ columns:
     label: Analysis Value
     derivation:
       case:
-        - when: "AVALC LIKE '<%' AND AVALC NOT LIKE '<=%'"
+        - when: "LBSTRESC LIKE '<%' AND LBSTRESC NOT LIKE '<=%'"
           then: "LIMITVAL - 1"
-        - when: "AVALC LIKE '>%' AND AVALC NOT LIKE '>=%'"
+        - when: "LBSTRESC LIKE '>%' AND LBSTRESC NOT LIKE '>=%'"
           then: "LIMITVAL + 1"
         - otherwise: LIMITVAL
 
@@ -71,7 +75,7 @@ columns:
     label: Derivation Type
     derivation:
       case:
-        - when: "AVALC LIKE '<%' OR AVALC LIKE '>%'"
+        - when: "LBSTRESC LIKE '<%' OR LBSTRESC LIKE '>%'"
           then: "'IMPUTATION'"
 
 verifications:
@@ -81,5 +85,5 @@ verifications:
   - assert:
       id: numeric-and-character-results-have-the-same-missingness
       require: >-
-        (AVALC IS NULL AND AVAL IS NULL) OR
-        (AVALC IS NOT NULL AND AVAL IS NOT NULL)
+        (LBSTRESC IS NULL AND AVAL IS NULL) OR
+        (LBSTRESC IS NOT NULL AND AVAL IS NOT NULL)

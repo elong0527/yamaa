@@ -8,6 +8,8 @@ review:
     - Five subjects cover components stored in ascending and descending order, a
       single component, a missing component, and all components missing.
     - The same values total 0.6000000000000001 in one stored order and 0.6 in
-      the other (subjects 101 and 102), which a reviewer may question, and a
-      visit with no results gets an empty total rather than zero. Every TOTAL
-      record is calculated the same way, so it needs no derivation type.
+      the other (subjects 101 and 102), which a reviewer may question; the
+      total keeps the full precision of the addition so a rerun reproduces it,
+      and a report rounds both to 0.6. A visit with no results gets an empty
+      total rather than zero. Every TOTAL record is calculated the same way,
+      so it needs no derivation type.
