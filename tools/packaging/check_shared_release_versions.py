@@ -1,13 +1,16 @@
-"""Require the Python/R/Cargo spellings of one release identity, Python README
+"""Require the Python/R/Cargo spellings of one release identity, workspace
+members that require one another at exactly its Cargo version, Python README
 and project links that name its tag, one coherent author list across the
 package metadata, and unchanged lock ownership."""
 
 import argparse
+import os
 import re
 import tomllib
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from tools.cargo_manifest import DEPENDENCY_TABLES
 from tools.packaging import release_identity
 from tools.packaging.check_benchmark_sdk_versions import violations as sdk_violations
 from tools.paths import ROOT
@@ -350,13 +353,75 @@ def tag_link_violations(root, identity):
     return errors
 
 
+def _dependencies(document):
+    """Yield (name, declaration) for each dependency a manifest declares, in
+    any dependency table, for every target."""
+    scopes = [document, *document.get("target", {}).values()]
+    for scope in scopes:
+        if not isinstance(scope, dict):
+            continue
+        for table in DEPENDENCY_TABLES:
+            entries = scope.get(table)
+            if isinstance(entries, dict):
+                yield from entries.items()
+
+
+def _member_dependency_violations(members, documents, expected):
+    """A workspace member requires another member by its path, at the release
+    exactly.
+
+    crates.io receives a published crate without its paths, so the version
+    beside each path is what its dependents resolve; and the engine crates
+    behind the facade keep no interface from one release to the next, so
+    only `=<the Cargo version>` names a crate that builds (#5522). The rule
+    holds for every member, published or not. A dependency names a member by
+    a path to its directory or by its package name, so a declaration that
+    would take a member from the registry or from a workspace table is
+    refused too; a path outside the workspace, such as a vendored crate's,
+    is left alone.
+    """
+    errors = []
+    directories = {os.path.normpath(member) for member in members}
+    names = set()
+    for document in documents.values():
+        package = document.get("package") if isinstance(document, dict) else None
+        if isinstance(package, dict) and isinstance(package.get("name"), str):
+            names.add(package["name"])
+    for member in members:
+        document = documents.get(member)
+        if not isinstance(document, dict):
+            continue
+        for name, declared in _dependencies(document):
+            table = declared if isinstance(declared, dict) else {}
+            path = table.get("path")
+            target = (
+                os.path.normpath(os.path.join(member, path))
+                if isinstance(path, str)
+                else None
+            )
+            if target not in directories:
+                if table.get("package", name) in names:
+                    errors.append(
+                        f"{member}: the dependency on {name} names a workspace "
+                        "member without the path to it"
+                    )
+            elif table.get("version") != f"={expected}":
+                errors.append(
+                    f"{member}: the dependency on {name} declares version "
+                    f"{table.get('version')!r}, not '={expected}', the shared "
+                    "Cargo version exactly"
+                )
+    return errors
+
+
 def violations(root):
     """List every way the tree's versions, locks, links and authors disagree.
 
     Each manifest must carry its own spelling of the one release identity:
-    Python X.Y.Z or X.Y.ZrcN, Cargo X.Y.Z or X.Y.Z-rc.N, and R X.Y.Z. The
-    links of the Python README and project links that name a release tag name
-    its tag, yamaa-vX.Y.Z or yamaa-vX.Y.Z-rc.N.
+    Python X.Y.Z or X.Y.ZrcN, Cargo X.Y.Z or X.Y.Z-rc.N, and R X.Y.Z. A
+    workspace member requires another member at that Cargo version exactly.
+    The links of the Python README and project links that name a release tag
+    name its tag, yamaa-vX.Y.Z or yamaa-vX.Y.Z-rc.N.
     """
     try:
         identity = release_identity.read(root)
@@ -379,6 +444,7 @@ def violations(root):
             f"{expected!r}, the Cargo version of release {identity}"
         )
     member_names = []
+    member_documents = {}
     members = workspace.get("members")
     if not isinstance(members, list) or not all(
         isinstance(member, str) for member in members
@@ -393,6 +459,7 @@ def violations(root):
             errors.append(f"{member}: package metadata is missing or malformed")
             continue
         member_names.append(package["name"])
+        member_documents[member] = document
         version = package.get("version")
         actual = workspace_version if version == {"workspace": True} else version
         if actual != expected:
@@ -400,6 +467,7 @@ def violations(root):
                 f"{member}: package version differs from the shared Cargo version "
                 f"{expected!r}"
             )
+    errors += _member_dependency_violations(members, member_documents, expected)
     locked_document = _load_toml(root, "rust/Cargo.lock", errors, "rust/Cargo.lock")
     locked = (
         locked_document.get("package") if isinstance(locked_document, dict) else None

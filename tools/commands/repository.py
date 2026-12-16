@@ -191,6 +191,9 @@ def main(argv=None):
         # Upstream ReadStat plus its patch is the vendored tree (#4871). This
         # fetches the upstream commit.
         run(sys.executable, "-m", "tools.ci.readstat", "patch")
+        # Cargo packages the crates that crates.io receives, without building
+        # them (#5522); release compatibility builds each packaged crate.
+        run(sys.executable, "-m", "tools.staging.crates_io", "check")
         # No pull request job installs the Harbor evaluation's own project, so
         # its lock is checked here against its manifest and the packages it
         # takes from the checkout. `uv run` names its own binary in UV.

@@ -54,8 +54,8 @@ The whole of this guide is the contract; this list is the order of work.
   or diagnostic identity follows a D-decision ([Decisions](#decisions)) or
   an owner decision on its own issue. It gets a one-line entry in the notes
   of the release in development, `docs/releases/1.0.0.md`, and no
-  step-by-step migration text. Internal interfaces, including the
-  unpublished Rust crates, may change freely, except the `yamaa` facade's
+  step-by-step migration text. Internal interfaces, including the Rust
+  crates behind the facade, may change freely, except the `yamaa` facade's
   public items, frozen from 1.0.0. Remove obsolete interfaces and callers
   together instead of adding compatibility aliases. From 1.0.0, the
   stability contract in `rust/interface/README.md` applies.

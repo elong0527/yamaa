@@ -89,6 +89,22 @@ class MinimumToolchainJobs(unittest.TestCase):
         [lint] = [step for step in job["steps"] if CLIPPY in step.get("run", "")]
         self.assertEqual(lint["env"], {"RUSTFLAGS": "-D warnings"})
 
+    def test_release_compatibility_builds_the_packaged_crates_with_the_pinned(self):
+        # Packaging crates that require one another needs Cargo 1.90, newer
+        # than the workspace rust-version, so the job never activates the
+        # minimum. The staging reads the selftest list with PyYAML, which the
+        # tools' locked environment holds.
+        job = workflow("release-compatibility.yml")["jobs"]["crates"]
+        self.assertIn("timeout-minutes", job)
+        self.assertEqual(setup_inputs(job), {"package": "tools"})
+        self.assertEqual(
+            commands(job),
+            [
+                "uv run --project python --no-sync python -m "
+                'tools.staging.crates_io package "${RUNNER_TEMP}/crates-io"'
+            ],
+        )
+
     def test_the_ci_job_installs_no_r_and_the_release_lane_installs_r(self):
         # No step imports the Python package, so neither job builds the
         # development package. CI's job leaves the R binding out and installs

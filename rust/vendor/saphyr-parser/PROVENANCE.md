@@ -75,6 +75,20 @@ Chen Yuheng and Ethiraric. The Python wheel and installed R package include
 both MIT notices in `LICENSE-YAML.txt`; source packages retain both licensing
 options.
 
+crates.io receives this crate as `yamaa-saphyr-parser` from yamaa 1.0.0
+(#5522), because a published `yamaa-adapters` cannot depend on a path. The
+manifest's `description` says there what the crate is and sends every other
+project to upstream's `saphyr-parser`, its `readme` is this file, and its
+`repository` stays upstream's, which yamaa's component inventory reads as the
+origin of these sources. The version is the one thing crates.io does not
+receive as it stands here. This crate keeps 0.2.1 while its source takes the
+ports above from one yamaa release to the next, and a version on crates.io is
+permanent, so `tools/staging/crates_io.py` publishes it with every yamaa
+release under that release's version: the staged manifest, the adapters'
+requirement and the lock carry `X.Y.Z` where the checkout carries 0.2.1. The
+notices and the inventory name it by 0.2.1, the upstream release whose
+source this is.
+
 `yamaa-adapters` depends on this crate by path, requiring exactly version
 0.2.1. A path dependency reaches every graph that builds the adapters,
 including a project that embeds the facade by git or path; the crates.io

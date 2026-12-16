@@ -7,7 +7,10 @@ rust-version.workspace = true
 # (unicode/LICENSE.txt).
 license = "MIT AND Unicode-3.0"
 authors.workspace = true
-publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Internal crate of yamaa: the readers, writers and resolvers of the engine. No stable interface; depend on the yamaa crate"
+publish = ["crates-io"]
 autotests = false
 
 [features]
@@ -26,7 +29,7 @@ odm = ["dep:quick-xml", "dep:flate2"]
 arrow = ["dep:arrow-array", "dep:arrow-schema", "dep:arrow-buffer"]
 
 [dependencies]
-yamaa-core = { path = "../yamaa-core" }
+yamaa-core = { version = "=0.9.0", path = "../yamaa-core" }
 # toml 1.1 needs Rust 1.85; the workspace builds from 1.82.
 toml = { version = ">=0.9.8, <1.1", default-features = false, features = ["parse", "std", "serde"] }
 serde = { version = "1.0.228", features = ["derive"] }

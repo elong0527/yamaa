@@ -434,7 +434,8 @@ commit IDs with release comments. A pull request that changes `.github/`
 also runs actionlint.
 
 The other workflows: `Release compatibility` (the minimum Rust toolchain,
-the R source package built with it, minimal format builds, Python 3.15 and
+the R source package built with it, minimal format builds, the crates that
+crates.io receives, each built from its package, Python 3.15 and
 minimum saved-artifact readers) and `R-CMD-check` (macOS, Windows and
 R-devel) run on dispatch, at the candidate and release cuts
 ([Releasing](#releasing)); `Dependency graphs` (both locks against the
@@ -622,12 +623,44 @@ matrix by `tools.validation.check_supported_platforms`.
    gh workflow run pypi-install.yml --repo elong0527/yamaa -f version=<version>
    ```
 
-5. For a final release that goes to CRAN, check the unchanged
+5. For a final release from 1.0.0, publish its Rust crates to crates.io
+   with the owner's token (#5522 D-next), from a clean checkout of the
+   release's tag, with `<version>` the Cargo spelling. `publish` stages the
+   crates as crates.io receives them and has Cargo build each from its
+   package and upload it; with `--dry-run` it uploads nothing. The last
+   command installs the command line as users do:
+
+   ```sh
+   git switch --detach <tag>
+   python -m tools.staging.crates_io publish --dry-run
+   python -m tools.staging.crates_io publish
+   cargo install yamaa-cli --locked --version <version>
+   ```
+
+   A version on crates.io is permanent, so `publish` uploads only the
+   release itself: it refuses a candidate, a commit other than the one the
+   tag names, a checkout with changes, and a file the stage would copy that
+   the tag's commit does not hold, such as an ignored one. A dry run takes
+   any tree. Beside `--dry-run`, `publish` takes `--no-verify`, for a dry
+   run only, and `--exclude <crate>`; it passes Cargo no other option, so
+   Cargo uploads the workspace that was staged and nothing else. Every
+   crate carries the release's version, the vendored parser included, so a
+   release uploads all six. crates.io limits how fast one account creates
+   new crate names, and the first release creates six. When an upload
+   stops, for that or any other reason, the registry is the record of what
+   arrived, not Cargo's output: open
+   `https://crates.io/crates/<crate>/<version>` for each of the six, then
+   run `publish` again with `--exclude <crate>` for each one that is there,
+   after the time the registry's message names. Cargo refuses the whole
+   upload, before it sends anything, when the registry already holds one of
+   its crates.
+6. For a final release that goes to CRAN, check the unchanged
    `yamaa_X.Y.Z.tar.gz` asset on win-builder (R-devel) and the macOS
    builder, record the results in `R/yamaa/cran-comments.md`, and submit it
    through CRAN's web form. A candidate never goes to CRAN; 0.7.0
    (#4064 D304), 0.8.0 (#4251) and 0.9.0 (#4844) are not submitted either.
-6. Announce the release once the PyPI check and install workflow pass.
+7. Announce the release once the PyPI check and install workflow pass, and,
+   for a release that went to crates.io, once its `cargo install` does.
 
 ## Documentation
 

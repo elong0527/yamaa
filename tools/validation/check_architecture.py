@@ -30,6 +30,7 @@ import sys
 import tomllib
 from pathlib import Path
 
+from tools.cargo_manifest import DEPENDENCY_TABLES
 from tools.paths import ROOT
 from tools.rust_source import blank, cfg_test_items, rust_tokens
 from tools.validation.check_diagnostics import RUST_PATH, RustImports
@@ -68,14 +69,6 @@ RULE = {
     "binding": "a host binding depends on the facade and the boundary alone",
     "host": "a host depends on the facade alone",
 }
-# Cargo still reads the underscore spellings of the last two tables.
-DEPENDENCY_TABLES = (
-    "dependencies",
-    "build-dependencies",
-    "build_dependencies",
-    "dev-dependencies",
-    "dev_dependencies",
-)
 
 # The standard library's modules that reach files, processes and the host,
 # and its clock.
