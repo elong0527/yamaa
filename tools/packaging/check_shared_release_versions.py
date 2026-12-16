@@ -10,10 +10,10 @@ import tomllib
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from tools.cargo_manifest import DEPENDENCY_TABLES
 from tools.packaging import release_identity
 from tools.packaging.check_benchmark_sdk_versions import violations as sdk_violations
 from tools.paths import ROOT
-from tools.validation.check_architecture import DEPENDENCY_TABLES
 
 # The selected author list: the author first, then the contributors in the
 # order the R package declares them. Python and Cargo metadata cannot
