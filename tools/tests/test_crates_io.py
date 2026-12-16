@@ -373,9 +373,11 @@ class PackageTests(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as directory,
             mock.patch.object(crates_io, "stage", side_effect=stage),
+            mock.patch.object(crates_io, "outside_checkouts") as outside,
             mock.patch.object(crates_io.subprocess, "run", side_effect=cargo) as run,
         ):
             files = crates_io.package(Path(directory), verify=verify)
+            outside.assert_called_once_with(Path(directory))
             return [path.name for path in files], run.call_args, Path(directory)
 
     def test_cargo_packages_the_staged_workspace_with_the_pinned_toolchain(self):
@@ -416,19 +418,56 @@ class PackageTests(unittest.TestCase):
                 self.package(True, written)
 
 
+class DestinationTests(unittest.TestCase):
+    """Where the staged workspace may be written."""
+
+    def test_a_directory_inside_a_checkout_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = init(Path(directory) / "tree").resolve()
+            (root / "scratch").mkdir()
+            for case, destination in (
+                ("a directory of the checkout", root / "scratch"),
+                ("a directory still to make", root / "scratch/new/stage"),
+            ):
+                with (
+                    self.subTest(case=case),
+                    self.assertRaises(ValueError) as raised,
+                ):
+                    crates_io.outside_checkouts(destination)
+                self.assertEqual(
+                    str(raised.exception),
+                    f"{destination} is inside the git checkout {root}: stage the "
+                    "crates in a directory outside every checkout",
+                )
+
+    def test_a_directory_git_finds_no_checkout_above_is_taken(self):
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            mock.patch.object(crates_io, "_git", return_value=None) as asked,
+        ):
+            crates_io.outside_checkouts(Path(directory) / "new/stage")
+            asked.assert_called_once_with(
+                Path(directory), "rev-parse", "--show-toplevel"
+            )
+
+
 class PublishTests(unittest.TestCase):
     """What is uploaded, and from which checkout, in a scratch repository with
     the staging and Cargo mocked: a release step runs the real ones."""
 
     TAG = "yamaa-v1.0.0"
+    MANIFEST = "rust/vendor/parser/Cargo.toml"
 
-    def publish(self, prepare, dry_run=False, options=()):
+    def publish(self, prepare, dry_run=False, verify=True, exclude=()):
         """Publish from a scratch checkout that `prepare` arranges; what it
-        returns is kept as `self.prepared`. Cargo's calls, each as
-        (arguments, keywords), are kept as `self.cargo` and what was staged,
-        as (directory, workspace), as `self.staged`. Returns the checkout."""
+        returns is kept as `self.prepared`. The stage copies the checkout's
+        MANIFEST and the files of `self.also`. Cargo's calls, each as
+        (arguments, keywords), are kept as `self.cargo`, what was staged, as
+        (directory, workspace), as `self.staged`, and the directories asked
+        to lie outside every checkout as `self.outside`. Returns the
+        checkout."""
         real = subprocess.run
-        self.cargo, self.staged = [], []
+        self.cargo, self.staged, self.outside = [], [], []
 
         def run(arguments, **keywords):
             if arguments[0] != "cargo":
@@ -445,19 +484,37 @@ class PublishTests(unittest.TestCase):
                     (destination, workspace)
                 ),
             ),
+            mock.patch.object(
+                crates_io,
+                "staged_files",
+                side_effect=lambda workspace: [
+                    workspace.parent / relative
+                    for relative in (self.MANIFEST, *self.also)
+                ],
+            ),
+            mock.patch.object(
+                crates_io, "published", return_value=("yamaa-core", "yamaa")
+            ),
+            mock.patch.object(
+                crates_io, "outside_checkouts", side_effect=self.outside.append
+            ),
             mock.patch.object(crates_io.subprocess, "run", side_effect=run),
         ):
             root = Path(directory) / "tree"
+            self.also = ()
             self.prepared = prepare(root)
-            crates_io.publish(options, dry_run, root)
+            crates_io.publish(exclude, dry_run, verify, root)
             return root
 
     def repository(self, root):
-        """A scratch repository that pins a toolchain."""
+        """A scratch repository that pins a toolchain, holds the file the
+        stage copies and ignores `site/`."""
         repository = Repository(root)
         repository.write(
             "rust/rust-toolchain.toml", '[toolchain]\nchannel = "1.90.0"\n'
         )
+        repository.write(self.MANIFEST, '[package]\nname = "parser"\n')
+        repository.write(".gitignore", "site/\n")
         return repository
 
     def release(self, root):
@@ -465,9 +522,15 @@ class PublishTests(unittest.TestCase):
         self.repository(root).tag(self.TAG)
 
     def test_a_release_is_uploaded_from_its_tag_with_the_pinned_toolchain(self):
-        for options in ((), ("--exclude", "yamaa-core")):
-            with self.subTest(options=options):
-                root = self.publish(self.release, options=options)
+        for exclude, options in (
+            ((), []),
+            (
+                ("yamaa-core", "yamaa"),
+                ["--exclude", "yamaa-core", "--exclude", "yamaa"],
+            ),
+        ):
+            with self.subTest(exclude=exclude):
+                root = self.publish(self.release, exclude=exclude)
                 [(arguments, keywords)] = self.cargo
                 [(directory, workspace)] = self.staged
                 self.assertEqual(
@@ -475,6 +538,7 @@ class PublishTests(unittest.TestCase):
                 )
                 self.assertEqual(workspace, root / "rust")
                 self.assertEqual(directory.name, "rust")
+                self.assertEqual(self.outside, [directory.parent])
                 self.assertFalse(directory.exists())
                 self.assertEqual(keywords["cwd"], directory)
                 self.assertEqual(keywords["env"]["RUSTUP_TOOLCHAIN"], "1.90.0")
@@ -489,7 +553,7 @@ class PublishTests(unittest.TestCase):
             repository.tag("yamaa-v1.0.0-rc.2")
             repository.write("note", "not committed\n")
 
-        root = self.publish(candidate, dry_run=True, options=("--no-verify",))
+        root = self.publish(candidate, dry_run=True, verify=False)
         [(arguments, _)] = self.cargo
         self.assertEqual(
             arguments,
@@ -536,36 +600,70 @@ class PublishTests(unittest.TestCase):
                 "release are published from its commit as it is"
             )
 
+        def ignored(root):
+            # git's status is silent about an ignored file, which the stage
+            # copies from a vendored crate's directory all the same.
+            repository = self.repository(root)
+            repository.tag(self.TAG)
+            self.also = ("rust/vendor/parser/site/probe.txt",)
+            repository.write(self.also[0], "not in the release\n")
+            return (
+                "rust/vendor/parser/site/probe.txt: the stage copies this file, "
+                "which the commit of tag yamaa-v1.0.0 does not hold"
+            )
+
         def empty(root):
             init(root)
             (root / "tools/packaging").mkdir(parents=True)
             (root / release_identity.DECLARATION).write_text('version = "1.0.0"\n')
             return f"{root} is not a git checkout with a commit"
 
-        for prepare in (candidate, untagged, later, changed, empty):
+        for prepare in (candidate, untagged, later, changed, ignored, empty):
             with self.subTest(case=prepare.__name__):
                 with self.assertRaises(ValueError) as raised:
                     self.publish(prepare)
                 self.assertEqual(str(raised.exception), self.prepared)
                 self.assertEqual((self.cargo, self.staged), ([], []))
 
+    def test_an_upload_takes_only_published_crates_out_and_always_verifies(self):
+        for case, options, dry_run, message in (
+            (
+                "an upload without its builds",
+                {"verify": False},
+                False,
+                "an upload builds each crate from its package: verify it",
+            ),
+            (
+                "a crate that is not published",
+                {"exclude": ("yamaa-r", "yamaa")},
+                True,
+                "yamaa-r: not a crate that crates.io receives, so it cannot be "
+                "excluded",
+            ),
+        ):
+            with self.subTest(case=case):
+                with self.assertRaises(ValueError) as raised:
+                    self.publish(self.release, dry_run=dry_run, **options)
+                self.assertEqual(str(raised.exception), message)
+                self.assertEqual((self.cargo, self.staged), ([], []))
+
 
 class CommandTests(unittest.TestCase):
     """The command line of the tool, with its operations mocked."""
 
-    def test_publish_passes_what_it_does_not_know_to_cargo(self):
+    def test_publish_takes_its_own_options(self):
         for case, argv, expected in (
-            ("an upload", ["publish"], ([], False)),
-            ("a rehearsal", ["publish", "--dry-run"], ([], True)),
+            ("an upload", ["publish"], ([], False, True)),
+            ("a rehearsal", ["publish", "--dry-run"], ([], True, True)),
             (
-                "a rehearsal without one crate",
+                "a rehearsal without its builds or one crate",
                 ["publish", "--dry-run", "--exclude", "yamaa-core", "--no-verify"],
-                (["--exclude", "yamaa-core", "--no-verify"], True),
+                (["yamaa-core"], True, False),
             ),
             (
-                "an upload without one crate",
-                ["publish", "--exclude", "yamaa-core"],
-                (["--exclude", "yamaa-core"], False),
+                "an upload without two crates",
+                ["publish", "--exclude", "yamaa-core", "--exclude", "yamaa"],
+                (["yamaa-core", "yamaa"], False, True),
             ),
         ):
             with (
@@ -598,6 +696,12 @@ class CommandTests(unittest.TestCase):
             (
                 "an option another command does not take",
                 ["check", "--dry-run"],
+                None,
+                2,
+            ),
+            (
+                "a Cargo option that names another workspace",
+                ["publish", "--manifest-path", "elsewhere/Cargo.toml"],
                 None,
                 2,
             ),

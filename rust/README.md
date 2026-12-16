@@ -769,11 +769,14 @@ workspace of exactly these crates with the self-test cases inside the
 facade, adds each crate's `LICENSE` and, for a crate that carries Unicode
 data, the Unicode license, makes the vendored parser a member, and runs
 `cargo package --workspace --locked` there with the pinned toolchain, which
-builds each crate from its package against the others. Release
+builds each crate from its package against the others. `<new dir>` lies
+outside every git checkout: inside one, Cargo takes the staged files for
+that repository's uncommitted changes and refuses them. Release
 compatibility's `crates` job runs it at every cut, and the repository check
 packages the same crates without building them. The `publish` command of
 the same tool uploads them, only from a clean checkout of a final release's
-tag; [Releasing](../CONTRIBUTING.md#releasing) has the step.
+tag and only files that the tag's commit holds;
+[Releasing](../CONTRIBUTING.md#releasing) has the step.
 
 The `yaml` feature builds the reviewed YAML parser: the vendored
 `saphyr-parser` 0.2.1 with its compact-flow fix, which `yamaa-adapters`

@@ -127,6 +127,23 @@ class CoherentRelease(ReleaseTree):
                     ),
                 )
             ),
+            # Cargo still reads the underscore spellings of two tables.
+            *(
+                (
+                    f"member dependency under {table}",
+                    (
+                        "rust/crates/yamaa-application/Cargo.toml",
+                        "[package]\n",
+                        f"[{table}]\n"
+                        'yamaa-core = { version = "=0.1.0", path = "../yamaa-core" }\n'
+                        "\n[package]\n",
+                    ),
+                    "crates/yamaa-application: the dependency on yamaa-core "
+                    f"declares version '=0.1.0', not '={VERSION}', the shared "
+                    "Cargo version exactly",
+                )
+                for table in ("build_dependencies", "dev_dependencies")
+            ),
             # A member named without its path would come from the registry or
             # from a workspace table, at whatever version that holds.
             *(

@@ -639,14 +639,21 @@ matrix by `tools.validation.check_supported_platforms`.
 
    A version on crates.io is permanent, so `publish` uploads only the
    release itself: it refuses a candidate, a commit other than the one the
-   tag names, and a checkout with changes. A dry run takes any tree. Every
+   tag names, a checkout with changes, and a file the stage would copy that
+   the tag's commit does not hold, such as an ignored one. A dry run takes
+   any tree. Beside `--dry-run`, `publish` takes `--no-verify`, for a dry
+   run only, and `--exclude <crate>`; it passes Cargo no other option, so
+   Cargo uploads the workspace that was staged and nothing else. Every
    crate carries the release's version, the vendored parser included, so a
    release uploads all six. crates.io limits how fast one account creates
-   new crate names, and the first release creates six; when an upload stops,
-   for that or any other reason, Cargo has said which crates arrived. Run
-   `publish` again with `--exclude <crate>` for each of them, after the time
-   the registry's message names: Cargo refuses the whole upload, before it
-   sends anything, when the registry already holds one of its crates.
+   new crate names, and the first release creates six. When an upload
+   stops, for that or any other reason, the registry is the record of what
+   arrived, not Cargo's output: open
+   `https://crates.io/crates/<crate>/<version>` for each of the six, then
+   run `publish` again with `--exclude <crate>` for each one that is there,
+   after the time the registry's message names. Cargo refuses the whole
+   upload, before it sends anything, when the registry already holds one of
+   its crates.
 6. For a final release that goes to CRAN, check the unchanged
    `yamaa_X.Y.Z.tar.gz` asset on win-builder (R-devel) and the macOS
    builder, record the results in `R/yamaa/cran-comments.md`, and submit it

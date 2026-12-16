@@ -30,7 +30,9 @@ release under that release's version, like the crates that require it.
 writes the staged workspace to <new directory>/rust and runs
 `cargo package --workspace --locked` there: Cargo builds each packaged crate
 against the others as crates.io would serve them, and leaves the `.crate`
-files in <new directory>/target/package. It uploads nothing.
+files in <new directory>/target/package. It uploads nothing. The directory
+lies outside every git checkout: inside one, Cargo reads that repository's
+status and ignore rules for the staged files.
 
     python -m tools.staging.crates_io check
 
@@ -38,15 +40,19 @@ does the same in a scratch directory without that build, which
 `make check-repository` runs: it fails while a manifest does not declare what
 crates.io needs, or Cargo cannot package a crate.
 
-    python -m tools.staging.crates_io publish [--dry-run] [options]
+    python -m tools.staging.crates_io publish [--dry-run] [--no-verify]
+        [--exclude <crate>]...
 
 stages the same workspace in a scratch directory and runs
-`cargo publish --workspace --locked` there, with the Cargo options that
-follow, such as `--exclude <crate>`. With `--dry-run` Cargo uploads nothing,
-so it rehearses on any tree. Without it the upload is a release step
-(CONTRIBUTING.md, "Releasing"), and a version on crates.io is permanent, so
-it is made only from the release itself: a final release, from a clean
-checkout of the commit that its tag names.
+`cargo publish --workspace --locked` there, without each crate that
+`--exclude` names, which the registry already holds. With `--dry-run` Cargo
+uploads nothing, so it rehearses on any tree, and `--no-verify` skips its
+builds. Without it the upload is a release step (CONTRIBUTING.md,
+"Releasing"), and a version on crates.io is permanent, so it is made only
+from the release itself: a final release, from a clean checkout of the
+commit that its tag names, of files that commit holds. The command takes no
+other Cargo option, so Cargo uploads the workspace that was staged and
+nothing else.
 """
 
 import argparse
@@ -184,6 +190,34 @@ def additions(workspace=WORKSPACE):
             yield f"crates/{member}/{source}", directory / source
 
 
+def staged_files(workspace=WORKSPACE):
+    """The checkout files that the stage copies: the bundle's sources and the
+    additions."""
+    return [
+        path
+        for _, path in (*engine_bundle.sources(HOST, workspace), *additions(workspace))
+    ]
+
+
+def outside_checkouts(destination: Path):
+    """Refuse a directory inside a git checkout for the staged workspace.
+
+    Cargo looks for a repository above the workspace it packages. Inside one
+    it takes the staged files for uncommitted changes of that repository,
+    which it refuses, and reads its ignore rules for them, which could keep a
+    staged file out of a package.
+    """
+    existing = destination
+    while not existing.is_dir():
+        existing = existing.parent
+    top = _git(existing, "rev-parse", "--show-toplevel")
+    if top is not None:
+        raise ValueError(
+            f"{destination} is inside the git checkout {top}: stage the crates "
+            "in a directory outside every checkout"
+        )
+
+
 def workspace_manifest(workspace=WORKSPACE):
     """The bundle's workspace manifest with the vendored crates as members.
 
@@ -313,6 +347,7 @@ def package(destination: Path, verify=True, workspace=WORKSPACE):
     """Stage into `destination`/rust and let Cargo package every crate there,
     building each against the others unless `verify` is false. Returns the
     `.crate` files, which must be exactly the published crates'."""
+    outside_checkouts(destination)
     staged = destination / "rust"
     stage(staged, workspace)
     target = destination / "target"
@@ -394,19 +429,40 @@ def upload_errors(root=ROOT):
             "the checkout holds changes or untracked files: the crates of a "
             "release are published from its commit as it is"
         )
+    if head is not None and not errors:
+        # git's status leaves out an ignored file, which the stage would
+        # copy all the same, from a vendored crate's directory for one.
+        tracked = set((_git(root, "ls-files", "-z") or "").split("\0"))
+        for path in staged_files(root / "rust"):
+            relative = path.relative_to(root).as_posix()
+            if relative not in tracked:
+                errors.append(
+                    f"{relative}: the stage copies this file, which the commit "
+                    f"of tag {identity.tag} does not hold"
+                )
     return errors
 
 
-def publish(options=(), dry_run=False, root=ROOT):
+def publish(exclude=(), dry_run=False, verify=True, root=ROOT):
     """Stage the crates of the checkout at `root` in a scratch directory and
-    let Cargo publish them, with `options` after its own. A dry run uploads
-    nothing and takes any tree; an upload takes only the release itself."""
-    if not dry_run:
-        errors = upload_errors(root)
-        if errors:
-            raise ValueError("\n".join(errors))
+    let Cargo publish them, without the published crates that `exclude`
+    names. A dry run uploads nothing and takes any tree; an upload takes
+    only the release itself, and always builds each crate from its package.
+    Cargo gets no option that could name another workspace."""
     workspace = root / "rust"
+    errors = [] if dry_run else upload_errors(root)
+    if not dry_run and not verify:
+        errors.append("an upload builds each crate from its package: verify it")
+    unknown = sorted(set(exclude) - set(published(workspace)))
+    if unknown:
+        errors.append(
+            ", ".join(unknown) + ": not a crate that crates.io receives, so "
+            "it cannot be excluded"
+        )
+    if errors:
+        raise ValueError("\n".join(errors))
     with tempfile.TemporaryDirectory(prefix="yamaa-crates-io-") as scratch:
+        outside_checkouts(Path(scratch))
         staged = Path(scratch) / "rust"
         stage(staged, workspace)
         subprocess.run(
@@ -416,7 +472,8 @@ def publish(options=(), dry_run=False, root=ROOT):
                 "--workspace",
                 "--locked",
                 *(("--dry-run",) if dry_run else ()),
-                *options,
+                *(() if verify else ("--no-verify",)),
+                *(option for name in exclude for option in ("--exclude", name)),
             ],
             cwd=staged,
             env=os.environ
@@ -434,23 +491,31 @@ def main(argv=None):
     packaging.add_argument("directory", type=Path)
     commands.add_parser("check", help="stage and package the crates without building")
     publishing = commands.add_parser(
-        "publish",
-        help="publish the crates of a final release from its tagged commit; "
-        "arguments it does not know, such as --exclude <crate>, go to cargo publish",
+        "publish", help="publish the crates of a final release from its tagged commit"
     )
     publishing.add_argument(
         "--dry-run", action="store_true", help="rehearse on any tree: upload nothing"
     )
-    arguments, options = parser.parse_known_args(argv)
-    if options and arguments.command != "publish":
-        parser.error("unrecognized arguments: " + " ".join(options))
+    publishing.add_argument(
+        "--no-verify",
+        action="store_true",
+        help="with --dry-run, skip building each crate from its package",
+    )
+    publishing.add_argument(
+        "--exclude",
+        action="append",
+        default=[],
+        metavar="CRATE",
+        help="a crate the registry already holds, after an upload that stopped",
+    )
+    arguments = parser.parse_args(argv)
     try:
         if arguments.command == "package":
             files = package(arguments.directory.resolve())
             for path in files:
                 print(path)
         elif arguments.command == "publish":
-            publish(options, arguments.dry_run)
+            publish(arguments.exclude, arguments.dry_run, not arguments.no_verify)
         else:
             with tempfile.TemporaryDirectory(prefix="yamaa-crates-io-") as scratch:
                 files = package(Path(scratch) / "crates", verify=False)

@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 from tools.packaging import release_identity
 from tools.packaging.check_benchmark_sdk_versions import violations as sdk_violations
 from tools.paths import ROOT
+from tools.validation.check_architecture import DEPENDENCY_TABLES
 
 # The selected author list: the author first, then the contributors in the
 # order the R package declares them. Python and Cargo metadata cannot
@@ -350,9 +351,6 @@ def tag_link_violations(root, identity):
                             f"not {identity.tag!r}, the tag of release {identity}"
                         )
     return errors
-
-
-DEPENDENCY_TABLES = ("dependencies", "dev-dependencies", "build-dependencies")
 
 
 def _dependencies(document):
