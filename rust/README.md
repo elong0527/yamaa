@@ -731,26 +731,65 @@ native dependencies of its own.
 
 ### Distribution
 
-All crates, including the facade, stay `publish = false`. Embedders depend on
-the facade by git or path dependency and need no other configuration:
+crates.io receives the facade, the three engine crates behind it, the command
+line and the vendored YAML parser, from 1.0.0 (#5522 D-next). From that
+release an embedder depends on the facade there and needs no other
+configuration:
 
 ```toml
-yamaa = { path = "rust/crates/yamaa", default-features = false, features = ["yaml"] }
+yamaa = { version = "1", default-features = false, features = ["yaml"] }
 ```
+
+A git or path dependency on `rust/crates/yamaa` works as before, and it is
+the route to a candidate or to a commit between releases: a version on
+crates.io is permanent, so only a final release goes there.
+
+Each crate's `publish` in its `Cargo.toml` says whether crates.io receives
+it. `yamaa`, `yamaa-core`, `yamaa-adapters`, `yamaa-application`, `yamaa-cli`
+and `yamaa-saphyr-parser` name the registry; the Python and R bindings and
+`yamaa-boundary` reach users inside the Python and R packages and inherit
+the workspace's `publish = false`. `make check-repository` requires the
+crates that name the registry to be exactly the command line's engine bundle
+with its vendored parser, each with the description, license, repository and
+readme that crates.io shows.
+
+`yamaa-core`, `yamaa-adapters` and `yamaa-application` are published because
+Cargo takes every crate of a graph from the registry, not because they are
+a surface: the stability policy above is unchanged. A member's dependency on
+another member names the shared version exactly (`=X.Y.Z`), which
+`check_shared_release_versions` requires, so the crates of one release build
+only with each other and a break behind the facade cannot reach a project
+that depends on the facade alone.
+
+A crate is not packaged where it lies. The facade's build script reads its
+self-test cases from the benchmark corpus beside the workspace, and no crate
+directory holds the repository's license. `python -m tools.staging.crates_io
+package <new dir>` stages the command line's engine bundle, the workspace its
+binaries build from, adds each crate's `LICENSE`, and the Unicode license
+for a crate that carries Unicode data, makes the vendored parser a member,
+and runs `cargo package --workspace --locked` there with the pinned
+toolchain, which builds each crate from its package against the others.
+Release compatibility's `crates` job runs it at every cut, and the
+repository check packages the same crates without building them.
+[Releasing](../CONTRIBUTING.md#releasing) has the upload.
 
 The `yaml` feature builds the reviewed YAML parser: the vendored
 `saphyr-parser` 0.2.1 with its compact-flow fix, which `yamaa-adapters`
-depends on by path under its own crate name, `yamaa-saphyr-parser`. A path
-dependency reaches the embedder's graph without a `[patch]`, and a graph that
-already holds a published `saphyr-parser` keeps that crate beside this one.
-Release compatibility's minimum-toolchain job builds the facade from the
-outside workspace in `rust/tests/embedder` and runs the parser's compact-flow
-controls through it.
-
-Publishing to crates.io is not decided here. It depends on #2583 -- a
-published crate cannot depend on the vendored parser by path -- and on the
-provenance terms of the vendored ReadStat C sources. Until #2583 lands,
-git/path is the distribution route.
+depends on by path under its own crate name, `yamaa-saphyr-parser`, and
+which crates.io receives under that name, since a published crate cannot
+depend on a path. There it carries each release's version, not 0.2.1: its
+source takes fixes between releases under the one version it has here, and a
+version on crates.io is permanent, so the staged copy, the adapters'
+requirement on it and the lock take the release's version
+(`vendor/saphyr-parser/PROVENANCE.md`). A path dependency reaches a git or
+path embedder's graph without a `[patch]`, and a graph that already holds a
+published `saphyr-parser` keeps that crate beside this one. Release
+compatibility's minimum-toolchain job builds the facade from the outside
+workspace in `rust/tests/embedder` and runs the parser's compact-flow
+controls through it. The vendored ReadStat C sources travel in the
+`yamaa-adapters` package with their MIT license, their provenance and the
+patch that is their whole difference from upstream
+(`crates/yamaa-adapters/vendor/readstat/`).
 
 ### Host-usage mapping
 

@@ -1,0 +1,464 @@
+"""The crates that crates.io receives: which they are, what their manifests
+declare, what their packages add to the command line's bundle, and how Cargo
+is asked to package them."""
+
+import shutil
+import tempfile
+import tomllib
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from tools.ci.toolchain import channel
+from tools.packaging import release_identity
+from tools.paths import ROOT, WORKSPACE
+from tools.staging import crates_io, engine_bundle
+
+VERSION = release_identity.read(ROOT).cargo
+# The crates that crates.io receives (#5522): the engine crates and the
+# command line, which share the release's version, and the vendored parser,
+# which takes it in the staged workspace.
+MEMBERS = ("yamaa-core", "yamaa-adapters", "yamaa-application", "yamaa", "yamaa-cli")
+PARSER = "yamaa-saphyr-parser"
+# The upstream release that the vendored parser is a copy of, its version in
+# the checkout (rust/vendor/saphyr-parser/PROVENANCE.md).
+UPSTREAM = "0.2.1"
+# The members whose tables are generated from Unicode data, which their
+# manifests license under Unicode-3.0.
+UNICODE = ("yamaa-core", "yamaa-adapters")
+CRATE_FILES = sorted(f"{name}-{VERSION}.crate" for name in (*MEMBERS, PARSER))
+
+
+def declarations(root):
+    """Copy what the declaration check reads to `root`/rust: the manifests,
+    and the readme and Unicode license files that a published crate holds."""
+    workspace = root / "rust"
+    for pattern in (
+        "Cargo.toml",
+        "crates/*/Cargo.toml",
+        "crates/*/README.md",
+        "crates/*/unicode/LICENSE.txt",
+        "vendor/*/Cargo.toml",
+        "vendor/*/PROVENANCE.md",
+    ):
+        for path in WORKSPACE.glob(pattern):
+            target = workspace / path.relative_to(WORKSPACE)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, target)
+    return workspace
+
+
+class DeclarationTests(unittest.TestCase):
+    def test_the_tree_declares_exactly_the_published_crates(self):
+        self.assertEqual(crates_io.published(), (*MEMBERS, PARSER))
+        self.assertEqual(crates_io.declaration_errors(), [])
+
+    def test_each_declaration_drift_is_refused_with_its_error(self):
+        registry = 'publish = ["crates-io"]'
+        for case, relative, old, new, error in (
+            (
+                "a published member that inherits the workspace's refusal",
+                "crates/yamaa-core/Cargo.toml",
+                registry,
+                "publish.workspace = true",
+                "crates/yamaa-core/Cargo.toml: yamaa-core is published, so it "
+                'declares `publish = ["crates-io"]`',
+            ),
+            (
+                "an unpublished member that names a registry",
+                "crates/yamaa-boundary/Cargo.toml",
+                "publish.workspace = true",
+                registry,
+                "crates/yamaa-boundary/Cargo.toml: yamaa-boundary is not "
+                "published, so it declares `publish = false`, or inherits it "
+                "from the workspace",
+            ),
+            (
+                "a published member without a description",
+                "crates/yamaa/Cargo.toml",
+                "description = ",
+                "# description = ",
+                "crates/yamaa/Cargo.toml: yamaa is published without a description",
+            ),
+            (
+                "a vendored crate that is not published",
+                "vendor/saphyr-parser/Cargo.toml",
+                registry,
+                "publish = false",
+                "vendor/saphyr-parser/Cargo.toml: yamaa-saphyr-parser is "
+                'published, so it declares `publish = ["crates-io"]`',
+            ),
+            (
+                "a vendored crate whose readme is missing",
+                "vendor/saphyr-parser/Cargo.toml",
+                'readme = "PROVENANCE.md"',
+                'readme = "MISSING.md"',
+                "vendor/saphyr-parser/Cargo.toml: yamaa-saphyr-parser is "
+                "published without its MISSING.md",
+            ),
+        ):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                workspace = declarations(Path(directory))
+                path = workspace / relative
+                text = path.read_text()
+                self.assertEqual(text.count(old), 1)
+                path.write_text(text.replace(old, new))
+                self.assertEqual(crates_io.declaration_errors(workspace), [error])
+
+    def test_each_missing_file_of_a_published_member_is_refused(self):
+        for case, relative, error in (
+            (
+                "its README",
+                "crates/yamaa-cli/README.md",
+                "crates/yamaa-cli/Cargo.toml: yamaa-cli is published without its "
+                "README.md",
+            ),
+            (
+                "the Unicode license its manifest names",
+                "crates/yamaa-core/unicode/LICENSE.txt",
+                "crates/yamaa-core/Cargo.toml: yamaa-core is licensed under "
+                "Unicode-3.0 without unicode/LICENSE.txt",
+            ),
+        ):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                workspace = declarations(Path(directory))
+                (workspace / relative).unlink()
+                self.assertEqual(crates_io.declaration_errors(workspace), [error])
+
+
+class StageTests(unittest.TestCase):
+    def test_each_member_gains_the_license_its_readme_and_its_unicode_license(self):
+        expected = []
+        for member in MEMBERS:
+            crate = WORKSPACE / "crates" / member
+            expected.append((f"crates/{member}/LICENSE", ROOT / "LICENSE"))
+            expected.append((f"crates/{member}/README.md", crate / "README.md"))
+            if member in UNICODE:
+                expected.append(
+                    (
+                        f"crates/{member}/LICENSE-UNICODE.txt",
+                        crate / "unicode/LICENSE.txt",
+                    )
+                )
+        self.assertEqual(list(crates_io.additions()), expected)
+
+    def test_the_vendored_crates_join_the_bundles_workspace_as_members(self):
+        expected = tomllib.loads(engine_bundle.workspace_manifest(crates_io.HOST))
+        self.assertEqual(expected["workspace"].pop("exclude"), ["vendor/saphyr-parser"])
+        expected["workspace"]["members"] = ["crates/*", "vendor/*"]
+        self.assertEqual(tomllib.loads(crates_io.workspace_manifest()), expected)
+
+    def test_a_workspace_that_excludes_another_directory_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = declarations(Path(directory))
+            path = workspace / "Cargo.toml"
+            old = 'exclude = ["vendor/saphyr-parser"]'
+            text = path.read_text()
+            self.assertEqual(text.count(old), 1)
+            path.write_text(
+                text.replace(old, 'exclude = ["vendor/saphyr-parser", "scratch"]')
+            )
+            with self.assertRaisesRegex(
+                ValueError,
+                r"must exclude the vendored crates, \['vendor/saphyr-parser'\], and "
+                r"nothing else, not \['scratch', 'vendor/saphyr-parser'\]",
+            ):
+                crates_io.workspace_manifest(workspace)
+
+    def test_undeclared_crates_are_not_staged(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = declarations(Path(directory) / "tree")
+            path = workspace / "crates/yamaa/Cargo.toml"
+            path.write_text(path.read_text().replace("description = ", "# "))
+            destination = Path(directory) / "staged"
+            with self.assertRaisesRegex(
+                ValueError, "yamaa is published without a description"
+            ):
+                crates_io.stage(destination, workspace)
+            self.assertFalse(destination.exists())
+
+    @unittest.skipUnless(shutil.which("cargo"), "cargo is unavailable")
+    def test_the_stage_is_the_command_lines_bundle_with_the_additions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / "rust"
+            crates_io.stage(destination)
+            staged = sorted(
+                path.relative_to(destination).as_posix()
+                for path in destination.rglob("*")
+                if path.is_file()
+            )
+            bundle = [relative for relative, _ in engine_bundle.sources(crates_io.HOST)]
+            added = [relative for relative, _ in crates_io.additions()]
+            self.assertEqual(
+                staged, sorted([*bundle, *added, "Cargo.toml", "Cargo.lock"])
+            )
+            self.assertEqual(
+                (destination / "Cargo.toml").read_text(),
+                crates_io.workspace_manifest(),
+            )
+            for relative, path in crates_io.additions():
+                self.assertEqual(
+                    (destination / relative).read_bytes(), path.read_bytes(), relative
+                )
+            self.assertEqual(crates_io.crate_files(destination), CRATE_FILES)
+            # The vendored parser carries the release's version, and nothing
+            # else in its manifest, the requirement on it or the lock moved.
+            vendored = "vendor/saphyr-parser/Cargo.toml"
+            adapters = "crates/yamaa-adapters/Cargo.toml"
+            for relative, old, new in (
+                (vendored, f'version = "{UPSTREAM}"', f'version = "{VERSION}"'),
+                (
+                    adapters,
+                    f'{PARSER} = {{ version = "={UPSTREAM}"',
+                    f'{PARSER} = {{ version = "={VERSION}"',
+                ),
+                (
+                    "Cargo.lock",
+                    f'name = "{PARSER}"\nversion = "{UPSTREAM}"',
+                    f'name = "{PARSER}"\nversion = "{VERSION}"',
+                ),
+            ):
+                with self.subTest(file=relative):
+                    staged_text = (destination / relative).read_text()
+                    self.assertEqual(staged_text.count(new), 1)
+                    self.assertEqual(staged_text.count(old), 0)
+            sources = dict(engine_bundle.sources(crates_io.HOST))
+            self.assertEqual(
+                (destination / vendored).read_text(),
+                sources[vendored]
+                .read_text()
+                .replace(f'version = "{UPSTREAM}"', f'version = "{VERSION}"'),
+            )
+
+
+class ReleaseVendoredTests(unittest.TestCase):
+    """The version a vendored crate takes in a staged workspace, over a
+    workspace of one member and one vendored crate written here."""
+
+    FILES = {
+        "Cargo.toml": (
+            '[workspace]\nmembers = ["crates/*", "vendor/*"]\n\n'
+            '[workspace.package]\nversion = "1.2.3"\n'
+        ),
+        "crates/reader/Cargo.toml": (
+            '[package]\nname = "reader"\nversion.workspace = true\n\n'
+            "[dependencies]\n"
+            'serde = { version = "0.2.1" }\n'
+            'parser = { version = "=0.2.1", path = "../../vendor/parser" }\n'
+        ),
+        "vendor/parser/Cargo.toml": (
+            '[package]\nname = "parser"\nversion = "0.2.1"\nedition = "2021"\n\n'
+            '[dependencies]\nother = { version = "0.2.1" }\n'
+        ),
+        "Cargo.lock": (
+            '[[package]]\nname = "other"\nversion = "0.2.1"\n\n'
+            '[[package]]\nname = "parser"\nversion = "0.2.1"\n'
+            'dependencies = [\n "other",\n]\n\n'
+            '[[package]]\nname = "reader"\nversion = "1.2.3"\n'
+            'dependencies = [\n "parser",\n]\n'
+        ),
+    }
+
+    def staged(self, directory, changes=()):
+        root = Path(directory)
+        for relative, content in self.FILES.items():
+            for file, old, new in changes:
+                if file == relative:
+                    self.assertEqual(content.count(old), 1)
+                    content = content.replace(old, new)
+            (root / relative).parent.mkdir(parents=True, exist_ok=True)
+            (root / relative).write_text(content)
+        return root
+
+    def test_the_vendored_crate_its_requirement_and_its_lock_entry_take_the_release(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.staged(directory)
+            crates_io.release_vendored(root)
+            self.assertEqual(
+                {relative: (root / relative).read_text() for relative in self.FILES},
+                {
+                    "Cargo.toml": self.FILES["Cargo.toml"],
+                    "crates/reader/Cargo.toml": (
+                        '[package]\nname = "reader"\nversion.workspace = true\n\n'
+                        "[dependencies]\n"
+                        'serde = { version = "0.2.1" }\n'
+                        'parser = { version = "=1.2.3", path = "../../vendor/parser" }\n'
+                    ),
+                    "vendor/parser/Cargo.toml": (
+                        '[package]\nname = "parser"\nversion = "1.2.3"\n'
+                        'edition = "2021"\n\n'
+                        '[dependencies]\nother = { version = "0.2.1" }\n'
+                    ),
+                    "Cargo.lock": (
+                        '[[package]]\nname = "other"\nversion = "0.2.1"\n\n'
+                        '[[package]]\nname = "parser"\nversion = "1.2.3"\n'
+                        'dependencies = [\n "other",\n]\n\n'
+                        '[[package]]\nname = "reader"\nversion = "1.2.3"\n'
+                        'dependencies = [\n "parser",\n]\n'
+                    ),
+                },
+            )
+
+    def test_a_workspace_whose_three_spellings_are_not_found_is_refused(self):
+        for case, change, error in (
+            (
+                "a requirement that is not exact",
+                (
+                    "crates/reader/Cargo.toml",
+                    'parser = { version = "=0.2.1", ',
+                    'parser = { version = "0.2.1", ',
+                ),
+                r'no member requires parser as `parser = \{ version = "=0\.2\.1",`',
+            ),
+            (
+                "a lock without the crate at its version",
+                (
+                    "Cargo.lock",
+                    'name = "parser"\nversion = "0.2.1"',
+                    'name = "parser"\nversion = "0.2.2"',
+                ),
+                r'Cargo\.lock: `name = "parser"\nversion = "0\.2\.1"` occurs 0 times',
+            ),
+        ):
+            with (
+                self.subTest(case=case),
+                tempfile.TemporaryDirectory() as directory,
+                self.assertRaisesRegex(ValueError, error),
+            ):
+                crates_io.release_vendored(self.staged(directory, [change]))
+
+
+class PackageTests(unittest.TestCase):
+    """How Cargo is asked to package, with Cargo itself mocked: the release
+    compatibility workflow and `make check-repository` run the real one."""
+
+    def package(self, verify, written):
+        """Package a staged workspace of one crate, `parser` 1.0.0, with a
+        Cargo that writes the `written` crate files. Returns the packaged
+        file names and Cargo's call."""
+
+        def stage(destination, workspace):
+            (destination / "crates/parser").mkdir(parents=True)
+            (destination / "Cargo.toml").write_text(
+                '[workspace]\nmembers = ["crates/*"]\n'
+            )
+            (destination / "crates/parser/Cargo.toml").write_text(
+                '[package]\nname = "parser"\nversion = "1.0.0"\n'
+            )
+
+        def cargo(arguments, **options):
+            target = Path(arguments[arguments.index("--target-dir") + 1])
+            (target / "package/tmp-registry").mkdir(parents=True)
+            for name in written:
+                (target / "package" / name).write_bytes(b"")
+
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            mock.patch.object(crates_io, "stage", side_effect=stage),
+            mock.patch.object(crates_io.subprocess, "run", side_effect=cargo) as run,
+        ):
+            files = crates_io.package(Path(directory), verify=verify)
+            return [path.name for path in files], run.call_args, Path(directory)
+
+    def test_cargo_packages_the_staged_workspace_with_the_pinned_toolchain(self):
+        for verify, flags in ((True, []), (False, ["--no-verify"])):
+            with self.subTest(verify=verify):
+                files, call, root = self.package(verify, ["parser-1.0.0.crate"])
+                self.assertEqual(files, ["parser-1.0.0.crate"])
+                self.assertEqual(
+                    call.args[0],
+                    [
+                        "cargo",
+                        "package",
+                        "--workspace",
+                        "--locked",
+                        *flags,
+                        "--target-dir",
+                        str(root / "target"),
+                    ],
+                )
+                self.assertEqual(call.kwargs["cwd"], root / "rust")
+                self.assertEqual(call.kwargs["env"]["RUSTUP_TOOLCHAIN"], channel())
+                self.assertIs(call.kwargs["check"], True)
+
+    def test_another_set_of_crate_files_is_refused(self):
+        for case, written in (
+            (
+                "a crate that is not published",
+                ["other-1.0.0.crate", "parser-1.0.0.crate"],
+            ),
+            ("a published crate that is missing", []),
+        ):
+            with (
+                self.subTest(case=case),
+                self.assertRaisesRegex(
+                    ValueError, "not the published crates parser-1.0.0.crate"
+                ),
+            ):
+                self.package(True, written)
+
+
+class PublishTests(unittest.TestCase):
+    """What is published, with Cargo itself mocked: a release step runs the
+    real one."""
+
+    def publish(self, declaration, staged_version, options=()):
+        """Publish the crates staged at `staged_version` from a tree that
+        declares `declaration`. Returns Cargo's calls and the staged root."""
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            mock.patch.object(crates_io.subprocess, "run") as run,
+        ):
+            root = Path(directory) / "tree"
+            for relative, text in (
+                (release_identity.DECLARATION, declaration),
+                ("rust/rust-toolchain.toml", '[toolchain]\nchannel = "1.90.0"\n'),
+            ):
+                (root / relative).parent.mkdir(parents=True, exist_ok=True)
+                (root / relative).write_text(text)
+            staged = Path(directory) / "staged"
+            (staged / "rust").mkdir(parents=True)
+            (staged / "rust/Cargo.toml").write_text(
+                f'[workspace.package]\nversion = "{staged_version}"\n'
+            )
+            crates_io.publish(staged, options, root)
+            return run.call_args_list, staged
+
+    def test_a_final_release_is_published_with_the_pinned_toolchain(self):
+        for options in ((), ("--dry-run", "--exclude", "yamaa-saphyr-parser")):
+            with self.subTest(options=options):
+                [call], staged = self.publish('version = "1.0.0"\n', "1.0.0", options)
+                self.assertEqual(
+                    call.args[0],
+                    ["cargo", "publish", "--workspace", "--locked", *options],
+                )
+                self.assertEqual(call.kwargs["cwd"], staged / "rust")
+                self.assertEqual(call.kwargs["env"]["RUSTUP_TOOLCHAIN"], "1.90.0")
+                self.assertIs(call.kwargs["check"], True)
+
+    def test_a_candidate_and_another_releases_crates_are_refused(self):
+        for case, declaration, staged_version, message in (
+            (
+                "a release candidate",
+                'version = "1.0.0"\ncandidate = 2\n',
+                "1.0.0-rc.2",
+                "release 1.0.0 release candidate 2 is a candidate: a version on "
+                "crates.io is permanent, so only a final release is published "
+                "there",
+            ),
+            (
+                "crates staged from another release",
+                'version = "1.0.1"\n',
+                "1.0.0",
+                "holds the crates of 1.0.0, not of release 1.0.1; package them again",
+            ),
+        ):
+            with self.subTest(case=case), self.assertRaises(ValueError) as raised:
+                self.publish(declaration, staged_version)
+            self.assertIn(message, str(raised.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()

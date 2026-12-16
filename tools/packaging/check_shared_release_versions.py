@@ -1,8 +1,10 @@
-"""Require the Python/R/Cargo spellings of one release identity, Python README
+"""Require the Python/R/Cargo spellings of one release identity, workspace
+members that require one another at exactly its Cargo version, Python README
 and project links that name its tag, one coherent author list across the
 package metadata, and unchanged lock ownership."""
 
 import argparse
+import os
 import re
 import tomllib
 from pathlib import Path
@@ -350,13 +352,60 @@ def tag_link_violations(root, identity):
     return errors
 
 
+DEPENDENCY_TABLES = ("dependencies", "dev-dependencies", "build-dependencies")
+
+
+def _member_dependencies(document):
+    """Yield (name, declaration) for each dependency a manifest declares with
+    a path, in any dependency table, for every target."""
+    scopes = [document, *document.get("target", {}).values()]
+    for scope in scopes:
+        if not isinstance(scope, dict):
+            continue
+        for table in DEPENDENCY_TABLES:
+            entries = scope.get(table)
+            if not isinstance(entries, dict):
+                continue
+            for name, declared in entries.items():
+                if isinstance(declared, dict) and isinstance(declared.get("path"), str):
+                    yield name, declared
+
+
+def _member_dependency_violations(members, documents, expected):
+    """A workspace member requires another member at the release exactly.
+
+    crates.io receives a published crate without its paths, so the version
+    beside each path is what its dependents resolve; and the engine crates
+    behind the facade keep no interface from one release to the next, so
+    only `=<the Cargo version>` names a crate that builds (#5522). The rule
+    holds for every member, published or not, and leaves a path outside the
+    workspace, such as a vendored crate's, alone.
+    """
+    errors = []
+    directories = {os.path.normpath(member) for member in members}
+    for member in members:
+        document = documents.get(member)
+        if not isinstance(document, dict):
+            continue
+        for name, declared in _member_dependencies(document):
+            target = os.path.normpath(os.path.join(member, declared["path"]))
+            if target in directories and declared.get("version") != f"={expected}":
+                errors.append(
+                    f"{member}: the dependency on {name} declares version "
+                    f"{declared.get('version')!r}, not '={expected}', the shared "
+                    "Cargo version exactly"
+                )
+    return errors
+
+
 def violations(root):
     """List every way the tree's versions, locks, links and authors disagree.
 
     Each manifest must carry its own spelling of the one release identity:
-    Python X.Y.Z or X.Y.ZrcN, Cargo X.Y.Z or X.Y.Z-rc.N, and R X.Y.Z. The
-    links of the Python README and project links that name a release tag name
-    its tag, yamaa-vX.Y.Z or yamaa-vX.Y.Z-rc.N.
+    Python X.Y.Z or X.Y.ZrcN, Cargo X.Y.Z or X.Y.Z-rc.N, and R X.Y.Z. A
+    workspace member requires another member at that Cargo version exactly.
+    The links of the Python README and project links that name a release tag
+    name its tag, yamaa-vX.Y.Z or yamaa-vX.Y.Z-rc.N.
     """
     try:
         identity = release_identity.read(root)
@@ -379,6 +428,7 @@ def violations(root):
             f"{expected!r}, the Cargo version of release {identity}"
         )
     member_names = []
+    member_documents = {}
     members = workspace.get("members")
     if not isinstance(members, list) or not all(
         isinstance(member, str) for member in members
@@ -393,6 +443,7 @@ def violations(root):
             errors.append(f"{member}: package metadata is missing or malformed")
             continue
         member_names.append(package["name"])
+        member_documents[member] = document
         version = package.get("version")
         actual = workspace_version if version == {"workspace": True} else version
         if actual != expected:
@@ -400,6 +451,7 @@ def violations(root):
                 f"{member}: package version differs from the shared Cargo version "
                 f"{expected!r}"
             )
+    errors += _member_dependency_violations(members, member_documents, expected)
     locked_document = _load_toml(root, "rust/Cargo.lock", errors, "rust/Cargo.lock")
     locked = (
         locked_document.get("package") if isinstance(locked_document, dict) else None

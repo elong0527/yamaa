@@ -9,9 +9,9 @@ rust-version = "1.82.0"
 authors = ["Ethiraric <ethiraric@gmail.com>", "David Aguilar <davvid@gmail.com>", "Yuheng Chen <yuhengchen@sensetime.com>"]
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/saphyr-rs/saphyr"
-description = "A fully YAML 1.2 compliant YAML library"
-readme = "README.md"
-publish = false
+description = "yamaa's patched copy of saphyr-parser 0.2.1, a YAML 1.2 parser. Use saphyr-parser unless you build yamaa"
+readme = "PROVENANCE.md"
+publish = ["crates-io"]
 build = false
 autobins = false
 

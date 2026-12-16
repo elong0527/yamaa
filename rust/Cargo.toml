@@ -8,6 +8,10 @@ default-members = ["crates/yamaa-core", "crates/yamaa-adapters", "crates/yamaa-a
 resolver = "2"
 
 [workspace.package]
+# A member's dependency on another member names this version exactly, beside
+# its path (`version = "=X.Y.Z"`): crates.io receives a published crate
+# without its paths, and the engine crates behind the facade keep no interface
+# from one release to the next (tools/packaging/check_shared_release_versions.py).
 version = "0.9.0"
 authors = [
     "Yilong Zhang <elong0527@gmail.com>",
@@ -20,6 +24,12 @@ authors = [
 edition = "2021"
 rust-version = "1.82"
 license = "MIT"
+repository = "https://github.com/elong0527/yamaa"
+homepage = "https://elong0527.github.io/yamaa/"
+# The host bindings and the boundary they negotiate through are not published.
+# The crates that crates.io receives name it in their own manifests: the
+# facade, the three engine crates it is built from, and the command line
+# (tools/staging/crates_io.py).
 publish = false
 
 # Every unsafe operation sits in its own `unsafe {}` block, also inside an

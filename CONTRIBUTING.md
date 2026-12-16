@@ -165,6 +165,7 @@ once, with its generator or check, in the same pull request.
 | What both hosts return for one case | a `rust/tests/host-fixtures/` family | the readers beside `cases.json`, in both installed suites |
 | What one crate's operation reports | the crate's `tests/fixtures/` | its readers under `tests/support/` |
 | A host function, its arguments and its result members | `rust/interface/bindings.yaml` | `tools.packaging.generate_bindings` |
+| Which crates crates.io receives | each crate's `publish` in its `Cargo.toml` | `tools.staging.crates_io`, which stages and packages exactly those |
 
 **One implementation per judgement.** Where one judgement serves two
 situations (a check before data is read and a run with it; a declared type
@@ -434,7 +435,8 @@ commit IDs with release comments. A pull request that changes `.github/`
 also runs actionlint.
 
 The other workflows: `Release compatibility` (the minimum Rust toolchain,
-the R source package built with it, minimal format builds, Python 3.15 and
+the R source package built with it, minimal format builds, the crates that
+crates.io receives, each built from its package, Python 3.15 and
 minimum saved-artifact readers) and `R-CMD-check` (macOS, Windows and
 R-devel) run on dispatch, at the candidate and release cuts
 ([Releasing](#releasing)); `Dependency graphs` (both locks against the
@@ -622,12 +624,33 @@ matrix by `tools.validation.check_supported_platforms`.
    gh workflow run pypi-install.yml --repo elong0527/yamaa -f version=<version>
    ```
 
-5. For a final release that goes to CRAN, check the unchanged
+5. For a final release from 1.0.0, publish its Rust crates to crates.io
+   with the owner's token (#5522 D-next), from a checkout of the release
+   commit, with `<version>` the Cargo spelling. `package` stages the crates
+   as crates.io receives them and builds each from its package, the first
+   `publish` rehearses the upload and sends nothing, and the last command
+   installs the command line as users do:
+
+   ```sh
+   python -m tools.staging.crates_io package <new dir>
+   python -m tools.staging.crates_io publish <new dir> --dry-run
+   python -m tools.staging.crates_io publish <new dir>
+   cargo install yamaa-cli --locked --version <version>
+   ```
+
+   A version on crates.io is permanent, so a candidate never goes there and
+   `publish` refuses one. Every crate carries the release's version, the
+   vendored parser included, so a release uploads all six. Cargo refuses the
+   whole upload, before it sends anything, when the registry already holds
+   one of them: after an upload that stopped part way, add `--exclude
+   <crate>` for each crate that arrived and run `publish` again.
+6. For a final release that goes to CRAN, check the unchanged
    `yamaa_X.Y.Z.tar.gz` asset on win-builder (R-devel) and the macOS
    builder, record the results in `R/yamaa/cran-comments.md`, and submit it
    through CRAN's web form. A candidate never goes to CRAN; 0.7.0
    (#4064 D304), 0.8.0 (#4251) and 0.9.0 (#4844) are not submitted either.
-6. Announce the release once the PyPI check and install workflow pass.
+7. Announce the release once the PyPI check and install workflow pass, and,
+   for a release that went to crates.io, once its `cargo install` does.
 
 ## Documentation
 

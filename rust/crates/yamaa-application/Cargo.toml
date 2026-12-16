@@ -5,7 +5,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
-publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Internal crate of yamaa: the use cases that prepare, bind, execute and publish. No stable interface; depend on the yamaa crate"
+publish = ["crates-io"]
 autotests = false
 
 # The format features select the adapters' physical readers; this crate
@@ -19,8 +22,8 @@ odm = ["yamaa-adapters/odm"]
 arrow = ["yamaa-adapters/arrow"]
 
 [dependencies]
-yamaa-adapters = { path = "../yamaa-adapters", default-features = false }
-yamaa-core = { path = "../yamaa-core" }
+yamaa-adapters = { version = "=0.9.0", path = "../yamaa-adapters", default-features = false }
+yamaa-core = { version = "=0.9.0", path = "../yamaa-core" }
 # The application measurements' and resolved artifacts' JSON records, at the
 # adapters' releases.
 serde = { version = "1.0.228", features = ["derive"] }

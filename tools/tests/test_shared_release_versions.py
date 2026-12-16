@@ -103,6 +103,30 @@ class CoherentRelease(ReleaseTree):
                 ),
                 "Cargo.lock: yamaa-core version identity is stale or ambiguous",
             ),
+            # crates.io receives a crate without its paths (#5522), so each
+            # dependency on another member names the release, exactly.
+            *(
+                (
+                    f"member dependency {label}",
+                    (
+                        "rust/crates/yamaa-application/Cargo.toml",
+                        f'yamaa-core = {{ version = "={VERSION}", path',
+                        f"yamaa-core = {{ {declared}path",
+                    ),
+                    "crates/yamaa-application: the dependency on yamaa-core "
+                    f"declares version {found}, not '={VERSION}', the shared "
+                    "Cargo version exactly",
+                )
+                for label, declared, found in (
+                    ("without a version", "", "None"),
+                    ("at another release", 'version = "=0.1.0", ', "'=0.1.0'"),
+                    (
+                        "at a compatible release",
+                        f'version = "{VERSION}", ',
+                        f"'{VERSION}'",
+                    ),
+                )
+            ),
             (
                 "stale Python lock",
                 (
@@ -404,6 +428,12 @@ class CandidateRelease(ReleaseTree):
             f'name = "yamaa"\nversion = "{python}"',
         )
         self.change("rust/Cargo.toml", f'version = "{VERSION}"', f'version = "{cargo}"')
+        for path in self.root.glob("rust/crates/*/Cargo.toml"):
+            path.write_text(
+                path.read_text().replace(
+                    f'version = "={VERSION}"', f'version = "={cargo}"'
+                )
+            )
         for name in (
             "yamaa",
             "yamaa-adapters",
@@ -458,6 +488,16 @@ class CandidateRelease(ReleaseTree):
                     'name = "yamaa-core"\nversion = "1.0.0-rc.1"',
                 ),
                 "Cargo.lock: yamaa-core version identity is stale or ambiguous",
+            ),
+            (
+                "member dependency at the final release",
+                (
+                    "rust/crates/yamaa-cli/Cargo.toml",
+                    'yamaa = { version = "=1.0.0-rc.2", path',
+                    'yamaa = { version = "=1.0.0", path',
+                ),
+                "crates/yamaa-cli: the dependency on yamaa declares version "
+                "'=1.0.0', not '=1.0.0-rc.2', the shared Cargo version exactly",
             ),
             (
                 "stale Python lock",
