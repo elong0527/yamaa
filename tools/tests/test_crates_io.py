@@ -3,6 +3,7 @@ declare, what their packages add to the command line's bundle, and how Cargo
 is asked to package them."""
 
 import shutil
+import subprocess
 import tempfile
 import tomllib
 import unittest
@@ -13,6 +14,7 @@ from tools.ci.toolchain import channel
 from tools.packaging import release_identity
 from tools.paths import ROOT, WORKSPACE
 from tools.staging import crates_io, engine_bundle
+from tools.tests.support import Repository, git, init
 
 VERSION = release_identity.read(ROOT).cargo
 # The crates that crates.io receives (#5522): the engine crates and the
@@ -136,7 +138,7 @@ class StageTests(unittest.TestCase):
             if member in UNICODE:
                 expected.append(
                     (
-                        f"crates/{member}/LICENSE-UNICODE.txt",
+                        f"crates/{member}/unicode/LICENSE.txt",
                         crate / "unicode/LICENSE.txt",
                     )
                 )
@@ -401,63 +403,200 @@ class PackageTests(unittest.TestCase):
 
 
 class PublishTests(unittest.TestCase):
-    """What is published, with Cargo itself mocked: a release step runs the
-    real one."""
+    """What is uploaded, and from which checkout, in a scratch repository with
+    the staging and Cargo mocked: a release step runs the real ones."""
 
-    def publish(self, declaration, staged_version, options=()):
-        """Publish the crates staged at `staged_version` from a tree that
-        declares `declaration`. Returns Cargo's calls and the staged root."""
+    TAG = "yamaa-v1.0.0"
+
+    def publish(self, prepare, dry_run=False, options=()):
+        """Publish from a scratch checkout that `prepare` arranges; what it
+        returns is kept as `self.prepared`. Cargo's calls, each as
+        (arguments, keywords), are kept as `self.cargo` and what was staged,
+        as (directory, workspace), as `self.staged`. Returns the checkout."""
+        real = subprocess.run
+        self.cargo, self.staged = [], []
+
+        def run(arguments, **keywords):
+            if arguments[0] != "cargo":
+                return real(arguments, **keywords)
+            self.cargo.append((arguments, keywords))
+            return None
+
         with (
             tempfile.TemporaryDirectory() as directory,
-            mock.patch.object(crates_io.subprocess, "run") as run,
+            mock.patch.object(
+                crates_io,
+                "stage",
+                side_effect=lambda destination, workspace: self.staged.append(
+                    (destination, workspace)
+                ),
+            ),
+            mock.patch.object(crates_io.subprocess, "run", side_effect=run),
         ):
             root = Path(directory) / "tree"
-            for relative, text in (
-                (release_identity.DECLARATION, declaration),
-                ("rust/rust-toolchain.toml", '[toolchain]\nchannel = "1.90.0"\n'),
-            ):
-                (root / relative).parent.mkdir(parents=True, exist_ok=True)
-                (root / relative).write_text(text)
-            staged = Path(directory) / "staged"
-            (staged / "rust").mkdir(parents=True)
-            (staged / "rust/Cargo.toml").write_text(
-                f'[workspace.package]\nversion = "{staged_version}"\n'
-            )
-            crates_io.publish(staged, options, root)
-            return run.call_args_list, staged
+            self.prepared = prepare(root)
+            crates_io.publish(options, dry_run, root)
+            return root
 
-    def test_a_final_release_is_published_with_the_pinned_toolchain(self):
-        for options in ((), ("--dry-run", "--exclude", "yamaa-saphyr-parser")):
+    def repository(self, root):
+        """A scratch repository that pins a toolchain."""
+        repository = Repository(root)
+        repository.write(
+            "rust/rust-toolchain.toml", '[toolchain]\nchannel = "1.90.0"\n'
+        )
+        return repository
+
+    def release(self, root):
+        """The checkout of the final release 1.0.0, at its tag."""
+        self.repository(root).tag(self.TAG)
+
+    def test_a_release_is_uploaded_from_its_tag_with_the_pinned_toolchain(self):
+        for options in ((), ("--exclude", "yamaa-core")):
             with self.subTest(options=options):
-                [call], staged = self.publish('version = "1.0.0"\n', "1.0.0", options)
+                root = self.publish(self.release, options=options)
+                [(arguments, keywords)] = self.cargo
+                [(directory, workspace)] = self.staged
                 self.assertEqual(
-                    call.args[0],
-                    ["cargo", "publish", "--workspace", "--locked", *options],
+                    arguments, ["cargo", "publish", "--workspace", "--locked", *options]
                 )
-                self.assertEqual(call.kwargs["cwd"], staged / "rust")
-                self.assertEqual(call.kwargs["env"]["RUSTUP_TOOLCHAIN"], "1.90.0")
-                self.assertIs(call.kwargs["check"], True)
+                self.assertEqual(workspace, root / "rust")
+                self.assertEqual(directory.name, "rust")
+                self.assertFalse(directory.exists())
+                self.assertEqual(keywords["cwd"], directory)
+                self.assertEqual(keywords["env"]["RUSTUP_TOOLCHAIN"], "1.90.0")
+                self.assertEqual(
+                    keywords["env"]["CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE"], "allow"
+                )
+                self.assertIs(keywords["check"], True)
 
-    def test_a_candidate_and_another_releases_crates_are_refused(self):
-        for case, declaration, staged_version, message in (
-            (
-                "a release candidate",
-                'version = "1.0.0"\ncandidate = 2\n',
-                "1.0.0-rc.2",
+    def test_a_dry_run_rehearses_on_a_candidate_tree_with_changes(self):
+        def candidate(root):
+            repository = self.repository(root)
+            repository.tag("yamaa-v1.0.0-rc.2")
+            repository.write("note", "not committed\n")
+
+        root = self.publish(candidate, dry_run=True, options=("--no-verify",))
+        [(arguments, _)] = self.cargo
+        self.assertEqual(
+            arguments,
+            ["cargo", "publish", "--workspace", "--locked", "--dry-run", "--no-verify"],
+        )
+        self.assertEqual([workspace for _, workspace in self.staged], [root / "rust"])
+
+    def test_an_upload_from_anything_but_the_release_is_refused(self):
+        def candidate(root):
+            self.repository(root).tag("yamaa-v1.0.0-rc.2")
+            return (
                 "release 1.0.0 release candidate 2 is a candidate: a version on "
                 "crates.io is permanent, so only a final release is published "
-                "there",
+                "there"
+            )
+
+        def untagged(root):
+            repository = self.repository(root)
+            repository.release("1.0.0")
+            repository.commit()
+            return (
+                "tag yamaa-v1.0.0 is not in this checkout: the crates of release "
+                "1.0.0 are published from the commit that its tag names"
+            )
+
+        def later(root):
+            repository = self.repository(root)
+            repository.tag(self.TAG)
+            tagged = git(root, "rev-parse", "HEAD")
+            repository.write("note", "after the release\n")
+            repository.commit()
+            return (
+                f"the checkout is at {git(root, 'rev-parse', 'HEAD')}, not at "
+                f"{tagged}, the commit of tag yamaa-v1.0.0: the crates of release "
+                "1.0.0 are published from that commit"
+            )
+
+        def changed(root):
+            repository = self.repository(root)
+            repository.tag(self.TAG)
+            repository.write("note", "not committed\n")
+            return (
+                "the checkout holds changes or untracked files: the crates of a "
+                "release are published from its commit as it is"
+            )
+
+        def empty(root):
+            init(root)
+            (root / "tools/packaging").mkdir(parents=True)
+            (root / release_identity.DECLARATION).write_text('version = "1.0.0"\n')
+            return f"{root} is not a git checkout with a commit"
+
+        for prepare in (candidate, untagged, later, changed, empty):
+            with self.subTest(case=prepare.__name__):
+                with self.assertRaises(ValueError) as raised:
+                    self.publish(prepare)
+                self.assertEqual(str(raised.exception), self.prepared)
+                self.assertEqual((self.cargo, self.staged), ([], []))
+
+
+class CommandTests(unittest.TestCase):
+    """The command line of the tool, with its operations mocked."""
+
+    def test_publish_passes_what_it_does_not_know_to_cargo(self):
+        for case, argv, expected in (
+            ("an upload", ["publish"], ([], False)),
+            ("a rehearsal", ["publish", "--dry-run"], ([], True)),
+            (
+                "a rehearsal without one crate",
+                ["publish", "--dry-run", "--exclude", "yamaa-core", "--no-verify"],
+                (["--exclude", "yamaa-core", "--no-verify"], True),
             ),
             (
-                "crates staged from another release",
-                'version = "1.0.1"\n',
-                "1.0.0",
-                "holds the crates of 1.0.0, not of release 1.0.1; package them again",
+                "an upload without one crate",
+                ["publish", "--exclude", "yamaa-core"],
+                (["--exclude", "yamaa-core"], False),
             ),
         ):
-            with self.subTest(case=case), self.assertRaises(ValueError) as raised:
-                self.publish(declaration, staged_version)
-            self.assertIn(message, str(raised.exception))
+            with (
+                self.subTest(case=case),
+                mock.patch.object(crates_io, "publish") as publish,
+            ):
+                crates_io.main(argv)
+                publish.assert_called_once_with(*expected)
+
+    def test_a_failure_ends_the_command_with_its_message_or_cargos_status(self):
+        for case, argv, error, code in (
+            (
+                "a refusal",
+                ["publish"],
+                ValueError("not the release"),
+                "not the release",
+            ),
+            (
+                "a directory that exists",
+                ["package", "crates"],
+                FileExistsError("crates/rust already exists"),
+                "crates/rust already exists",
+            ),
+            (
+                "Cargo's own failure",
+                ["package", "crates"],
+                subprocess.CalledProcessError(101, ["cargo"]),
+                101,
+            ),
+            (
+                "an option another command does not take",
+                ["check", "--dry-run"],
+                None,
+                2,
+            ),
+        ):
+            with (
+                self.subTest(case=case),
+                mock.patch.object(crates_io, "publish", side_effect=error),
+                mock.patch.object(crates_io, "package", side_effect=error),
+                mock.patch("sys.stderr"),
+                self.assertRaises(SystemExit) as raised,
+            ):
+                crates_io.main(argv)
+            self.assertEqual(raised.exception.code, code)
 
 
 if __name__ == "__main__":

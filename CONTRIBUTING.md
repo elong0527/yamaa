@@ -165,7 +165,6 @@ once, with its generator or check, in the same pull request.
 | What both hosts return for one case | a `rust/tests/host-fixtures/` family | the readers beside `cases.json`, in both installed suites |
 | What one crate's operation reports | the crate's `tests/fixtures/` | its readers under `tests/support/` |
 | A host function, its arguments and its result members | `rust/interface/bindings.yaml` | `tools.packaging.generate_bindings` |
-| Which crates crates.io receives | each crate's `publish` in its `Cargo.toml` | `tools.staging.crates_io`, which stages and packages exactly those |
 
 **One implementation per judgement.** Where one judgement serves two
 situations (a check before data is read and a run with it; a declared type
@@ -625,25 +624,29 @@ matrix by `tools.validation.check_supported_platforms`.
    ```
 
 5. For a final release from 1.0.0, publish its Rust crates to crates.io
-   with the owner's token (#5522 D-next), from a checkout of the release
-   commit, with `<version>` the Cargo spelling. `package` stages the crates
-   as crates.io receives them and builds each from its package, the first
-   `publish` rehearses the upload and sends nothing, and the last command
-   installs the command line as users do:
+   with the owner's token (#5522 D-next), from a clean checkout of the
+   release's tag, with `<version>` the Cargo spelling. `publish` stages the
+   crates as crates.io receives them and has Cargo build each from its
+   package and upload it; with `--dry-run` it uploads nothing. The last
+   command installs the command line as users do:
 
    ```sh
-   python -m tools.staging.crates_io package <new dir>
-   python -m tools.staging.crates_io publish <new dir> --dry-run
-   python -m tools.staging.crates_io publish <new dir>
+   git switch --detach <tag>
+   python -m tools.staging.crates_io publish --dry-run
+   python -m tools.staging.crates_io publish
    cargo install yamaa-cli --locked --version <version>
    ```
 
-   A version on crates.io is permanent, so a candidate never goes there and
-   `publish` refuses one. Every crate carries the release's version, the
-   vendored parser included, so a release uploads all six. Cargo refuses the
-   whole upload, before it sends anything, when the registry already holds
-   one of them: after an upload that stopped part way, add `--exclude
-   <crate>` for each crate that arrived and run `publish` again.
+   A version on crates.io is permanent, so `publish` uploads only the
+   release itself: it refuses a candidate, a commit other than the one the
+   tag names, and a checkout with changes. A dry run takes any tree. Every
+   crate carries the release's version, the vendored parser included, so a
+   release uploads all six. crates.io limits how fast one account creates
+   new crate names, and the first release creates six; when an upload stops,
+   for that or any other reason, Cargo has said which crates arrived. Run
+   `publish` again with `--exclude <crate>` for each of them, after the time
+   the registry's message names: Cargo refuses the whole upload, before it
+   sends anything, when the registry already holds one of its crates.
 6. For a final release that goes to CRAN, check the unchanged
    `yamaa_X.Y.Z.tar.gz` asset on win-builder (R-devel) and the macOS
    builder, record the results in `R/yamaa/cran-comments.md`, and submit it

@@ -127,6 +127,25 @@ class CoherentRelease(ReleaseTree):
                     ),
                 )
             ),
+            # A member named without its path would come from the registry or
+            # from a workspace table, at whatever version that holds.
+            *(
+                (
+                    f"member dependency {label}",
+                    (
+                        "rust/crates/yamaa-application/Cargo.toml",
+                        f'yamaa-core = {{ version = "={VERSION}", '
+                        'path = "../yamaa-core" }',
+                        f"yamaa-core = {declared}",
+                    ),
+                    "crates/yamaa-application: the dependency on yamaa-core "
+                    "names a workspace member without the path to it",
+                )
+                for label, declared in (
+                    ("from the registry", f'"={VERSION}"'),
+                    ("from a workspace table", "{ workspace = true }"),
+                )
+            ),
             (
                 "stale Python lock",
                 (

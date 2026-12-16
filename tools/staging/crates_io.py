@@ -10,20 +10,20 @@ its manifest that it is published, with `publish = ["crates-io"]`. The host
 bindings and the boundary crate they negotiate through are not published.
 
 The crates are packaged from the command line's bundle
-(tools/staging/engine_bundle.py), the workspace that its binaries build from,
-not from rust/ itself. The bundle holds the selftest cases that the facade
-embeds, and no tests, examples or member dev-dependencies, so a published
-crate builds from what it holds. This stage adds what a registry package
-carries and a bundle does not: in each member the project's LICENSE and the
-member's README.md, and in a member licensed under Unicode-3.0 its
-unicode/LICENSE.txt, as LICENSE-UNICODE.txt. The command line's crate keeps
-the notices of the binaries that are built from it. The vendored crates join
-the workspace as members, so that Cargo packages them with the crates that
-require them, and each takes the release's version there. In the checkout a
-vendored crate keeps the version of the upstream release it is a copy of
-while its source takes fixes from one yamaa release to the next; a version
-on crates.io is permanent, so the crate is published with every release
-under that release's version, like the crates that require it.
+(tools/staging/engine_bundle.py), a standalone workspace of exactly these
+crates, not from rust/ itself. The bundle holds the selftest cases that the
+facade embeds, and no tests, examples or member dev-dependencies, so a
+published crate builds from what it holds. This stage adds what a registry
+package carries and a bundle does not: in each member the project's LICENSE
+and the member's README.md, and in a member licensed under Unicode-3.0 its
+unicode/LICENSE.txt, at that path, where its sources point. The command
+line's crate keeps the notices that its binary archives carry. The vendored
+crates join the workspace as members, so that Cargo packages them with the
+crates that require them, and each takes the release's version there. In the
+checkout a vendored crate keeps the version of the upstream release it is a
+copy of while its source takes fixes from one yamaa release to the next; a
+version on crates.io is permanent, so the crate is published with every
+release under that release's version, like the crates that require it.
 
     python -m tools.staging.crates_io package <new directory>
 
@@ -38,13 +38,15 @@ does the same in a scratch directory without that build, which
 `make check-repository` runs: it fails while a manifest does not declare what
 crates.io needs, or Cargo cannot package a crate.
 
-    python -m tools.staging.crates_io publish <directory> [options]
+    python -m tools.staging.crates_io publish [--dry-run] [options]
 
-runs `cargo publish --workspace --locked` in the workspace that `package`
-staged in <directory>, with the options that follow, such as `--dry-run`,
-which uploads nothing, or `--exclude <crate>`. It is a release step
-(CONTRIBUTING.md, "Releasing") and refuses a release candidate: a version on
-crates.io is permanent, so only a final release goes there.
+stages the same workspace in a scratch directory and runs
+`cargo publish --workspace --locked` there, with the Cargo options that
+follow, such as `--exclude <crate>`. With `--dry-run` Cargo uploads nothing,
+so it rehearses on any tree. Without it the upload is a release step
+(CONTRIBUTING.md, "Releasing"), and a version on crates.io is permanent, so
+it is made only from the release itself: a final release, from a clean
+checkout of the commit that its tag names.
 """
 
 import argparse
@@ -70,8 +72,13 @@ REQUIRED = ("description", "license", "repository")
 MANIFEST = engine_bundle.MANIFEST
 LICENSE, README = "LICENSE", "README.md"
 # The license of the Unicode data that a crate's tables are generated from,
-# where the crate keeps it and under which name its package carries it.
-UNICODE = ("Unicode-3.0", "unicode/LICENSE.txt", "LICENSE-UNICODE.txt")
+# and where the crate keeps it, which is where its package carries it: the
+# generated tables and the manifests name that path.
+UNICODE = ("Unicode-3.0", "unicode/LICENSE.txt")
+# After an upload that stopped part way, Cargo resolves the crates still to
+# upload against the ones that arrived, which are minutes old: the dependency
+# cooldown (.cargo/config.toml), wherever Cargo reads it, would refuse them.
+PUBLISH_AGE = "CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE"
 BUNDLE_MEMBERS = 'members = ["crates/*"]\n'
 MEMBERS = ["crates/*", "vendor/*"]
 
@@ -156,7 +163,7 @@ def declaration_errors(workspace=WORKSPACE):
         readme = package.get("readme", README)
         if not isinstance(readme, str) or not (directory / readme).is_file():
             errors.append(f"{label}: {name} is published without its {readme}")
-        marker, source, _ = UNICODE
+        marker, source = UNICODE
         if marker in str(package.get("license")) and not (directory / source).is_file():
             errors.append(
                 f"{label}: {name} is licensed under {marker} without {source}"
@@ -168,13 +175,13 @@ def additions(workspace=WORKSPACE):
     """Yield (path in the staged workspace, checkout file) for each file that
     a member's registry package carries and the bundle does not."""
     crates = manifests(workspace)
-    marker, source, staged = UNICODE
+    marker, source = UNICODE
     for member in engine_bundle.members(HOST):
         directory, package = crates[member]
         yield f"crates/{member}/{LICENSE}", workspace.parent / LICENSE
         yield f"crates/{member}/{README}", directory / README
         if marker in str(package.get("license")):
-            yield f"crates/{member}/{staged}", directory / source
+            yield f"crates/{member}/{source}", directory / source
 
 
 def workspace_manifest(workspace=WORKSPACE):
@@ -231,6 +238,7 @@ def stage(destination: Path, workspace=WORKSPACE):
         target = destination / relative
         if target.exists():
             raise ValueError(f"{relative}: the bundle already holds this file")
+        target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(path.read_bytes())
     (destination / MANIFEST).write_bytes(workspace_manifest(workspace).encode("utf-8"))
     release_vendored(destination)
@@ -336,30 +344,85 @@ def package(destination: Path, verify=True, workspace=WORKSPACE):
     return files
 
 
-def publish(destination: Path, options=(), root=ROOT):
-    """Let Cargo publish the crates of the workspace staged in `destination`,
-    with `options` after its own. Refuses a release candidate, and a workspace
-    that was staged from another release than the one `root` prepares."""
+def _git(root: Path, *arguments):
+    """What `git` prints for `arguments` in the checkout at `root`, or None
+    when it fails."""
+    done = subprocess.run(
+        ["git", "-C", str(root), *arguments],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def upload_errors(root=ROOT):
+    """Every reason the checkout at `root` is not a release to upload.
+
+    A version on crates.io is permanent, and the release's version stays in
+    the tree from one release until the next is prepared, so the version
+    alone does not say that a tree is the release. The release is the commit
+    that its tag names: a candidate has no place on crates.io, and any other
+    commit, or a tree with changes, holds other sources under that version.
+    """
     identity = release_identity.read(root)
     if identity.candidate is not None:
-        raise ValueError(
+        return [
             f"release {identity} is a candidate: a version on crates.io is "
             "permanent, so only a final release is published there"
-        )
-    staged = destination / "rust"
-    document = tomllib.loads((staged / MANIFEST).read_text(encoding="utf-8"))
-    version = document["workspace"]["package"]["version"]
-    if version != identity.cargo:
-        raise ValueError(
-            f"{staged} holds the crates of {version}, not of release {identity}; "
-            "package them again"
-        )
-    subprocess.run(
-        ["cargo", "publish", "--workspace", "--locked", *options],
-        cwd=staged,
-        env=os.environ | {"RUSTUP_TOOLCHAIN": channel(root / "rust")},
-        check=True,
+        ]
+    errors = []
+    head = _git(root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+    tagged = _git(
+        root, "rev-parse", "--verify", "--quiet", f"refs/tags/{identity.tag}^{{commit}}"
     )
+    if head is None:
+        errors.append(f"{root} is not a git checkout with a commit")
+    elif tagged is None:
+        errors.append(
+            f"tag {identity.tag} is not in this checkout: the crates of release "
+            f"{identity} are published from the commit that its tag names"
+        )
+    elif head != tagged:
+        errors.append(
+            f"the checkout is at {head}, not at {tagged}, the commit of tag "
+            f"{identity.tag}: the crates of release {identity} are published "
+            "from that commit"
+        )
+    if head is not None and _git(root, "status", "--porcelain") != "":
+        errors.append(
+            "the checkout holds changes or untracked files: the crates of a "
+            "release are published from its commit as it is"
+        )
+    return errors
+
+
+def publish(options=(), dry_run=False, root=ROOT):
+    """Stage the crates of the checkout at `root` in a scratch directory and
+    let Cargo publish them, with `options` after its own. A dry run uploads
+    nothing and takes any tree; an upload takes only the release itself."""
+    if not dry_run:
+        errors = upload_errors(root)
+        if errors:
+            raise ValueError("\n".join(errors))
+    workspace = root / "rust"
+    with tempfile.TemporaryDirectory(prefix="yamaa-crates-io-") as scratch:
+        staged = Path(scratch) / "rust"
+        stage(staged, workspace)
+        subprocess.run(
+            [
+                "cargo",
+                "publish",
+                "--workspace",
+                "--locked",
+                *(("--dry-run",) if dry_run else ()),
+                *options,
+            ],
+            cwd=staged,
+            env=os.environ
+            | {"RUSTUP_TOOLCHAIN": channel(workspace), PUBLISH_AGE: "allow"},
+            check=True,
+        )
 
 
 def main(argv=None):
@@ -371,22 +434,23 @@ def main(argv=None):
     packaging.add_argument("directory", type=Path)
     commands.add_parser("check", help="stage and package the crates without building")
     publishing = commands.add_parser(
-        "publish", help="publish the packaged crates of a final release"
+        "publish",
+        help="publish the crates of a final release from its tagged commit; "
+        "arguments it does not know, such as --exclude <crate>, go to cargo publish",
     )
-    publishing.add_argument("directory", type=Path)
     publishing.add_argument(
-        "options",
-        nargs=argparse.REMAINDER,
-        help="options for cargo publish, such as --dry-run",
+        "--dry-run", action="store_true", help="rehearse on any tree: upload nothing"
     )
-    arguments = parser.parse_args(argv)
+    arguments, options = parser.parse_known_args(argv)
+    if options and arguments.command != "publish":
+        parser.error("unrecognized arguments: " + " ".join(options))
     try:
         if arguments.command == "package":
             files = package(arguments.directory.resolve())
             for path in files:
                 print(path)
         elif arguments.command == "publish":
-            publish(arguments.directory.resolve(), arguments.options)
+            publish(options, arguments.dry_run)
         else:
             with tempfile.TemporaryDirectory(prefix="yamaa-crates-io-") as scratch:
                 files = package(Path(scratch) / "crates", verify=False)
@@ -394,8 +458,11 @@ def main(argv=None):
                 f"tools/staging/crates_io.py: Cargo packages the {len(files)} "
                 "crates that crates.io receives"
             )
-    except ValueError as error:
+    except (ValueError, FileExistsError) as error:
         raise SystemExit(str(error)) from error
+    except subprocess.CalledProcessError as error:
+        # Cargo has said why on its own standard error.
+        raise SystemExit(error.returncode) from error
 
 
 if __name__ == "__main__":

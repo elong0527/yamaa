@@ -355,44 +355,62 @@ def tag_link_violations(root, identity):
 DEPENDENCY_TABLES = ("dependencies", "dev-dependencies", "build-dependencies")
 
 
-def _member_dependencies(document):
-    """Yield (name, declaration) for each dependency a manifest declares with
-    a path, in any dependency table, for every target."""
+def _dependencies(document):
+    """Yield (name, declaration) for each dependency a manifest declares, in
+    any dependency table, for every target."""
     scopes = [document, *document.get("target", {}).values()]
     for scope in scopes:
         if not isinstance(scope, dict):
             continue
         for table in DEPENDENCY_TABLES:
             entries = scope.get(table)
-            if not isinstance(entries, dict):
-                continue
-            for name, declared in entries.items():
-                if isinstance(declared, dict) and isinstance(declared.get("path"), str):
-                    yield name, declared
+            if isinstance(entries, dict):
+                yield from entries.items()
 
 
 def _member_dependency_violations(members, documents, expected):
-    """A workspace member requires another member at the release exactly.
+    """A workspace member requires another member by its path, at the release
+    exactly.
 
     crates.io receives a published crate without its paths, so the version
     beside each path is what its dependents resolve; and the engine crates
     behind the facade keep no interface from one release to the next, so
     only `=<the Cargo version>` names a crate that builds (#5522). The rule
-    holds for every member, published or not, and leaves a path outside the
-    workspace, such as a vendored crate's, alone.
+    holds for every member, published or not. A dependency names a member by
+    a path to its directory or by its package name, so a declaration that
+    would take a member from the registry or from a workspace table is
+    refused too; a path outside the workspace, such as a vendored crate's,
+    is left alone.
     """
     errors = []
     directories = {os.path.normpath(member) for member in members}
+    names = set()
+    for document in documents.values():
+        package = document.get("package") if isinstance(document, dict) else None
+        if isinstance(package, dict) and isinstance(package.get("name"), str):
+            names.add(package["name"])
     for member in members:
         document = documents.get(member)
         if not isinstance(document, dict):
             continue
-        for name, declared in _member_dependencies(document):
-            target = os.path.normpath(os.path.join(member, declared["path"]))
-            if target in directories and declared.get("version") != f"={expected}":
+        for name, declared in _dependencies(document):
+            table = declared if isinstance(declared, dict) else {}
+            path = table.get("path")
+            target = (
+                os.path.normpath(os.path.join(member, path))
+                if isinstance(path, str)
+                else None
+            )
+            if target not in directories:
+                if table.get("package", name) in names:
+                    errors.append(
+                        f"{member}: the dependency on {name} names a workspace "
+                        "member without the path to it"
+                    )
+            elif table.get("version") != f"={expected}":
                 errors.append(
                     f"{member}: the dependency on {name} declares version "
-                    f"{declared.get('version')!r}, not '={expected}', the shared "
+                    f"{table.get('version')!r}, not '={expected}', the shared "
                     "Cargo version exactly"
                 )
     return errors

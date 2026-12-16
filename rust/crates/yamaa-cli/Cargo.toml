@@ -7,7 +7,7 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 homepage.workspace = true
-description = "The yamaa command line: check, build and define clinical data specifications"
+description = "The yamaa command line: check and run clinical data specifications and build submissions"
 publish = ["crates-io"]
 autotests = false
 
