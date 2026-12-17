@@ -7,7 +7,7 @@ use std::{
     vec,
 };
 
-/// One decoded occurrence. Children precede parents and have exactly one owner.
+/// Children precede parents and have exactly one owner.
 #[derive(Clone, Debug, PartialEq)]
 pub enum DocumentNode {
     Null,
@@ -21,7 +21,6 @@ pub enum DocumentNode {
     Mapping(Vec<(usize, usize)>),
 }
 
-/// Decoded kinds are independent of host classes and authored schema type expressions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DocumentKind {
     Null,
@@ -48,7 +47,6 @@ impl DocumentKind {
 }
 
 impl DocumentNode {
-    /// Identify the decoded kind without a host-language spelling.
     pub fn kind(&self) -> DocumentKind {
         match self {
             Self::Null => DocumentKind::Null,
@@ -72,13 +70,11 @@ impl DocumentNode {
     }
 }
 
-/// Resource exhaustion never masquerades as a specification diagnostic.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DocumentResource {
     Depth,
 }
 
-/// Invalid caller-authored arenas are transport defects, not authored schema errors.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum DocumentError {
     #[error("schema document invalid root")]
@@ -104,14 +100,12 @@ pub enum DocumentError {
     },
 }
 
-/// Immutable tree with stable occurrence indices for recursive-alias guards.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Document {
     nodes: Vec<DocumentNode>,
     root: usize,
 }
 
-/// Mapping-key equality follows decoded scalar equality, without content hashing.
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 enum Key<'a> {
     Null,
@@ -120,14 +114,12 @@ enum Key<'a> {
     Text(&'a str),
 }
 
-/// Ordered scalar-key identity shared by decoded-document and source admission.
 /// The representation is private so adapters cannot invent a different numeric
-/// equality rule. Strings are borrowed; no content hashing is involved.
+/// equality rule.
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 pub struct ScalarKey<'a>(Key<'a>);
 
 impl DocumentNode {
-    /// Return a key for an admitted scalar; containers have no scalar identity.
     pub fn scalar_key(&self) -> Option<ScalarKey<'_>> {
         match self {
             Self::Float(value) if !value.is_finite() => return None,
@@ -149,7 +141,6 @@ fn scalar_key(node: &DocumentNode) -> Option<Key<'_>> {
     })
 }
 
-/// Bundle composition uses exactly the same scalar-key equality as document admission.
 pub(super) fn scalar_keys_equal(a: &DocumentNode, b: &DocumentNode) -> bool {
     match (scalar_key(a), scalar_key(b)) {
         (Some(a), Some(b)) => a == b,
@@ -246,7 +237,6 @@ impl Document {
         true
     }
 
-    /// Validate every occurrence and reject sharing, cycles, duplicate keys and unreachable data.
     pub fn new(nodes: Vec<DocumentNode>, root: usize) -> Result<Self, DocumentError> {
         if root >= nodes.len() {
             return Err(DocumentError::InvalidRoot);
@@ -313,17 +303,14 @@ impl Document {
         Ok(Self { nodes, root })
     }
 
-    /// Expose immutable decoded occurrences without host-library types.
     pub fn nodes(&self) -> &[DocumentNode] {
         &self.nodes
     }
 
-    /// Return the stable root occurrence, including non-mapping documents.
     pub fn root(&self) -> usize {
         self.root
     }
 
-    /// Resolve a textual field while preserving authored mapping order elsewhere.
     pub fn field(&self, mapping: usize, name: &str) -> Option<usize> {
         let DocumentNode::Mapping(items) = self.nodes.get(mapping)? else {
             return None;

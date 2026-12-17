@@ -1,5 +1,3 @@
-//! Validated schema normalization with request-wide storage and traversal policies.
-
 use super::{
     validation::{matches_member, shorthand_field, Mode, NullPolicy, Surface, SOURCE_SHORTHAND},
     DefaultDiagnostics, Document, DocumentError, DocumentNode as N, SchemaAliasKind,
@@ -9,7 +7,6 @@ use super::{
 use crate::expression_table::Verb;
 use std::vec;
 
-/// Original decoded bytes remain in the caller's input or admitted schema module.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SchemaSource {
     Input,
@@ -53,7 +50,7 @@ pub enum NormalizationError {
     Document(DocumentError),
 }
 impl NormalizationError {
-    /// Refuse a walk nested beyond `Limits::SEMANTIC_DEPTH`; a hard cap protects the stack.
+    /// A hard cap protects the stack.
     pub(crate) fn check_depth(depth: usize) -> Result<(), Self> {
         let limit = crate::limits::Limits::SEMANTIC_DEPTH;
         if depth > limit {
@@ -453,7 +450,6 @@ impl Run<'_> {
 }
 
 impl SchemaStructure {
-    /// Normalize a validated projected type union used by schema-shaped consumers.
     pub fn normalize_types(
         &self,
         types: &[TypeExpression],
@@ -463,9 +459,8 @@ impl SchemaStructure {
     ) -> Result<NormalizedDocument, NormalizationError> {
         self.normalize_types_at(types, input, value, fragment, "<normalization>")
     }
-    /// Validate and normalize a complete 1.x document, as its author wrote it,
-    /// against the root class of this view of its 1.0 closure; findings name
-    /// paths from the root.
+    /// Validate and normalize a complete 1.x document, as its author wrote it;
+    /// findings name paths from the root.
     pub fn normalize_root(
         &self,
         input: &Document,
@@ -477,11 +472,9 @@ impl SchemaStructure {
         };
         self.normalize_types_on(&types, input, input.root(), false, "", mode)
     }
-    /// Validate and normalize a composed 1.x specification, whose layers were
-    /// normalized before they composed, against the root class of this view
-    /// of its 1.0 closure: the long forms composition holds restate no
-    /// shorthand an author wrote (SCHEMA-15), and every default the composed
-    /// document lacks is materialized once (LAYER-7).
+    /// Validate and normalize a composed 1.x specification: the long forms
+    /// composition holds restate no shorthand an author wrote (SCHEMA-15), and
+    /// every default the composed document lacks is materialized once (LAYER-7).
     pub fn normalize_resolved_root(
         &self,
         input: &Document,
@@ -562,7 +555,7 @@ impl SchemaStructure {
         self.normalize_descriptor_on(descriptor, input, value, fragment, Surface::Legacy)
     }
     /// Normalize a value of a 1.x document as its author wrote it, in which
-    /// YAML null is an ordinary value; a fragment defers defaults.
+    /// YAML null is an ordinary value.
     pub(super) fn normalize_versioned_descriptor(
         &self,
         descriptor: usize,
@@ -572,8 +565,6 @@ impl SchemaStructure {
     ) -> Result<NormalizedDocument, NormalizationError> {
         self.normalize_descriptor_on(descriptor, input, value, fragment, Surface::Versioned)
     }
-    /// Validate and normalize a descriptor value as its author wrote it in
-    /// `surface`.
     fn normalize_descriptor_on(
         &self,
         descriptor: usize,

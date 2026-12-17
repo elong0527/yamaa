@@ -1,19 +1,11 @@
-//! Lower a project's study and submission sections, the declarations
-//! Define-XML composition reads.
-//!
 //! Every closed field is checked as it lowers: a declaration of the wrong
 //! shape, an unknown field, a missing required field or a value outside its
-//! vocabulary refuses the whole set, with every finding naming the exact
-//! document nodes. The schema admits only complete declarations, so only a
-//! document admitted without it is refused.
+//! vocabulary refuses the whole set. The schema admits only complete
+//! declarations, so only a document admitted without it is refused.
 //!
-//! A project's sections lower here (`lower`), from
-//! [`crate::front_end::v1::project`]. A section writes `standards`, a list
-//! whose first entry is the default (D16), and `transport: dataset_json`,
-//! `dataset_ndjson` or `xpt` (P-PRJ-1, #3821); a guide status may be
-//! `Provisional` (P-STD-1). An `adam` section also writes
-//! `analysis_results`, each source inline or the path of an analysis
-//! results file (DEFINE-32).
+//! A section writes `standards`, a list whose first entry is the default
+//! (D16), and `transport: dataset_json`, `dataset_ndjson` or `xpt`
+//! (P-PRJ-1, #3821); a guide status may be `Provisional` (P-STD-1).
 
 use super::project::Metas;
 use crate::ast::{
@@ -97,8 +89,7 @@ impl FieldName {
         }
     }
 }
-/// The container/key/value occurrences of one field. A missing key and
-/// value identify an absent field, not an authored occurrence.
+/// A missing key and value identify an absent field, not an authored occurrence.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Origin {
     pub container: usize,
@@ -219,7 +210,6 @@ const DOCUMENT: &[FieldName] = &[
     FieldName::Link,
     FieldName::Title,
 ];
-/// A section's fields: `standards` and `transport` (D16, P-PRJ-1).
 const SECTION: &[FieldName] = &[
     FieldName::Specs,
     FieldName::Standards,
@@ -247,8 +237,6 @@ fn family(field: &str) -> Option<(Submission, FieldName)> {
     }
 }
 
-/// Lower the study and sections of the project whose root is `root`, with
-/// every meta in the project's arena under `meta`.
 pub(in crate::front_end) fn lower<'d>(
     input: &'d Document,
     root: usize,
@@ -281,8 +269,6 @@ struct Parser<'d, 'm, 'p> {
 enum TextRule {
     NonEmpty,
     DefineId,
-    /// A supporting document's `document_id`, which may begin with a digit
-    /// (DEFINE-9).
     DocumentId,
     Href,
     Language,
@@ -328,7 +314,6 @@ impl<'d> Parser<'d, '_, '_> {
             node: found.map(|v| v.1),
         }
     }
-    /// The meta of `origin`'s field inside `parent`.
     fn meta(&mut self, parent: Meta, origin: Origin) -> Meta {
         self.metas.field(parent, origin.field.name(), origin.node)
     }
@@ -413,7 +398,6 @@ impl<'d> Parser<'d, '_, '_> {
         }
         Some(value.into())
     }
-    /// A text field and its meta inside `parent`.
     fn text_at(
         &mut self,
         origin: Origin,
@@ -529,7 +513,6 @@ impl<'d> Parser<'d, '_, '_> {
             meta,
         })
     }
-    /// An implementation guide at `meta`, a `standards` entry.
     fn guide(&mut self, origin: Origin, path: Path, meta: Meta) -> Option<ImplementationGuide> {
         if !self.mapping(origin, path, GUIDE) {
             return None;
@@ -600,8 +583,6 @@ impl<'d> Parser<'d, '_, '_> {
             meta,
         })
     }
-    /// A section's `standards`, each entry at `standards[i]`. An omitted list
-    /// declares none.
     fn standards(&mut self, node: usize, path: Path, meta: Meta) -> Vec<ImplementationGuide> {
         let origin = self.get(node, FieldName::Standards);
         let list_path = path.field(FieldName::Standards);
@@ -768,9 +749,6 @@ impl<'d> Parser<'d, '_, '_> {
             meta,
         })
     }
-    /// An `adam` section's `analysis_results`: each source written inline,
-    /// a root of its own, or as the path of an analysis results file
-    /// (DEFINE-32). An omitted list declares none.
     fn analysis_results(
         &mut self,
         node: usize,
@@ -865,10 +843,8 @@ fn named(text: Text) -> Named {
         meta: text.meta,
     }
 }
-/// The schema's `define_id` spelling: an ASCII letter or underscore, then
-/// letters, digits, underscores, periods and hyphens (DEFINE-9); a
-/// `document_id` may also begin with a digit, since its leaf ID begins
-/// `LF.`.
+/// The schema's `define_id` spelling (DEFINE-9); a `document_id` may also begin with a digit,
+/// since its leaf ID begins `LF.`.
 fn define_id(text: &str, leading_digit: bool) -> bool {
     let mut bytes = text.bytes();
     matches!(bytes.next(), Some(b) if b.is_ascii_alphabetic() || b == b'_' || leading_digit && b.is_ascii_digit())

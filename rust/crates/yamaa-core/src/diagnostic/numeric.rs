@@ -1,5 +1,3 @@
-//! Construct diagnostic context at the arithmetic and conversion boundary.
-
 use super::{ConditionCode, Context, Diagnostic};
 use crate::json::Value as JsonValue;
 use crate::{
@@ -30,7 +28,6 @@ impl ConversionError {
         }
     }
 
-    /// Preserve parsed source type and wide integers without selecting a handler.
     pub fn into_diagnostic(self, spec_path: String) -> Diagnostic {
         let code = self.diagnostic_code();
         let context = Context::from([

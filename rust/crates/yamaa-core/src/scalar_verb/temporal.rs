@@ -1,5 +1,3 @@
-//! Temporal declarations dispatch on their declared `type` and share operand
-//! binding with other scalar operations.
 use super::*;
 use crate::dataset::{CalendarUnit, DateBounds, ElapsedUnit, TemporalKind, DATE_PARTS};
 use crate::diagnostic::ConditionCode as C;
@@ -12,24 +10,19 @@ const CALENDAR_UNITS: [ast::TimeUnit; 4] = [
     ast::TimeUnit::Month,
     ast::TimeUnit::Year,
 ];
-/// The units a datetime counts and moves in (TIME-4, TIME-14).
 const ELAPSED_UNITS: [ast::TimeUnit; 4] = [
     ast::TimeUnit::Second,
     ast::TimeUnit::Minute,
     ast::TimeUnit::Hour,
     ast::TimeUnit::Day,
 ];
-/// The units a date's `amount` moves in (TIME-14).
 const MONTH_UNITS: [ast::TimeUnit; 2] = [ast::TimeUnit::Month, ast::TimeUnit::Year];
 
-/// The refusal of `unit` at `<path>.unit`, listing the units `permitted`
-/// by their spellings: `diff`'s own (TIME-4), or `shift`'s (TIME-14).
 fn unit_refusal(path: &str, unit: ast::TimeUnit, permitted: &[ast::TimeUnit]) -> Diagnostic {
     let permitted: Vec<_> = permitted.iter().map(|unit| unit.name()).collect();
     Temporal::unit_diagnostic(path, unit.name(), &permitted)
 }
 
-/// `unit_refusal` for a `shift`, which cites TIME-14.
 fn shift_unit_refusal(path: &str, unit: ast::TimeUnit, permitted: &[ast::TimeUnit]) -> Diagnostic {
     Diagnostic {
         code: crate::diagnostic::ConditionCode::ShiftUnit,
@@ -37,8 +30,6 @@ fn shift_unit_refusal(path: &str, unit: ast::TimeUnit, permitted: &[ast::TimeUni
     }
 }
 
-/// `shift_unit_refusal` of a date's `unit`, which moves only by months or
-/// years: a move by days is written as `days` instead (TIME-14).
 fn date_shift_unit_refusal(path: &str, unit: ast::TimeUnit) -> Diagnostic {
     let mut refusal = shift_unit_refusal(path, unit, &MONTH_UNITS);
     let hint = match unit {
@@ -54,8 +45,6 @@ fn date_shift_unit_refusal(path: &str, unit: ast::TimeUnit) -> Diagnostic {
     refusal
 }
 
-/// The elapsed unit a datetime counts or moves in, of the units a verb
-/// writes (TIME-4, TIME-14).
 fn elapsed_unit(unit: ast::TimeUnit) -> Option<ElapsedUnit> {
     Some(match unit {
         ast::TimeUnit::Second => ElapsedUnit::Second,
@@ -76,9 +65,8 @@ fn duration_decimals(written: &str) -> u16 {
 }
 
 /// What `diff` counts from one value of `kind` to another in `unit`, the
-/// end only for dates (TIME-4), or the refusal of a unit `kind` does not
-/// count in, at `<path>.unit`, as `diff`'s own. A nearest selection measures
-/// its distances so (LOOKUP-26).
+/// end only for dates (TIME-4). A nearest selection measures its distances
+/// so (LOOKUP-26).
 pub(crate) fn difference(
     kind: ast::TemporalType,
     unit: ast::TimeUnit,
@@ -103,7 +91,7 @@ pub(crate) fn difference(
     }
 }
 
-/// The endpoints a `diff` counts; `left` belongs to `cut` alone.
+/// `left` belongs to `cut` alone.
 fn date_bounds(closed: ast::Closed) -> Result<DateBounds, Refusal> {
     match closed {
         ast::Closed::Right => Ok(DateBounds::Exclusive),
@@ -114,8 +102,7 @@ fn date_bounds(closed: ast::Closed) -> Result<DateBounds, Refusal> {
 }
 
 /// TIME-5's refusal of the endpoints a `diff` counts with a datetime or a
-/// unit coarser than a day, as `closed` writes them, permitting `right`
-/// (P-ORD-2).
+/// unit coarser than a day, permitting `right` (P-ORD-2).
 fn bounds_finding(path: String, closed: ast::Closed) -> Result<Diagnostic, Refusal> {
     if !matches!(closed, ast::Closed::Both | ast::Closed::Neither) {
         return Err(Refusal::Internal);
@@ -128,9 +115,7 @@ fn bounds_finding(path: String, closed: ast::Closed) -> Result<Diagnostic, Refus
     ))
 }
 
-/// The operand field of a temporal verb that `field` names: each verb's
-/// fields in the executor's order ([`TemporalKind::fields`]), which call
-/// `study_day`'s `source` its date.
+/// The executor's fields ([`TemporalKind::fields`]) call `study_day`'s `source` its date.
 fn slot(field: &str) -> Option<Slot> {
     match field {
         "date" => Some(Slot::Source),
@@ -159,7 +144,6 @@ fn surface_operands(
     Ok(operation.with_operand_paths(paths))
 }
 
-/// Whether an operand of the verb is written in the field `field`.
 fn written(spec: &Spec, operands: &[ast::Operand], field: &str) -> bool {
     operands.iter().any(|operand| {
         matches!(spec.paths.segment(spec.expr(operand.expr).meta.path),
@@ -167,9 +151,6 @@ fn written(spec: &Spec, operands: &[ast::Operand], field: &str) -> bool {
     })
 }
 
-/// The verb's kind, or the declaration findings that keep it from having
-/// one: a unit or bounds its `type` does not take, a field its `type`
-/// requires or does not take, or a gap in its date parts.
 pub(super) fn tree_kind(
     spec: &Spec,
     e: ExprId,
@@ -257,9 +238,7 @@ pub(super) fn tree_kind(
     }))
 }
 
-/// The executor's temporal operation for the verb at `e`: each operand a
-/// name, or a written number with the field's name as its source. Each
-/// operand binds as the scope decides, at the path its surface writes.
+/// Each operand a name, or a written number with the field's name as its source.
 pub(super) fn from_tree(spec: &Spec, e: ExprId) -> Result<Operation, Refusal> {
     let ExprKind::Scalar {
         op,
@@ -323,7 +302,6 @@ pub(super) fn from_tree(spec: &Spec, e: ExprId) -> Result<Operation, Refusal> {
     }
 }
 
-/// A whole number the operation counts, written as a fraction.
 pub(super) fn literal_findings(operation: &Temporal) -> Vec<Diagnostic> {
     (0..operation.sources().len())
         .filter(|&index| {
@@ -334,10 +312,6 @@ pub(super) fn literal_findings(operation: &Temporal) -> Vec<Diagnostic> {
         .collect()
 }
 
-/// One temporal verb's declaration findings: a unit, bounds or field its
-/// `type` does not take, a gap in its date parts, and each operand whose
-/// declared type it does not accept. With `rows` a bare name's phase is
-/// binding's to decide, so its type is not checked here.
 pub(super) fn preflight(
     spec: &Spec,
     e: ExprId,
@@ -413,8 +387,7 @@ pub(super) fn preflight(
 
 /// What `shift` moves by (TIME-14): a date by `days`, or by an `amount` of
 /// calendar months or years in place of `days`, and a datetime by an
-/// `amount` in an elapsed unit; or the findings of a field its `type` and
-/// fields require or do not take, or of a unit it does not move in.
+/// `amount` in an elapsed unit.
 fn shift_kind(
     spec: &Spec,
     operands: &[ast::Operand],
@@ -424,7 +397,6 @@ fn shift_kind(
 ) -> Result<Result<TemporalKind, Vec<Diagnostic>>, Refusal> {
     let datetime = kind == ast::TemporalType::DateTime;
     let amount = written(spec, operands, "amount");
-    // A date moved by an `amount` writes it in place of `days`.
     let calendar = !datetime && amount && !written(spec, operands, "days");
     let findings = [
         (

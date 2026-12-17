@@ -1,6 +1,5 @@
-//! Rules of the 1.0 surface that its schema cannot state, checked on the
-//! lowered tree before any input is read. Their findings belong to
-//! validation, as the schema's do, and name the 1.0 paths (P-CLR-2).
+//! Rules of the 1.0 surface that its schema cannot state. Their findings
+//! belong to validation, as the schema's do, and name the 1.0 paths (P-CLR-2).
 
 use crate::ast::{
     Direction, ExprId, ExprKind, Input, Literal, Origin, Profile, ScalarOp, Severity, Spec,
@@ -10,10 +9,7 @@ use crate::csv_source::{Columns, PositionalField};
 use crate::diagnostic::ConditionCode;
 use crate::schema::{SchemaContext as C, SchemaDiagnostic};
 
-/// SUB-14 (D69): each origin of `metadata` that conflicts with an earlier one,
-/// at its own position: one with the same type and source as an earlier
-/// origin, and any origin beside a `Predecessor` or `Not Available` one,
-/// which stands alone.
+/// SUB-14 (D69): a `Predecessor` or `Not Available` origin stands alone.
 fn conflicting_origins(
     spec: &Spec,
     metadata: &SubmissionMetadata,
@@ -52,12 +48,8 @@ fn conflicting_origins(
     }
 }
 
-/// CSV-18: a positional reading is the csv profile's, of a source no
-/// producing specification wrote, and `skip` is a count declared beside it.
-/// Its fields have distinct names, and each field's positions run forwards
-/// and begin after the previous field's last. An input whose extension
-/// selects no profile leaves its fault to `source_profile_unknown`
-/// (INPUT-1).
+/// CSV-18. An input whose extension selects no profile leaves its fault to
+/// `source_profile_unknown` (INPUT-1).
 fn fixed_width(spec: &Spec, input: &Input, findings: &mut Vec<SchemaDiagnostic>) {
     let source = &input.source;
     let Some(profile) = source.profile else {
@@ -72,7 +64,6 @@ fn fixed_width(spec: &Spec, input: &Input, findings: &mut Vec<SchemaDiagnostic>)
             context: vec![dataset(), ("value", value), ("hint", C::Text(hint.into()))],
         });
     };
-    // Why the field is refused, as CSV-18 states each condition.
     const PROFILE: &str =
         "a positional reading is the csv profile's, so the input's path ends in .csv";
     let reason = if profile != Profile::Csv {
@@ -167,13 +158,11 @@ fn fixed_width(spec: &Spec, input: &Input, findings: &mut Vec<SchemaDiagnostic>)
     }
 }
 
-/// The findings of a lowered 1.0 specification, in written order.
 pub fn findings(spec: &Spec) -> Vec<SchemaDiagnostic> {
     let mut findings = Vec::new();
     // A specification that declares root or column submission metadata
-    // names the model its dataset follows (SUB-3, D25); one without it, such
-    // as a language test, follows none. The record is the schema's own for a
-    // missing required field.
+    // names the model its dataset follows (SUB-3, D25). The record is the
+    // schema's own for a missing required field.
     let declares_submission = spec.submission.is_some()
         || spec
             .columns
@@ -206,9 +195,7 @@ pub fn findings(spec: &Spec) -> Vec<SchemaDiagnostic> {
         }
     }
     // Only the csv profile reads a byte-order mark (CSV-10). An input of
-    // another profile declares none, whatever the value written; an input
-    // whose extension selects no profile leaves its fault to
-    // `source_profile_unknown` (INPUT-1).
+    // another profile declares none, whatever the value written.
     for input in &spec.inputs {
         let profile = input.source.profile;
         if input.source.written.contains("byte_order_mark")
@@ -227,12 +214,9 @@ pub fn findings(spec: &Spec) -> Vec<SchemaDiagnostic> {
     for input in &spec.inputs {
         fixed_width(spec, input, &mut findings);
     }
-    // An intermediate states its own `key`, unless it drives a row template,
-    // which declares none (LOOKUP-3, ROW-2; D23, D63); a pair relation always
-    // states it, and its `derivations`, the fields it exposes (LOOKUP-27). A
-    // counted relation states its `derivations` as a pair relation does, and
-    // no key (LOOKUP-29). The record is the schema's own for a missing
-    // required field.
+    // An intermediate states its own `key`, unless it drives a row template
+    // (LOOKUP-3, ROW-2; D23, D63); a pair relation always states it, and its
+    // `derivations` (LOOKUP-27); a counted relation states no key (LOOKUP-29).
     for item in &spec.intermediates {
         let required = |field: &str, code| SchemaDiagnostic {
             path: format!("{}.{field}", spec.cite(item.meta)),
@@ -267,9 +251,8 @@ pub fn findings(spec: &Spec) -> Vec<SchemaDiagnostic> {
                 ],
             });
         }
-        // A `unique` may warn only where a selection chooses the record
-        // every read takes: `keep` and `order_by`, or `nearest` (LOOKUP-17,
-        // D210, LOOKUP-26); an `order_by` with no term orders nothing.
+        // A `unique` may warn only where a selection chooses the record every read takes
+        // (LOOKUP-17, D210, LOOKUP-26); an `order_by` with no term orders nothing.
         let chooses = item.keep.is_some() && !item.order_by.is_empty() || item.nearest.is_some();
         for check in &item.checks {
             if check.severity == Severity::Warning && !chooses {
@@ -290,9 +273,7 @@ pub fn findings(spec: &Spec) -> Vec<SchemaDiagnostic> {
         _ => String::new(),
     };
     for expr in &spec.exprs {
-        // `baseline_flag`'s declared order starts with its date ascending,
-        // and its later terms break ties (WINDOW-5); the lowering keeps any
-        // other declared order as written, for this refusal.
+        // `baseline_flag`'s declared order starts with its date ascending (WINDOW-5).
         if let ExprKind::Window(Window {
             function: WindowFunction::BaselineFlag { .. },
             order_by,
@@ -306,8 +287,6 @@ pub fn findings(spec: &Spec) -> Vec<SchemaDiagnostic> {
                     Direction::Desc => "desc",
                 };
                 let (variable, date) = (name(first.variable), name(date.variable));
-                // The refused value: a first variable other than the date, or
-                // the date's descending direction.
                 let value = if variable == date {
                     direction.to_string()
                 } else {
@@ -325,9 +304,8 @@ pub fn findings(spec: &Spec) -> Vec<SchemaDiagnostic> {
                 });
             }
         }
-        // A declared `month` requires a declared `day`: a source missing its
-        // month also misses its day, so the month alone completes no date
-        // (TIME-10).
+        // A declared `month` requires a declared `day`: a source missing its month also misses
+        // its day, so the month alone completes no date (TIME-10).
         if let ExprKind::Scalar {
             op:
                 ScalarOp::Impute {
@@ -345,8 +323,7 @@ pub fn findings(spec: &Spec) -> Vec<SchemaDiagnostic> {
             });
         }
         // A `date_text` declares at least one form, each once, and at most
-        // one of the two slash orders, which read one shape with the day
-        // and the month in either order (TIME-22).
+        // one of the two slash orders (TIME-22).
         if let ExprKind::Scalar {
             op: ScalarOp::DateText { forms },
             ..
@@ -368,10 +345,8 @@ pub fn findings(spec: &Spec) -> Vec<SchemaDiagnostic> {
         let ExprKind::Call { function, args, .. } = &expr.kind else {
             continue;
         };
-        // A call argument is one leaf of the grammar: a name, quoted text, a
-        // number, a temporal literal or missing, never an operator, a call
-        // or a formula (FUNC-6). Text that is no leaf lowers to the formula
-        // it is.
+        // A call argument is one leaf of the grammar (FUNC-6). Text that is no
+        // leaf lowers to the formula it is.
         for (argument, value) in args {
             if !matches!(
                 spec.expr(*value).kind,

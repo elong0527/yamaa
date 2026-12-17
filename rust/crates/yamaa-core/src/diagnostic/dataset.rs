@@ -1,4 +1,3 @@
-//! Classified dataset failures, borrowed without replaying table or host effects.
 use super::{ConditionCode as C, Context, Diagnostic, ProjectionError};
 use crate::expression_table::Verb;
 use crate::json::Value as JsonValue;
@@ -7,8 +6,6 @@ use crate::{
     value::{Value, ValueType},
 };
 
-/// Facts retained by a failed dataset attempt. Identity, matched keys and
-/// partition observations remain attached to that attempt outside this finding.
 #[derive(Clone, Copy, Debug)]
 pub enum DatasetFinding<'a> {
     MultipleValues {
@@ -16,8 +13,7 @@ pub enum DatasetFinding<'a> {
         identifier: &'a str,
         count: usize,
     },
-    /// A lookup without a record under `require_match` (LOOKUP-24), whichever
-    /// kind of lookup it is.
+    /// A lookup without a record under `require_match` (LOOKUP-24).
     UnmatchedKey {
         path: &'a str,
         dataset: &'a str,
@@ -28,7 +24,6 @@ pub enum DatasetFinding<'a> {
         dataset: &'a str,
         intermediate: &'a str,
         count: usize,
-        /// The listed name a pivot's field relation selects for (LOOKUP-28).
         field: Option<&'a str>,
     },
     /// A pivot's candidate whose name it does not list (LOOKUP-28).
@@ -41,8 +36,7 @@ pub enum DatasetFinding<'a> {
         fields: &'a [String],
     },
     /// A record of a counted relation's dataset whose count is no count
-    /// (LOOKUP-29): missing, written `None`, or negative. `record` is the
-    /// record's one-based position among those the dataset gives.
+    /// (LOOKUP-29): missing, written `None`, or negative. `record` is one-based.
     RepeatCount {
         path: &'a str,
         dataset: &'a str,
@@ -79,7 +73,6 @@ fn type_name(value: ValueType) -> &'static str {
 }
 
 impl DatasetFinding<'_> {
-    /// Preserve complete facts and refuse contradictory classified causes.
     pub fn diagnostic(self) -> Result<Diagnostic, ProjectionError> {
         let (path, code) = match self {
             Self::MultipleValues { path, count, .. } => {

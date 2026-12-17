@@ -7,14 +7,13 @@ use super::{
 };
 use std::vec;
 
-/// A written logical path and its retained input layer. Hosts attach their file identities.
+/// Hosts attach their file identities.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LayerProvenance {
     pub path: String,
     pub layer: usize,
 }
 
-/// An original normalization occurrence, kept separately from diagnostic paths.
 /// A layer identifies authored input; defaults identify a schema module instead.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LayerNodeOrigin {
@@ -22,7 +21,6 @@ pub struct LayerNodeOrigin {
     pub origin: SchemaOrigin,
 }
 impl LayerNodeOrigin {
-    /// Transport a normalization occurrence through the prior retained arena.
     pub fn through(origin: SchemaOrigin, prior: &[Self]) -> Self {
         match origin.source {
             SchemaSource::Input => {
@@ -38,7 +36,6 @@ impl LayerNodeOrigin {
     }
 }
 
-/// Composition precedes default materialization, pruning and complete-document validation.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ComposedLayers {
     pub document: Document,
@@ -97,7 +94,6 @@ enum Change {
     Remove,
 }
 
-/// The keyed root collections and the field identifying a member of a list.
 /// `input` and `windows` are mappings keyed by name.
 const COLLECTIONS: [(&str, Option<&str>); 5] = [
     ("input", None),
@@ -184,12 +180,10 @@ impl Run<'_> {
         }
         Ok(offset + composed.document.root())
     }
-    /// Root fields: keyed collections compose member by member, a block,
-    /// `output` or `submission`, or a project's section field by field as a
-    /// member does, and every other field replaces whole; a layer clears only
-    /// through `clear`, in which null is the missing value (LAYER-9).
-    /// `parent`, `include` and `clear` are never contributed, nor `encoding`,
-    /// which describes only the bytes of the file that writes it (SPEC-8).
+    /// A layer clears only through `clear`, in which null is the missing value
+    /// (LAYER-9). `parent`, `include` and `clear` are never contributed, nor
+    /// `encoding`, which describes only the bytes of the file that writes it
+    /// (SPEC-8).
     fn root(
         &mut self,
         old: Site<'_>,
@@ -255,9 +249,6 @@ impl Run<'_> {
         }
         Ok(self.push(N::Mapping(output), old.origin()))
     }
-    /// The value `new` writes merged with the one it inherits, `old`, by the
-    /// member type of the collection `descriptor` describes, or by the class
-    /// of the block it describes (LAYER-6).
     fn merge(
         &mut self,
         descriptor: usize,
@@ -292,7 +283,6 @@ impl Run<'_> {
         depth: usize,
     ) -> Result<usize, NormalizationError> {
         NormalizationError::check_depth(depth)?;
-        // Each member pairs its identifier with its key occurrence in a mapping.
         let members = |run: &mut Self,
                        site: Site<'_>|
          -> Result<Vec<(String, Option<usize>, usize)>, NormalizationError> {
@@ -366,13 +356,10 @@ impl Run<'_> {
     }
 }
 
-/// The path of a member `label` names below `path`, in the spec path
-/// notation, which quotes a key that is not a bare segment (P-CLR-1).
 fn member_path(path: &str, label: &str) -> String {
     super::spec_path::join(path, label)
 }
 
-/// How provenance spells a path: the keys it leaves out.
 #[derive(Clone, Copy)]
 struct Notation<'a> {
     /// Keys that shorthand expansion wrote, which a 1.x path names a value
@@ -494,17 +481,12 @@ fn provenance(
     Ok(output)
 }
 
-/// The accumulated value before the first layer: an empty root, with no
-/// written origin.
 pub(super) fn empty() -> Result<(Document, Vec<Option<CompositionOrigin>>), NormalizationError> {
     let document =
         Document::new(vec![N::Mapping(vec![])], 0).map_err(NormalizationError::Document)?;
     Ok((document, vec![None]))
 }
 
-/// Compose one normalized layer, numbered `layer.0` in contribution order, onto
-/// the accumulated value: keyed collections member by member, the blocks
-/// field by field and every other root field whole (LAYER-5, LAYER-6).
 pub(super) fn compose_step(
     schema: &SchemaStructure,
     accumulated: (&Document, &[Option<CompositionOrigin>]),
@@ -536,8 +518,6 @@ pub(super) fn compose_step(
     Ok((document, run.origins))
 }
 
-/// The composed value with the provenance of every contributed path. A key
-/// for which `transparent` holds is not spelled.
 pub(super) fn finish(
     document: Document,
     origins: Vec<Option<CompositionOrigin>>,

@@ -1,5 +1,3 @@
-//! Schema-directed composition of normalized fragments, before default materialization.
-
 use super::{
     document::scalar_keys_equal,
     validation::{matches_member, NullPolicy},
@@ -14,7 +12,7 @@ pub struct CompositionOrigin {
     pub node: usize,
 }
 
-/// Owned composed value. Defaults are deliberately withheld until composition ends.
+/// Defaults are deliberately withheld until composition ends.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ComposedValue {
     pub document: Document,
@@ -55,8 +53,6 @@ impl<'a> Member<'a> {
     }
 }
 
-/// How a mapping's entries compose: class fields by their own descriptors, or
-/// dictionary values by the dictionary's value type.
 #[derive(Clone, Copy)]
 enum Entries<'a> {
     Fields(&'a [SchemaField]),
@@ -103,7 +99,6 @@ impl Run<'_> {
         };
         Ok(self.push(value, site))
     }
-    /// The first union member a fragment matches.
     fn selected<'a>(
         &mut self,
         descriptor: usize,
@@ -132,8 +127,8 @@ impl Run<'_> {
         }
         Ok(None)
     }
-    /// Compose one value by its descriptor. A mapping composes with an inherited
-    /// mapping that selects the same union member; anything else replaces it.
+    /// A mapping composes with an inherited mapping that selects the same union
+    /// member; anything else replaces it.
     fn descriptor(
         &mut self,
         descriptor: usize,
@@ -328,12 +323,9 @@ impl Run<'_> {
 impl SchemaStructure {
     /// Compose one member of a keyed root collection, a `list[T]` or `dict[K, T]`
     /// field, by its member type `T`, or the value of a root block, a field
-    /// whose type is one class, by that class (LAYER-5): a class merges field
-    /// by field and a mapping key by key, a registry value composes with the
-    /// same keyword and otherwise replaces, and scalars and lists replace
-    /// (LAYER-6). YAML null composes as a value. Input 0 denotes the
-    /// accumulated value and input 1 the later contribution. Defaults belong
-    /// to the surrounding pass.
+    /// whose type is one class, by that class (LAYER-5); scalars and lists
+    /// replace (LAYER-6). Input 0 denotes the accumulated value and input 1 the
+    /// later contribution.
     pub(super) fn compose_member_at(
         &self,
         field: usize,

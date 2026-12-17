@@ -1,18 +1,16 @@
-//! Resolve semantic findings only against their caller-held pass and schema arenas.
 use super::{
     Document, DocumentKind as K, DocumentNode as N, SchemaContext as C, SchemaDiagnostic,
     SchemaStructure,
 };
 use std::collections::BTreeSet;
 
-/// Malformed references are distinct from authored findings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum SchemaDiagnosticError {
     #[error("schema diagnostic projection invalid context")]
     InvalidContext,
 }
 
-/// Borrowed semantic value. Integer spelling retains mathematical identity.
+/// Integer spelling retains mathematical identity.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SchemaDiagnosticValue<'a> {
     Text(&'a str),
@@ -24,7 +22,6 @@ pub enum SchemaDiagnosticValue<'a> {
     TextList(&'a [String]),
 }
 
-/// A descriptor-value finding names the kind it read in its own vocabulary.
 pub fn schema_diagnostic_kind_label(context: &C) -> Option<&'static str> {
     let C::ValueKind(kind) = context else {
         return None;
@@ -77,7 +74,6 @@ fn resolve<'a>(
         }
     })
 }
-/// Immutable report witness: all records are admitted before representation copies.
 /// `document` must be the exact arena used by the failed pass, including defaults
 /// from a descriptor's declaring module. Paths cannot establish that authority.
 pub struct SchemaDiagnosticReport<'a> {
@@ -162,7 +158,6 @@ impl<'a> SchemaDiagnosticReport<'a> {
     }
 }
 
-/// Preflight the whole ordered report without copying document, schema or context.
 /// Duplicate context/provenance names refuse rather than replace authored fields.
 pub fn admit_schema_diagnostics<'a>(
     schema: &'a SchemaStructure,

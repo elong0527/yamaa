@@ -1,4 +1,3 @@
-//! Classified host packaging facts projected without metadata or version effects.
 use super::Diagnostic;
 use crate::application_issue;
 use crate::json::Value as JsonValue;
@@ -16,7 +15,6 @@ pub enum LockReason {
     VersionMismatch,
 }
 impl LockReason {
-    /// Decode only the closed classified token, never an arbitrary host message.
     pub fn parse(value: &str) -> Option<Self> {
         Some(match value {
             "distribution_not_identified" => Self::DistributionNotIdentified,
@@ -41,7 +39,6 @@ impl LockReason {
         }
     }
 }
-/// Full ordered facts remain on the native owner; projection only borrows them.
 #[derive(Debug, PartialEq, Eq)]
 pub struct LockFinding {
     pub package: String,
@@ -53,10 +50,8 @@ pub struct LockFinding {
 pub struct LockOrigins<'a> {
     /// The file that declares the lock: the project file itself (D8).
     pub source: &'a str,
-    /// The caller-supplied project file.
     pub entry: &'a str,
-    /// The field of `source` that declares the lock, where a mismatch is
-    /// reported: `environments.<host>.lock` (FUNC-3).
+    /// Where a mismatch is reported: `environments.<host>.lock` (FUNC-3).
     pub field: &'a str,
     pub lock_source: &'a str,
     /// Authored spelling from the retained raw root, not a resolved executable path.
@@ -79,7 +74,6 @@ fn shape(finding: &LockFinding) -> bool {
         LockReason::VersionMismatch => finding.expected.len() == 1 && finding.actual.is_some(),
     }
 }
-/// Validate every retained finding before materializing the ordered report.
 pub fn lock_diagnostics(
     origins: Option<LockOrigins<'_>>,
     findings: &[LockFinding],

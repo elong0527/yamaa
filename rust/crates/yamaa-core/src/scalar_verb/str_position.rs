@@ -3,10 +3,9 @@
 use super::*;
 use crate::text_position::{DeclarationError, Fields, StringLength, StringSubstr};
 
-/// The executor's operation for the verb at `e`; its source binds as the
-/// scope decides. A `str_substr` whose fields TEXT-13 or TEXT-16 refuses has
-/// no operation, only its declaration defect, which binding reports at the
-/// derivation's checkpoint ([`Operation::defect`]).
+/// A `str_substr` whose fields TEXT-13 or TEXT-16 refuses has no operation,
+/// only its declaration defect, which binding reports at the derivation's
+/// checkpoint ([`Operation::defect`]).
 pub(super) fn from_tree(spec: &Spec, e: ExprId) -> Result<Operation, Refusal> {
     let ExprKind::Scalar {
         op,
@@ -51,10 +50,7 @@ pub(super) fn from_tree(spec: &Spec, e: ExprId) -> Result<Operation, Refusal> {
     })
 }
 
-/// A positional verb reads text (TEXT-1). Without `rows` a declared column
-/// or stored field it reads must be text; with `rows` a bare name's phase is
-/// binding's to decide, and binding types the source
-/// ([`Typing::Catalog`]).
+/// A positional verb reads text (TEXT-1).
 pub(super) fn preflight(
     spec: &Spec,
     e: ExprId,

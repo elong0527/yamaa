@@ -1,58 +1,32 @@
-//! The one traversal. [`Spec::children`] is the only match on an
-//! expression's shape; [`Spec::walk`], [`Spec::reads`], [`Spec::calls`] and
-//! every analysis derive from it, and [`Spec::sites`] lists every root.
-//!
-//! A child's role sets the scope its names read in: the current row, the
-//! parent's relation (a lookup filter, a reducer, range bounds, aggregate
-//! bindings), the donor record (an intermediate's own declarations), or the
-//! local bindings of an aggregate.
-
 use super::{ColumnCheckKind, DatasetCheckKind, ExprId, ExprKind, JoinKey, Name, Spec};
 
-/// Why an expression is a child of its parent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {
-    /// A value the parent computes from, a function argument, or a name a
-    /// formula reads outside any reduction.
     Operand,
     /// A predicate choosing a branch, a flag value or window rows.
     Condition,
-    /// A case result.
     Branch,
     /// A predicate over the parent's relation.
     Relation,
-    /// A current-row value matched against a key column.
     KeyValue,
-    /// The current-row value of a record range.
     RangeValue,
-    /// A donor-record field bounding a record range.
     RangeBound,
-    /// A name a formula reads inside a reduction.
     Reducer,
-    /// A per-record binding of an aggregate.
     Binding,
-    /// A grouping key.
     Group,
-    /// An order term.
     Order,
 }
 
-/// Where the names below an expression are read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scope {
     /// The row being derived: the current row, or a grouped row's records.
     Row,
-    /// The records of the relation the expression owns: an aggregate, a
-    /// structured source or an ODM read.
     Relation(ExprId),
-    /// The donor record of an intermediate (an index into
-    /// [`Spec::intermediates`]), in its filter, order, bounds and bindings.
+    /// An index into [`Spec::intermediates`].
     Donor(usize),
-    /// A binding the aggregate declares.
     Local(ExprId),
 }
 
-/// One name a walk reads, where and in which scope.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Read {
     pub name: Name,
@@ -60,7 +34,6 @@ pub struct Read {
     pub scope: Scope,
 }
 
-/// An expression root, its owner and the scope it is read in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Site {
     pub root: ExprId,
@@ -68,30 +41,23 @@ pub struct Site {
     pub scope: Scope,
 }
 
-/// What an expression root belongs to. Indices address the spec's lists:
-/// columns, row templates (and their overrides), intermediates (and their
-/// bindings) and dataset checks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Owner {
     /// A column's derivation, the default of every row template.
     Default {
         column: usize,
     },
-    /// A row template's own derivation of one column.
     Override {
         template: usize,
         entry: usize,
     },
     Filter(Filtered),
-    /// A row template's grouping key.
     Group {
         template: usize,
     },
-    /// A current-row value an intermediate's key matches.
     Match {
         intermediate: usize,
     },
-    /// An intermediate's record range: the value or a bound.
     Range {
         intermediate: usize,
     },
@@ -106,12 +72,10 @@ pub enum Owner {
         intermediate: usize,
     },
     Order(Ordered),
-    /// An intermediate's derivation.
     Binding {
         intermediate: usize,
         binding: usize,
     },
-    /// A dataset check's predicate.
     Check {
         check: usize,
     },
@@ -138,17 +102,15 @@ pub enum Ordered {
     Output,
 }
 
-/// What a walk does after visiting an expression.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
     Continue,
     /// Do not visit this expression's children.
     Skip,
-    /// End the walk.
     Stop,
 }
 
-/// An expression's children in written order, each with its role.
+/// An expression's children in written order.
 #[derive(Debug)]
 pub struct Children(std::vec::IntoIter<(Role, ExprId)>);
 
@@ -242,12 +204,8 @@ impl Spec {
         Children(out.into_iter())
     }
 
-    /// Every expression root in declaration order: column defaults, the
-    /// column checks' predicates, the root filter, each row template's
-    /// groups, filter and overrides, each intermediate's key values, range,
-    /// filter, order, nearest reference, count and bindings, the dataset checks'
-    /// predicates, the output order and the output filter. Every expression of the arena is
-    /// reachable from exactly one root.
+    /// Every expression root in declaration order. Every expression of the
+    /// arena is reachable from exactly one root.
     pub fn sites(&self) -> Vec<Site> {
         let mut sites = Vec::new();
         let mut push = |root, owner, scope| sites.push(Site { root, owner, scope });
@@ -365,8 +323,8 @@ impl Spec {
         sites
     }
 
-    /// Visit `root` and its descendants in pre-order with the scope each is
-    /// read in, starting from `scope` (a [`Site`]'s own scope).
+    /// Visit `root` and its descendants in pre-order, starting from `scope`
+    /// (a [`Site`]'s own scope).
     pub fn walk(&self, root: ExprId, scope: Scope, mut visit: impl FnMut(ExprId, Scope) -> Step) {
         let mut stack = vec![Frame {
             expr: root,
@@ -390,7 +348,6 @@ impl Spec {
         }
     }
 
-    /// The scope a child is read in.
     fn enter(&self, parent: Frame, role: Role, child: ExprId) -> Frame {
         let node = &self.expr(parent.expr).kind;
         let aggregate = matches!(node, ExprKind::Aggregate(_));
@@ -443,14 +400,12 @@ impl Spec {
         }
     }
 
-    /// Whether `aggregate` declares a binding that the unqualified `name` reads.
     fn binds(&self, aggregate: ExprId, name: &Name) -> bool {
         name.owner().is_none()
             && matches!(&self.expr(aggregate).kind, ExprKind::Aggregate(aggregate)
                 if aggregate.bindings.iter().any(|binding| binding.name.name == name.as_str()))
     }
 
-    /// Every name `root` reads, in pre-order, with its scope.
     pub fn reads(&self, root: ExprId, scope: Scope) -> Vec<Read> {
         let mut reads = Vec::new();
         self.walk(root, scope, |at, scope| {
@@ -466,7 +421,6 @@ impl Spec {
         reads
     }
 
-    /// Every project function call `root` evaluates, in pre-order.
     pub fn calls(&self, root: ExprId) -> Vec<ExprId> {
         let mut calls = Vec::new();
         self.walk(root, Scope::Row, |at, _| {

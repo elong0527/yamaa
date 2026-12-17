@@ -1,14 +1,11 @@
-//! Expression lowering: every expression to its node.
-//!
 //! An operation lowers at its written site, `<container>.<operation>`; a
 //! normalized `value` wrapper adds no segment. Each operation reads its own
 //! fields before it lowers any child, so a payload outside the language
 //! becomes one [`ExprKind::Unsupported`] node without orphaned children.
 //!
-//! An expression field holds text in the closed grammar, a YAML scalar or
-//! one operation (D18, D31). Text and scalars lower at the expression field
-//! itself, except that a reference in a derivation keeps the canonical
-//! `source` binding and its path (RFC 2.4).
+//! Text and scalars lower at the expression field itself (D18, D31), except
+//! that a reference in a derivation keeps the canonical `source` binding and
+//! its path (RFC 2.4).
 
 use super::{column_type, keyword, Lower};
 use crate::ast::{
@@ -21,27 +18,19 @@ use crate::expression::{compile, CompiledExpression, Context, NodeKind, Temporal
 use crate::expression_table::{Closed, Form, OperandForm, Verb, Written};
 use crate::schema::DocumentNode as N;
 
-/// The kind of expression field a 1.0 reference is written in, which
-/// decides its path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Placement {
-    /// A derivation, a `derivations` entry, a handled wrapper's `value` or a
-    /// case result: a bare reference is the canonical `source` binding, at
-    /// `<field>.source`.
+    /// A bare reference is the canonical `source` binding, at `<field>.source`.
     Derivation,
-    /// A key match value or a function argument: a reference is read at
-    /// the field itself.
+    /// A key match value or a function argument: a reference is read at the field itself.
     Value,
 }
 
 impl<'d> Lower<'d> {
-    /// Lower the expression written at `at`: text in the closed grammar, a
-    /// YAML scalar or an operation mapping.
     pub(super) fn expression(&mut self, value: usize, at: Meta) -> ExprId {
         self.placed(value, at, Placement::Derivation)
     }
 
-    /// [`Lower::expression`], with the reference path `placement` gives.
     pub(super) fn placed(&mut self, value: usize, at: Meta, placement: Placement) -> ExprId {
         match self.node(value) {
             N::Text(_) => self.text_expression(value, at, placement),
@@ -64,7 +53,6 @@ impl<'d> Lower<'d> {
         }
     }
 
-    /// The operation `op` names, by the form its declaration gives it.
     fn operation(&mut self, op: &str, p: usize, site: Meta) -> Option<ExprId> {
         let verb = Verb::from_name(op)?;
         match verb.form() {
@@ -74,7 +62,6 @@ impl<'d> Lower<'d> {
         }
     }
 
-    /// A verb whose node is a structure of its own.
     fn structure(&mut self, verb: Verb, p: usize, site: Meta) -> Option<ExprId> {
         match verb {
             Verb::Source => self.source(p, site),
@@ -88,7 +75,6 @@ impl<'d> Lower<'d> {
         }
     }
 
-    /// `first_available`: each source binding in order, then `missing`.
     fn first_available(&mut self, p: usize, site: Meta) -> Option<ExprId> {
         let sources = self.field(p, "sources")?;
         let id = self.reserve(site);
@@ -110,7 +96,6 @@ impl<'d> Lower<'d> {
         ))
     }
 
-    /// A name read at `meta`.
     fn reference(&mut self, node: usize, meta: Meta) -> ExprId {
         match self.text(node) {
             Some(name) => self.push(ExprKind::Ref(Name(name.into())), meta),
@@ -118,7 +103,6 @@ impl<'d> Lower<'d> {
         }
     }
 
-    /// A list of names, such as `group_by`.
     pub(super) fn references(&mut self, list: usize, meta: Meta) -> Vec<ExprId> {
         let mut references = Vec::new();
         for (index, &item) in self.items(list).iter().enumerate() {
@@ -128,7 +112,6 @@ impl<'d> Lower<'d> {
         references
     }
 
-    /// A predicate field: grammar text whose site is its own field.
     pub(super) fn predicate(&mut self, node: usize, meta: Meta) -> ExprId {
         if self.text(node).is_none() {
             return self.push(ExprKind::Unsupported(String::new()), meta);
@@ -137,11 +120,9 @@ impl<'d> Lower<'d> {
         self.formula(Context::Predicate, node, (meta, meta), &path)
     }
 
-    /// Text in an expression field (D18). Text holding only a name is a
-    /// reference and text holding only a literal is that literal (FORMULA-9,
-    /// EXPR-4), also inside parentheses, which only override precedence
-    /// (FORMULA-2); other text is a formula in the derivation context
-    /// (FORMULA-27). The text is compiled once, at the expression field.
+    /// Text holding only a name is a reference and text holding only a literal is that literal
+    /// (FORMULA-9, EXPR-4), also inside parentheses, which only override precedence (FORMULA-2);
+    /// other text is a formula in the derivation context (FORMULA-27).
     fn text_expression(&mut self, node: usize, at: Meta, placement: Placement) -> ExprId {
         let text = self.text(node).unwrap_or_default();
         let here = self.written_at(at, node);
@@ -184,7 +165,6 @@ impl<'d> Lower<'d> {
         self.compiled_formula(Context::Derivation, node, (here, here), compiled)
     }
 
-    /// Grammar text compiled once, with each name it reads as a child.
     fn formula(
         &mut self,
         context: Context,
@@ -197,7 +177,6 @@ impl<'d> Lower<'d> {
         self.compiled_formula(context, node, metas, compiled)
     }
 
-    /// The formula node of text `node` compiled as `compiled`.
     fn compiled_formula(
         &mut self,
         context: Context,
@@ -227,9 +206,7 @@ impl<'d> Lower<'d> {
         )
     }
 
-    /// A source binding: a bare name, or a variable with its record
-    /// selection. A lone variable is the canonical `source` binding of a
-    /// bare name and lowers to a reference.
+    /// A lone variable is the canonical `source` binding of a bare name and lowers to a reference.
     fn source(&mut self, p: usize, site: Meta) -> Option<ExprId> {
         if let Some(name) = self.text(p) {
             return Some(self.push(ExprKind::Ref(Name(name.into())), site));
@@ -281,7 +258,6 @@ impl<'d> Lower<'d> {
         ))
     }
 
-    /// A record range: `{value, lower, upper, closed}`.
     pub(super) fn between(&mut self, node: usize, meta: Meta) -> Between {
         let part = |lower: &mut Self, name: &'static str| {
             lower.field(node, name).map(|value| {
@@ -307,9 +283,7 @@ impl<'d> Lower<'d> {
         }
     }
 
-    /// A selection by distance: `{source, to, unit}` (LOOKUP-26). `to` is
-    /// read as a key match value is: a name written alone is read at the
-    /// field itself, and an operation at its keyword.
+    /// A selection by distance (LOOKUP-26); `to` is read as a key match value is.
     pub(super) fn nearest(&mut self, node: usize, meta: Meta) -> Nearest {
         let source = self.named(meta, node, "source").unwrap_or(Named {
             name: String::new(),
@@ -334,9 +308,7 @@ impl<'d> Lower<'d> {
         }
     }
 
-    /// A counted relation's `repeat`: `{count, index}` (LOOKUP-29). `count`
-    /// is read as a key match value is: a name written alone is read at the
-    /// field itself, and an operation at its keyword. A null is the missing
+    /// A counted relation's `repeat` (LOOKUP-29). A null `count` is the missing
     /// value written there (D18), which is no count.
     pub(super) fn repeat(&mut self, node: usize, meta: Meta) -> Repeat {
         let (count, count_field) = match self.d.field(node, "count") {
@@ -361,8 +333,7 @@ impl<'d> Lower<'d> {
         }
     }
 
-    /// A pivot: `{name, value, fields}` (LOOKUP-28), its `name` and `value`
-    /// donor fields written bare and its `fields` the names it exposes.
+    /// A pivot: `{name, value, fields}` (LOOKUP-28).
     pub(super) fn pivot(&mut self, node: usize, meta: Meta) -> Pivot {
         let missing = |meta| Named {
             name: String::new(),
@@ -387,7 +358,6 @@ impl<'d> Lower<'d> {
         }
     }
 
-    /// The order terms of `owner.name`: bare names or `{variable, direction, nulls}`.
     pub(super) fn order_by(
         &mut self,
         owner: usize,
@@ -405,8 +375,6 @@ impl<'d> Lower<'d> {
         self.terms_after(list, meta, 0)
     }
 
-    /// The order terms of `list` from position `first`, each at its own
-    /// position.
     fn terms_after(&mut self, list: usize, meta: Meta, first: usize) -> Vec<OrderTerm> {
         let mut terms = Vec::new();
         for (index, &term) in self.items(list).iter().enumerate().skip(first) {
@@ -440,7 +408,6 @@ impl<'d> Lower<'d> {
         }
     }
 
-    /// A written lookup key: donor columns, or donor columns with values.
     pub(super) fn join_key(&mut self, node: usize, meta: Meta) -> JoinKey {
         if let N::Mapping(entries) = self.node(node) {
             let mut pairs = Vec::new();
@@ -499,7 +466,6 @@ impl<'d> Lower<'d> {
         Some(self.fill(id, ExprKind::Case(arms)))
     }
 
-    /// `flag`: a bare predicate, or `{condition, true_value, false_value, missing}`.
     fn flag(&mut self, p: usize, site: Meta) -> Option<ExprId> {
         let condition = self
             .payload_field(Verb::Flag, p, "condition")
@@ -528,8 +494,6 @@ impl<'d> Lower<'d> {
         ))
     }
 
-    /// A scalar verb: its parameters as its declaration types them, then
-    /// each operand field it writes, in declared order, then its handlers.
     fn scalar(&mut self, verb: Verb, p: usize, site: Meta) -> Option<ExprId> {
         let op = ScalarOp::read(verb, &mut self.payload(verb, p, site))?;
         let fields = verb.operands();
@@ -566,9 +530,8 @@ impl<'d> Lower<'d> {
                     };
                     operands.push(Operand { slot, expr });
                 }
-                // A template written bare, or alone in its long form, which
-                // means the shorthand (SCHEMA-15) and holds what its
-                // expansion holds, reads its placeholders at the verb.
+                // A template written bare, or alone in its long form (SCHEMA-15), reads its
+                // placeholders at the verb.
                 OperandForm::Placeholders => {
                     let meta = if node == p || self.entries(p).len() == 1 {
                         site
@@ -599,7 +562,6 @@ impl<'d> Lower<'d> {
         ))
     }
 
-    /// The payload `p` of `verb`, as its generated readers read it.
     fn payload<'a>(&'a mut self, verb: Verb, p: usize, site: Meta) -> Payload<'a, 'd> {
         Payload {
             lower: self,
@@ -609,8 +571,7 @@ impl<'d> Lower<'d> {
         }
     }
 
-    /// The node of the field `name` in `verb`'s payload `p`, written and not
-    /// null; a bare payload is the field it fills (SCHEMA-10).
+    /// A bare payload is the field it fills (SCHEMA-10).
     fn payload_field(&self, verb: Verb, p: usize, name: &str) -> Option<usize> {
         match self.node(p) {
             N::Mapping(_) => self.field(p, name),
@@ -618,7 +579,6 @@ impl<'d> Lower<'d> {
         }
     }
 
-    /// An operand: a name, or a written number (`shift.days`, `shift.amount`).
     fn operand(&mut self, node: usize, meta: Meta) -> ExprId {
         match self.node(node) {
             N::Integer(_) | N::Float(_) => self.push(ExprKind::Literal(self.literal(node)), meta),
@@ -626,8 +586,6 @@ impl<'d> Lower<'d> {
         }
     }
 
-    /// A mapping dictionary written at `node`, the field `name`: inline, or
-    /// the path of a file holding it.
     fn dictionary(&mut self, node: usize, name: &'static str, site: Meta) -> Dictionary {
         let meta = self.meta(site, Segment::Field(name), Some(node));
         if let Some(path) = self.text(node) {
@@ -654,13 +612,10 @@ impl<'d> Lower<'d> {
         Dictionary::Inline(entries)
     }
 
-    /// A window verb: its parameters as its declaration types them, its
-    /// operands, and its partitions, order and filter.
     fn window(&mut self, verb: Verb, p: usize, site: Meta) -> Option<ExprId> {
         let function = WindowFunction::read(verb, &mut self.payload(verb, p, site))?;
-        // Each operand field written as a name, the analysis value `source`
-        // first and then the others in declared order; a baseline's `date`
-        // heads its order rather than being an operand (P-OP-2, P-OP-3).
+        // `source` first, then the others in declared order; a baseline's `date` heads its order
+        // rather than being an operand (P-OP-2, P-OP-3).
         let mut fields = Vec::new();
         for field in verb.operands() {
             match self
@@ -698,11 +653,9 @@ impl<'d> Lower<'d> {
                 group_by = self.references(list, meta);
             }
         }
-        // The baseline orders eligible rows by the date and then the
-        // tie-break terms (P-ORD-1); every other window by its own terms.
-        // The tie-break terms follow the date in `window.order_by`, which
-        // defaults to the date alone; a declared order that does not start
-        // with the date ascending stays written, for its refusal (WINDOW-5).
+        // The baseline orders eligible rows by the date and then the tie-break terms (P-ORD-1),
+        // which follow the date in `window.order_by`; a declared order that does not start with
+        // the date ascending stays written, for its refusal (WINDOW-5).
         let declared = match (date, window) {
             (Some((date, _)), Some((node, _))) => self.field(node, "order_by").map(|list| {
                 let head = self.items(list).first().is_some_and(|&term| {
@@ -787,8 +740,6 @@ impl<'d> Lower<'d> {
             }
             None => Vec::new(),
         };
-        // Per-record bindings: the `derivations` map keyed by name
-        // (P-BIND-1).
         let derive = self.field(p, "derivations");
         let mut bindings = Vec::new();
         if let Some(list) = derive {
@@ -829,8 +780,7 @@ impl<'d> Lower<'d> {
                 }
                 _ => true,
             };
-        // A keyless qualified aggregate matches on the input's declared `key`
-        // (P-KEY-1).
+        // A keyless qualified aggregate matches on the input's declared `key` (P-KEY-1).
         let key = key.or_else(|| qualified.then_some(JoinKey::FromInput));
         Some(self.fill(
             id,
@@ -859,8 +809,7 @@ impl<'d> Lower<'d> {
         ))
     }
 
-    /// One `aggregate.derivations` entry: `NAME: {type, derivation}`
-    /// (P-BIND-1).
+    /// One `aggregate.derivations` entry: `NAME: {type, derivation}` (P-BIND-1).
     fn aggregate_derivation(&mut self, name: &str, entry: usize, map: Meta) -> Binding {
         let meta = self.meta(map, Segment::Key(name.into()), Some(entry));
         let derivation = match self.d.field(entry, "derivation") {
@@ -882,7 +831,6 @@ impl<'d> Lower<'d> {
         }
     }
 
-    /// `odm`: an item, written alone or with its selectors and filter.
     fn odm(&mut self, p: usize, site: Meta) -> Option<ExprId> {
         let item = self
             .payload_field(Verb::Odm, p, "item")
@@ -915,7 +863,6 @@ impl<'d> Lower<'d> {
         ))
     }
 
-    /// `function`: a project call with named argument leaves.
     fn call(&mut self, p: usize, site: Meta) -> Option<ExprId> {
         let name = self.field(p, "name").filter(|&n| self.text(n).is_some())?;
         let id = self.reserve(site);
@@ -930,9 +877,8 @@ impl<'d> Lower<'d> {
                 };
                 let meta = self.meta(list_meta, Segment::Key(argument.into()), Some(value));
                 let expr = match self.node(value) {
-                    // An argument is one leaf of the grammar: a name, quoted
-                    // text or a temporal literal (FUNC-6). Other text lowers
-                    // to the formula it is, which the front end refuses.
+                    // An argument is one leaf of the grammar (FUNC-6). Other text lowers to the
+                    // formula it is, which the front end refuses.
                     N::Text(_) => self.placed(value, meta, Placement::Value),
                     _ => self.push(ExprKind::Literal(self.literal(value)), meta),
                 };
@@ -961,8 +907,6 @@ impl<'d> Lower<'d> {
     }
 }
 
-/// A verb's payload as the generated readers read it ([`Written`]): each
-/// field written and not null, or the bare payload as the field it fills.
 struct Payload<'a, 'd> {
     lower: &'a mut Lower<'d>,
     verb: Verb,
@@ -1040,9 +984,6 @@ impl Written for Payload<'_, '_> {
     }
 }
 
-/// Each distinct name a compiled text reads, in first written order: as an
-/// operand where it occurs outside every reduction, as a reducer where it
-/// occurs inside one, and each `D.*` relation `COUNT` reads as a reducer.
 fn formula_names(compiled: &CompiledExpression) -> Vec<(Role, String)> {
     let syntax = compiled.syntax();
     let reductions = syntax

@@ -1,9 +1,6 @@
 //! Greatest and least, lowered without converting their intermediate values.
 use super::*;
 
-/// The operation at `e`: each source a name, at the verb's path. Each
-/// source binds as the scope decides; binding then compares the captured
-/// types of them all ([`Operation::incomparable`]).
 pub(super) fn from_tree(spec: &Spec, e: ExprId) -> Result<Operation, Refusal> {
     let ExprKind::Scalar { op, operands, .. } = &spec.expr(e).kind else {
         return Err(Refusal::Internal);
@@ -55,8 +52,6 @@ pub(super) fn preflight(
         .collect()
 }
 
-/// VALUE-19's refusal of operands of `types` that do not all compare with
-/// the first.
 pub(super) fn incomparable(
     sources: &[String],
     types: &[ColumnType],

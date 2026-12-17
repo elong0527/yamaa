@@ -1,45 +1,28 @@
-//! The one result-type table (EXPR-14): each expression's result type,
-//! fixed by its verb, set by a written parameter, or taken from the types
-//! of what it reads. Grammar text keeps its own table (VALUE-10,
-//! [`CompiledExpression::result_type`]), which this one calls for a
-//! formula's names.
-//!
-//! What an expression reads is typed by a [`TypeEnv`]: from the
-//! declarations before any schema is captured, and from the captured
-//! schemas afterwards. A binding an aggregate declares is the one name the
-//! tree types itself, by the type it declares.
-//!
-//! [`CompiledExpression::result_type`]: crate::expression::CompiledExpression::result_type
+//! The one result-type table (EXPR-14). A binding an aggregate declares is
+//! the one name the tree types itself, by the type it declares.
 
 use super::{ExprId, ExprKind, Formula, Literal, Name, Read, Scope, Slot, Spec, WindowFunction};
 use crate::result_type::ResultType;
 use crate::value::ValueType;
 use std::collections::BTreeMap;
 
-/// The types of what expressions read: each name in the scope it is read
-/// in, and each project call by the return type its definition declares.
 pub trait TypeEnv {
     fn read(&self, read: &Read) -> ResultType;
-    /// A call no definition types is unknown.
     fn call(&self, _call: ExprId) -> ResultType {
         ResultType::UNKNOWN
     }
 }
 
-/// A function from a name to its type types every read by its name alone.
 impl<F: Fn(&str) -> ResultType> TypeEnv for F {
     fn read(&self, read: &Read) -> ResultType {
         self(read.name.as_str())
     }
 }
 
-/// The result type of `root`, read in `scope`, over `env`.
 pub fn result_type(spec: &Spec, root: ExprId, scope: Scope, env: &dyn TypeEnv) -> ResultType {
     Table::new(spec, root, scope, env).of(root)
 }
 
-/// The result types of one root's expressions, each name read in the scope
-/// the traversal gives it.
 pub struct Table<'a> {
     spec: &'a Spec,
     env: &'a dyn TypeEnv,
@@ -62,8 +45,8 @@ impl<'a> Table<'a> {
         }
     }
 
-    /// The result type of `e`, an expression below the root. Handlers
-    /// (`missing`, `invalid`, `absent`, `unmapped`, `no_match`) take no part.
+    /// Handlers (`missing`, `invalid`, `absent`, `unmapped`, `no_match`) take
+    /// no part.
     pub fn of(&self, e: ExprId) -> ResultType {
         let fold = |exprs: &mut dyn Iterator<Item = ExprId>, start: ResultType| {
             exprs.fold(start, |kind, e| kind.or(self.of(e)))
@@ -112,8 +95,6 @@ impl<'a> Table<'a> {
         }
     }
 
-    /// The scope a name below the root is read in; any other expression
-    /// reads in the root's.
     fn scope(&self, e: ExprId) -> Scope {
         self.scopes.get(&e).copied().unwrap_or(self.scope)
     }
@@ -129,7 +110,6 @@ impl<'a> Table<'a> {
         }
     }
 
-    /// A binding's declared type.
     fn binding(&self, aggregate: ExprId, name: &Name) -> ResultType {
         match &self.spec.expr(aggregate).kind {
             ExprKind::Aggregate(aggregate) => aggregate
@@ -169,7 +149,6 @@ impl<'a> Table<'a> {
 }
 
 impl Literal {
-    /// A written scalar's type; a value outside the language has none known.
     pub fn result_type(&self) -> ResultType {
         match self {
             Literal::Missing => ResultType::MISSING,
@@ -199,8 +178,6 @@ mod tests {
     fn root(spec: &Spec, column: usize) -> ExprId {
         spec.columns[column].derivation.as_ref().unwrap().expr
     }
-    /// `A` is an int, `B` a float, `T` text and `D` a date; `CALL` returns a
-    /// date; anything else is unknown.
     struct Env;
     impl TypeEnv for Env {
         fn read(&self, read: &Read) -> ResultType {

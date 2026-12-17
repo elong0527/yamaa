@@ -1,8 +1,4 @@
-//! The one lexer and parser of the closed expression grammar.
-//!
-//! The whole text is lexed before it is parsed. The arena keeps every literal
-//! and name as written; nothing is resolved or evaluated here. A fixed depth
-//! guard bounds recursion and the retained tree without counting source size.
+//! A fixed depth guard bounds recursion and the retained tree without counting source size.
 
 use std::collections::BTreeSet;
 
@@ -25,7 +21,6 @@ pub struct SourcePosition {
     pub character: usize,
 }
 
-/// A temporal literal's keyword, retained apart from its parsed civil value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TemporalKind {
     Date,
@@ -34,7 +29,6 @@ pub enum TemporalKind {
 }
 
 impl TemporalKind {
-    /// The literal's type, as its column type is spelled.
     pub fn name(self) -> &'static str {
         match self {
             Self::Date => "date",
@@ -43,7 +37,6 @@ impl TemporalKind {
         }
     }
 
-    /// The type of the value the literal writes.
     pub fn value_type(self) -> crate::value::ValueType {
         match self {
             Self::Date => crate::value::ValueType::Date,
@@ -63,16 +56,13 @@ pub enum Comparison {
     GreaterEqual,
 }
 
-/// An arena node. Child indices always refer to earlier nodes of the arena.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NodeKind {
-    /// A number; a sign written before it is folded into its text, so `- 1`
-    /// is the literal `-1`.
+    /// A sign written before it is folded into its text, so `- 1` is the literal `-1`.
     Number {
         fractional: bool,
         text: String,
     },
-    /// A string literal with its doubled quotes decoded.
     String(String),
     Temporal {
         kind: TemporalKind,
@@ -81,7 +71,6 @@ pub enum NodeKind {
     Boolean(bool),
     Null,
     Identifier,
-    /// The record star `D.*`, written only as the argument of `COUNT`.
     Star,
     Group(usize),
     Not(usize),
@@ -122,7 +111,6 @@ pub enum NodeKind {
         left: usize,
         right: usize,
     },
-    /// A call of a name the binder resolves against the function vocabulary.
     Call {
         name: SourceSpan,
         arguments: Vec<usize>,
@@ -147,7 +135,6 @@ pub struct Node {
     depth: usize,
 }
 
-/// Immutable syntax with bounded depth; no name is bound or value computed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Parsed {
     expression: String,
@@ -156,7 +143,6 @@ pub struct Parsed {
 }
 
 impl Parsed {
-    /// The original text, including whitespace and literal spelling.
     pub fn expression(&self) -> &str {
         &self.expression
     }
@@ -164,20 +150,16 @@ impl Parsed {
     pub fn nodes(&self) -> &[Node] {
         &self.nodes
     }
-    /// The index of the root node.
     pub fn root(&self) -> usize {
         self.root
     }
-    /// The written text of one node.
     pub fn text(&self, node: usize) -> &str {
         let span = self.nodes[node].span;
         &self.expression[span.start..span.end]
     }
-    /// The written text of a span inside this expression.
     pub fn slice(&self, span: SourceSpan) -> &str {
         &self.expression[span.start..span.end]
     }
-    /// Strip grouping parentheses, which leave no trace in the parse.
     pub fn ungroup(&self, node: usize) -> usize {
         ungroup(&self.nodes, node)
     }
@@ -204,13 +186,11 @@ impl Parsed {
             })
             .filter(move |name| seen.insert(*name))
     }
-    /// The node's byte position in both coordinate systems.
     pub(super) fn position(&self, byte: usize) -> SourcePosition {
         position(&self.expression, byte)
     }
 }
 
-/// Translate a byte boundary to both public coordinate systems.
 pub(super) fn position(text: &str, byte: usize) -> SourcePosition {
     SourcePosition {
         byte,
@@ -234,9 +214,9 @@ fn depth_limit(text: &str, byte: usize) -> CompileError {
     }
 }
 
-/// Parse the complete text. Lexing precedes syntax checking, and the integer
-/// carrier is checked after the whole grammar, so a later syntax error is
-/// never hidden by an earlier overflowing literal.
+/// Lexing precedes syntax checking, and the integer carrier is checked after
+/// the whole grammar, so a later syntax error is never hidden by an earlier
+/// overflowing literal.
 pub fn parse(text: &str) -> Result<Parsed, CompileError> {
     let tokens = tokenize(text)?;
     let mut parser = Parser {
@@ -331,7 +311,6 @@ fn number_end(bytes: &[u8], start: usize) -> usize {
     end
 }
 
-/// Lex the whole text once, keeping strings as spans until they are parsed.
 fn tokenize(text: &str) -> Result<Vec<Token>, CompileError> {
     let bytes = text.as_bytes();
     let mut tokens = Vec::new();
@@ -436,8 +415,6 @@ fn tokenize(text: &str) -> Result<Vec<Token>, CompileError> {
     Ok(tokens)
 }
 
-/// The node grouping parentheses around `node` enclose, which leave no
-/// trace in the parse.
 fn ungroup(nodes: &[Node], mut node: usize) -> usize {
     while let NodeKind::Group(inner) = nodes[node].kind {
         node = inner;
@@ -468,7 +445,6 @@ impl<'a> Parser<'a> {
     fn spelling(&self, token: Token) -> &'a str {
         &self.text[token.span.start..token.span.end]
     }
-    /// Reject at the current token, including the end-of-text boundary.
     fn invalid(&self, message: &'static str) -> CompileError {
         invalid(self.text, self.token().span.start, Failure::Syntax, message)
     }
@@ -520,7 +496,7 @@ impl<'a> Parser<'a> {
             Ok(())
         }
     }
-    /// Admit a node and its tree depth; the node ends at the last consumed token.
+    /// The node ends at the last consumed token.
     fn push(
         &mut self,
         kind: NodeKind,
@@ -552,7 +528,6 @@ impl<'a> Parser<'a> {
         self.nodes[node].span.start
     }
 
-    /// `OR` is left-associative and binds most loosely.
     fn expression(&mut self, nesting: usize) -> Result<usize, CompileError> {
         self.enter(nesting)?;
         let mut left = self.conjunction(nesting)?;
@@ -717,7 +692,6 @@ impl<'a> Parser<'a> {
         }
         Ok(value)
     }
-    /// Binary `+` and `-` are left-associative.
     fn sum(&mut self, nesting: usize) -> Result<usize, CompileError> {
         let mut left = self.product(nesting)?;
         loop {
@@ -740,7 +714,6 @@ impl<'a> Parser<'a> {
             )?;
         }
     }
-    /// `*` and `/` bind more tightly than the sums.
     fn product(&mut self, nesting: usize) -> Result<usize, CompileError> {
         let mut left = self.factor(nesting)?;
         loop {
@@ -792,7 +765,6 @@ impl<'a> Parser<'a> {
             &[operand],
         )
     }
-    /// Literals, names, calls, reductions and parenthesized expressions.
     fn primary(&mut self, nesting: usize) -> Result<usize, CompileError> {
         let token = self.token();
         let start = token.span.start;

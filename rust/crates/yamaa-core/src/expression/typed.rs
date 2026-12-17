@@ -1,19 +1,10 @@
-//! The column form's typed loops (#4218). An operator whose operands are
-//! literals, computed numbers or columns that lend their typed storage
-//! ([`Column::lend`](super::Column::lend)) runs one loop specialised to its
-//! operands' layouts, matched once per selection, over the payloads and
-//! validity bits, instead of matching each cell's `ValueRef`, and each pair
-//! of cells, again.
+//! The column form's typed loops (#4218): one loop specialised to its
+//! operands' layouts, matched once per selection, instead of matching each
+//! cell's `ValueRef` again.
 //!
-//! The loops hold no judgement of their own. A pair of present values is
-//! ordered by the ordering the row evaluator's comparison uses
-//! ([`compare_numeric`], text in byte order, dates and datetimes in time
-//! order), the ordering becomes a truth through [`holds`], a missing operand
-//! is `UNKNOWN`, and a `LIKE` pattern matches through [`LikePattern`]. A
-//! pair the loops do not cover answers None, and the caller keeps the
-//! per-cell loop: every pair the row evaluator refuses (text against a
-//! number, a date against a datetime), a column of booleans or of mixed
-//! values, the missing literal, and a `LIKE` pattern read from a column.
+//! The loops hold no judgement of their own: a pair of present values is
+//! ordered by the ordering the row evaluator's comparison uses. A pair the
+//! loops do not cover answers None, and the caller keeps the per-cell loop.
 
 use std::cmp::Ordering;
 use std::collections::TryReserveError;
@@ -28,7 +19,6 @@ use crate::temporal::{Date, DateTime, Time};
 use crate::text_date_order::Least;
 use crate::value::{compare_numeric, FiniteFloat, Numeric};
 
-/// Where each selected row's value lies in a lent view's payloads.
 #[derive(Clone, Copy)]
 pub(super) struct At<'c> {
     base: usize,
@@ -37,8 +27,6 @@ pub(super) struct At<'c> {
 }
 
 impl At<'_> {
-    /// The payload index of selected row `row`, or None when the bitmap
-    /// marks it missing.
     #[inline(always)]
     fn index(&self, row: usize) -> Option<usize> {
         let index = self.base + self.rows.map_or(row, |rows| rows[row]);
@@ -48,20 +36,16 @@ impl At<'_> {
     }
 }
 
-/// One operand's values over the selection, in one layout.
 trait Cells: Copy {
     type Item: Copy;
-    /// Selected row `row`'s value, or None when it is missing.
     fn cell(&self, row: usize) -> Option<Self::Item>;
 }
 
-/// A layout's payloads: the value at a payload index.
 trait Payload: Copy {
     type Item: Copy;
     fn read(&self, index: usize) -> Option<Self::Item>;
 }
 
-/// A lent view's payloads, read where [`At`] places each selected row.
 #[derive(Clone, Copy)]
 pub(super) struct Stored<'c, P> {
     at: At<'c>,
@@ -69,7 +53,6 @@ pub(super) struct Stored<'c, P> {
 }
 
 impl<'c, P> Stored<'c, P> {
-    /// The same rows, read through another view of the payloads.
     fn map<Q>(self, view: impl FnOnce(P) -> Q) -> Stored<'c, Q> {
         Stored {
             at: self.at,
@@ -88,7 +71,6 @@ impl<P: Payload> Cells for Stored<'_, P> {
     }
 }
 
-/// A literal's one value on every row.
 #[derive(Clone, Copy)]
 pub(super) struct Constant<T>(T);
 
@@ -100,7 +82,6 @@ impl<T: Copy> Cells for Constant<T> {
     }
 }
 
-/// Arithmetic's numbers, one per selected row.
 #[derive(Clone, Copy)]
 pub(super) struct Computed<'c>(&'c [Number]);
 
@@ -206,7 +187,6 @@ impl<'c> Payload for OffsetBytes<'c> {
     }
 }
 
-/// Payloads present where the bitmap says.
 #[derive(Clone, Copy)]
 pub(super) struct Masked<'c, T>(&'c [T]);
 
@@ -218,7 +198,6 @@ impl<T: Copy> Payload for Masked<'_, T> {
     }
 }
 
-/// Payloads that carry their own presence.
 #[derive(Clone, Copy)]
 pub(super) struct Optional<'c, T>(&'c [Option<T>]);
 
@@ -230,7 +209,6 @@ impl<T: Copy> Payload for Optional<'_, T> {
     }
 }
 
-/// A numeric operand's layout.
 #[derive(Clone, Copy)]
 pub(super) enum NumberLayout<'c> {
     Ints(Stored<'c, Ints<'c>>),
@@ -240,7 +218,6 @@ pub(super) enum NumberLayout<'c> {
     Constant(Constant<Numeric>),
 }
 
-/// A text operand's layout.
 #[derive(Clone, Copy)]
 pub(super) enum TextLayout<'c> {
     Spans(Stored<'c, Spans<'c>>),
@@ -248,7 +225,6 @@ pub(super) enum TextLayout<'c> {
     Constant(Constant<&'c str>),
 }
 
-/// A date or datetime operand's layout.
 #[derive(Clone, Copy)]
 pub(super) enum TemporalLayout<'c, T> {
     Masked(Stored<'c, Masked<'c, T>>),
@@ -256,7 +232,6 @@ pub(super) enum TemporalLayout<'c, T> {
     Constant(Constant<T>),
 }
 
-/// One operand's values in a layout the typed loops cover.
 #[derive(Clone, Copy)]
 pub(super) enum Typed<'c> {
     Numbers(NumberLayout<'c>),
@@ -267,7 +242,6 @@ pub(super) enum Typed<'c> {
 }
 
 impl<'c> Typed<'c> {
-    /// A literal's layout; None for the missing literal and a boolean.
     pub(super) fn literal(value: ValueRef<'c>) -> Option<Self> {
         Some(match value {
             ValueRef::Int(value) => {
@@ -284,12 +258,10 @@ impl<'c> Typed<'c> {
         })
     }
 
-    /// The layout of numbers computed for each selected row.
     pub(super) fn computed(numbers: &'c [Number]) -> Self {
         Self::Numbers(NumberLayout::Computed(Computed(numbers)))
     }
 
-    /// The layout of a column's lent storage.
     pub(super) fn lent(lent: Lent<'c>) -> Self {
         let view = lent.view;
         let at = At {
@@ -349,14 +321,12 @@ impl<'c> Typed<'c> {
 }
 
 /// Finite binary64 numbers over the selection, row `row` present where bit
-/// `row` of `valid` is set: a float column read as numbers, and arithmetic
-/// over it, missing operands found by word (#4218).
+/// `row` of `valid` is set.
 pub(super) struct Floats {
     values: Vec<f64>,
     valid: Vec<u64>,
 }
 
-/// The other operand of a binary operator over [`Floats`].
 #[derive(Clone, Copy)]
 pub(super) enum Other<'f> {
     Floats(&'f Floats),
@@ -364,7 +334,6 @@ pub(super) enum Other<'f> {
 }
 
 impl Floats {
-    /// A float operand's values; None for any other layout.
     pub(super) fn read(rows: usize, value: Typed<'_>) -> Option<Result<Self, TryReserveError>> {
         match value {
             Typed::Numbers(NumberLayout::Finite(cells)) => Some(Self::gather(rows, cells)),
@@ -396,7 +365,6 @@ impl Floats {
         Ok(Self { values, valid })
     }
 
-    /// Row `row`'s number.
     #[inline(always)]
     pub(super) fn number(&self, row: usize) -> Number {
         if self.valid[row / 64] >> (row % 64) & 1 == 1 {
@@ -406,12 +374,10 @@ impl Floats {
         }
     }
 
-    /// One number per row.
     pub(super) fn numbers(&self) -> Result<Vec<Number>, TryReserveError> {
         collect(self.values.len(), |row| self.number(row))
     }
 
-    /// The layout the typed loops read the numbers in.
     pub(super) fn typed(&self) -> Typed<'_> {
         Typed::Numbers(NumberLayout::Raw(Stored {
             at: At {
@@ -423,9 +389,7 @@ impl Floats {
         }))
     }
 
-    /// `operator` over each row's pair, these numbers the left operand, or
-    /// the right one when `swapped`, written over them: a row is present
-    /// where both operands are and the result is finite, as
+    /// A row is present where both operands are and the result is finite, as
     /// `numeric::binary` decides through the same `zero_divisor` and
     /// `float_operation`. None when a row whose operands are both present
     /// has a divisor the operator refuses, so that the row evaluator
@@ -448,8 +412,6 @@ impl Floats {
         (!refused).then_some(self)
     }
 
-    /// The loop of [`Floats::binary`], `other(row)` and `other_valid(word)`
-    /// reading the other operand; true when a divisor is refused.
     #[inline(always)]
     fn apply(
         &mut self,
@@ -495,7 +457,6 @@ macro_rules! numbers {
     };
 }
 
-/// `$body` with `$cells` bound to a text layout's cells.
 macro_rules! text {
     ($layout:expr, $cells:ident => $body:expr) => {
         match $layout {
@@ -506,7 +467,6 @@ macro_rules! text {
     };
 }
 
-/// `$body` with `$cells` bound to a text layout's cells read as bytes.
 macro_rules! text_bytes {
     ($layout:expr, $cells:ident => $body:expr) => {
         match $layout {
@@ -526,7 +486,6 @@ macro_rules! text_bytes {
     };
 }
 
-/// `$body` with `$cells` bound to a date or datetime layout's cells.
 macro_rules! temporal {
     ($layout:expr, $cells:ident => $body:expr) => {
         match $layout {
@@ -537,7 +496,6 @@ macro_rules! temporal {
     };
 }
 
-/// `$body` with `$cells` bound to any layout's cells.
 macro_rules! typed {
     ($typed:expr, $cells:ident => $body:expr) => {
         match $typed {
@@ -557,8 +515,6 @@ fn same_bytes(left: &[u8], right: &[u8]) -> bool {
     left.len() == right.len() && left.iter().zip(right).all(|(left, right)| left == right)
 }
 
-/// One result per selected row, reserved for the selection before it is
-/// filled.
 #[inline]
 fn collect<T>(rows: usize, row: impl FnMut(usize) -> T) -> Result<Vec<T>, TryReserveError> {
     let mut results = Vec::new();
@@ -567,8 +523,6 @@ fn collect<T>(rows: usize, row: impl FnMut(usize) -> T) -> Result<Vec<T>, TryRes
     Ok(results)
 }
 
-/// The truth of each selected row's pair of values, `UNKNOWN` when either
-/// is missing.
 #[inline]
 fn pairwise<A: Cells, B: Cells>(
     rows: usize,
@@ -582,7 +536,6 @@ fn pairwise<A: Cells, B: Cells>(
     })
 }
 
-/// The truth of each selected row's value, `UNKNOWN` when it is missing.
 #[inline]
 fn each<A: Cells>(
     rows: usize,
@@ -596,9 +549,8 @@ fn each<A: Cells>(
     })
 }
 
-/// A comparison of two operands, or None for a pair of kinds the row
-/// evaluator refuses. An ordering of two texts offers `decided` each pair
-/// that text order decides by length (CHECK-27).
+/// None for a pair of kinds the row evaluator refuses. An ordering of two
+/// texts offers `decided` each pair that text order decides by length (CHECK-27).
 pub(super) fn compare(
     rows: usize,
     operator: Comparison,
@@ -662,9 +614,6 @@ pub(super) fn compare(
     })
 }
 
-/// `IN` of an operand among literal items of its kind, each compared for
-/// equality as [`compare`] compares it; None when an item is missing, of
-/// another kind or not a literal.
 pub(super) fn member(
     rows: usize,
     value: Typed<'_>,
@@ -739,7 +688,6 @@ pub(super) fn member(
     })
 }
 
-/// `IS NULL`, or `IS NOT NULL` when negated, of each selected row.
 pub(super) fn is_null(
     rows: usize,
     value: Typed<'_>,
@@ -750,8 +698,6 @@ pub(super) fn is_null(
     }))
 }
 
-/// `LIKE` of a text operand and a pattern read once; None for an operand
-/// that may hold another kind.
 pub(super) fn like(
     rows: usize,
     value: Typed<'_>,
@@ -766,8 +712,6 @@ pub(super) fn like(
     })))
 }
 
-/// `str_contains` of a text operand and its compiled pattern; None for an
-/// operand that may hold another kind.
 pub(super) fn contains(
     rows: usize,
     value: Typed<'_>,
@@ -779,7 +723,6 @@ pub(super) fn contains(
     Some(text!(layout, cells => each(rows, cells, |value: &str| pattern.is_match(value))))
 }
 
-/// A numeric operand's values as numbers; None for any other kind.
 pub(super) fn numbers(
     rows: usize,
     value: Typed<'_>,
@@ -822,7 +765,6 @@ mod tests {
         Port,
     }
 
-    /// How a case's columns are lent: not at all, or each in a layout.
     #[derive(Clone, Copy, Debug)]
     enum Strategy {
         PerCell,
@@ -855,13 +797,9 @@ mod tests {
     }
 
     impl Stored {
-        /// `values` in `layout`, or None when they hold no single kind the
-        /// layouts store.
         fn new(values: &[Value], layout: Layout) -> Option<Self> {
             let count = values.len();
             let port = matches!(layout, Layout::Port);
-            // A port stores row `row` at `1 + (count - 1 - row)`, after a
-            // present placeholder that no row reads.
             let (len, offset) = if port { (count + 1, 1) } else { (count, 0) };
             let position = |row: usize| if port { count - 1 - row } else { row } + offset;
             let mut valid = vec![0u64; len.div_ceil(64)];
@@ -1031,8 +969,6 @@ mod tests {
         }
     }
 
-    /// A column read cell by cell from its values, lending its storage when
-    /// it has one; `gets` counts the cells read.
     struct Lending {
         values: Vec<Value>,
         stored: Option<Stored>,
@@ -1109,7 +1045,6 @@ mod tests {
         Value::Time(Time::new(hour, minute, second).unwrap())
     }
 
-    /// Five rows of each kind, a missing value on several rows.
     fn study() -> BTreeMap<&'static str, Vec<Value>> {
         use Value::Missing as M;
         BTreeMap::from([
@@ -1177,8 +1112,6 @@ mod tests {
         })
     }
 
-    /// The truths of `text` over `rows` rows of `columns` under each
-    /// strategy, with the cells each read through `Column::get`.
     fn truths(
         text: &str,
         rows: usize,

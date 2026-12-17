@@ -2,9 +2,6 @@
 use super::*;
 use crate::text_decimal::Admission;
 
-/// The executor's decimal writing for the verb at `e`, or the declaration
-/// findings that refuse it before any source is read; its source binds as
-/// the scope decides.
 pub(super) fn from_tree(spec: &Spec, e: ExprId) -> Result<Operation, Refusal> {
     let operation = decimal(spec, e)?;
     Ok(Operation {
@@ -41,8 +38,6 @@ fn decimal(spec: &Spec, e: ExprId) -> Result<StringDecimal, Refusal> {
 
 /// `str_decimal` reads a number: a source whose declared type is another,
 /// then a `decimals` below zero and a `width` below one, in field order.
-/// With `rows` a bare name's phase is binding's to decide, so its type is
-/// left to binding, which checks it on the type it binds.
 pub(super) fn preflight(
     spec: &Spec,
     e: ExprId,

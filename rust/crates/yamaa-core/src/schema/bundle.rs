@@ -1,5 +1,5 @@
-//! Complete decoded-bundle structure. Filesystem authority and YAML stay in adapters.
-//! A structure is not executable: defaults and document values still need interpretation.
+//! Filesystem authority and YAML stay in adapters. A structure is not executable: defaults
+//! and document values still need interpretation.
 
 use super::{
     Descriptor, DescriptorError, DescriptorIssue, DescriptorSite, Document, DocumentNode as N,
@@ -10,20 +10,18 @@ use std::{
     vec,
 };
 
-/// One immutable decoded source, identified by a bundle-local filename, never a digest.
+/// Identified by a bundle-local filename, never a digest.
 #[derive(Clone, Debug)]
 pub struct SchemaModule {
     pub name: String,
     pub document: Document,
 }
 
-/// Fixed semantic recursion guard, independent of input storage.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BundleResource {
     Depth,
 }
 
-/// Structured schema defects retain provenance; host adapters render existing diagnostics.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BundleIssueKind {
     ModuleName,
@@ -66,7 +64,6 @@ pub struct BundleIssue {
     pub kind: BundleIssueKind,
 }
 
-/// Refusals cannot be mistaken for successful schema admission or language findings.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum BundleError {
     #[error("schema bundle invalid: {0:?}")]
@@ -84,7 +81,6 @@ pub enum BundleError {
 #[derive(Clone, Debug)]
 pub struct LocatedDescriptor {
     pub module: usize,
-    /// Original decoded descriptor occurrence, including after fields_from expansion.
     pub source_node: usize,
     pub path: String,
     pub descriptor: Descriptor,
@@ -125,7 +121,6 @@ pub struct SchemaRegistry {
     pub entries: Vec<SchemaRegistryEntry>,
 }
 
-/// Structural admission and complete-bundle reference resolution; no host effects.
 #[derive(Clone, Debug)]
 pub struct SchemaStructure {
     /// Set only by successful default preparation; captured declarations cannot be mutated.
@@ -139,8 +134,6 @@ pub struct SchemaStructure {
     descriptors: Vec<LocatedDescriptor>,
     class_indices: BTreeMap<String, usize>,
     alias_indices: BTreeMap<String, usize>,
-    /// Fields a version view leaves out, by owning class or registry entry and
-    /// field name, with the language version that introduced each (P-VER-1).
     later: BTreeMap<(String, String), LanguageVersion>,
 }
 
@@ -193,11 +186,9 @@ fn builtin(name: &str) -> bool {
 }
 
 impl Builder {
-    /// Borrow a node from a previously admitted immutable document.
     fn node(&self, raw: Raw) -> &N {
         &self.modules[raw.module].document.nodes()[raw.node]
     }
-    /// Find a descriptor member in its retained declaring document.
     fn field(&mut self, raw: Raw, name: &str) -> Result<Option<Raw>, BundleError> {
         Ok(self.modules[raw.module]
             .document
@@ -207,7 +198,6 @@ impl Builder {
                 node,
             }))
     }
-    /// Append a structured finding without discarding its declaring module or path.
     fn issue(&mut self, raw: Raw, path: &str, kind: BundleIssueKind) -> Result<(), BundleError> {
         self.issues.push(BundleIssue {
             module: raw.module,
@@ -216,14 +206,12 @@ impl Builder {
         });
         Ok(())
     }
-    /// Stop an early declaration/graph failure, preserving any accumulated findings.
     fn fail(&mut self, raw: Raw, path: &str, kind: BundleIssueKind) -> BundleError {
         match self.issue(raw, path, kind) {
             Err(error) => error,
             Ok(()) => BundleError::Invalid(std::mem::take(&mut self.issues)),
         }
     }
-    /// Compile field/alias/registry descriptors in the existing stage order.
     fn descriptor(
         &mut self,
         raw: Raw,
@@ -249,7 +237,6 @@ impl Builder {
             index
         }))
     }
-    /// Validate class entries after fields_from has expanded; preserve schema field order.
     fn fields(&mut self, entries: &[Raw], path: &str) -> Result<Vec<SchemaField>, BundleError> {
         let mut fields = Vec::new();
         let mut names = BTreeSet::new();
@@ -304,7 +291,6 @@ impl Builder {
         }
         Ok(fields)
     }
-    /// Expand inherited immutable field occurrences in their declaring order.
     fn expand(
         &mut self,
         index: usize,
@@ -404,7 +390,6 @@ struct CollectedDeclarations {
 }
 
 impl Builder {
-    /// Traverse the include closure and collect raw declarations in stage order.
     fn collect(
         &mut self,
         entry: usize,
@@ -617,7 +602,6 @@ impl Builder {
 }
 
 impl SchemaStructure {
-    /// Load the complete provided include closure, then resolve structural references.
     /// The caller must enforce filesystem/symlink authority before supplying decoded modules.
     pub fn admit(
         modules: Vec<SchemaModule>,
@@ -852,14 +836,10 @@ impl SchemaStructure {
         view.later = later;
         view
     }
-    /// The language version that introduced `field` of `owner`, a class or a
-    /// class-shaped registry entry, when this view leaves it out as newer than
-    /// the version it checks.
     pub fn later_field(&self, owner: &str, field: &str) -> Option<LanguageVersion> {
         self.later.get(&(owner.into(), field.into())).copied()
     }
 
-    /// Decoded schema documents remain alive for defaults and source-aware diagnostics.
     pub fn modules(&self) -> &[SchemaModule] {
         &self.modules
     }
@@ -867,7 +847,6 @@ impl SchemaStructure {
     pub fn version(&self) -> &str {
         &self.version
     }
-    /// Return the explicitly selected entry-point class.
     pub fn root_class(&self) -> &SchemaClass {
         &self.classes[self.root]
     }
@@ -875,7 +854,6 @@ impl SchemaStructure {
     pub fn classes(&self) -> &[SchemaClass] {
         &self.classes
     }
-    /// Recursive aliases retain their named references for value-specific cycle guards.
     pub fn aliases(&self) -> &[SchemaAlias] {
         &self.aliases
     }
@@ -883,17 +861,14 @@ impl SchemaStructure {
     pub fn registries(&self) -> &[SchemaRegistry] {
         &self.registries
     }
-    /// Inspect descriptor origins before validating defaults or document values.
     pub fn descriptors(&self) -> &[LocatedDescriptor] {
         &self.descriptors
     }
-    /// Bind class references without repeatedly scanning all declarations.
     pub fn class_named(&self, name: &str) -> Option<&SchemaClass> {
         self.class_indices
             .get(name)
             .map(|&index| &self.classes[index])
     }
-    /// Return a stable alias identity for value-specific recursive-reference guards.
     pub fn alias_named(&self, name: &str) -> Option<(usize, &SchemaAlias)> {
         self.alias_indices
             .get(name)

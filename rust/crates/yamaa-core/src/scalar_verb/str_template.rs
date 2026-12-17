@@ -1,9 +1,5 @@
-//! Whole-occurrence template admission followed by shared reference binding.
 use super::*;
 
-/// The `str_template` at `e`, checked before binding, with whether a bare
-/// name it reads is left to binding (`rows`): its syntax, and without `rows`
-/// each placeholder a declared column or a stored field of type `str`.
 pub(super) fn preflight(
     spec: &Spec,
     e: ExprId,
@@ -33,8 +29,6 @@ pub(super) fn preflight(
     Ok(findings)
 }
 
-/// The executor's template for the verb at `e`. Each placeholder binds as
-/// the scope decides, at the template's path.
 pub(super) fn from_tree(spec: &Spec, e: ExprId) -> Result<Operation, Refusal> {
     let operation = template(spec, e)?;
     let at = format!("{}.template", operation.path());

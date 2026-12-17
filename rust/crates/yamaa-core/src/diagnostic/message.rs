@@ -1,26 +1,8 @@
 //! Messages rendered from the condition registry (P-MSG-1).
-//!
-//! `yaml/conditions.yaml` holds one message template per condition, and the
-//! table generated from it sits beside this registry. A template is text with
-//! placeholders: `{spec_path}` is the record's first spec path, any other
-//! `{key}` is the context value of that key, and `{{` and `}}` are literal
-//! braces. A variant replaces the template when the record holds its key
-//! with a value that is neither null nor an empty list, or, when the variant
-//! names a value it `equals`, with that text, and, when the variant lists
-//! rules, the record's rule is one of them. Text renders as written, a number as its exact token, a Boolean as
-//! `true` or `false`, null as `null`, a list as its items joined with `, ` (an
-//! item that is itself a list or an object as canonical JSON), and an object
-//! as canonical JSON. `{key:quoted}` prints each value as a value rather than
-//! as prose: text as a JSON string, in double quotes, and a list as its items
-//! joined with `, `, each item as canonical JSON, so a permitted `none` reads
-//! `"none"`. Every cause of a condition records each key its
-//! template names, which the tests that reach every cause check; at run time
-//! a key a record lacks renders as `null`, the way a missing value does.
 
 use super::{ConditionCode, Diagnostic};
 use crate::json::Value;
 
-/// A placeholder of a cause's message that its record does not fill.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("the {condition} message names {key}, which the record does not hold")]
 pub struct UnresolvedPlaceholder {
@@ -28,8 +10,6 @@ pub struct UnresolvedPlaceholder {
     pub key: String,
 }
 
-/// The registered message template of a condition, or `None` for a name the
-/// registry does not hold.
 pub fn template(condition: &str) -> Option<&'static str> {
     let table = super::message_templates::TEMPLATES;
     table
@@ -39,9 +19,8 @@ pub fn template(condition: &str) -> Option<&'static str> {
 }
 
 impl ConditionCode {
-    /// The message template of the cause's condition. Every condition the
-    /// core registry names is registered with a message, which the tests
-    /// check; the condition's own name stands in for a missing one.
+    /// Every condition is registered with a message, which the tests check;
+    /// the condition's own name stands in for a missing one.
     pub fn template(self) -> &'static str {
         let condition = self.definition().condition;
         template(condition).unwrap_or(condition)
@@ -49,13 +28,10 @@ impl ConditionCode {
 }
 
 impl Diagnostic {
-    /// The record's message: its condition's template with each placeholder
-    /// replaced by the record's value.
     pub fn message(&self) -> String {
         render(self, false).unwrap_or_default()
     }
 
-    /// The record's message, or the first placeholder it does not fill.
     pub fn checked_message(&self) -> Result<String, UnresolvedPlaceholder> {
         render(self, true)
     }
@@ -127,14 +103,12 @@ fn render(diagnostic: &Diagnostic, strict: bool) -> Result<String, UnresolvedPla
     Ok(out)
 }
 
-/// Whether a context value selects the variant its key names: null and an
-/// empty list hold nothing for the variant to print, so the record keeps the
-/// next message that applies.
+/// Null and an empty list hold nothing for the variant to print, so the
+/// record keeps the next message that applies.
 fn selects(value: &Value) -> bool {
     !matches!(value, Value::Null) && !matches!(value, Value::Array(items) if items.is_empty())
 }
 
-/// A context value as message text.
 fn write_value(value: &Value, out: &mut String) {
     match value {
         Value::String(text) => out.push_str(text),
@@ -154,8 +128,6 @@ fn write_value(value: &Value, out: &mut String) {
     }
 }
 
-/// A context value as values in message text: a list as its items joined
-/// with `, `, and each item, or the value itself, as canonical JSON.
 fn write_quoted(value: &Value, out: &mut String) {
     match value {
         Value::Array(items) => {
@@ -170,9 +142,7 @@ fn write_quoted(value: &Value, out: &mut String) {
     }
 }
 
-/// Canonical JSON text, as the issues table's `context` column writes it:
-/// compact, members in key order, numbers as their exact tokens, and strings
-/// escaping only quotes, backslashes and control characters.
+/// Canonical JSON text, as the issues table's `context` column writes it.
 fn write_json(value: &Value, out: &mut String) {
     match value {
         Value::Null => out.push_str("null"),
@@ -256,7 +226,6 @@ mod tests {
             assert_eq!(template(condition), Some(*message));
         }
         assert_eq!(template("not_a_condition"), None);
-        // A variant's rules are rules of its condition's causes.
         for (condition, key, _, rules, _) in super::super::message_templates::VARIANTS {
             for rule in *rules {
                 assert!(

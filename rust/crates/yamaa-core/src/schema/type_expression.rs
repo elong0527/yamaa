@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-/// One immutable type occurrence; children precede their containing type.
+/// Children precede their containing type.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TypeNode {
     Name(Range<usize>),
@@ -10,7 +10,6 @@ pub enum TypeNode {
     Dictionary { key: usize, value: usize },
 }
 
-/// Resource refusal is distinct from malformed schema type syntax.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TypeResource {
     Depth,
@@ -28,7 +27,6 @@ pub enum TypeError {
     },
 }
 
-/// Parsed type syntax retains authored names without resolving bundle references.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TypeExpression {
     expression: String,
@@ -38,7 +36,6 @@ pub struct TypeExpression {
 }
 
 impl TypeExpression {
-    /// Parse a complete expression without accepting trailing tokens or union syntax.
     pub fn parse(expression: &str) -> Result<Self, TypeError> {
         let mut parser = Parser {
             expression,
@@ -59,29 +56,24 @@ impl TypeExpression {
         })
     }
 
-    /// Return the caller's original spelling, including surrounding whitespace.
     pub fn expression(&self) -> &str {
         &self.expression
     }
 
-    /// Expose immutable occurrence order for binding and independent inspection.
     pub fn nodes(&self) -> &[TypeNode] {
         &self.nodes
     }
 
-    /// Return the index of the complete expression's type.
     pub fn root(&self) -> usize {
         self.root
     }
 
-    /// Exact nested spelling without outer whitespace, for schema shorthand dispatch.
     pub fn node_text(&self, node: usize) -> Option<&str> {
         self.spans
             .get(node)
             .map(|span| &self.expression[span.clone()])
     }
 
-    /// Yield named type occurrences in written order, including repeated names.
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.nodes.iter().filter_map(|node| match node {
             TypeNode::Name(span) => Some(&self.expression[span.clone()]),
@@ -98,7 +90,6 @@ struct Parser<'a> {
 }
 
 impl Parser<'_> {
-    /// Advance only over whitespace; retain byte coordinates for all other tokens.
     fn space(&mut self) {
         while let Some(c) = self.expression[self.at..].chars().next() {
             // The existing schema reader's strip convention also includes these
@@ -110,12 +101,10 @@ impl Parser<'_> {
         }
     }
 
-    /// Locate malformed syntax without including the caller's text in an error.
     fn invalid(&self) -> TypeError {
         TypeError::Invalid { byte: self.at }
     }
 
-    /// Require one structural ASCII token, allowing surrounding inner whitespace.
     fn token(&mut self, expected: u8) -> Result<(), TypeError> {
         self.space();
         if self.expression.as_bytes().get(self.at) != Some(&expected) {
@@ -125,7 +114,7 @@ impl Parser<'_> {
         Ok(())
     }
 
-    /// Reserve each occurrence before descending; a hard cap protects the stack.
+    /// A hard cap protects the stack.
     fn parse(&mut self, depth: usize) -> Result<usize, TypeError> {
         let depth_limit = crate::limits::Limits::SEMANTIC_DEPTH;
         if depth > depth_limit {

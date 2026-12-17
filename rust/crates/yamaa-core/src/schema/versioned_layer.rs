@@ -1,6 +1,5 @@
 //! Admission of one 1.x specification layer at the language version it
-//! declares, before parent traversal or composition (LAYER-4, P-VER-1), and
-//! its normalization before it composes.
+//! declares, before parent traversal or composition (LAYER-4, P-VER-1).
 
 use super::{
     path_render, spec_path,
@@ -12,28 +11,17 @@ use super::{
 };
 use crate::diagnostic::ConditionCode;
 
-/// Root collections whose members compose by identifier; inside a member a
-/// layer defers requiredness to the resolved specification (LAYER-4).
 pub(super) const COLLECTIONS: [&str; 5] = ["input", "windows", "intermediates", "columns", "rows"];
 
 /// Root fields whose class composes field by field, as a keyed member's
-/// does (LAYER-5, LAYER-6); inside one a layer defers requiredness to the
-/// resolved specification too (LAYER-4).
+/// does (LAYER-5, LAYER-6).
 pub const BLOCKS: [&str; 2] = ["output", "submission"];
 
-/// The sections of a project, the blocks of a project file: each composes
-/// field by field with the section it inherits, and inside one a layer
-/// defers requiredness and defaults to the composed project (PROJECT-16,
-/// LAYER-4, LAYER-7).
 pub(super) const SECTIONS: [&str; 5] = ["environments", "study", "sdtm", "adam", "send"];
 
-/// The keyed collections written as lists, and the field each member is
-/// identified by.
 pub(super) const IDENTITIES: [(&str, &str); 3] =
     [("columns", "name"), ("rows", "id"), ("intermediates", "id")];
 
-/// The field each member of the root field `field` carries when it is a
-/// keyed list (LAYER-4).
 fn identity(field: &str) -> Option<&'static str> {
     IDENTITIES
         .iter()
@@ -42,10 +30,9 @@ fn identity(field: &str) -> Option<&'static str> {
 }
 
 impl SchemaStructure {
-    /// Whether the root field `field` of a layer read against this view is a
-    /// block, whose class composes field by field with the value it
-    /// inherits: a specification's `output` or `submission` (LAYER-5), or a
-    /// project's section (PROJECT-16).
+    /// A block's class composes field by field with the value it inherits: a
+    /// specification's `output` or `submission` (LAYER-5), or a project's
+    /// section (PROJECT-16).
     pub(super) fn block(&self, field: &str) -> bool {
         if self.root_class().name == crate::language::FileType::Project.root_class() {
             SECTIONS.contains(&field)
@@ -54,37 +41,23 @@ impl SchemaStructure {
         }
     }
 
-    /// Whether a layer's value at the root field `field` is a fragment whose
-    /// requiredness and defaults wait for the resolved specification or the
-    /// composed project (LAYER-4, LAYER-7): a keyed collection's members, or
-    /// a block. Every other root field is complete where it is written and
-    /// replaces what it inherits.
+    /// Requiredness and defaults wait for the resolved specification or the
+    /// composed project (LAYER-4, LAYER-7). Every other root field is complete
+    /// where it is written and replaces what it inherits.
     fn deferred(&self, field: &str) -> bool {
         COLLECTIONS.contains(&field) || self.block(field)
     }
 
-    /// The findings of one 1.x specification layer, checked against this view
-    /// of the 1.0 closure: the one its declared version selects
-    /// ([`SchemaStructure::at_version`]). The header has already been read
-    /// (`language::read_header`).
-    ///
-    /// A layer need not be complete: a root field may be absent, and inside a
-    /// member of a keyed collection or a block, `output` or `submission`,
-    /// requiredness waits for the resolved specification. A member of a keyed
-    /// list still carries the identity, `name` or `id`, that composition
-    /// matches it by, at `<collection>[i].<identity>` when it does not, and a
-    /// copy entry, which has none, is complete (SPEC-9). Every other value a
-    /// layer writes is checked where it is written: any other root field
-    /// replaces the value it inherits whole, so it is complete. YAML null is
-    /// an ordinary value, admitted only where a field's type admits it: a
-    /// value or expression field (P-NULL-1). Two members of
-    /// one keyed collection must not share an identifier (LAYER-4). Each
-    /// `clear` entry is a spec path, and no entry covers another; a fault
-    /// fails as `invalid_clear` at `clear[i]` (LAYER-9). A list written at
-    /// `parent` fails as `invalid_field_type` with the hint an undeclared
-    /// `parents` key carries (LAYER-2). Known fields are checked in schema
-    /// order, then unknown fields in written order. Paths are written in the
-    /// spec path notation (P-CLR-2).
+    /// The header has already been read (`language::read_header`). A member of
+    /// a keyed list still carries the identity, `name` or `id`, that
+    /// composition matches it by, and a copy entry, which has none, is
+    /// complete (SPEC-9). YAML null is admitted only where a field's type
+    /// admits it (P-NULL-1). Two members of one keyed collection must not
+    /// share an identifier (LAYER-4). Each `clear` entry is a spec path, and
+    /// no entry covers another (LAYER-9). A list written at `parent` fails as
+    /// `invalid_field_type` with the hint an undeclared `parents` key carries
+    /// (LAYER-2). Known fields are checked in schema order, then unknown fields
+    /// in written order. Paths are written in the spec path notation (P-CLR-2).
     pub fn validate_layer(
         &self,
         input: &Document,
@@ -156,13 +129,9 @@ impl SchemaStructure {
     /// The written values of a 1.x document as validation reads them against
     /// this view, in walk order: each value of a class field, each value read
     /// as a named value type, and each long form that restates its shorthand
-    /// (SCHEMA-15), with its spec path (P-CLR-2). A specification is read as
-    /// [`SchemaStructure::validate_layer`] reads one layer, field by root
-    /// field, and any other file type against its root class as a complete
-    /// document. Where a union's members all fail, the sites are those of the
-    /// member whose findings validation reports, so a document validation
-    /// refuses still has the sites of the structure it was read as. The lint
-    /// reads a file's defaults, expression fields and long forms from them.
+    /// (SCHEMA-15). Where a union's members all fail, the sites are those of
+    /// the member whose findings validation reports, so a document validation
+    /// refuses still has the sites of the structure it was read as.
     pub fn written_sites(
         &self,
         input: &Document,
@@ -205,10 +174,9 @@ impl SchemaStructure {
     }
 }
 
-/// Members of one keyed list in one layer that share an identifier, at the
-/// repeated member's identity. A copy entry declares each column it lists,
-/// so a name it lists that the layer declares again, or that an earlier
-/// column declares, is repeated too, at the later of the two (SPEC-9).
+/// A copy entry declares each column it lists, so a name it lists that the
+/// layer declares again, or that an earlier column declares, is repeated too,
+/// at the later of the two (SPEC-9).
 fn repeated_identifiers(input: &Document) -> Vec<SchemaDiagnostic> {
     let mut findings = Vec::new();
     for (collection, identity) in IDENTITIES {
@@ -218,7 +186,6 @@ fn repeated_identifiers(input: &Document) -> Vec<SchemaDiagnostic> {
         else {
             continue;
         };
-        // Each name seen, and whether a copy entry declared it.
         let mut seen: Vec<(&str, bool)> = Vec::new();
         for (index, &member) in members.iter().enumerate() {
             if let Some(copy) = (collection == "columns")
@@ -262,8 +229,6 @@ fn repeated_identifiers(input: &Document) -> Vec<SchemaDiagnostic> {
     findings
 }
 
-/// A finding about the entry `clear[index]` names, at that entry (LAYER-9):
-/// today's `invalid_clear`, whose context names the field the entry ends at.
 pub(super) fn invalid_clear(index: usize, field: &str) -> SchemaDiagnostic {
     SchemaDiagnostic {
         path: format!("clear[{index}]"),
@@ -272,10 +237,8 @@ pub(super) fn invalid_clear(index: usize, field: &str) -> SchemaDiagnostic {
     }
 }
 
-/// The written faults of a layer's `clear` list, already checked to be a list
-/// of text: an entry outside the spec path notation, and an entry that a
-/// path before it covers or that covers a path before it, which names its own
-/// value or one beside another entry's (P-CLR-1).
+/// An entry that a path before it covers or that covers a path before it
+/// names its own value or one beside another entry's (P-CLR-1).
 fn clear_entries(input: &Document, list: usize) -> Vec<SchemaDiagnostic> {
     let N::Sequence(items) = &input.nodes()[list] else {
         return Vec::new();
@@ -303,14 +266,10 @@ fn clear_entries(input: &Document, list: usize) -> Vec<SchemaDiagnostic> {
 }
 
 impl SchemaStructure {
-    /// Normalize one admitted 1.x layer, checked by
-    /// [`SchemaStructure::validate_layer`] against this same view, before it
-    /// composes (LAYER-4): shorthand is expanded in every field, so equivalent
-    /// spellings contribute the same value. A member of a keyed collection and
-    /// a block are fragments whose defaults wait for the resolved
-    /// specification; every other root field is complete, so its defaults
-    /// apply here (LAYER-7).
-    /// YAML null stays the value it is. Root fields follow schema order.
+    /// Shorthand is expanded in every field, so equivalent spellings contribute
+    /// the same value (LAYER-4). A member of a keyed collection and a block are
+    /// fragments whose defaults wait for the resolved specification; every
+    /// other root field is complete, so its defaults apply here (LAYER-7).
     pub fn normalize_versioned_layer(
         &self,
         input: &Document,

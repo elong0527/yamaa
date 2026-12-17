@@ -1,11 +1,9 @@
-//! Complete inherited-column dependency findings in resolver order.
 use super::{ConditionCode as C, Diagnostic};
 use crate::json::Value as JsonValue;
 use crate::resolution::Issue;
 use std::vec;
 
-/// Preserve all dependency findings in the resolver's order. A cycle names
-/// its closed loop, as the single-file compiler does (#2844, decision 1).
+/// A cycle names its closed loop, as the single-file compiler does (#2844, decision 1).
 pub fn inheritance_dependency_diagnostics(issues: &[Issue]) -> Vec<Diagnostic> {
     issues
         .iter()
@@ -30,9 +28,8 @@ pub fn inheritance_dependency_diagnostics(issues: &[Issue]) -> Vec<Diagnostic> {
                                 .collect(),
                         ),
                     );
-                    // The paths name the cycle's own derivations, as the flat
-                    // compiler reports them; each path also resolves through
-                    // composed provenance to its contributing file (LAYER-12).
+                    // Each path also resolves through composed provenance to
+                    // its contributing file (LAYER-12).
                     (C::ColumnDependencyCycle, paths.clone())
                 }
             };

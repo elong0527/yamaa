@@ -1,6 +1,5 @@
 //! One schema-guided walk over a normalized or composed document: every value
 //! the schema reaches, in schema traversal order, with its logical path.
-//! Window expansion and mapping-dictionary planning are its two visitors.
 
 use super::{
     scalar_diagnostic_label,
@@ -9,7 +8,6 @@ use super::{
     SchemaStructure, TypeExpression, TypeNode, ValidationError,
 };
 
-/// What a walk does beyond following the schema; every hook defaults to nothing.
 pub(super) trait Visit {
     /// Called on each value of the type named `kind` before the walk follows
     /// that type; `true` ends the walk at this value.
@@ -26,8 +24,6 @@ pub(super) trait Visit {
     fn value_only(&self, _class: &str) -> bool {
         false
     }
-    /// Called on the registry entry `name` selected by a single-key mapping,
-    /// at the entry's logical path, before the walk follows its payload.
     fn entry(
         &mut self,
         _registry: &str,
@@ -39,15 +35,12 @@ pub(super) trait Visit {
     }
 }
 
-/// The logical path of `name` under `parent`; the root path is empty.
 pub(super) fn join(parent: &str, name: &str) -> String {
     let separator = if parent.is_empty() { "" } else { "." };
     format!("{parent}{separator}{name}")
 }
 
 impl SchemaStructure {
-    /// Walk `input` from the root class's fields; a root that is not a mapping
-    /// is an invalid descriptor.
     pub(super) fn walk_document<V: Visit>(
         &self,
         input: &Document,
@@ -83,7 +76,6 @@ impl<'a> Member<'a> {
 struct Walker<'a, 'v, V> {
     schema: &'a SchemaStructure,
     input: &'a Document,
-    /// Alias guards held while a descriptor alias is followed at a value.
     active: Vec<(usize, usize)>,
     visit: &'v mut V,
 }
@@ -180,8 +172,6 @@ impl<V: Visit> Walker<'_, '_, V> {
             TypeNode::Name(_) => self.name(kind, value, logical, depth),
         }
     }
-    /// List items are addressed by their identity field when they have one,
-    /// and otherwise by position.
     fn list(
         &mut self,
         child: Member<'_>,
@@ -250,7 +240,6 @@ impl<V: Visit> Walker<'_, '_, V> {
             SchemaAliasKind::Registry(id) => self.registry(id, value, logical, depth),
         }
     }
-    /// A registry value is a single-key mapping whose key names its entry.
     fn registry(
         &mut self,
         id: usize,
