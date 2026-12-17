@@ -62,11 +62,13 @@ columns:
       length: 20
       origins: [{type: Collected, source: Vendor}]
 
+  # The unit's origin differs by test, so the column lists both and each
+  # value-level entry names the one its test takes.
   - name: LBORRESU
     submission:
       core: Exp
       length: 8
-      origins: [{type: Assigned, source: Sponsor}]
+      origins: [{type: Assigned, source: Vendor}, {type: Assigned, source: Sponsor}]
       value_level:
         - id: GLUC
           where: {LBTESTCD: [GLUC]}

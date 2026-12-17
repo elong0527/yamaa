@@ -250,6 +250,19 @@ class PublicDefine(unittest.TestCase):
                     "STUDY01",
                     "LB",
                     "001",
+                    1,
+                    "CREAT",
+                    "Creatinine",
+                    "0.9",
+                    "mg/dL",
+                    0.9,
+                    "mg/dL",
+                    "2025-01-01",
+                ],
+                [
+                    "STUDY01",
+                    "LB",
+                    "001",
                     2,
                     "GLUC",
                     "Glucose",
@@ -271,19 +284,6 @@ class PublicDefine(unittest.TestCase):
                     101.0,
                     "mg/dL",
                     "2025-01-02",
-                ],
-                [
-                    "STUDY01",
-                    "LB",
-                    "001",
-                    1,
-                    "CREAT",
-                    "Creatinine",
-                    "0.9",
-                    "mg/dL",
-                    0.9,
-                    "mg/dL",
-                    "2025-01-01",
                 ],
             ],
         )
@@ -345,7 +345,7 @@ class PublicDefine(unittest.TestCase):
                             context["entry"],
                             context["row"],
                         ),
-                        ("LBORRESU", "CL_GLUCOSE", "GLUC", 0),
+                        ("LBORRESU", "CL_GLUCOSE", "GLUC", 1),
                     )
                     self.assertTrue(
                         issue["spec_paths"][0].endswith(
