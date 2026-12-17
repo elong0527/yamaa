@@ -5,23 +5,10 @@
 //! A layer that writes an inherited member merges with it: classes field by
 //! field and mappings key by key, so an entry the layer leaves out keeps its
 //! inherited value. Clearing the mapping in the same layer replaces it
-//! instead. The finding reads the mappings whose entries a layer names: an
-//! input's `types`, a named intermediate's `key` written as a mapping and its
-//! `derivations`, a row template's `derivations`, the settings of a named
-//! window, and the fields of the blocks `output` and `submission`, which
-//! compose as a member does (LAYER-5). A layer restates one when it writes it
-//! empty, or writes again an entry exactly as it inherits it; one that writes
-//! only what it adds or changes is patching, which is never reported. A
-//! block's required field that comes back is not named, since a layer writes
-//! it rather than clears it (LAYER-9). Either meaning may be the author's, so
-//! no fix is offered.
-//!
-//! Like `restated_inherited_value`, it reads more than the file it reports:
-//! the layers the specification inherits and includes, read as
-//! [`super::layers`] reads them, each normalized at the version it declares,
-//! and composed by the engine's own composition in contribution order. A
-//! file whose chain cannot be followed, admitted or composed is not read for
-//! it: validation reports why.
+//! instead. A layer restates a mapping when it writes it empty, or writes
+//! again an entry exactly as it inherits it; one that writes only what it adds
+//! or changes is patching, which is never reported. Either meaning may be the
+//! author's, so no fix is offered.
 
 use std::path::Path;
 
@@ -38,48 +25,41 @@ use super::document::Document;
 /// with the blocks, the only root fields composed here (LAYER-5).
 const COLLECTIONS: [&str; 4] = ["input", "intermediates", "rows", "windows"];
 
-/// Whether the root field `name` is composed here.
 fn composed_here(name: &str) -> bool {
     COLLECTIONS.contains(&name) || BLOCKS.contains(&name)
 }
 
-/// A mapping a layer may restate, named by the identities that reach it.
 #[derive(Clone, Copy)]
 enum Site<'a> {
-    /// An input's `types`: `input.<input>.types`.
-    Types { input: &'a str },
-    /// A field of a named intermediate or a row template:
-    /// `<collection>.<id>.<field>`.
+    Types {
+        input: &'a str,
+    },
     Member {
         collection: &'static str,
         id: &'a str,
         field: &'static str,
     },
-    /// A named window, whose settings compose as a class's fields
-    /// (LAYER-8): `windows.<name>`.
-    Window { name: &'a str },
-    /// A block, `output` or `submission`, whose fields compose as a class's
-    /// (LAYER-5).
-    Block { field: &'static str },
+    Window {
+        name: &'a str,
+    },
+    Block {
+        field: &'static str,
+    },
 }
 
-/// The fields of a keyed member whose value a layer may restate, by
-/// collection: an intermediate's `key` composes key by key only when it is a
-/// mapping (LAYER-6).
+/// An intermediate's `key` composes key by key only when it is a mapping
+/// (LAYER-6).
 const MEMBER_FIELDS: [(&str, &[&str]); 2] = [
     ("intermediates", &["key", "derivations"]),
     ("rows", &["derivations"]),
 ];
 
-/// Every `partial_restatement` in `document`, the specification read from
-/// `file`; none for a file that declares neither `parent` nor `include`.
 pub(super) fn check(document: &Document, file: &Path) -> Vec<Departure> {
     restatements(document, file).unwrap_or_default()
 }
 
 fn restatements(document: &Document, file: &Path) -> Option<Vec<Departure>> {
     let entry = &document.decoded.as_ref()?.document;
-    // What the layer composes on, as its message names it.
     let from = match (
         document.member(document.root, "parent").is_some(),
         document.member(document.root, "include").is_some(),
@@ -192,9 +172,9 @@ fn reduced(layer: &NormalizedDocument) -> Option<NormalizedDocument> {
     })
 }
 
-/// Whether a `clear` path may name a value of a collection composed here. Its
-/// first step is a root field, written as a bare segment (LAYER-9); a path
-/// whose first step is written otherwise is kept, for composition to judge.
+/// A `clear` path's first step is a root field, written as a bare segment
+/// (LAYER-9); a path whose first step is written otherwise is kept, for
+/// composition to judge.
 fn names_collection(path: &str) -> bool {
     let root = &path[..path.find(['.', '[']).unwrap_or(path.len())];
     let bare = !root.is_empty()
@@ -204,8 +184,8 @@ fn names_collection(path: &str) -> bool {
     !bare || composed_here(root)
 }
 
-/// The required fields of the class the root field `block` holds, which a
-/// layer writes to replace and never clears (LAYER-9).
+/// The required fields of the class `block` holds, which a layer writes to
+/// replace and never clears (LAYER-9).
 fn required(view: &SchemaStructure, block: &str) -> Vec<String> {
     let class = view
         .root_class()
@@ -229,7 +209,6 @@ fn required(view: &SchemaStructure, block: &str) -> Vec<String> {
     })
 }
 
-/// A rebuilt layer: each node copied keeps the origin of the node it copies.
 struct Copied<'a> {
     layer: &'a NormalizedDocument,
     nodes: Vec<N>,
@@ -259,7 +238,6 @@ impl Copied<'_> {
     }
 }
 
-/// The text of a node that holds text.
 fn text(values: &Values, node: usize) -> Option<&str> {
     match &values.nodes()[node] {
         N::Text(text) => Some(text),
@@ -267,7 +245,6 @@ fn text(values: &Values, node: usize) -> Option<&str> {
     }
 }
 
-/// Every site `layer` writes that may restate a mapping, in written order.
 fn sites(layer: &Values) -> Vec<Site<'_>> {
     let root = layer.root();
     let mut sites = Vec::new();
@@ -322,7 +299,6 @@ fn sites(layer: &Values) -> Vec<Site<'_>> {
     sites
 }
 
-/// The value `site` names in `values`, a layer or a composition.
 fn locate(values: &Values, site: Site<'_>) -> Option<usize> {
     let root = values.root();
     match site {
@@ -350,7 +326,6 @@ fn locate(values: &Values, site: Site<'_>) -> Option<usize> {
     }
 }
 
-/// The entries of the mapping at `node`.
 fn entries(values: &Values, node: usize) -> Option<&[(usize, usize)]> {
     match &values.nodes()[node] {
         N::Mapping(pairs) => Some(pairs),
@@ -358,12 +333,8 @@ fn entries(values: &Values, node: usize) -> Option<&[(usize, usize)]> {
     }
 }
 
-/// The inherited entries that come back at `site`, in the order the
-/// composition keeps them, when `layer` restates the mapping there: it
-/// writes the mapping empty or writes again an entry exactly as `inherited`
-/// holds it, and `composed`, the chain with `layer` composed last, holds an
-/// entry `layer` does not write. A layer that clears the mapping, or each
-/// entry it leaves out, leaves none to come back.
+/// A layer that clears the mapping, or each entry it leaves out, leaves none
+/// to come back.
 fn left_out(
     layer: &Values,
     inherited: &Values,
@@ -394,7 +365,6 @@ fn left_out(
     (restates && !back.is_empty()).then_some(back)
 }
 
-/// The key and value of `site` in the file as written.
 fn written(document: &Document, site: Site<'_>) -> Option<(usize, usize)> {
     let at = |mapping: Option<usize>, name: &str| {
         Some((
@@ -426,7 +396,6 @@ fn written(document: &Document, site: Site<'_>) -> Option<(usize, usize)> {
     }
 }
 
-/// `items` joined as prose: `a`, `a and b`, `a, b and c`.
 pub(super) fn prose(items: &[String]) -> String {
     match items {
         [] => String::new(),
@@ -435,11 +404,10 @@ pub(super) fn prose(items: &[String]) -> String {
     }
 }
 
-/// The finding's message: the entries that come back, and the `clear` paths
-/// that drop them. A named window is a keyed member, which `clear` never
-/// names, so each left-out setting is cleared by its own path (LAYER-8,
-/// LAYER-9), and so is each left-out field of a block, since `output` is
-/// required and never cleared.
+/// A named window is a keyed member, which `clear` never names, so each
+/// left-out setting is cleared by its own path (LAYER-8, LAYER-9), and so is
+/// each left-out field of a block, since `output` is required and never
+/// cleared.
 fn message(site: Site<'_>, path: &str, back: &[String], from: &str) -> String {
     let quoted = |text: &str| format!("`{text}`");
     let names = prose(&back.iter().map(|key| quoted(key)).collect::<Vec<_>>());

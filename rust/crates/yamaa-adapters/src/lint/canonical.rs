@@ -2,20 +2,6 @@
 //! spellings `redundant_long_form`, `restated_default` and `scalar_as_text`
 //! (P-LONG-1, P-HND-3, P-KIND-1), and `equality_filter` (P-ORD-3), which
 //! reads the lookup filters the schema locates.
-//!
-//! Each reads the file as its schema does. The engine's own validation walk
-//! ([`SchemaStructure::written_sites`]) reports, for each written value, the
-//! class field it fills, the named type it is read as, or the long form it
-//! restates, under the structure validation chooses for the document. The
-//! lint matches those values to the nodes it locates by walking the decoded
-//! values and its own nodes together, since both come from one scan.
-//!
-//! Each canonical finding names a rewrite to the canonical spelling, which
-//! keeps the value's meaning but not its written value: a restated default
-//! is removed, grammar text for a missing value, number or Boolean becomes
-//! that YAML scalar, and a long form becomes its shorthand. [`same_meaning`]
-//! proves such a rewrite: the rewritten file must read as exactly the
-//! original's values with that one change.
 
 use yamaa_core::expression_table::Verb;
 use yamaa_core::language::{FileType, LanguageVersion, LANGUAGE_VERSION};
@@ -29,9 +15,8 @@ use super::document::{Document, Style, Value};
 mod text_values;
 
 /// The handlers whose omission answers with the missing value (COLUMN-10),
-/// by the class or operation that declares them, so YAML null restates them.
-/// A handler whose omission fails, such as `unmapped` or `unconvertible`,
-/// declares an answer when it is null.
+/// so YAML null restates them. A handler whose omission fails, such as
+/// `unmapped` or `unconvertible`, declares an answer when it is null.
 const HANDLERS: [(&str, &str); 14] = [
     ("source_binding_class", "absent"),
     ("intermediate_class", "absent"),
@@ -49,8 +34,6 @@ const HANDLERS: [(&str, &str); 14] = [
     (Verb::StrDecimal.name(), "missing"),
 ];
 
-/// The language version and file type a 1.x document declares, when the
-/// engine reads them.
 pub(super) fn header(values: &Values) -> Option<(LanguageVersion, FileType)> {
     let root = values.root();
     let text = |name| match &values.nodes()[values.field(root, name)?] {
@@ -109,8 +92,6 @@ pub(super) fn correspond(document: &Document, values: &Values) -> Option<Vec<usi
     walk(document, values, document.root?, values.root(), &mut nodes).then_some(nodes)
 }
 
-/// Typed equality across two documents: text with text, integers by value,
-/// floats by value, and collections member by member.
 pub(super) fn same(first: &Values, a: usize, second: &Values, b: usize) -> bool {
     match (&first.nodes()[a], &second.nodes()[b]) {
         (N::Sequence(x), N::Sequence(y)) => {
@@ -128,11 +109,9 @@ pub(super) fn same(first: &Values, a: usize, second: &Values, b: usize) -> bool 
     }
 }
 
-/// One 1.x file read through its schema.
 struct Read<'a> {
     document: &'a Document,
     values: &'a Values,
-    /// The lint's node for each decoded node.
     nodes: Vec<usize>,
     view: SchemaStructure,
     sites: Vec<WrittenSite>,
@@ -168,21 +147,17 @@ impl<'a> Read<'a> {
         })
     }
 
-    /// The default a descriptor declares, with the module document it is
-    /// written in.
     fn default(&self, descriptor: usize) -> Option<(&Values, usize)> {
         let located = &self.view.descriptors()[descriptor];
         let node = located.descriptor.default_node()?;
         Some((&self.view.modules()[located.module].document, node))
     }
 
-    /// `restated_default`: a field or handler that writes its default. A
-    /// field writes the default its schema declares, and a handler whose
-    /// omission answers with the missing value writes YAML null, except a
-    /// flag's `missing` beside a declared `false_value`, which requires it
-    /// (EXPR-8). A layer that declares `parent` or `include`, or that another
-    /// linted file includes, is left out: a value it writes may replace an
-    /// inherited one.
+    /// A handler whose omission answers with the missing value restates its
+    /// default as YAML null, except a flag's `missing` beside a declared
+    /// `false_value`, which requires it (EXPR-8). A layer that declares
+    /// `parent` or `include`, or that another linted file includes, is left
+    /// out: a value it writes may replace an inherited one.
     fn restated_defaults(&self) -> Vec<Departure> {
         let mut found = Vec::new();
         if self.document.layered() {
@@ -244,8 +219,6 @@ impl<'a> Read<'a> {
         found
     }
 
-    /// Whether the named type `name` is an expression field that admits a
-    /// YAML scalar beside grammar text: missing, a number or a Boolean.
     fn admits_scalar(&self, name: &str) -> bool {
         let Some((_, alias)) = self.view.alias_named(name) else {
             return false;
@@ -263,9 +236,6 @@ impl<'a> Read<'a> {
             })
     }
 
-    /// `scalar_as_text`: an expression field whose whole value is grammar
-    /// text for a missing value, a number or a Boolean, which the YAML scalar
-    /// spells canonically (P-KIND-1).
     fn scalar_texts(&self) -> Vec<Departure> {
         let mut found = Vec::new();
         let mut seen = Vec::new();
@@ -302,10 +272,9 @@ impl<'a> Read<'a> {
         found
     }
 
-    /// `redundant_long_form`: a long form that holds only what its shorthand
-    /// fills, which means the shorthand and which validation accepts
-    /// (SCHEMA-15). The shorthand replaces the long form, or the whole
-    /// operation whose payload it is.
+    /// A long form that holds only what its shorthand fills, which means the
+    /// shorthand and which validation accepts (SCHEMA-15). The shorthand
+    /// replaces the long form, or the whole operation whose payload it is.
     fn long_forms(&self) -> Vec<Departure> {
         let mut found = Vec::new();
         for site in &self.sites {
@@ -344,19 +313,15 @@ impl<'a> Read<'a> {
 }
 
 impl Read<'_> {
-    /// The text a lookup's sibling field `name` holds, beside the filter
-    /// whose lint node is `filter`.
     fn sibling(&self, filter: usize, name: &str) -> Option<&str> {
         let (_, mapping) = self.keys[filter]?;
         let node = self.document.member(Some(mapping), name)?;
         self.document.text_scalar(node)
     }
 
-    /// The dataset whose records a lookup's filter narrows: a named
-    /// intermediate's `dataset`, or a pair relation's right side, which its
-    /// `key` pairs with the left record standing as the current row
-    /// (LOOKUP-27); a source binding's variable's qualifier; or the one
-    /// dataset a qualified aggregate's expression reads.
+    /// The dataset whose records a lookup's filter narrows; for a pair
+    /// relation its right side, which its `key` pairs with the left record
+    /// standing as the current row (LOOKUP-27).
     fn donor(&self, owner: &str, filter: usize) -> Option<String> {
         match owner {
             "intermediate_class" => self
@@ -385,11 +350,9 @@ impl Read<'_> {
         }
     }
 
-    /// `equality_filter`: a lookup filter conjunct that compares a donor
-    /// field with a current-row value by equality, which is a key pair
-    /// (P-ORD-3, LOOKUP-5). The filters of a named intermediate, a source
-    /// binding and a qualified aggregate are read; a conjunct that compares a
-    /// donor field with a constant stays in `filter`.
+    /// A lookup filter conjunct that compares a donor field with a current-row
+    /// value by equality is a key pair (P-ORD-3, LOOKUP-5); a conjunct that
+    /// compares a donor field with a constant stays in `filter`.
     fn equality_filters(&self) -> Vec<Departure> {
         use yamaa_core::expression::{Comparison, NodeKind, Parsed};
         let mut found = Vec::new();
@@ -420,7 +383,6 @@ impl Read<'_> {
                     _ => out.push(node),
                 }
             }
-            // The names one operand reads, each with its qualifier.
             fn names<'p>(parsed: &'p Parsed, node: usize, out: &mut Vec<&'p str>) {
                 match &parsed.nodes()[node].kind {
                     NodeKind::Identifier | NodeKind::Star => out.push(parsed.text(node)),
@@ -491,10 +453,8 @@ impl Read<'_> {
     }
 }
 
-/// The YAML scalar that grammar `text` holding only a literal stands for, and
-/// what it is: the missing value, a number or a Boolean. The scalar must read
-/// back as the same value, so a number the YAML core schema reads otherwise
-/// keeps its text.
+/// The scalar must read back as the same value, so a number the YAML core
+/// schema reads otherwise keeps its text.
 fn scalar(text: &str) -> Option<(String, &'static str)> {
     use yamaa_core::expression::NodeKind;
     let parsed = yamaa_core::expression::parse(text).ok()?;
@@ -532,8 +492,6 @@ fn scalar(text: &str) -> Option<(String, &'static str)> {
     same.then_some((scalar, what))
 }
 
-/// Every canonical-spelling departure in a 1.x `document`; none when the
-/// engine reads no schema for it.
 pub(super) fn check(document: &Document) -> Vec<Departure> {
     let Some(read) = Read::new(document) else {
         return Vec::new();
@@ -547,9 +505,6 @@ pub(super) fn check(document: &Document) -> Vec<Departure> {
     found
 }
 
-/// The values `document` holds with `rewrite` applied, rebuilt as a new
-/// document: a removed entry is left out, a scalar replaced and a long form
-/// replaced by its shorthand's value.
 fn rewritten(document: &Document, rewrite: &Rewrite) -> Option<Values> {
     let values = &document.decoded.as_ref()?.document;
     let nodes = correspond(document, values)?;
@@ -623,7 +578,7 @@ fn rewritten(document: &Document, rewrite: &Rewrite) -> Option<Values> {
 }
 
 /// True when `after` reads as exactly the values of `before` with `rewrite`
-/// applied, both admitted by the engine's own document admission.
+/// applied.
 pub(super) fn same_meaning(before: &Document, rewrite: &Rewrite, after: &str) -> bool {
     let Some(expected) = rewritten(before, rewrite) else {
         return false;
@@ -632,8 +587,7 @@ pub(super) fn same_meaning(before: &Document, rewrite: &Rewrite, after: &str) ->
         .is_ok_and(|read| expected.same_style_value(&read.document))
 }
 
-/// The schema findings validation gives a 1.x file, by spec path and
-/// condition; none for a file the engine reads no schema for.
+/// None for a file the engine reads no schema for.
 pub(super) fn refusals(
     text: &str,
 ) -> Option<std::collections::BTreeSet<(String, yamaa_core::diagnostic::ConditionCode)>> {

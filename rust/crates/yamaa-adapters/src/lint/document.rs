@@ -2,16 +2,14 @@
 //! and its suppressions.
 //!
 //! The lint judges the text a person reads, so this keeps what document
-//! admission discards: each node's start and end, each collection's flow or
-//! block form, each scalar's written style, the comment lines, and the lines
-//! that belong to a multi-line scalar or flow collection and are therefore
-//! value text rather than layout. The nodes come from the shared scanner's
-//! located events. A position is where a reader sees the node: a scalar from
-//! its first character (a block scalar from its `|` or `>` indicator, a
-//! quoted one from its opening quote) to just after its last (a quoted one's
-//! closing quote; a block scalar's end follows its trailing line breaks), a
-//! collection from its first key, `-`, `[` or `{`, and a value left empty from
-//! just after the `:` or `-` that introduces it.
+//! admission discards; the lines that belong to a multi-line scalar or flow
+//! collection are value text rather than layout. A position is where a
+//! reader sees the node: a scalar from its first character (a block scalar
+//! from its `|` or `>` indicator, a quoted one from its opening quote) to just
+//! after its last (a quoted one's closing quote; a block scalar's end follows
+//! its trailing line breaks), a collection from its first key, `-`, `[` or
+//! `{`, and a value left empty from just after the `:` or `-` that introduces
+//! it.
 
 use std::collections::HashMap;
 
@@ -62,7 +60,6 @@ pub(super) struct Node {
     pub end: Mark,
 }
 
-/// One `# yamaa-lint: allow` comment and the lines it covers.
 #[derive(Clone, Debug)]
 pub(super) struct Suppression {
     pub line: usize,
@@ -72,7 +69,6 @@ pub(super) struct Suppression {
     pub last: usize,
 }
 
-/// A parsed yamaa file. Line numbers are zero-based here.
 pub(super) struct Document {
     pub text: String,
     pub lines: Vec<String>,
@@ -81,19 +77,14 @@ pub(super) struct Document {
     content: Vec<bool>,
     pub suppressions: Vec<Suppression>,
     pub newline: &'static str,
-    /// Each node's spec path, in the notation findings write (P-CLR-2); a
-    /// mapping key has its value's.
     paths: Vec<String>,
-    /// The values document admission decoded, which the schema findings
-    /// read; none for the directory scan's structure alone.
+    /// None for the directory scan's structure alone.
     pub decoded: Option<DecodedYaml>,
     /// A specification of the same lint call, or a layer of the parent chain
     /// it inherits, names this file in `include`: it is a fragment, which
     /// composes on the layers before it (LAYER-3).
     pub included: bool,
 }
-
-// --- Text as Python's str methods read it ---------------------------------------
 
 /// The ASCII characters Python's `str.isspace` accepts.
 pub(super) fn is_space(byte: u8) -> bool {
@@ -123,18 +114,15 @@ pub(super) fn rstrip(text: &str) -> &str {
     &text[..end]
 }
 
-/// `text[..end]`, clamped as a Python slice clamps.
 pub(super) fn head(text: &str, end: usize) -> &str {
     &text[..end.min(text.len())]
 }
 
-/// `text[start..]`, clamped as a Python slice clamps.
 pub(super) fn tail(text: &str, start: usize) -> &str {
     &text[start.min(text.len())..]
 }
 
-/// Lines split at every ending YAML reads: CRLF, lone CR and LF. A final
-/// ending closes the last line rather than opening an empty one.
+/// Lines split at every ending YAML reads: CRLF, lone CR and LF.
 pub(super) fn split_lines(text: &str) -> Vec<String> {
     let mut lines = Vec::new();
     let bytes = text.as_bytes();
@@ -160,7 +148,6 @@ pub(super) fn split_lines(text: &str) -> Vec<String> {
     lines
 }
 
-/// How many line endings `text` holds, CRLF counted once.
 pub(super) fn count_endings(text: &str) -> usize {
     let bytes = text.as_bytes();
     let mut count = 0;
@@ -181,9 +168,9 @@ pub(super) fn count_endings(text: &str) -> usize {
     count
 }
 
-/// The ending a fix writes back: the file's dominant one. A single CRLF in an
-/// LF file must not let a one-line fix rewrite every ending; ties keep the
-/// order CRLF, CR, LF, so a uniformly written file keeps its own ending.
+/// A single CRLF in an LF file must not let a one-line fix rewrite every
+/// ending; ties keep the order CRLF, CR, LF, so a uniformly written file
+/// keeps its own ending.
 fn dominant_ending(text: &str) -> &'static str {
     let bytes = text.as_bytes();
     let (mut crlf, mut cr, mut lf) = (0, 0, 0);
@@ -215,8 +202,6 @@ fn dominant_ending(text: &str) -> &'static str {
     }
     newline
 }
-
-// --- Positions ----------------------------------------------------------------
 
 struct Lines {
     starts: Vec<usize>,
@@ -350,13 +335,11 @@ struct Frame {
 }
 
 impl Frame {
-    /// The next child of this mapping is a value.
     fn awaits_value(&self) -> bool {
         self.mapping && self.children.len() % 2 == 1
     }
 }
 
-/// Where a value the text leaves empty sits.
 fn empty_position(bytes: &[u8], lines: &Lines, at: usize, parent: Option<&Frame>) -> usize {
     if bytes.get(at) == Some(&b':') {
         return at + 1;
@@ -378,11 +361,7 @@ fn empty_position(bytes: &[u8], lines: &Lines, at: usize, parent: Option<&Frame>
     }
 }
 
-// --- The document ---------------------------------------------------------------
-
 impl Document {
-    /// Admit `source` through the shared document admission, then keep its
-    /// nodes, lines, comment lines and suppressions.
     pub(super) fn parse(source: &[u8]) -> Result<Self, DecodeFailure> {
         let decoded = decode_yaml(source)?;
         let mut document = Self::structure(source)?;
@@ -390,8 +369,8 @@ impl Document {
         Ok(document)
     }
 
-    /// The nodes and lines without document admission, as the directory scan
-    /// reads a file's root keys.
+    /// Without document admission, as the directory scan reads a file's root
+    /// keys.
     pub(super) fn structure(source: &[u8]) -> Result<Self, DecodeFailure> {
         let text = std::str::from_utf8(source).map_err(|_| DecodeFailure::Internal)?;
         let events = scan_strict(source).map_err(DecodeFailure::from)?;
@@ -444,8 +423,7 @@ impl Document {
     }
 
     /// The zero-based column a reader sees at the zero-based byte `column`
-    /// of `line`: the characters before it, which in an ASCII line are its
-    /// bytes (SPEC-8).
+    /// of `line`: the characters before it (SPEC-8).
     pub(super) fn character_column(&self, line: usize, column: usize) -> usize {
         self.lines
             .get(line)
@@ -453,7 +431,6 @@ impl Document {
             .map_or(column, |prefix| prefix.chars().count())
     }
 
-    /// The text of a scalar node.
     pub(super) fn scalar(&self, id: usize) -> Option<&str> {
         match &self.nodes[id].value {
             Value::Scalar { text, .. } => Some(text),
@@ -482,7 +459,6 @@ impl Document {
         )
     }
 
-    /// The text a node is written as, from its start to its end.
     pub(super) fn source(&self, id: usize) -> &str {
         let node = &self.nodes[id];
         &self.text[node.start.index..node.end.index.max(node.start.index)]
@@ -505,7 +481,6 @@ impl Document {
         start
     }
 
-    /// The value of mapping `node` under `name`, if it has one.
     pub(super) fn member(&self, node: Option<usize>, name: &str) -> Option<usize> {
         self.pairs(node?)?
             .iter()
@@ -513,7 +488,6 @@ impl Document {
             .map(|&(_, value)| value)
     }
 
-    /// The key node of mapping `node` named `name`.
     pub(super) fn key(&self, node: Option<usize>, name: &str) -> Option<usize> {
         self.pairs(node?)?
             .iter()
@@ -550,8 +524,6 @@ impl Document {
         end.line
     }
 
-    /// Every node with its spec path, the root first, then each value or
-    /// entry depth first.
     pub(super) fn walk(&self) -> Vec<(String, usize)> {
         let mut nodes = Vec::new();
         if let Some(root) = self.root {
@@ -577,11 +549,8 @@ impl Document {
         }
     }
 
-    /// The spec path of a node, `$` for the root; a mapping key has its
-    /// value's. It is written in the notation findings use (P-CLR-1,
-    /// P-CLR-2): a list entry that writes `name`, or else `id`, as text is
-    /// named by it (`columns.AGE.name`), any other by its index, and a key
-    /// that is not a bare segment is quoted (`['NOT DONE']`).
+    /// `$` for the root; a mapping key has its value's. It is written in the
+    /// notation findings use (P-CLR-1, P-CLR-2).
     pub(super) fn path(&self, id: usize) -> &str {
         &self.paths[id]
     }
@@ -605,7 +574,6 @@ impl Document {
         paths[id] = path;
     }
 
-    /// `path` followed by the step that names mapping key `key`.
     fn key_path(&self, path: &str, key: usize) -> String {
         let name = self.scalar(key).unwrap_or("");
         let parent = if path == "$" { "" } else { path };
@@ -616,7 +584,6 @@ impl Document {
         }
     }
 
-    /// `path` followed by the step that names entry `index` of a list.
     fn item_path(&self, path: &str, index: usize, item: usize) -> String {
         // The engine takes `name` when the entry writes it, else `id`, and
         // names the entry by it only when it is text.
@@ -630,9 +597,8 @@ impl Document {
         format!("{path}[{index}]")
     }
 
-    /// The text of a scalar that reads as text: quoted or a block scalar, or
-    /// a plain scalar the YAML 1.2 core schema reads as no null, Boolean or
-    /// number.
+    /// Quoted or a block scalar, or a plain scalar the YAML 1.2 core schema
+    /// reads as no null, Boolean or number.
     pub(super) fn text_scalar(&self, id: usize) -> Option<&str> {
         match &self.nodes[id].value {
             Value::Scalar {
@@ -644,7 +610,6 @@ impl Document {
         }
     }
 
-    /// Lines after the first of every multi-line scalar or flow collection.
     fn mark_content(&self, id: usize, content: &mut [bool]) {
         let first = self.nodes[id].start.line;
         let last = self.last_line(id);
@@ -737,10 +702,7 @@ impl Document {
     }
 }
 
-/// `path` followed by the step naming `key` in the 1.x spec path notation,
-/// as the engine writes it: `.key` for a bare segment of ASCII letters,
-/// digits, `_` and `-`, else `['key']` with `'` written twice; a bare key
-/// starts a path at the root.
+/// The 1.x spec path notation, as the engine writes it.
 fn spec_join(path: &str, key: &str) -> String {
     let plain = !key.is_empty()
         && key
@@ -755,7 +717,7 @@ fn spec_join(path: &str, key: &str) -> String {
 
 /// The names and reason of `# yamaa-lint: allow <names> -- <reason>`,
 /// matched as `^#\s*yamaa-lint:\s*allow\s+([a-z_, ]+?)\s*(?:--\s*(.*))?$`
-/// matches it, or `None` when it does not.
+/// matches it.
 fn suppression(comment: &str) -> Option<(&str, &str)> {
     let rest = lstrip(comment.strip_prefix('#')?);
     let rest = lstrip(rest.strip_prefix(SUPPRESSION)?);
@@ -781,7 +743,6 @@ fn suppression(comment: &str) -> Option<(&str, &str)> {
     None
 }
 
-/// The nodes in event order and the root, with the positions a reader sees.
 fn build(text: &str, events: &[LocatedEvent]) -> Result<(Vec<Node>, Option<usize>), DecodeFailure> {
     let bytes = text.as_bytes();
     let lines = Lines::new(bytes);

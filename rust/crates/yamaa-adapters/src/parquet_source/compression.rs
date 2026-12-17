@@ -1,6 +1,4 @@
 //! Bound page expansion before allocation from an advertised decoded length.
-//! Streaming codecs grow through fixed scratch buffers; raw codecs preflight
-//! borrowed tags, and Zstandard grows only after destination-size errors.
 //! This is not a total-RSS guarantee.
 use super::closed_profile;
 use super::format::Codec;
@@ -267,15 +265,12 @@ fn zstd(input: &[u8], expected: usize) -> Result<Vec<u8>, Error> {
     }
 }
 
-/// Validate every actual byte of expansion using the same immutable page body.
 /// Legacy LZ4 retains the library's Hadoop → framed → raw compatibility order.
-/// A recognized codec without an implementation stays explicit, not malformed.
 #[cfg(test)]
 fn verify((page, file): &(Page, &[u8])) -> Result<(), Error> {
     decode(page, file).map(|_| ())
 }
 
-/// Whether `page` is stored whole, so that decoding it copies its body.
 fn stored_whole(page: &Page) -> bool {
     !page.compressed
         || matches!(
@@ -284,9 +279,7 @@ fn stored_whole(page: &Page) -> bool {
         )
 }
 
-/// The bytes [`decode`] gives for `page` when it decodes: its body when it
-/// is stored whole, and otherwise the size its header declares, which the
-/// codec must give exactly.
+/// The bytes [`decode`] gives for `page` when it decodes.
 pub(super) fn decoded_bytes(page: &Page) -> usize {
     if stored_whole(page) {
         page.body.len()
@@ -295,8 +288,6 @@ pub(super) fn decoded_bytes(page: &Page) -> usize {
     }
 }
 
-/// Decode the exact page size before validating its encoded values: the
-/// body of `page`, a page of the held file `file`.
 pub(super) fn decode(page: &Page, file: &[u8]) -> Result<Vec<u8>, Error> {
     let body = file.get(page.body.clone()).ok_or(Error::Malformed)?;
     // Parquet PageHeader.uncompressed_page_size is a signed 32-bit field.
@@ -358,7 +349,6 @@ mod tests {
     use super::*;
     use std::io::Write;
 
-    /// A page whose body is all of `body`, and that body as its file.
     fn page(body: &[u8], codec: i64, decoded_bytes: usize) -> (Page, &[u8]) {
         let page = Page {
             header: 0..0,

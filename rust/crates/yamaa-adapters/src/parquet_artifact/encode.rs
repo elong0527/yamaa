@@ -1,27 +1,13 @@
 //! The native writer of the Parquet output profile (#3878).
 //!
 //! A saved file promises its values, not its bytes (D305 on #4184): the
-//! layout below may change between releases while every file reads back as
-//! PARQUET-4 asks. Each projected column is an OPTIONAL leaf of the type
-//! PARQUET-1 maps its column type to. Rows fill row groups of 131,072. A
-//! column chunk whose distinct values take at most 1 MiB as PLAIN values is
-//! dictionary-encoded: one dictionary page of those values, then data pages
-//! of RLE_DICTIONARY indices; any other chunk's data pages hold PLAIN values.
-//! A data page is a V1 page of consecutive rows, their RLE definition levels
-//! then their values, closed once its rows' PLAIN values reach 1 MiB. Every
-//! page is compressed with Zstandard. There are no statistics, page index or
-//! key-value metadata.
+//! layout may change between releases while every file reads back as
+//! PARQUET-4 asks.
 //!
-//! The footer and page headers are Thrift compact structs (`Compact`), and the
-//! definition levels and dictionary indices are the RLE/bit-packed hybrid
-//! (`hybrid`).
-//!
-//! Up to the run's `threads` row groups are encoded at once (#4220), when the
-//! table lends itself to threads (`TableAccess::shared`): each thread encodes
-//! and compresses one row group's column chunks into buffers of its own, with
-//! a compressor of its own, and the calling thread appends them in row-group
-//! order, so the file, each partition's end and the first refusal are those
-//! of the write on one thread, whatever the threads.
+//! Up to the run's `threads` row groups are encoded at once (#4220), and the
+//! calling thread appends them in row-group order, so the file, each
+//! partition's end and the first refusal are those of the write on one
+//! thread, whatever the threads.
 use super::Error;
 use crate::epoch::{date_days, datetime_seconds};
 use std::collections::HashMap;
@@ -34,17 +20,14 @@ use yamaa_core::{
     value::ColumnType,
 };
 
-/// The rows of a full row group.
 const ROW_GROUP_ROWS: usize = 1 << 17;
 
 /// The PLAIN values at which a data page closes, and the most a column
 /// chunk's dictionary holds as PLAIN values.
 const PAGE_BYTES: usize = 1 << 20;
 
-/// The Zstandard level of every page.
 const ZSTD_LEVEL: i32 = 1;
 
-/// The writer that the footer names.
 const CREATED_BY: &str = concat!("yamaa version ", env!("CARGO_PKG_VERSION"));
 
 /// The magic bytes that begin and end a Parquet file.
@@ -67,10 +50,8 @@ fn value_length<E>(value: usize) -> Result<u32, Error<E>> {
     u32::try_from(value).or_else(|_| page_size(value).map(|size| size as u32))
 }
 
-/// The footer's length as the four bytes that end it, or the refusal of
-/// metadata longer than a u32 counts: each row group repeats every field's
-/// name, so long names over many row groups can pass it within the output
-/// byte limit (#4075).
+/// Each row group repeats every field's name, so long names over many row
+/// groups can pass a u32 within the output byte limit (#4075).
 fn footer_length<E>(metadata: usize) -> Result<u32, Error<E>> {
     u32::try_from(metadata).map_err(|_| Error::Limit {
         resource: "parquet_footer_bytes",
@@ -116,7 +97,6 @@ struct Compact {
 }
 
 impl Compact {
-    /// An open struct: the file metadata or a page header.
     fn new() -> Self {
         Self {
             bytes: Vec::new(),
@@ -158,13 +138,11 @@ impl Compact {
         self.element_binary(value);
     }
 
-    /// Open the struct of field `id`.
     fn begin(&mut self, id: i16) {
         self.field(id, wire::STRUCT);
         self.last.push(0);
     }
 
-    /// Open a struct element of a list.
     fn element(&mut self) {
         self.last.push(0);
     }
@@ -175,7 +153,6 @@ impl Compact {
         self.last.pop();
     }
 
-    /// Field `id`, a list of `size` elements of wire type `kind`.
     fn list(&mut self, id: i16, kind: u8, size: usize) {
         self.field(id, wire::LIST);
         if size < 15 {
@@ -195,7 +172,6 @@ impl Compact {
         self.bytes.extend_from_slice(value);
     }
 
-    /// The finished struct: the file metadata or a page header.
     fn finish(mut self) -> Vec<u8> {
         self.end();
         self.bytes
@@ -216,7 +192,6 @@ fn zigzag(value: i64) -> u64 {
     ((value << 1) ^ (value >> 63)) as u64
 }
 
-/// The values from `start` that equal the value at `start`.
 fn run<T: PartialEq>(values: &[T], start: usize) -> usize {
     values[start..]
         .iter()
@@ -267,7 +242,6 @@ fn hybrid<T: Copy + PartialEq + Into<u32>>(values: &[T], width: u32, bytes: &mut
     }
 }
 
-/// The physical type and converted type of a leaf of `kind`.
 fn leaf(kind: ColumnType) -> (i32, Option<i32>) {
     match kind {
         ColumnType::Str => (code::BYTE_ARRAY, Some(code::UTF8)),
@@ -318,8 +292,6 @@ fn value_hasher() -> ahash::RandomState {
     )
 }
 
-/// A value whose PLAIN bytes a page holds: a string with the four length
-/// bytes before it, or a fixed-width value's little-endian bytes.
 trait Plain: Copy + Eq + std::hash::Hash {
     fn width(self) -> usize;
     fn write(self, bytes: &mut Vec<u8>);
@@ -336,7 +308,6 @@ impl Plain for &str {
     }
 }
 
-/// An `INT64` or `DOUBLE`, or a timestamp's microseconds, as its 8 bytes.
 impl Plain for u64 {
     fn width(self) -> usize {
         8
@@ -346,7 +317,6 @@ impl Plain for u64 {
     }
 }
 
-/// A `DATE`'s days as its 4 bytes.
 impl Plain for u32 {
     fn width(self) -> usize {
         4
@@ -356,18 +326,12 @@ impl Plain for u32 {
     }
 }
 
-/// Where a closed data page of a column chunk ends: after its rows and its
-/// present values.
 #[derive(Clone, Copy, Default)]
 struct Bound {
     rows: usize,
     values: usize,
 }
 
-/// One column chunk's rows, read from its column: each row's definition
-/// level, its present values, and the bounds of its data pages, each closed
-/// once its rows' PLAIN values reach `PAGE_BYTES`, the last at the chunk's
-/// end.
 struct Read<V> {
     levels: Vec<u8>,
     values: Vec<V>,
@@ -375,8 +339,6 @@ struct Read<V> {
 }
 
 impl<V: Plain> Read<V> {
-    /// The rows of `segments`, in order, of a column whose present values
-    /// `present` turns into PLAIN values, or refuses as of another type.
     fn rows<'a, T: TableAccess + ?Sized>(
         reader: &ColumnReader<'a, T>,
         segments: &[Range<usize>],
@@ -413,12 +375,10 @@ impl<V: Plain> Read<V> {
         Ok(read)
     }
 
-    /// The end of the last closed page, or the chunk's start.
     fn closed(&self) -> Bound {
         self.pages.last().copied().unwrap_or_default()
     }
 
-    /// Close the open page at the rows read so far.
     fn close(&mut self) {
         self.pages.push(Bound {
             rows: self.levels.len(),
@@ -426,9 +386,6 @@ impl<V: Plain> Read<V> {
         });
     }
 
-    /// The chunk's dictionary, unless it has no present value or its PLAIN
-    /// values pass `PAGE_BYTES`. A value equal to the one before it takes
-    /// its index without a lookup.
     fn dictionary(&self) -> Option<Dictionary> {
         let first = *self.values.first()?;
         let mut entries: HashMap<V, u32, _> = HashMap::with_hasher(value_hasher());
@@ -462,8 +419,6 @@ impl<V: Plain> Read<V> {
         })
     }
 
-    /// The column chunk's pages, or the refusal of a page its header cannot
-    /// count.
     fn chunk<E>(&self, compressor: &mut Compressor) -> Result<Encoded, Error<E>> {
         let dictionary = self.dictionary();
         let mut encoded = Encoded {
@@ -537,9 +492,7 @@ impl<V: Plain> Read<V> {
     }
 }
 
-/// The pages of one row group's column chunk of `kind`, read from `reader`
-/// over the rows of `segments`, with its levels: each present value as the
-/// PLAIN value of the type PARQUET-1 maps `kind` to.
+/// Each present value as the PLAIN value of the type PARQUET-1 maps `kind` to.
 fn column_chunk<T: TableAccess + ?Sized>(
     kind: ColumnType,
     reader: &ColumnReader<'_, T>,
@@ -601,17 +554,14 @@ fn column_chunk<T: TableAccess + ?Sized>(
     }
 }
 
-/// A column chunk's dictionary: its PLAIN values, their count, and each
-/// present value's index into it.
 struct Dictionary {
     page: Vec<u8>,
     entries: usize,
     indices: Vec<u32>,
 }
 
-/// A column chunk's encoded pages: its dictionary page if it has one, its
-/// data pages one after another, how many data pages, and the bytes all its
-/// pages would take uncompressed, headers included.
+/// `uncompressed` counts the bytes all its pages would take uncompressed,
+/// headers included.
 struct Encoded {
     dictionary: Option<Vec<u8>>,
     data: Vec<u8>,
@@ -619,25 +569,19 @@ struct Encoded {
     uncompressed: usize,
 }
 
-/// The Zstandard compressor the pages of a row group go through: one for a
-/// file written on one thread, and one for each thread that encodes row
-/// groups. Each page is a frame of its own, so a page compresses to the same
-/// bytes whichever compressor takes it.
+/// Each page is a frame of its own, so a page compresses to the same bytes
+/// whichever compressor takes it.
 struct Compressor(zstd::bulk::Compressor<'static>);
 
 impl Compressor {
-    /// A compressor at `ZSTD_LEVEL`, or the refusal of one that cannot be
-    /// made, which only a failed allocation refuses.
     fn new<E>() -> Result<Self, Error<E>> {
         zstd::bulk::Compressor::new(ZSTD_LEVEL)
             .map(Self)
             .map_err(|_| Error::Compression)
     }
 
-    /// A page of `body` after its header: `header` holds the page type, then
-    /// the sizes, then the fields `rest` writes. Returns the page and the
-    /// bytes it would take uncompressed, or the refusal of a body its header
-    /// cannot count.
+    /// `header` holds the page type, then the sizes, then the fields `rest`
+    /// writes.
     fn page<E>(
         &mut self,
         mut header: Compact,
@@ -656,8 +600,6 @@ impl Compressor {
     }
 }
 
-/// A written column chunk: where its dictionary page, if any, and its first
-/// data page begin, its bytes compressed and not, its levels and data pages.
 struct Chunk {
     dictionary: Option<usize>,
     data: usize,
@@ -668,19 +610,16 @@ struct Chunk {
 }
 
 impl Chunk {
-    /// The offset of the chunk's first page.
     fn start(&self) -> usize {
         self.dictionary.unwrap_or(self.data)
     }
 }
 
-/// A written row group: its column chunks, in projection order, and rows.
 struct Group {
     chunks: Vec<Chunk>,
     rows: usize,
 }
 
-/// The file being written, within the output byte limit.
 struct File {
     bytes: Vec<u8>,
     groups: Vec<Group>,
@@ -691,7 +630,6 @@ struct File {
 }
 
 impl File {
-    /// Append `bytes`, or record that they exceed the output byte limit.
     fn write<E>(&mut self, bytes: &[u8]) -> Result<(), Error<E>> {
         let total = self.bytes.len().checked_add(bytes.len());
         if total.is_none_or(|total| total > Limits::OUTPUT_BYTES) {
@@ -706,8 +644,6 @@ impl File {
         Ok(())
     }
 
-    /// Append one encoded column chunk with its levels: its dictionary page,
-    /// if any, then its data pages.
     fn append<E>(&mut self, (encoded, values): (Encoded, usize)) -> Result<Chunk, Error<E>> {
         let start = self.bytes.len();
         let dictionary = match &encoded.dictionary {
@@ -729,8 +665,6 @@ impl File {
         })
     }
 
-    /// Write the rows of `segments` as one row group, a column at a time:
-    /// each of `columns` encoded, then appended.
     fn row_group<T: TableAccess + ?Sized>(
         &mut self,
         columns: &Columns<'_, T>,
@@ -753,8 +687,6 @@ impl File {
         Ok(())
     }
 
-    /// Append a row group of `rows` rows whose column chunks a thread
-    /// encoded, in projection order, as [`File::row_group`] appends them.
     fn encoded_group<E>(
         &mut self,
         encoded: Vec<(Encoded, usize)>,
@@ -768,8 +700,6 @@ impl File {
         Ok(())
     }
 
-    /// The footer: the file metadata, its length and the closing magic, or
-    /// the refusal of metadata its length cannot count.
     fn footer<E>(
         &self,
         names: &[&str],
@@ -869,22 +799,16 @@ impl File {
     }
 }
 
-/// The rows of a row group's `segments`.
 fn rows(segments: &[Range<usize>]) -> usize {
     segments.iter().map(ExactSizeIterator::len).sum()
 }
 
-/// The projected columns a row group reads: each one's reader and column
-/// type.
 struct Columns<'a, T: TableAccess + ?Sized> {
     readers: Vec<ColumnReader<'a, T>>,
     kinds: Vec<ColumnType>,
 }
 
 impl<T: TableAccess + ?Sized> Columns<'_, T> {
-    /// The column chunks of the row group of `segments`, in projection
-    /// order, through `compressor`, made on first use; or the first
-    /// column's refusal.
     fn chunks(
         &self,
         segments: &[Range<usize>],
@@ -902,28 +826,23 @@ impl<T: TableAccess + ?Sized> Columns<'_, T> {
     }
 }
 
-/// The row groups of a write, planned before any is encoded. Rows wait until
-/// a row group is full, and the last group is written only when the file
-/// ends, so the row groups are the whole table's whatever the partitions
-/// (D264); a row group's rows may span partitions.
+/// Rows wait until a row group is full, and the last group is written only
+/// when the file ends, so the row groups are the whole table's whatever the
+/// partitions (D264); a row group's rows may span partitions.
 struct Plan {
-    /// The row ranges of each row group the write reaches, in order.
     groups: Vec<Vec<Range<usize>>>,
     /// For each admitted partition, the row groups full by its end.
     ends: Vec<usize>,
-    /// The rows of the admitted partitions.
     rows: usize,
 }
 
 impl Plan {
-    /// The row groups of `partitions`, in order.
     fn new(partitions: &[Range<usize>]) -> Self {
         let mut plan = Self {
             groups: Vec::new(),
             ends: Vec::with_capacity(partitions.len()),
             rows: 0,
         };
-        // The row ranges the row group being filled holds, and their rows.
         let (mut held, mut segments) = (0, Vec::new());
         for partition in partitions {
             let mut start = partition.start;
@@ -946,8 +865,6 @@ impl Plan {
         plan
     }
 
-    /// Write each row group in order through `group`, returning where each
-    /// partition's bytes end.
     fn write<E>(
         &self,
         file: &mut File,
@@ -969,8 +886,6 @@ impl Plan {
     }
 }
 
-/// Write the row groups of `plan` on the calling thread, each encoded as it
-/// is appended.
 fn serially<T: TableAccess + ?Sized>(
     file: &mut File,
     columns: &Columns<'_, T>,
@@ -987,10 +902,8 @@ fn serially<T: TableAccess + ?Sized>(
 /// again by writing that row group itself, as the serial write does.
 type Sent = Option<Vec<(Encoded, usize)>>;
 
-/// Write the row groups of `plan` as [`serially`] does, each encoded on one
-/// of up to `threads` threads and appended in order by the calling thread,
-/// which hands out the next row group as it appends one: at most `threads`
-/// encoded row groups are held at once.
+/// The calling thread hands out the next row group as it appends one: at most
+/// `threads` encoded row groups are held at once.
 fn concurrently<T: TableAccess + Sync + ?Sized>(
     file: &mut File,
     columns: &Columns<'_, T>,
@@ -1048,10 +961,8 @@ fn concurrently<T: TableAccess + Sync + ?Sized>(
     })
 }
 
-/// A thread's side of [`concurrently`]: encode each row group handed out
-/// until none is left, with a compressor of its own, and hand back its
-/// column chunks. A panic hands back none, so the calling thread encodes the
-/// row group itself, and then ends the thread with it.
+/// A panic hands back none, so the calling thread encodes the row group
+/// itself, and then ends the thread with it.
 fn encode_handed_out<T: TableAccess + Sync + ?Sized>(
     columns: &Columns<'_, T>,
     groups: &[Vec<Range<usize>>],
@@ -1081,10 +992,6 @@ fn encode_handed_out<T: TableAccess + Sync + ?Sized>(
     }
 }
 
-/// Encode `partitions` of `table`, one after another, returning where each
-/// partition's bytes end, its row groups written by `write` in order. A row
-/// group is encoded a column at a time, each column read over the group's
-/// rows.
 fn encode<T: TableAccess + ?Sized>(
     table: &T,
     projection: &[usize],
@@ -1128,11 +1035,9 @@ fn encode<T: TableAccess + ?Sized>(
     Ok(ends)
 }
 
-/// Retain only a complete file. Any error or limit discards all bytes.
-/// Zero records still produce a readable schema with every projected field.
-/// The last partition's bytes end with the file, its last row group and
-/// footer included. Up to `threads` row groups are encoded at once when the
-/// table lends itself to threads; the file is the one a thread writes.
+/// Any error or limit discards all bytes. Zero records still produce a
+/// readable schema with every projected field. The last partition's bytes
+/// end with the file, its last row group and footer included.
 pub(super) fn render_partitions<T: TableAccess>(
     table: &T,
     projection: &[usize],

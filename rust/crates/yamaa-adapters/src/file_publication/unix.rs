@@ -1,5 +1,4 @@
-//! Unix publication through retained descriptors: the filesystem calls of
-//! [`super`] on Unix.
+//! Unix publication through retained descriptors.
 use super::{next_number, staging_name, with_cleanup, Entry, Error, Publisher};
 use rustix::fs::{self, AtFlags, FileType, Mode, OFlags};
 use std::{
@@ -10,7 +9,6 @@ use std::{
 };
 use yamaa_core::resource::ResourceFailure;
 
-/// The retained handle of a directory: its descriptor.
 pub(super) type Handle = OwnedFd;
 /// An entry's device, inode and file type.
 pub(super) type Identity = (i128, i128, FileType);
@@ -26,7 +24,6 @@ impl From<rustix::io::Errno> for Error {
 pub(super) fn admit_name(_name: &str) -> Result<(), Error> {
     Ok(())
 }
-/// The entry `name` beneath `parent`, without following a link.
 pub(super) fn inspect(parent: &OwnedFd, name: &str) -> std::io::Result<(Entry, Identity)> {
     let status = fs::statat(parent, name, AtFlags::SYMLINK_NOFOLLOW)?;
     let entry = match kind(&status) {
@@ -36,7 +33,6 @@ pub(super) fn inspect(parent: &OwnedFd, name: &str) -> std::io::Result<(Entry, I
     };
     Ok((entry, identity(&status)))
 }
-/// Open the directory `name` beneath `parent`, without following a link.
 pub(super) fn directory(parent: &OwnedFd, name: &str) -> std::io::Result<OwnedFd> {
     Ok(fs::openat(
         parent,
@@ -45,13 +41,11 @@ pub(super) fn directory(parent: &OwnedFd, name: &str) -> std::io::Result<OwnedFd
         Mode::empty(),
     )?)
 }
-/// The identity of the directory `handle` holds.
 pub(super) fn held_identity(handle: &OwnedFd) -> std::io::Result<Identity> {
     Ok(identity(&fs::fstat(handle)?))
 }
 impl Publisher {
-    /// Compare entries through retained physical parents, including selected-root
-    /// aliases. No target is opened or written. Unproven macOS Unicode name
+    /// No target is opened or written. Unproven macOS Unicode name
     /// distinctions refuse the whole set before publication.
     pub fn same_target(&self, other: &Self) -> Result<bool, Error> {
         if held_identity(&self.parent)? != held_identity(&other.parent)? {
@@ -118,8 +112,6 @@ impl Publisher {
         publisher.check_target()?;
         Ok(publisher)
     }
-    /// Admit an absent target or a regular file, returning a present
-    /// target's permission bits; a link or another entry is unreachable.
     pub(super) fn check_target(&self) -> Result<Option<Mode>, Error> {
         match fs::statat(&self.parent, self.name.as_str(), AtFlags::SYMLINK_NOFOLLOW) {
             Ok(status) if kind(&status) == FileType::RegularFile => Ok(Some(
@@ -133,13 +125,11 @@ impl Publisher {
             Err(error) => Err(error.into()),
         }
     }
-    /// Open the staged file of `declared`: an empty temporary file in a
-    /// private directory beside the target, which [`Writing::append`] fills
-    /// piece by piece, such as one partition of an output after another
-    /// (D264), and [`Writing::finish`] stages, without making it visible. The
-    /// target's directory stays locked in `locks` until the save ends
-    /// (OUTPUT-8). The file then has the mode it is published with: a present
-    /// target's permission bits, or else 0666 less the umask (D92).
+    /// [`Writing::append`] fills the staged file piece by piece, such as one
+    /// partition of an output after another (D264). The target's directory
+    /// stays locked in `locks` until the save ends (OUTPUT-8). The file has
+    /// the mode it is published with: a present target's permission bits, or
+    /// else 0666 less the umask (D92).
     pub fn open(&self, locks: &mut Locks, declared: &str) -> Result<Writing<'_>, Error> {
         if declared != self.declared {
             return Err(Error::PathMismatch);
@@ -192,8 +182,6 @@ impl Publisher {
             Err(error) => Err(temporary.failure(error)),
         }
     }
-    /// Remove the staged file; the target stays as it was. A removal that
-    /// fails names the staging location it left behind.
     pub fn abort(&self, staged: Staged) -> Result<(), (PathBuf, std::io::Error)> {
         let staging = self.parent_path.join(&staged.name);
         let mut temporary = self.reopen(&staged).map_err(|_| {
@@ -204,8 +192,6 @@ impl Publisher {
         })?;
         temporary.cleanup().map_err(|cleanup| (staging, cleanup))
     }
-    /// The staging directory of `staged` again, through this publisher's held
-    /// parent, confirmed to be the directory it staged into.
     fn reopen(&self, staged: &Staged) -> Result<Pending<'_>, Error> {
         let unconfirmed = || Error::Cleanup {
             operation: Box::new(Error::Changed),
@@ -334,20 +320,16 @@ fn parent_case_sensitive(parent: &OwnedFd) -> Result<bool, Error> {
         _ => Err(Error::InvalidTarget),
     }
 }
-/// One staged file: its complete bytes in a temporary file in a private
-/// directory beside the target, not yet visible there. It holds no
-/// descriptor, so a save may stage any number of files: the publisher that
-/// staged it reopens its private directory to commit or abort it, and
-/// confirms the directory is the one it staged into. A staged file neither
-/// committed nor aborted stays behind.
+/// It holds no descriptor, so a save may stage any number of files: the
+/// publisher that staged it reopens its private directory to commit or abort
+/// it. A staged file neither committed nor aborted stays behind.
 pub struct Staged {
     name: String,
     directory: Identity,
     candidate: Identity,
 }
-/// A staged file being written: the temporary file [`Publisher::open`]
-/// made, which nothing at the target shows. Dropping it before
-/// [`Writing::finish`] removes it, as a failed or cancelled save does.
+/// Dropping it before [`Writing::finish`] removes it, as a failed or cancelled
+/// save does.
 pub struct Writing<'a> {
     temporary: Pending<'a>,
     file: File,
@@ -355,7 +337,6 @@ pub struct Writing<'a> {
     written: usize,
 }
 impl Writing<'_> {
-    /// Append `bytes`, checking the saved-file bound before the file grows.
     pub fn append(&mut self, bytes: &[u8]) -> Result<(), Error> {
         yamaa_core::limits::Limits::output_extension(self.written, bytes.len())
             .map_err(Error::Limit)?;
@@ -363,8 +344,6 @@ impl Writing<'_> {
         self.written += bytes.len();
         Ok(())
     }
-    /// Flush and sync the complete file, with its published mode, and keep
-    /// it for a later commit; a file that cannot be staged is removed.
     pub fn finish(self) -> Result<Staged, Error> {
         let Self {
             mut temporary,
@@ -396,8 +375,6 @@ impl Writing<'_> {
             Err(error) => Err(temporary.failure(error)),
         }
     }
-    /// Stop writing for `error`: remove the file, keeping with the error
-    /// what a removal that fails leaves behind.
     pub fn fail(mut self, error: Error) -> Error {
         self.temporary.failure(error)
     }
@@ -412,7 +389,6 @@ struct Pending<'a> {
     cleaned: bool,
 }
 impl Pending<'_> {
-    /// Keep the written candidate for a later commit, closing its directory.
     fn keep(mut self) -> Staged {
         self.cleaned = true;
         Staged {
@@ -470,9 +446,9 @@ fn cleanup_directory(
         Err(error) => Err(error.into()),
     }
 }
-/// The directory locks one save holds: one exclusive lock on each physical
-/// directory it publishes into, taken before the first file there is staged
-/// and released when the save ends, after its last commit (OUTPUT-8).
+/// One exclusive lock on each physical directory a save publishes into, taken
+/// before the first file there is staged and released when the save ends,
+/// after its last commit (OUTPUT-8).
 #[derive(Default)]
 pub struct Locks(Vec<DirectoryLock>);
 impl Locks {
@@ -663,8 +639,6 @@ mod tests {
         ));
         std::fs::create_dir(&path).unwrap();
         let path = crate::canonical_path::canonicalize(path).unwrap();
-        // Descriptors this process holds beneath the directory, as staging
-        // directories and candidates would be.
         let beneath = || {
             std::fs::read_dir("/proc/self/fd")
                 .unwrap()
@@ -728,8 +702,6 @@ mod tests {
         assert_eq!(actual, b"checked");
     }
 
-    /// The umasks the mode tests run under, each with the mode a new file
-    /// takes under it.
     const UMASKS: [(u32, u32); 2] = [(0o022, 0o644), (0o077, 0o600)];
     const UMASK_CHILD: &str = "YAMAA_PUBLICATION_TEST_UMASK";
     /// The umask belongs to the whole process, so a mode test runs again in

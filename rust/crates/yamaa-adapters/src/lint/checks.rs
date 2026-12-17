@@ -1,8 +1,7 @@
 //! The departures the style guide names.
 //!
-//! Each check reads one parsed file and returns departures with zero-based
-//! positions. None reads data, resolves inheritance or validates the file: a
-//! finding describes the text, never its meaning.
+//! None reads data, resolves inheritance or validates the file: a finding
+//! describes the text, never its meaning.
 
 use std::collections::{HashMap, HashSet};
 
@@ -13,36 +12,25 @@ use super::{authoring, canonical, fields, window_tie, FINDINGS};
 
 pub(super) const LINE_WIDTH: usize = 79;
 
-/// One schema class `field_order` orders: its fields in schema order and,
-/// for each field whose value is or holds a mapping of an ordered class, how
-/// it holds that class. `fields.rs` holds one tree per file type, generated
-/// from the schemas.
+/// `fields.rs` holds one tree per file type, generated from the schemas.
 pub(super) struct Class {
     pub(super) fields: &'static [&'static str],
     pub(super) members: &'static [(&'static str, Holds, &'static Class)],
 }
 
-/// How a field holds the mappings of its class.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Holds {
-    /// The field's value is the mapping.
     Value,
-    /// Each entry of the field's list.
     Items,
-    /// Each value of the field's mapping.
     Values,
 }
 
-/// How one file type is written: its field orders, the root field that opens
-/// its sections and the root lists whose entries are spaced.
 pub(super) struct Layout {
     pub(super) orders: &'static Class,
     /// Every root field the order places before this one belongs to the
     /// header and may stand together; one blank line precedes each other.
     pub(super) sections: &'static str,
-    /// Root lists whose entries `entry_spacing` separates.
     pub(super) spaced: &'static [&'static str],
-    /// The authoring findings read a specification.
     pub(super) specification: bool,
 }
 
@@ -77,8 +65,8 @@ static FUNCTION: Layout = Layout {
     specification: false,
 };
 
-/// The layout `document` is written in: the 1.0 schema of the type its root
-/// declares (SCHEMA-2), a missing or unknown type that of a specification.
+/// The 1.0 schema of the type the root declares (SCHEMA-2), a missing or
+/// unknown type that of a specification.
 pub(super) fn layout(document: &Document) -> &'static Layout {
     let declared = document
         .member(document.root, "type")
@@ -112,13 +100,14 @@ pub(super) struct Departure {
 /// spelling but not the text it converted to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Rewrite {
-    /// Remove the mapping entry of `key`, which restates its default.
-    Remove { key: usize },
-    /// Write the scalar `node` as `text`: the YAML scalar its grammar text
-    /// stands for, or the quoted spelling of a number a `str` column takes.
-    Scalar { node: usize, text: String },
-    /// Write the long form `node` as its shorthand: the node `shorthand`, or
-    /// the bare keyword when there is none.
+    Remove {
+        key: usize,
+    },
+    Scalar {
+        node: usize,
+        text: String,
+    },
+    /// The node `shorthand`, or the bare keyword when there is none.
     Shorthand {
         node: usize,
         shorthand: Option<usize>,
@@ -152,13 +141,10 @@ impl Departure {
     }
 }
 
-/// Order departures by line, column and finding, keeping the order of equal ones.
 pub(super) fn sort(found: &mut [Departure]) {
     found.sort_by(|a, b| (a.line, a.column, a.name).cmp(&(b.line, b.column, b.name)));
 }
 
-/// Every mapping `field_order` orders: its schema field order and its node,
-/// the root first, then each mapping its layout's classes hold, depth first.
 pub(super) fn ordered_mappings(document: &Document) -> Vec<(&'static [&'static str], usize)> {
     let mut mappings = Vec::new();
     if let Some(root) = document.root.filter(|&root| document.pairs(root).is_some()) {
@@ -194,7 +180,6 @@ fn collect_mappings(
     }
 }
 
-/// A field's place in a schema order.
 pub(super) fn rank(order: &[&str], name: &str) -> Option<usize> {
     order.iter().rposition(|field| *field == name)
 }
@@ -224,8 +209,6 @@ pub(super) fn order_violation(
     None
 }
 
-/// The root fields of `document`'s header, written before its first section,
-/// which `root_spacing` lets stay together.
 pub(super) fn header_fields(document: &Document) -> HashSet<&'static str> {
     let layout = layout(document);
     let order = layout.orders.fields;
@@ -236,7 +219,6 @@ pub(super) fn header_fields(document: &Document) -> HashSet<&'static str> {
     order[..sections].iter().copied().collect()
 }
 
-/// Every departure in `document`, before suppression.
 pub(super) fn check(document: &Document) -> Vec<Departure> {
     if document.root.is_none() {
         return Vec::new();
@@ -253,7 +235,6 @@ pub(super) fn check(document: &Document) -> Vec<Departure> {
         found.extend(authoring::check(document));
         found.extend(window_tie::check(document));
     }
-    // A 1.x file's canonical spellings, read through its schema.
     found.extend(canonical::check(document));
     sort(&mut found);
     found
@@ -346,7 +327,6 @@ fn entry_spacing(document: &Document) -> Vec<Departure> {
     found
 }
 
-/// Blank lines between a key and the block value that begins below it.
 pub(super) fn blank_after_openers(document: &Document) -> Vec<usize> {
     let mut blanks = Vec::new();
     for (_, id) in document.walk() {
@@ -435,9 +415,6 @@ fn line_width(document: &Document, paths: &HashMap<usize, String>) -> Vec<Depart
     found
 }
 
-/// The departures no valid suppression covers, with an `invalid_suppression`
-/// finding for each suppression that names no finding, names one this lint
-/// does not report (or `invalid_suppression` itself) or gives no reason.
 pub(super) fn suppressed(document: &Document, found: Vec<Departure>) -> Vec<Departure> {
     let mut kept = Vec::new();
     let mut valid = Vec::new();

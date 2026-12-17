@@ -145,8 +145,7 @@ mod tests {
         short.observe(3, 1).unwrap();
         assert_eq!(short.finish(), Err(Error::Malformed));
     }
-    /// A null list has no size, wherever it falls (#3366). An empty list is
-    /// present and too short, and a value cannot continue a null list.
+    /// A null list has no size, wherever it falls (#3366).
     #[test]
     fn null_rows_have_no_size_and_empty_rows_are_too_short() {
         let mut list = flat();

@@ -1,14 +1,4 @@
 //! Package-owned schema closures; no directory search or caller-provided schema.
-//! The package ships the 1.0 closure of each file type
-//! (`yaml/schema_*.yaml`), which a document's header selects (SCHEMA-2), and
-//! that type's JSON Schema ([`json_schema`]).
-//!
-//! It embeds the files themselves: the crate's `schema/` directory holds a
-//! byte-identical copy of each, under its path in `yaml/`, which
-//! `tools/packaging/generate_shipped_schema.py` writes and
-//! `make check-repository` compares, and the generated `data.rs` names each
-//! copy with `include_str!`.
-//!
 //! Each closure is fixed when the package is built, so the process admits it
 //! once, on first use, and every later check, compilation and run shares that
 //! immutable admitted closure.
@@ -21,9 +11,6 @@ mod data;
 mod json;
 pub use json::json_schema;
 
-/// Admit the 1.0 closure of one file type (`yaml/schema_*.yaml`): its entry
-/// module and every module it includes, with the type's root class
-/// (SCHEMA-2).
 pub fn capture_versioned(
     file_type: yamaa_core::language::FileType,
 ) -> Result<Arc<CapturedSchema>, Error> {
@@ -58,8 +45,7 @@ pub fn capture_versioned(
     })
 }
 
-/// The closure `admitted` holds, admitting it first if no call has yet. A
-/// failed admission is returned and retried by the next call; threads that
+/// A failed admission is returned and retried by the next call; threads that
 /// race on the first admission keep the closure the first of them stored.
 fn once(
     admitted: &OnceLock<Arc<CapturedSchema>>,
@@ -86,8 +72,7 @@ fn admit_root(modules: &[(&str, &str)], root_class: &str) -> Result<Arc<Captured
     CapturedSchema::admit_root(sources(modules), 0, root_class)
 }
 
-/// Prepare a specification with the shipped 1.0 closures, without host
-/// semantic selection; a file that declares `schema_version` is refused as
+/// A file that declares `schema_version` is refused as
 /// `unsupported_language_version` (SCHEMA-2).
 pub fn prepare<P: Resolver>(
     source: Source,
@@ -118,7 +103,6 @@ mod tests {
                 versioned.structure().root_class().name,
                 file_type.root_class()
             );
-            // The 1.0 bundle names the version its files declare.
             assert_eq!(versioned.structure().version(), "1.0");
             // The shared closure is the one a fresh admission captures.
             let (_, names) = data::V1_CLOSURES

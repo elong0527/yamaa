@@ -1,6 +1,5 @@
 //! Read-only SAS source decoding over the already captured immutable snapshot.
-//! ReadStat supplies physical values; authored types and strict text decoding are
-//! shared by both hosts. Display formats are never semantic type authorities.
+//! ReadStat supplies physical values. Display formats are never semantic type authorities.
 use crate::column_table::ColumnTable;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -69,14 +68,13 @@ impl TableAccess for Rows {
 }
 struct Context<'a> {
     source: &'a SourceDeclaration,
-    /// The type `source.types` declares for each field it names.
     types: BTreeMap<&'a str, ColumnType>,
     encoding: Option<&'a str>,
     has_stored_encoding: bool,
     columns: Vec<Column>,
-    /// The names of `columns`. A field's name and a declared type's field
-    /// are looked up here, never searched for among the columns: a file
-    /// holds as many fields as its bytes do (#4782).
+    /// A field's name and a declared type's field are looked up here, never
+    /// searched for among the columns: a file holds as many fields as its
+    /// bytes do (#4782).
     names: BTreeSet<String>,
     rows: Vec<Vec<Value>>,
     declared_rows: Option<usize>,
@@ -97,12 +95,9 @@ impl Context<'_> {
         }
         Ok(())
     }
-    /// Text under the admitted encoding, or `None` when it does not decode.
     fn text(&self, bytes: &[u8]) -> Option<String> {
         decode_text(bytes, self.encoding?)
     }
-    /// The refusal of a value, from zero in `row` and `column`, whose text
-    /// does not decode: it names the field and the record (SAS-7).
     fn undecodable(&self, row: usize, column: usize) -> Error {
         self.columns
             .get(column)
@@ -428,7 +423,6 @@ pub fn parse(bytes: &[u8], source: &SourceDeclaration) -> Result<ColumnTable, Er
     parse_within(bytes, source, TRANSPORT_RECORDS)
 }
 
-/// [`parse`], with a Transport member holding at most `records` records.
 fn parse_within(
     bytes: &[u8],
     source: &SourceDeclaration,
@@ -740,7 +734,7 @@ mod tests {
         // The existing independent MEMBER-text fixture supplies v5 framing and
         // one character NAMESTR. Author 513 unique width32767 fields directly:
         // their one observation is 32767 bytes larger than 512 such fields and
-        // exceeds the former 16 MiB allocator ceiling while below source policy.
+        // exceeds 16 MiB while below source policy.
         const COLUMNS: usize = 513;
         const WIDTH: usize = 32767;
         let fixture = include_bytes!("../../tests/fixtures/sas/member-text.xpt");
@@ -772,9 +766,8 @@ mod tests {
     #[test]
     fn xport_member_without_variables_is_an_invalid_header() {
         // The independent fractional fixture declares one variable in its
-        // NAMESTR header (bytes 613..618). A zero count used to reach an empty
-        // allocation and fail as an internal error (found by fuzzing, #2928),
-        // and a negative count was refused as too many columns.
+        // NAMESTR header (bytes 613..618). A zero count was found by fuzzing
+        // (#2928).
         let fixture = include_bytes!("../../tests/fixtures/sas/fractional.xpt");
         let source = source();
         assert!(parse(fixture, &source).is_ok());

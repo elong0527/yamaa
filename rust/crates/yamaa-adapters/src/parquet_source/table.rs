@@ -21,12 +21,10 @@ pub(super) fn convert(decoded: Decoded) -> Result<ColumnTable, Error> {
     build(decoded, rows)
 }
 
-/// Admit each decoded text column's offsets before any value converts: its
-/// records.
+/// Admit each decoded text column's offsets before any value converts.
 pub(super) fn admit(decoded: &Decoded) -> Result<usize, Error> {
     for column in &decoded.columns {
         if let Converted::Column(Column::Str(text)) = column {
-            // Each decoded text column fits Arrow Utf8's offsets.
             if !crate::column_table::fits_utf8_offsets([text.arena().len()]) {
                 return Err(Error::Representation);
             }
@@ -35,9 +33,6 @@ pub(super) fn admit(decoded: &Decoded) -> Result<usize, Error> {
     Ok(decoded.rows)
 }
 
-/// Convert an admitted decoded table of `rows` records: each temporal
-/// column's counts to civil values, a field the stored columns ended before
-/// empty, then the table.
 pub(super) fn build(decoded: Decoded, rows: usize) -> Result<ColumnTable, Error> {
     let mut converted = decoded.columns.into_iter();
     let mut values = Vec::with_capacity(decoded.schema.columns().len());
@@ -78,9 +73,8 @@ pub(super) fn build(decoded: Decoded, rows: usize) -> Result<ColumnTable, Error>
     ColumnTable::new(decoded.schema, values, rows).map_err(Error::Table)
 }
 
-/// Each present day's date, with day precision. A column repeats its days,
-/// such as a subject's visit dates, so the last 64 days converted are kept
-/// by their low bits and converted once.
+/// A column repeats its days, such as a subject's visit dates, so the last
+/// 64 days converted are kept by their low bits and converted once.
 fn dates(
     days: &super::columns::Stored<i32>,
 ) -> Result<Vec<Option<yamaa_core::temporal::Date>>, Error> {

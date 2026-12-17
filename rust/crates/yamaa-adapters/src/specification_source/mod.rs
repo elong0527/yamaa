@@ -1,5 +1,5 @@
-//! Captured raw YAML entry point. Hosts supply bytes and source identities only.
-//! Filesystem authority, include discovery and publication remain explicit host ports.
+//! Hosts supply bytes and source identities only. Filesystem authority,
+//! include discovery and publication remain explicit host ports.
 use crate::yaml_decode::{decode_yaml, DecodeFailure, DecodedYaml, SourcePosition};
 use std::sync::Arc;
 use yamaa_core::schema::{
@@ -10,7 +10,6 @@ mod inheritance;
 pub use inheritance::{CapturedParent, InheritanceError, SourceFailure};
 use yamaa_core::resolver::Resolver;
 
-/// The engine-owned identity and byte snapshot shared with metadata preparation.
 pub use yamaa_core::project_preparation::Source;
 #[derive(Debug)]
 pub enum Error {
@@ -24,13 +23,9 @@ pub enum Error {
     Dependencies(yamaa_core::resolution::Error),
     Validation(ValidationError),
     Findings(Box<CapturedFindings>),
-    /// A file a referencing field names declares a version the engine does
-    /// not read, or a type the field does not expect: refused at that field,
-    /// which the reader of the field names, not in the file (SCHEMA-2).
     Reference(Box<RefusedHeader>),
 }
 
-/// A failed semantic pass retains the exact source, schema and context arena.
 /// Node references belong to the pass input, which may differ from the raw entry.
 #[derive(Debug)]
 pub struct CapturedFindings {
@@ -40,8 +35,6 @@ pub struct CapturedFindings {
     findings: Vec<SchemaDiagnostic>,
 }
 impl CapturedFindings {
-    /// Findings of one pass over `document`, read from `source`, whose context
-    /// resolves against `schema` and `document`.
     pub(crate) fn new(
         schema: Arc<CapturedSchema>,
         source: Source,
@@ -71,8 +64,7 @@ impl CapturedFindings {
 
 /// The header of a file a referencing field names, refused at that field: it
 /// declares a version the engine does not read or a type the field does not
-/// expect (SCHEMA-2). The reader of the field reports it with
-/// `yamaa_core::language::Reference::refuse`.
+/// expect (SCHEMA-2).
 #[derive(Debug)]
 pub struct RefusedHeader {
     source: Source,
@@ -82,17 +74,15 @@ impl RefusedHeader {
     pub(crate) fn new(source: Source, fault: yamaa_core::language::HeaderFault) -> Self {
         Self { source, fault }
     }
-    /// The named file, as captured.
     pub fn source(&self) -> &Source {
         &self.source
     }
-    /// Its version or type fault.
     pub fn fault(&self) -> &yamaa_core::language::HeaderFault {
         &self.fault
     }
 }
 
-/// One immutable admitted schema closure, reusable across separate specification runs.
+/// Reusable across separate specification runs.
 #[derive(Debug)]
 pub struct CapturedSchema {
     sources: Vec<Source>,
@@ -100,7 +90,7 @@ pub struct CapturedSchema {
     structure: SchemaStructure,
 }
 
-/// An owned structural root. It grants no specification, code or data authority.
+/// It grants no specification, code or data authority.
 #[derive(Debug)]
 pub struct CapturedDocument {
     schema: Arc<CapturedSchema>,
@@ -110,8 +100,6 @@ pub struct CapturedDocument {
     normalized: NormalizedDocument,
 }
 impl CapturedDocument {
-    /// A 1.x document admitted at the version it declares, held as the class
-    /// its declared type selects (`crate::document::AdmittedDocument`).
     pub(crate) fn admitted(
         schema: Arc<CapturedSchema>,
         class_name: &str,
@@ -144,7 +132,6 @@ impl CapturedDocument {
     }
 }
 impl CapturedSchema {
-    /// Decode the complete host-captured closure using the shared YAML semantics.
     /// Cumulative byte/count admission happens before any source is decoded.
     pub fn admit(sources: Vec<Source>, entry: usize) -> Result<Arc<Self>, Error> {
         Self::admit_with_root(sources, entry, "root_class")
@@ -197,17 +184,15 @@ impl CapturedSchema {
     }
 }
 
-/// One `schema` link of a consuming document: the input dataset, the producing
-/// specification's canonical identity and its prepared document. A link naming
-/// the consuming specification itself holds no separate document.
+/// A link naming the consuming specification itself holds no separate document.
 #[derive(Debug)]
 pub struct LinkedSpecification {
     pub dataset: String,
     pub identity: String,
     pub document: Option<Arc<PreparedDocument>>,
 }
-/// Borrow the engine's link metadata for one consuming document. Only the
-/// producers' output contracts are read; no producer is compiled or executed.
+/// Only the producers' output contracts are read; no producer is compiled or
+/// executed.
 pub fn link_metadata<'a>(
     consumer: &'a PreparedDocument,
     links: &'a [LinkedSpecification],
@@ -225,10 +210,8 @@ pub fn link_metadata<'a>(
         .collect()
 }
 
-/// One prepared 1.x specification: its layers, composed and resolved, the
-/// tree its front end lowered, every raw snapshot of a parent or an included
-/// fragment, and the dictionary files it reads (#3030 D76). Construction is private; structural admission
-/// is never execution qualification.
+/// One prepared 1.x specification (#3030 D76). Construction is private;
+/// structural admission is never execution qualification.
 #[derive(Debug)]
 pub struct PreparedDocument {
     schema: Arc<CapturedSchema>,
@@ -236,18 +219,12 @@ pub struct PreparedDocument {
     raw: DecodedYaml,
     specification: Box<crate::document::PreparedSpecification>,
     parents: Vec<CapturedParent>,
-    /// The dictionary files its `mapping.dict` paths name; its lowering holds
-    /// their content.
     dictionaries: Vec<yamaa_core::dictionary_preparation::Captured<DecodedYaml>>,
     resource_aliases: yamaa_core::file_preparation::Aliases,
 }
 
-/// Prepare a specification read from `source` with the 1.0 closures the
-/// package ships, by an engine that reads
-/// [`yamaa_core::language::LANGUAGE_VERSION`] (#3030 D76): its layers are read
-/// and composed, and the dictionary files it names are read. A file that
-/// declares `schema_version` is refused as `unsupported_language_version`,
-/// naming 0.5 (SCHEMA-2).
+/// A file that declares `schema_version` is refused as
+/// `unsupported_language_version`, naming 0.5 (SCHEMA-2).
 pub(crate) fn prepare_versioned<P: Resolver>(
     source: Source,
     display_path: String,
@@ -256,9 +233,8 @@ pub(crate) fn prepare_versioned<P: Resolver>(
     prepare_versioned_within(source, display_path, port, &[], None)
 }
 
-/// [`prepare_versioned`] of a fragment checked on the parent a caller names
-/// (#3694). A fragment that declares `parent` or `include` refuses that
-/// parent (LAYER-4).
+/// A fragment checked on the parent a caller names (#3694). A fragment that
+/// declares `parent` or `include` refuses that parent (LAYER-4).
 pub fn prepare_fragment<P: Resolver>(
     source: Source,
     display_path: String,
@@ -306,10 +282,8 @@ pub(crate) fn prepare_versioned_within<P: Resolver>(
     .prepare_dictionaries(port)
 }
 impl<E> InheritanceError<E> {
-    /// The refusal of `consumer`, whose `schema` link `field` names the
-    /// producer `producer`, which did not prepare for `error`: reported as a
-    /// producer a copy entry copies from that did not prepare, each of its
-    /// findings in the producer (INPUT-10, SPEC-9).
+    /// Reported as a producer a copy entry copies from that did not prepare,
+    /// each of its findings in the producer (INPUT-10, SPEC-9).
     pub fn unprepared_producer(
         consumer: &PreparedDocument,
         field: String,
@@ -331,9 +305,8 @@ impl<E> InheritanceError<E> {
 }
 
 impl PreparedDocument {
-    /// The identity of each file this document holds besides its entry: its
-    /// parent layers and included fragments in first-capture order, then its
-    /// dictionary files.
+    /// Its parent layers and included fragments in first-capture order, then
+    /// its dictionary files.
     pub fn held(&self) -> impl Iterator<Item = &str> {
         self.parents
             .iter()
@@ -341,9 +314,6 @@ impl PreparedDocument {
             .chain(self.dictionary_sources())
             .map(|source| source.identity.as_str())
     }
-    /// The finding at the field that wrote `written` in the file `declaring`
-    /// names, when this document holds that occurrence: its `parent` or an
-    /// `include` entry, naming `declaring` as `source`, or a dictionary path.
     /// Resolved identities never replace the authored field or path.
     pub fn resource_diagnostic(
         &self,
@@ -416,7 +386,6 @@ impl PreparedDocument {
     pub fn raw(&self) -> &DecodedYaml {
         &self.raw
     }
-    /// The specification the 1.0 front end prepared.
     pub fn specification(&self) -> &crate::document::PreparedSpecification {
         &self.specification
     }
@@ -430,8 +399,6 @@ impl PreparedDocument {
     pub fn tree(&self) -> &yamaa_core::ast::Spec {
         self.specification.lowered().spec()
     }
-    /// The specification's `domain`, when it is written as text: the dataset
-    /// name a run's printed summary names.
     pub fn domain(&self) -> Option<&str> {
         let model = self.document();
         match &model.nodes()[model.field(model.root(), "domain")?] {
@@ -460,10 +427,9 @@ impl PreparedDocument {
                 .map(|capture| &capture.raw().document),
         }
     }
-    /// Read the dictionary files the specification's `mapping.dict` paths
-    /// name, each from the layer that wrote its path; the lowering binding
-    /// reads holds their content, and the resolved specification keeps the
-    /// paths.
+    /// Each dictionary file is read from the layer that wrote its path; the
+    /// lowering binding reads holds their content, and the resolved
+    /// specification keeps the paths.
     fn prepare_dictionaries<P: Resolver>(
         mut self,
         port: &mut P,
@@ -562,7 +528,6 @@ impl PreparedDocument {
             _ => None,
         }
     }
-    /// The output path's diagnostic origin belongs to its contributing layer.
     pub fn written_output_origin(&self) -> Option<yamaa_core::resource::WrittenPath<'_>> {
         self.written_output_field_origin("path")
     }
@@ -575,7 +540,6 @@ impl PreparedDocument {
         if !["path", "report"].contains(&field) {
             return None;
         }
-        // The field names the layer that wrote it.
         let (identity, raw) = self.authored_document(&format!("output.{field}"))?;
         let resolved = self.document();
         let output = resolved.field(resolved.root(), "output")?;

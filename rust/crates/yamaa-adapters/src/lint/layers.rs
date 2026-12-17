@@ -1,10 +1,4 @@
-//! The layers a linted specification composes on, which the findings that
-//! read more than the file they report, `partial_restatement`,
-//! `restated_inherited_value` and `unused_declaration`, compare it with or
-//! resolve: the `parent` chain it inherits and the fragments its layers
-//! include, followed from the file
-//! through the local file resolver, captured by the spelling that located
-//! each, decoded with the shared YAML reader and admitted as composition
+//! The layers a linted specification composes on, admitted as composition
 //! admits them (LAYER-1 to LAYER-4). Why a layer cannot be read does not
 //! matter here: the chain is then not read at all, and validation reports
 //! why.
@@ -19,14 +13,10 @@ use yamaa_core::schema::{Document as Values, SchemaStructure};
 
 use crate::file_resources::Resources;
 
-/// The port a chain is read through, which also reads what its layers name,
-/// such as the producer a copy entry copies from (SPEC-9).
+/// Also reads what a chain's layers name, such as the producer a copy entry
+/// copies from (SPEC-9).
 pub(super) type Port<'a> = AliasCache<'a, Resources>;
 
-/// What `then` reads from the chain of the specification `file` holds, whose
-/// own text decodes to `entry`, given the specification closure the chain
-/// was admitted against and the port it was read through; none when the
-/// chain cannot be followed or admitted.
 pub(super) fn read<T>(
     file: &Path,
     entry: Values,
@@ -58,8 +48,8 @@ pub(super) fn read<T>(
     then(schema, &chain, &mut port)
 }
 
-/// The layer numbered `layer` in contribution order of `chain`, spelled from
-/// the entry's directory as the resolver respells a path (LAYER-10).
+/// The layer numbered `layer` in contribution order, spelled from the
+/// entry's directory as the resolver respells a path (LAYER-10).
 pub(super) fn spelled(chain: &VersionedChain, layer: usize, port: &mut Port<'_>) -> Option<String> {
     let entry = &chain.layers.last()?.source;
     let source = &chain.layers.get(layer)?.source;

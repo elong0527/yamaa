@@ -174,8 +174,7 @@ pub(super) struct Values<'a> {
     pub body: &'a [u8],
 }
 
-/// Return encoding, actual non-null count and checked value bytes. Level
-/// validation precedes string and dictionary decoding.
+/// Level validation precedes string and dictionary decoding.
 pub(super) fn values<'a>(
     page: &Page,
     decoded: &'a [u8],
@@ -223,9 +222,6 @@ pub(super) fn values<'a>(
     }))
 }
 
-/// A data page as it holds its levels and values: its levels, the bytes of
-/// its repetition and definition levels with their encodings, and its value
-/// encoding and bytes.
 pub(super) struct Data<'a> {
     pub levels: usize,
     pub repetition: (&'a [u8], i64),
@@ -234,8 +230,7 @@ pub(super) struct Data<'a> {
     pub body: &'a [u8],
 }
 
-/// The levels and values of a data page that admission has checked; none
-/// for another page.
+/// The levels and values of a data page that admission has checked.
 pub(super) fn data<'a>(
     page: &Page,
     decoded: &'a [u8],
@@ -283,7 +278,6 @@ pub(super) fn data<'a>(
     }
 }
 
-/// Validate delta counts and strings against their physical page framing.
 fn delta_values(page: &Page, decoded: &[u8], column: &Leaf) -> Result<(), Error> {
     let Some(Values {
         encoding,
@@ -398,9 +392,7 @@ fn plain(mut bytes: &[u8], values: usize, column: &Leaf) -> Result<(), Error> {
     Ok(())
 }
 
-/// The bytes of one value of `column`'s physical type; none for a boolean,
-/// which takes a bit, or a byte array, which has no width. The column
-/// reader indexes values by this width (`columns::width`).
+/// None for a boolean, which takes a bit, or a byte array, which has no width.
 pub(super) fn width(column: &Leaf) -> Result<Option<usize>, Error> {
     Ok(Some(match column.physical {
         Physical::Int32 | Physical::Float => 4,
@@ -413,11 +405,9 @@ pub(super) fn width(column: &Leaf) -> Result<Option<usize>, Error> {
     }))
 }
 
-/// Byte stream split values of `column`, a type the encoding decodes: one
-/// stream for each byte of the type's width, so the width divides the
-/// page's bytes, which hold at least the page's `values`. parquet 55 split a
-/// page of any length, from bytes it made up (#5071); a type the encoding
-/// does not decode is the decoders' to refuse.
+/// One stream for each byte of the type's width, so the width divides the
+/// page's bytes, which hold at least the page's `values` (#5071). A type the
+/// encoding does not decode is the decoders' to refuse.
 pub(super) fn split(bytes: &[u8], values: usize, column: &Leaf) -> Result<(), Error> {
     if !closed_profile::decodes(column.physical, Encoding::ByteStreamSplit) {
         return Ok(());
@@ -450,8 +440,6 @@ mod tests {
         assert!(matches!(levels(&[0], 1, 9, 1), Err(Error::Malformed)));
     }
     use crate::parquet_source::format::Converted;
-    /// A BYTE_ARRAY leaf `S` of these maximum definition and repetition
-    /// levels.
     fn leaf(definition: i16, repetition: i16) -> Leaf {
         Leaf {
             node: 1,
@@ -507,8 +495,6 @@ mod tests {
             Err(Error::Malformed)
         );
         // The same value count fits one row when all later levels continue it.
-        // This checks only row truth: the ordinary decoder still owns any
-        // storage needed for actually decoding that admitted repeated data.
         let mut rows = Rows::new(1);
         rows.admit(
             &page,
@@ -603,8 +589,7 @@ mod tests {
     fn byte_stream_split_pages_that_do_not_hold_their_values_are_malformed() {
         // Admission of a page's value bytes, which no host fixture can hold:
         // the differential harness reads each through parquet 55 too, which
-        // split a page of any length (#5071). Each type the profile decodes
-        // from BYTE_STREAM_SPLIT, with its width in the format.
+        // split a page of any length (#5071).
         let types = [
             ("INT32", Physical::Int32, -1, 4),
             ("INT64", Physical::Int64, -1, 8),
@@ -616,9 +601,7 @@ mod tests {
         // behind their four-byte length: two values and a null.
         let nullable: &[u8] = &[6, 0, 0, 0, 2, 1, 2, 0, 2, 1];
         for (name, physical, type_length, width) in types {
-            // The column's maximum definition level, its level bytes, the
-            // levels the page declares, its value bytes and the admission:
-            // a page of whole values, one for each present level, admits; a
+            // A page of whole values, one for each present level, admits; a
             // length the width does not divide, or fewer values than
             // present levels, does not.
             let cases = [

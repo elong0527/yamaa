@@ -29,7 +29,6 @@ impl From<yamaa_core::limits::LimitExceeded> for Error {
     }
 }
 
-/// One page of the held file, by where its header and body lie in it.
 #[derive(Debug)]
 pub(super) struct Page {
     pub codec: i64,
@@ -69,8 +68,7 @@ pub(super) enum Payload {
 #[derive(Debug)]
 pub(super) struct Framing<'a> {
     pub metadata: &'a [u8],
-    /// How parquet 55's decoder is shown the footer (`wire::Presentation`),
-    /// which the differential harness reads by.
+    /// How parquet 55's decoder is shown the footer, which the differential harness reads by.
     #[cfg(test)]
     pub footer: wire::Presentation,
     /// The leaf columns, ascending, whose variant, geometry or geography
@@ -80,8 +78,7 @@ pub(super) struct Framing<'a> {
     pub pages: Vec<Page>,
     /// Where page headers hold a skipped binary whose bytes are not UTF-8,
     /// in the held file: shown to parquet 55's decoder as zero bytes. A file
-    /// that holds one is presented, so no two of its pages may share a byte
-    /// (`reader::refuse_shared_presented_pages`).
+    /// that holds one is presented, so no two of its pages may share a byte.
     pub opaque: Vec<std::ops::Range<usize>>,
     /// The row groups of each partition, in order (#3792): every row group
     /// for a whole read, and one empty partition for a file without any.
@@ -105,22 +102,15 @@ fn sequence(value: Option<Value<'_>>) -> Result<Sequence<'_>, Error> {
         Err(Error::Malformed)
     }
 }
-// Borrowed compact nodes do not allocate, but integer claims within each
-// SchemaElement can cause later allocations. The general reader
-// reserves num_children slots before discovering a truncated schema tree,
-// and keeps each open group's slots while it reads the group's children.
-// Admission therefore holds the claims of all open groups together to the
-// elements left in the list, so that those reservations stay within the
-// schema's length. Returns the primitive leaves, the schema's physical
-// columns, and which of them are among the `annotated` elements (ascending
-// positions in the schema list).
+// The general reader reserves num_children slots before discovering a truncated schema
+// tree, and keeps each open group's slots while it reads the group's children. Admission
+// therefore holds the claims of all open groups together to the elements left in the list,
+// so that those reservations stay within the schema's length. Returns the primitive leaves,
+// the schema's physical columns, and which of them are among the `annotated` elements
+// (ascending positions in the schema list).
 fn admit_schema(schema: Sequence<'_>, annotated: &[usize]) -> Result<(usize, Vec<usize>), Error> {
     let mut leaves = 0;
     let mut annotated_leaves = Vec::new();
-    // Every element without children but the message root: a primitive leaf
-    // or an empty group. An empty group holds no physical column. Every other
-    // element is a group above one of these, at most `SEMANTIC_DEPTH - 1`
-    // levels up.
     let mut remaining_children = Vec::new();
     // The sum of `remaining_children`: the children that open groups claim
     // and that later elements must supply.
@@ -172,7 +162,6 @@ fn admit_schema(schema: Sequence<'_>, annotated: &[usize]) -> Result<(usize, Vec
 }
 
 /// Collect borrowed page bodies from every stored column chunk in source order.
-/// The downstream codec remains responsible for physical format semantics.
 pub(super) fn admit(bytes: &[u8]) -> Result<Framing<'_>, Error> {
     admit_partitioned(bytes, None)
 }
@@ -180,7 +169,7 @@ pub(super) fn admit(bytes: &[u8]) -> Result<Framing<'_>, Error> {
 /// [`admit`], dividing the row groups into partitions of at most `rows`
 /// records each when `rows` is given (#3792): a partition takes the next row
 /// group while the group fits, and a row group of more records is a
-/// partition of its own. Without `rows`, the whole file is one partition.
+/// partition of its own.
 pub(super) fn admit_partitioned(
     bytes: &[u8],
     rows: Option<std::num::NonZeroUsize>,
@@ -223,7 +212,6 @@ pub(super) fn admit_partitioned(
         opaque: Vec::new(),
         partitions: Vec::new(),
     };
-    // The records of the partition being reached, and its first row group.
     let (mut partition_rows, mut partition_start) = (0usize, 0);
     for (row_group, group) in groups.into_iter().enumerate() {
         let group = group?;
@@ -367,9 +355,7 @@ mod tests {
         bytes.extend(page);
         // Framing-only metadata: one row group, one column chunk, one row.
         // The one schema element holds only an empty name, the shortest
-        // element the native decoder accepts. Other required Parquet schema
-        // details are deliberately the next decoder's responsibility; this
-        // fixture exercises framing, never a valid table.
+        // element the native decoder accepts.
         let footer = [
             0x15,
             2,
@@ -583,9 +569,7 @@ mod tests {
 
     #[test]
     fn open_groups_together_claim_no_more_children_than_elements_are_left() {
-        // The native decoder reserves a group's claimed children before it
-        // reads them and keeps the reservation while the group is open. Here
-        // every claim fits in the elements after it on its own, but not
+        // Every claim fits in the elements after it on its own, but not
         // beside the claims of the groups above it.
         //
         // A root of three children, a group of one primitive and two

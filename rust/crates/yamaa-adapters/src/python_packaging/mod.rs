@@ -1,15 +1,12 @@
 //! The subset of Python packaging standards that uv lock verification needs:
 //! PEP 503 distribution names, PEP 440 versions and specifiers, and PEP 508
 //! markers. Each follows Python's `packaging` 26, which the Python host used
-//! for this comparison before it moved into the engine (#3030 D11), so a lock
-//! verifies with the same findings.
+//! for this comparison (#3030 D11), so a lock verifies with the same findings.
 pub(crate) mod marker;
 pub(crate) mod version;
 
-/// The PEP 503 normalized form of a distribution name: lowercase, with each
-/// run of `-`, `_` and `.` written as one `-`. `None` for a name that is no
-/// valid distribution name, which begins and ends with an ASCII letter or
-/// digit and holds only those, `-`, `_` and `.`.
+/// The PEP 503 normalized form of a distribution name; `None` for a name that
+/// is no valid distribution name.
 pub(crate) fn canonical_name(name: &str) -> Option<String> {
     let bytes = name.as_bytes();
     let valid = bytes.first().is_some_and(u8::is_ascii_alphanumeric)

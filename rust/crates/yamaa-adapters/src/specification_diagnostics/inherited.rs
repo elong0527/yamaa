@@ -174,10 +174,7 @@ fn traversal<'a, T>(
     })
 }
 
-/// The refusal of a specification that declares the 1.x header (#3030 D76),
-/// whose entry file is `entry`: a finding in the entry or the resolved
-/// specification, a layer's traversal, or a clear finding in the layer that
-/// writes it.
+/// The refusal of a specification that declares the 1.x header (#3030 D76).
 fn versioned_failure_ref<'a, T>(
     schema: &SchemaStructure,
     entry: &str,
@@ -224,11 +221,10 @@ fn versioned_failure_ref<'a, T>(
     })
 }
 
-/// The findings of the producer `producer` that did not prepare, which the
-/// link `field` names (INPUT-10): each is in the producer, so it names the
-/// producer as `source` and `entry` unless it names the layer of the
-/// producer it is in, and names `field` as its `link` unless it is in a
-/// producer that the producer's own link names (P-ISSUE-1).
+/// Each finding is in the producer, so it names the producer as `source` and
+/// `entry` unless it names the layer of the producer it is in, and names
+/// `field` as its `link` unless it is in a producer that the producer's own
+/// link names (P-ISSUE-1).
 fn linked(rejection: Rejection, producer: &str, field: &str) -> Rejection {
     let Rejection::Invalid(mut findings) = rejection else {
         return rejection;

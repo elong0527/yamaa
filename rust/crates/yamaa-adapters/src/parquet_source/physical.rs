@@ -1,7 +1,5 @@
-//! parquet 55.2.0's column reader, which the reader read stored columns with
-//! until #3878: the differential harness's oracle for the native column
-//! reader (`columns`), reading the pages with each header presented as the
-//! footer is (`differential`).
+//! parquet 55.2.0's column reader: the differential harness's oracle for the native column
+//! reader (`columns`, #3878).
 use super::{columns, footer::Footer, reader::Error, shape};
 use parquet::{
     column::reader::{ColumnReader, ColumnReaderImpl},
@@ -15,8 +13,8 @@ use parquet::{
 };
 use std::sync::Arc;
 
-/// Make one call into the Parquet crate on admitted input. Its panic, like its
-/// error, reports a malformed page, page header or footer.
+/// A panic in the Parquet crate, like its error, reports a malformed page, page header or
+/// footer.
 pub(super) fn native<T>(call: impl FnOnce() -> Result<T, ParquetError>) -> Result<T, Error> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(call))
         .map_err(|_| Error::Malformed)?
@@ -106,10 +104,6 @@ fn collect<T: DataType>(
     Ok(result)
 }
 
-/// Read the pages of the row groups `groups` of the file `source`, whose
-/// footer parquet 55 decoded to `metadata` and the native decoder to
-/// `footer`, through parquet 55's column readers. Each call into the
-/// Parquet crate is contained on its own (`native`).
 pub(super) fn read(
     source: bytes::Bytes,
     metadata: &ParquetMetaData,
@@ -194,7 +188,6 @@ pub(super) fn read(
     Ok(result.into_iter().map(converted).collect())
 }
 
-/// A column as the native reader holds it.
 fn converted(column: Column) -> columns::Column {
     match column {
         Column::Int32(values) => columns::Column::Int32(values.into_iter().collect()),

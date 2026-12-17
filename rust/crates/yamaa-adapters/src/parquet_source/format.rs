@@ -1,10 +1,7 @@
-//! The Parquet format's enumerations as the reader names them: the physical
-//! types, logical and converted annotations, encodings, codecs and page types
-//! of the format's Thrift definition. The closed profile names them in its
-//! data file (`closed_profile`), each by its spelling here.
+//! The Parquet format's enumerations. The closed profile names them in its data file
+//! (`closed_profile`), each by its spelling here.
 use serde::Deserialize;
 
-/// A leaf's physical type.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub(crate) enum Physical {
@@ -19,7 +16,6 @@ pub(crate) enum Physical {
 }
 
 impl Physical {
-    /// The type as the format names it, such as `BYTE_ARRAY`.
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Boolean => "BOOLEAN",
@@ -34,7 +30,6 @@ impl Physical {
     }
 }
 
-/// A value encoding, or a level encoding.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub(crate) enum Encoding {
@@ -49,7 +44,6 @@ pub(crate) enum Encoding {
     ByteStreamSplit,
 }
 
-/// A page's compression codec.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub(crate) enum Codec {
@@ -63,7 +57,6 @@ pub(crate) enum Codec {
     Lz4Raw,
 }
 
-/// A page's type.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub(crate) enum PageType {
@@ -73,7 +66,6 @@ pub(crate) enum PageType {
     DataPageV2,
 }
 
-/// A time or timestamp's unit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TimeUnit {
     Millis,
@@ -90,7 +82,6 @@ impl TimeUnit {
         }
     }
 
-    /// How many of the unit make one second.
     pub(crate) const fn per_second(self) -> i64 {
         match self {
             Self::Millis => 1_000,
@@ -100,7 +91,6 @@ impl TimeUnit {
     }
 }
 
-/// A logical type annotation that the format's Thrift definition declares.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Logical {
     String,
@@ -120,8 +110,7 @@ pub(crate) enum Logical {
 }
 
 impl Logical {
-    /// The annotation as the closed profile spells it, such as
-    /// `Int(16, signed)` or `Timestamp(MICROS, isAdjustedToUTC=false)`.
+    /// The annotation as the closed profile spells it.
     pub(crate) fn spelled(self) -> String {
         match self {
             Self::String => "String".into(),
@@ -151,8 +140,7 @@ impl Logical {
     }
 
     /// The annotation as a column's signature spells it, as parquet 55
-    /// named its logical types, such as `Integer { bit_width: 8,
-    /// is_signed: true }` (`parquet_source::ColumnSignature`).
+    /// named its logical types.
     pub(crate) fn debug(self) -> String {
         let unit = |unit: TimeUnit| match unit {
             TimeUnit::Millis => "MILLIS(MilliSeconds)",
@@ -179,7 +167,6 @@ impl Logical {
     }
 }
 
-/// A legacy converted type annotation, or none.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Converted {
     None,
@@ -208,8 +195,7 @@ pub(crate) enum Converted {
 }
 
 impl Converted {
-    /// Every annotation the format codes, in the order of its codes: the
-    /// annotation coded `n` is at index `n`. `None` has no code.
+    /// The annotation coded `n` is at index `n`. `None` has no code.
     pub(crate) const CODED: [Self; 22] = [
         Self::Utf8,
         Self::Map,
@@ -235,7 +221,6 @@ impl Converted {
         Self::Interval,
     ];
 
-    /// The annotation as the format names it, such as `UTF8` or `INT_16`.
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::None => "NONE",

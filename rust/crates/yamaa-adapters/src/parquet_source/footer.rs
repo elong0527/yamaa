@@ -1,35 +1,10 @@
-//! The native footer model: an admitted footer's file metadata, read from
-//! its compact Thrift fields (`compact`, typed by `wire`'s field table), with
-//! the checks that parquet 55.2.0's metadata decoder makes. A footer this
-//! decoder refuses is not one readable Parquet file (PARQUET-5).
-//!
-//! The checks are those of the generated Thrift readers and of the
-//! conversions after them:
-//!
-//! - every required field of each struct it reads is present, and a known
-//!   text field holds UTF-8;
-//! - a union holds exactly one field, one it knows: the logical type, a
-//!   time unit, a column order, the encryption algorithm and a column's
-//!   crypto metadata. A variant, geometry or geography annotation that the
-//!   reader refuses as a type of its own (`wire::accepted`) reads as no
-//!   logical type; any column order reads as the type-defined one;
-//! - each physical type, repetition, converted type, encoding, codec and
-//!   page type it converts is one the format codes, and the closed profile
-//!   lists the physical types, encodings, codecs and page types
-//!   (`closed_profile`);
-//! - the schema list is one tree, whose every element but the root has a
-//!   repetition, and each primitive's annotations are ones its physical type
-//!   can carry;
-//! - each row group has a chunk for every leaf, with column metadata, and a
-//!   chunk's statistics hold no negative null count and no minimum or
-//!   maximum outside its type's width (`closed_profile::statistics`).
-//!
-//! What the decoder does not convert, it does not check.
+//! The native footer model: an admitted footer's file metadata, with the checks that
+//! parquet 55.2.0's metadata decoder makes. A footer this decoder refuses is not one
+//! readable Parquet file (PARQUET-5). What the decoder does not convert, it does not check.
 use super::closed_profile;
 use super::compact::{Error, Fields, Sequence, Value};
 use super::format::{Codec, Converted, Encoding, Logical, Physical, TimeUnit};
 
-/// A leaf or group's repetition.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Repetition {
     Required,
@@ -37,18 +12,15 @@ pub(super) enum Repetition {
     Repeated,
 }
 
-/// An admitted footer's file metadata.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Footer {
     pub num_rows: i64,
-    /// The key-value metadata, in order.
     pub key_values: Vec<(String, Option<String>)>,
     pub schema: Schema,
     pub row_groups: Vec<RowGroup>,
 }
 
-/// The schema tree: its nodes, the message root first and each node's
-/// children after it, depth first, and its leaves in order.
+/// The nodes: the message root first and each node's children after it, depth first.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Schema {
     pub nodes: Vec<Node>,
@@ -59,9 +31,7 @@ impl Schema {
     /// Whether the path of `leaf` is `name`: the names from the message
     /// root's child above the leaf down to it, joined by `.`. The path is
     /// read from the leaf up and never built: a path held by each leaf
-    /// would copy the names above it once for every leaf below them, which
-    /// a footer of nested groups and many leaves makes far larger than the
-    /// footer itself (#4782).
+    /// would copy the names above it once for every leaf below them (#4782).
     pub fn named(&self, leaf: &Leaf, name: &str) -> bool {
         let mut above = name.as_bytes();
         for (index, part) in self.names(leaf).enumerate() {
@@ -78,7 +48,7 @@ impl Schema {
         above.is_empty()
     }
 
-    /// The names of the path of `leaf` ([`Self::named`]), from the leaf up.
+    /// The names of the path of `leaf`, from the leaf up.
     fn names<'a>(&'a self, leaf: &Leaf) -> impl Iterator<Item = &'a str> {
         let mut next = Some(leaf.node);
         std::iter::from_fn(move || {
@@ -88,8 +58,6 @@ impl Schema {
         })
     }
 
-    /// The bytes of the path of `leaf` ([`Self::named`]), or `None` past the
-    /// platform's count.
     pub fn path_bytes(&self, leaf: &Leaf) -> Option<usize> {
         // One byte joins each name to the one above it.
         self.names(leaf)
@@ -97,8 +65,7 @@ impl Schema {
             .map(|bytes| bytes - 1)
     }
 
-    /// The path of `leaf` ([`Self::named`]), built for a caller that has
-    /// admitted its bytes ([`Self::path_bytes`]).
+    /// Built for a caller that has admitted its bytes ([`Self::path_bytes`]).
     pub fn path(&self, leaf: &Leaf) -> String {
         let mut names: Vec<_> = self.names(leaf).collect();
         names.reverse();
@@ -127,9 +94,6 @@ pub(super) enum Kind {
     Primitive(usize),
 }
 
-/// One leaf column: its primitive's physical type and annotations, where it
-/// sits, and its maximum levels. Its path is read from its node up
-/// (`Schema::named`).
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Leaf {
     pub node: usize,
@@ -151,8 +115,8 @@ pub(super) struct RowGroup {
     pub columns: Vec<Chunk>,
 }
 
-/// A column chunk's metadata, as the reader uses it. The chunk's own physical
-/// type and path are checked, and otherwise unused: its leaf's count.
+/// The chunk's own physical type and path are checked, and otherwise unused: its leaf's
+/// count.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Chunk {
     pub encodings: Vec<Encoding>,
@@ -163,8 +127,6 @@ pub(super) struct Chunk {
     pub total_compressed_size: i64,
 }
 
-/// Decode the admitted footer `held`, the compact Thrift `FileMetaData` that
-/// framing admitted (`framing::Framing::metadata`).
 pub(super) fn decode(held: &[u8]) -> Result<Footer, Error> {
     let (root, _) = super::compact::parse(held)?;
     let file = fields(root)?;
@@ -285,10 +247,7 @@ fn chunk(value: Value<'_>) -> Result<Chunk, Error> {
     })
 }
 
-/// A column chunk's or data page's statistics, of values of `physical`: no
-/// negative null count, and a minimum and maximum no shorter than the type's
-/// width, nor longer when the profile says exactly. The deprecated minimum
-/// and maximum count only when neither current one is present.
+/// The deprecated minimum and maximum count only when neither current one is present.
 pub(super) fn statistics(value: Value<'_>, physical: Physical) -> Result<(), Error> {
     let statistics = fields(value)?;
     if integer(&statistics, 3)?.is_some_and(|nulls| nulls < 0) {
@@ -310,8 +269,6 @@ pub(super) fn statistics(value: Value<'_>, physical: Physical) -> Result<(), Err
     Ok(())
 }
 
-/// One schema element, as the Thrift reader holds it before the tree is
-/// built.
 struct Element {
     physical: Option<i64>,
     type_length: Option<i64>,
@@ -340,9 +297,8 @@ fn element(value: Value<'_>) -> Result<Element, Error> {
     })
 }
 
-/// A schema element's logical type. A union of one variant, geometry or
-/// geography annotation that parquet 57 admitted reads as none: the reader
-/// refuses that leaf's type itself (`wire::accepted`, PARQUET-7).
+/// A union of one variant, geometry or geography annotation that parquet 57 admitted reads
+/// as none: the reader refuses that leaf's type itself (`wire::accepted`, PARQUET-7).
 fn logical(value: Value<'_>, element: &Struct<'_>) -> Result<Option<Logical>, Error> {
     let Some(union) = structure(element, 10)? else {
         return Ok(None);
@@ -395,7 +351,6 @@ fn logical(value: Value<'_>, element: &Struct<'_>) -> Result<Option<Logical>, Er
     }))
 }
 
-/// Build the schema tree from its flat element list.
 fn schema(list: Sequence<'_>) -> Result<Schema, Error> {
     let elements = list
         .into_iter()
@@ -419,9 +374,7 @@ fn schema(list: Sequence<'_>) -> Result<Schema, Error> {
     Ok(schema)
 }
 
-/// Add the node of element `index`, a child of the node at `parent`, and
-/// every node below it, to `schema`; return the position of the element
-/// after its subtree, and the node's.
+/// Return the position of the element after its subtree, and the node's.
 fn node(
     elements: &[Element],
     index: usize,
@@ -522,9 +475,7 @@ fn node(
     }
 }
 
-/// Give each leaf below node `node`, a child of the root at `root`, that
-/// child's position and its maximum levels. Every node but the message root
-/// has a repetition.
+/// Every node but the message root has a repetition.
 fn levels(
     schema: &mut Schema,
     node: usize,
@@ -555,8 +506,6 @@ fn levels(
     Ok(())
 }
 
-/// A primitive's physical type and annotations, as the schema builder checks
-/// them.
 struct Primitive {
     physical: Physical,
     length: i32,
@@ -567,9 +516,6 @@ struct Primitive {
 }
 
 impl Primitive {
-    /// Whether the physical type can carry the annotations: the logical type
-    /// agrees with any converted type and suits the physical type, and so
-    /// does the converted type, as written.
     fn check(&self) -> Result<(), Error> {
         use Physical as P;
         let fixed = self.physical == P::FixedLenByteArray;
@@ -637,7 +583,6 @@ impl Primitive {
         }
     }
 
-    /// A decimal's precision and scale suit its physical type.
     fn decimal(&self) -> Result<(), Error> {
         let most = match self.physical {
             Physical::Int32 => 9,
@@ -703,12 +648,10 @@ fn populated(converted: Converted, logical: Option<Logical>) -> Converted {
     }
 }
 
-/// The converted type of format code `code`.
 fn converted(code: i64) -> Option<Converted> {
     Converted::CODED.get(usize::try_from(code).ok()?).copied()
 }
 
-/// The repetition of format code `code`.
 fn repetition(code: i64) -> Result<Repetition, Error> {
     match code {
         0 => Ok(Repetition::Required),
@@ -718,16 +661,13 @@ fn repetition(code: i64) -> Result<Repetition, Error> {
     }
 }
 
-/// A struct's fields, by id: every id the format's footer and page header
-/// structs know is below 19.
+/// Every id the format's footer and page header structs know is below 19.
 type Struct<'a> = Fields<'a, 19>;
 
 fn fields(value: Value<'_>) -> Result<Struct<'_>, Error> {
     value.fields()
 }
 
-/// The one field of the union `fields`, which must be one it knows; its id
-/// and value.
 fn variant<'a>(
     fields: &Struct<'a>,
     known: impl Fn(i16) -> bool,
@@ -761,8 +701,8 @@ fn integer_value(value: Value<'_>) -> Result<i64, Error> {
     }
 }
 
-/// The integer field `id`, if present. `wire` admits a known field only in
-/// its declared wire type, so any other value is malformed.
+/// `wire` admits a known field only in its declared wire type, so any other value is
+/// malformed.
 fn integer(fields: &Struct<'_>, id: i16) -> Result<Option<i64>, Error> {
     field(fields, id).map(integer_value).transpose()
 }
@@ -783,7 +723,6 @@ fn bytes<'a>(fields: &Struct<'a>, id: i16) -> Result<Option<&'a [u8]>, Error> {
     }
 }
 
-/// A text field: a binary that must hold UTF-8.
 fn text(fields: &Struct<'_>, id: i16) -> Result<Option<String>, Error> {
     bytes(fields, id)?.map(utf8).transpose()
 }
@@ -841,7 +780,6 @@ mod tests {
         bytes
     }
 
-    /// Append a Compact Protocol list header for `count` elements of `kind`.
     fn header(footer: &mut Vec<u8>, kind: u8, count: usize) {
         if count < 15 {
             footer.push((count as u8) << 4 | kind);
@@ -851,7 +789,6 @@ mod tests {
         varint(count as u64, footer);
     }
 
-    /// A Compact Protocol struct, written one field at a time.
     #[derive(Default)]
     struct Fields {
         bytes: Vec<u8>,
@@ -953,7 +890,6 @@ mod tests {
         footer.binary(6, b"yamaa test").end()
     }
 
-    /// Where row group `index` places its page.
     fn page(index: usize) -> i64 {
         4 + 32 * index as i64
     }
@@ -962,7 +898,6 @@ mod tests {
     /// index twice as far.
     const INDEXES: i64 = 1 << 32;
 
-    /// Each row group holds its own one row and page.
     fn assert_own_chunks(groups: &[RowGroup], count: usize) {
         assert_eq!(groups.len(), count);
         for (index, group) in groups.iter().enumerate() {
@@ -1025,7 +960,6 @@ mod tests {
         footer.binary(6, b"yamaa test").end()
     }
 
-    /// The Parquet file that holds `footer` and no page.
     fn file(footer: &[u8]) -> Vec<u8> {
         let length = u32::try_from(footer.len()).unwrap().to_le_bytes();
         [b"PAR1", footer, &length[..], b"PAR1"].concat()

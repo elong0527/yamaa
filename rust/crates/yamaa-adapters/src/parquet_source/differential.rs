@@ -1,21 +1,16 @@
 //! The differential harness: the native reader against parquet 55.2.0, while
 //! both exist (#3878). Every input reads alike through the reader's native
-//! decoders (`reader::NATIVE`) and through parquet 55's (`UPSTREAM`), which
-//! the reader read with until then, the reader around them the same: the
+//! decoders (`reader::NATIVE`) and through parquet 55's (`UPSTREAM`): the
 //! footer the two decode, the columns' signatures, the table schema each
 //! read gives from the footer alone, and the table, or the first finding,
 //! of an ordinary read and of an ODM read.
 //!
-//! The inputs are the benchmark corpus, which the `parquet` fuzz target's
-//! seeds are (it seeds every committed `.parquet` file, and binary files live
-//! only under `benchmarks/`), the fuzz target's regression inputs, the
-//! host fixtures' Parquet files, and the inputs the integration tests write
-//! (`test_files`). Each footer is also mutated one field at a time: a field
-//! dropped, an integer replaced by each of a set of values that covers every
-//! code the format's enumerations use and some it does not, a binary emptied
-//! or made longer or not UTF-8, a boolean flipped, a struct emptied and a
-//! list element dropped. So is each page header, where the change keeps its
-//! length, and each page's bytes, one byte at a time.
+//! The inputs are the benchmark corpus (binary files live only under
+//! `benchmarks/`), the fuzz target's regression inputs, the host fixtures'
+//! Parquet files, and the inputs the integration tests write (`test_files`).
+//! Each footer is also mutated one field at a time, and so is each page
+//! header, where the change keeps its length, and each page's bytes, one
+//! byte at a time.
 use super::columns::Column;
 use super::footer::{self, Chunk, Footer, Kind, Leaf, Node, Repetition, RowGroup, Schema};
 use super::format::{Codec, Converted, Encoding, Logical, Physical, TimeUnit};
@@ -25,12 +20,10 @@ use parquet::file::metadata::ParquetMetaData;
 use std::path::{Path, PathBuf};
 use yamaa_core::table::TableSchema;
 
-/// The repository's root.
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
 
-/// Every `.parquet` file below `directory`, in path order.
 fn parquet_files(directory: &Path, found: &mut Vec<PathBuf>) {
     let mut entries: Vec<_> = std::fs::read_dir(directory)
         .unwrap()
@@ -61,7 +54,6 @@ fn unhex(text: &str) -> Vec<u8> {
         .collect()
 }
 
-/// Every hex string under a `hex` key of a host-fixture family.
 fn host_files(value: &yamaa_core::json::Value, label: &str, found: &mut Vec<(String, Vec<u8>)>) {
     use yamaa_core::json::Value;
     match value {
@@ -82,7 +74,6 @@ fn host_files(value: &yamaa_core::json::Value, label: &str, found: &mut Vec<(Str
     }
 }
 
-/// The names of the inputs the integration tests write (`test_files`).
 fn written() -> Vec<String> {
     let mut names = Vec::new();
     for codec in ["none", "snappy", "gzip", "brotli", "lz4", "zstd"] {
@@ -146,7 +137,6 @@ fn written() -> Vec<String> {
     names
 }
 
-/// The harness's inputs, each with a label.
 fn inputs() -> Vec<(String, Vec<u8>)> {
     let root = root();
     let mut corpus = Vec::new();
@@ -303,7 +293,6 @@ fn write_zigzag(value: i64, output: &mut Vec<u8>) {
 }
 
 impl Thrift {
-    /// The wire type a field of this value carries.
     fn kind(&self) -> u8 {
         match self {
             Self::Bool(true) => 1,
@@ -372,7 +361,6 @@ impl Thrift {
         }
     }
 
-    /// Note each mutation of this value, at `path`, or of a value inside it.
     /// Values are taken from `INTEGERS` and `BINARIES` in turn, `turn`
     /// counting them, so that the values of a footer take each between them.
     fn sites(&self, path: &mut Vec<usize>, turn: &mut usize, found: &mut Vec<Site>) {
@@ -426,7 +414,6 @@ impl Thrift {
         }
     }
 
-    /// The value at `path` below this one, and its container's children.
     fn at(&mut self, path: &[usize]) -> &mut Self {
         let Some((&first, rest)) = path.split_first() else {
             return self;
@@ -438,7 +425,6 @@ impl Thrift {
         }
     }
 
-    /// This value with the mutation `site` made.
     fn mutated(&self, site: &Site) -> Self {
         let mut tree = self.clone();
         match site {
@@ -456,14 +442,11 @@ impl Thrift {
     }
 }
 
-/// One mutation of a footer: a value replaced, or a field or element
-/// dropped, at a path of positions among each container's children.
 enum Site {
     Replace(Vec<usize>, Thrift),
     Drop(Vec<usize>),
 }
 
-/// The file `bytes` with its footer replaced by `footer`.
 fn with_footer(bytes: &[u8], footer: &[u8]) -> Vec<u8> {
     let length = u32::from_le_bytes(bytes[bytes.len() - 8..bytes.len() - 4].try_into().unwrap());
     let start = bytes.len() - 8 - length as usize;
@@ -474,12 +457,9 @@ fn with_footer(bytes: &[u8], footer: &[u8]) -> Vec<u8> {
     file
 }
 
-/// The most mutations of one footer the harness makes, evenly spread over
-/// all of them.
+/// The most mutations of one footer the harness makes.
 const MUTATIONS: usize = 250;
 
-/// One-field mutations of the footer of an admitted file, the integers'
-/// turn starting at `turn`.
 fn mutated(bytes: &[u8], mut turn: usize) -> Vec<Vec<u8>> {
     let Ok(frame) = framing::admit(bytes) else {
         return Vec::new();
@@ -503,7 +483,6 @@ fn mutated(bytes: &[u8], mut turn: usize) -> Vec<Vec<u8>> {
         .collect()
 }
 
-/// The footer parquet 55 decoded, in the native model's terms.
 fn upstream(metadata: &ParquetMetaData) -> Footer {
     let file = metadata.file_metadata();
     let descriptor = file.schema_descr();
@@ -554,8 +533,6 @@ fn upstream(metadata: &ParquetMetaData) -> Footer {
     }
 }
 
-/// Add `stored`, a child of the node at `parent`, and the nodes below it to
-/// `schema`, as the native model orders them; return its position.
 fn node(stored: &parquet::schema::types::Type, parent: usize, schema: &mut Schema) -> usize {
     use parquet::basic::Repetition as R;
     use parquet::schema::types::Type;
@@ -609,7 +586,6 @@ fn node(stored: &parquet::schema::types::Type, parent: usize, schema: &mut Schem
     position
 }
 
-/// An encoding by the name parquet 55 gives it.
 fn encoding(name: &str) -> Encoding {
     use serde::{de::IntoDeserializer, Deserialize};
     let name: serde::de::value::StrDeserializer<'_, serde::de::value::Error> =
@@ -626,8 +602,6 @@ fn codec(name: &str) -> Codec {
     Codec::deserialize(name).unwrap()
 }
 
-/// Both decoders' reading of the admitted footer of `bytes`; `None` where
-/// framing refuses the file, which neither decoder then sees.
 fn footers(bytes: &[u8]) -> Option<(Option<Footer>, Option<Footer>)> {
     let frame = framing::admit(bytes).ok()?;
     let upstream = row_groups::decode(frame.metadata, &frame.footer)
@@ -638,12 +612,9 @@ fn footers(bytes: &[u8]) -> Option<(Option<Footer>, Option<Footer>)> {
 }
 
 /// The most mutations of one file's page headers, and of its page bytes,
-/// the harness makes, evenly spread over all of them.
+/// the harness makes.
 const PAGE_MUTATIONS: usize = 60;
 
-/// One-field mutations of the page headers of an admitted file that keep
-/// each header's length, and one-byte changes of its pages, the integers'
-/// turn starting at `turn`.
 fn page_mutations(bytes: &[u8], mut turn: usize) -> Vec<Vec<u8>> {
     let Ok(frame) = framing::admit(bytes) else {
         return Vec::new();
@@ -686,7 +657,6 @@ fn page_mutations(bytes: &[u8], mut turn: usize) -> Vec<Vec<u8>> {
     files
 }
 
-/// A physical type as the reader names it (`format`).
 fn physical_type(stored: parquet::basic::Type) -> Physical {
     use parquet::basic::Type as P;
     match stored {
@@ -701,7 +671,6 @@ fn physical_type(stored: parquet::basic::Type) -> Physical {
     }
 }
 
-/// A converted type as the reader names it (`format`), by its name.
 fn converted_type(stored: parquet::basic::ConvertedType) -> Converted {
     let name = format!("{stored:?}");
     std::iter::once(Converted::None)
@@ -710,7 +679,6 @@ fn converted_type(stored: parquet::basic::ConvertedType) -> Converted {
         .unwrap()
 }
 
-/// A logical type as the reader names it (`format`).
 fn logical_type(logical: &parquet::basic::LogicalType) -> Logical {
     use parquet::basic::{LogicalType as L, TimeUnit as U};
     let unit = |unit: &U| match unit {
@@ -757,7 +725,6 @@ fn logical_type(logical: &parquet::basic::LogicalType) -> Logical {
     }
 }
 
-/// parquet 55's decoders, which the reader read with until #3878.
 const UPSTREAM: Decoders = Decoders {
     footer: |frame| {
         Ok(upstream(&row_groups::decode(
@@ -794,9 +761,6 @@ fn upstream_arrow(
     })
 }
 
-/// The stored columns parquet 55's column reader read from the row groups
-/// `groups` of the held file `file`, each page header presented as the
-/// footer is.
 fn upstream_columns(
     file: &[u8],
     _: &[framing::Page],
@@ -813,9 +777,7 @@ fn upstream_columns(
     physical::read(source, &metadata, footer, keep, arrow, groups)
 }
 
-/// Copy the held file for parquet 55's page reader, presenting each page
-/// header as the footer is presented to its metadata decoder. The
-/// presentation keeps each header's length, so it is written in place. The
+/// The presentation keeps each header's length, so it is written in place. The
 /// reader has already refused a presented file whose pages share a byte
 /// (`reader::refuse_shared_presented_pages`).
 fn presented_pages(bytes: &[u8], frame: &framing::Framing<'_>) -> Result<bytes::Bytes, Error> {
@@ -832,8 +794,6 @@ fn presented_pages(bytes: &[u8], frame: &framing::Framing<'_>) -> Result<bytes::
     Ok(file.map_or_else(|| bytes::Bytes::copy_from_slice(bytes), bytes::Bytes::from))
 }
 
-/// The columns' signatures as the reader spelled them from parquet 55's
-/// footer.
 fn upstream_signature(bytes: &[u8]) -> Result<Vec<ColumnSignature>, Error> {
     let frame = framing::admit(bytes)?;
     let metadata = row_groups::decode(frame.metadata, &frame.footer)?;
@@ -861,13 +821,10 @@ fn upstream_signature(bytes: &[u8]) -> Result<Vec<ColumnSignature>, Error> {
         .collect())
 }
 
-/// What the reader reads of a file with one set of decoders.
 #[derive(Debug, PartialEq)]
 struct Reading {
     signature: Result<Vec<ColumnSignature>, Error>,
-    /// The table schema of an ordinary and of an ODM read, from the footer.
     schemas: [Result<TableSchema, Error>; 2],
-    /// The table of an ordinary and of an ODM read, or its first finding.
     tables: [Result<reader::Decoded, Error>; 2],
 }
 
@@ -894,9 +851,8 @@ struct Compared {
 }
 
 impl Compared {
-    /// Compare one input, recording a panic as a divergence of that input:
-    /// parquet 55's own are contained (`physical::native`), so one here is
-    /// the native reader's.
+    /// A panic is a divergence of that input: parquet 55's own are contained
+    /// (`physical::native`), so one here is the native reader's.
     fn compare(&mut self, label: &str, bytes: &[u8]) {
         let compared = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             self.compare_readings(label, bytes);
@@ -990,7 +946,6 @@ fn every_input_reads_alike_natively_and_through_parquet_55() {
     );
 }
 
-/// Where two readings of one input first differ, in their debug forms.
 fn difference<T: std::fmt::Debug>(upstream: &T, native: &T) -> String {
     let (upstream, native) = (format!("{upstream:?}"), format!("{native:?}"));
     let at = upstream
@@ -1014,9 +969,6 @@ fn difference<T: std::fmt::Debug>(upstream: &T, native: &T) -> String {
 /// The expectation the harness holds beside agreement: the host fixtures'
 /// invalid Parquet files, for which `parquet-containment` states one
 /// `source_parquet_invalid` row, are refused as malformed by both decoders.
-/// The INT96 statistic is refused with the footer; the page that two row
-/// groups name, whose header parquet 55 was shown otherwise, where the read
-/// compares the pages (`reader::refuse_shared_presented_pages`).
 #[test]
 fn both_decoders_refuse_the_invalid_host_fixture_files() {
     let truth =
@@ -1040,10 +992,6 @@ fn both_decoders_refuse_the_invalid_host_fixture_files() {
     }
 }
 
-/// What a read of `bytes` gives, as `odm` asks: each record's cells, or the
-/// first finding, spelled out. With `partitions`, the file is scanned by
-/// partitions of at most that many records, up to that many threads at
-/// once, and its partitions' records are joined in order.
 fn outcome(
     bytes: &[u8],
     odm: bool,
@@ -1079,12 +1027,7 @@ fn outcome(
 /// A scan by partition reports what the whole read reports (`scan`): every
 /// input and every mutation of it, scanned a row group at a time on one
 /// thread and on four (#4220), gives the whole read's records in order, or
-/// its first finding; so does each file with two of its pages' changes at
-/// once, whose findings fall in two partitions. The scan checks
-/// each partition's pages before decoding it, and holds what it finds until
-/// every page is checked, so a page that does not admit in a later
-/// partition is still the finding, as the whole read checks every page
-/// first.
+/// its first finding.
 #[test]
 fn every_input_scans_by_partition_as_it_reads_whole() {
     let inputs = inputs();

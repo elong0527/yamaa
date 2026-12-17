@@ -1,13 +1,12 @@
 //! Fixes, each kept only when proved.
 //!
 //! A layout fix rearranges the lines of a file and never rewrites what a value
-//! says. Each candidate edit is applied to the text, the text is admitted again
-//! by the shared document admission, and the edit is kept only when the values,
-//! compared with their types, and the comment lines are unchanged. A canonical
-//! rewrite (P-HND-3, P-KIND-1, P-LONG-1) is kept only when the text reads as
-//! the values with exactly that rewrite applied, with the same comment lines.
-//! A refused edit leaves its finding reported, and a fixed 1.x file must give
-//! no validation finding that the file as written did not.
+//! says: it is kept only when the values, compared with their types, and the
+//! comment lines are unchanged. A canonical rewrite (P-HND-3, P-KIND-1,
+//! P-LONG-1) is kept only when the text reads as the values with exactly that
+//! rewrite applied, with the same comment lines. A refused edit leaves its
+//! finding reported, and a fixed 1.x file must give no validation finding
+//! that the file as written did not.
 
 use std::collections::{HashMap, HashSet};
 
@@ -56,8 +55,6 @@ fn comments(text: &str) -> HashMap<String, usize> {
     lines
 }
 
-/// True when `after` reads as the values of `before` with its comment lines,
-/// both admitted by the engine's own document admission.
 pub(super) fn proved(before: &str, after: &str) -> bool {
     crate::style_values::same_value(before.as_bytes(), after.as_bytes())
         && comments(before) == comments(after)
@@ -69,10 +66,9 @@ fn join(lines: &[String], newline: &str) -> String {
     text
 }
 
-/// Apply every proved fix to `text`, a fragment that a linted specification
-/// or a layer it inherits includes when `included`. A result that a second pass would change again, or a 1.x
-/// file whose result gives a validation finding the file as written did not,
-/// is refused, leaving `text` as written.
+/// A result that a second pass would change again, or a 1.x file whose
+/// result gives a validation finding the file as written did not, is refused,
+/// leaving `text` as written.
 pub(super) fn fix_text(text: &str, included: bool) -> String {
     let result = fix_once(text, included);
     if result == text {
@@ -201,12 +197,10 @@ fn apply(document: &Document, edit: &Edit) -> Option<String> {
     }
 }
 
-/// `document`'s text with `[start, end)` replaced by `text`.
 fn splice(document: &Document, start: usize, end: usize, text: &str) -> String {
     format!("{}{text}{}", &document.text[..start], &document.text[end..])
 }
 
-/// The key that names `node` as a mapping value.
 fn holder(document: &Document, node: usize) -> Option<usize> {
     document.nodes.iter().find_map(|item| {
         let Value::Mapping { pairs, .. } = &item.value else {
@@ -219,9 +213,8 @@ fn holder(document: &Document, node: usize) -> Option<usize> {
     })
 }
 
-/// Write one canonical rewrite into the text, or `None` where the text gives
-/// it no place this edit can write: the proof then decides nothing, and the
-/// finding stays reported.
+/// `None` where the text gives the rewrite no place this edit can write: the
+/// proof then decides nothing, and the finding stays reported.
 fn rewrite_text(document: &Document, rewrite: &Rewrite) -> Option<String> {
     match rewrite {
         Rewrite::Remove { key } => remove_entry(document, *key),
@@ -237,10 +230,6 @@ fn rewrite_text(document: &Document, rewrite: &Rewrite) -> Option<String> {
     }
 }
 
-/// Remove the mapping entry `key` names. In a flow mapping its text goes with
-/// the separator before it, or after it when it is first. In a block mapping
-/// its lines go, when the key starts its line, no comment stands directly
-/// above it, and another entry remains.
 fn remove_entry(document: &Document, key: usize) -> Option<String> {
     let mapping = document.nodes.iter().position(|item| {
         matches!(&item.value, Value::Mapping { pairs, .. } if pairs.iter().any(|&(k, _)| k == key))
@@ -281,10 +270,6 @@ fn remove_entry(document: &Document, key: usize) -> Option<String> {
     Some(join(&lines, document.newline))
 }
 
-/// Write the long form `node` as its shorthand: the one-line text of the
-/// value `shorthand`, or `keyword`. A flow long form is replaced where it
-/// stands, a one-line block entry after its list dash, and a one-line block
-/// mapping below its key is written after that key.
 fn write_shorthand(
     document: &Document,
     node: usize,
@@ -372,7 +357,6 @@ fn remove_blanks(document: &Document) -> String {
     join(&kept, document.newline)
 }
 
-/// Move whole fields of a block mapping into schema order.
 fn reorder(
     document: &Document,
     mapping: usize,
@@ -517,8 +501,8 @@ fn reorder_root(
     join(&out, document.newline)
 }
 
-/// Values written in block context: (node, parent column, role). The column
-/// is the one a reader sees, in characters (SPEC-8).
+/// (node, parent column, role). The column is the one a reader sees, in
+/// characters (SPEC-8).
 fn block_context(document: &Document) -> Vec<(usize, usize, &'static str)> {
     let mut context = Vec::new();
     let seen = |at: super::document::Mark| document.character_column(at.line, at.column);
@@ -543,7 +527,6 @@ fn block_context(document: &Document) -> Vec<(usize, usize, &'static str)> {
     context
 }
 
-/// Rewrite one overlong line by the first strategy that applies.
 fn wrap(document: &Document, line: usize) -> Option<String> {
     for (id, column, role) in block_context(document) {
         let node = document.node(id);
@@ -593,7 +576,6 @@ fn replace(document: &Document, line: usize, new: Vec<String>) -> String {
     join(&out, document.newline)
 }
 
-/// Continue a flow list of scalars on following lines.
 fn wrap_sequence(document: &Document, id: usize, column: usize) -> Option<String> {
     let items = document.items(id)?;
     if items.is_empty() || items.iter().any(|&item| document.scalar(item).is_none()) {
@@ -647,7 +629,6 @@ fn wrap_sequence(document: &Document, id: usize, column: usize) -> Option<String
     Some(join(&text, document.newline))
 }
 
-/// Write a one-line flow mapping as a block mapping, member by member.
 fn block_mapping(
     document: &Document,
     id: usize,
@@ -691,7 +672,6 @@ fn block_mapping(
     Some(replace(document, line, out))
 }
 
-/// Continue a quoted or plain scalar on following lines at single spaces.
 /// YAML folds a line break inside a flow scalar to one space, so breaking at
 /// a space between two other characters keeps the value; the proof still
 /// decides whether the rewritten line is kept. Widths and break positions
@@ -800,7 +780,6 @@ fn fold_scalar(document: &Document, id: usize, indent: usize, line: usize) -> Op
     Some(replace(document, line, out))
 }
 
-/// The width of `text` as `line_width` measures it: its characters.
 fn width(text: &str) -> usize {
     text.chars().count()
 }

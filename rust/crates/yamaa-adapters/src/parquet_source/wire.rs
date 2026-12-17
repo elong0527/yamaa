@@ -1,66 +1,40 @@
 //! The wire type of each Thrift field the native decoder reads.
 //!
-//! The native decoder (`footer`, and `framing` for page headers) reads a
-//! known field id by the wire type this table gives it, as the readers that
-//! the Thrift compiler generated for parquet 55.2.0 (`parquet::format`) read
-//! it by its declared type, whatever wire type its field header carries, and
-//! each element of a known list by its declared type, whatever element type
-//! the list header carries. They skip only an unknown id, by that field's own
-//! wire type. A known field with another wire type would make a decoder read
-//! other bytes, or other values, than the ones admission checked. Admission
-//! therefore refuses it as malformed wherever it occurs.
+//! The readers that the Thrift compiler generated for parquet 55.2.0 read a known field id
+//! by its declared type, whatever wire type its field header carries, and each element of a
+//! known list by its declared type, whatever element type the list header carries. They skip
+//! only an unknown id, by that field's own wire type. A known field with another wire type
+//! would make a decoder read other bytes, or other values, than the ones admission checked.
+//! Admission therefore refuses it as malformed wherever it occurs. A known field also occurs
+//! at most once: writers never repeat a field, so admission refuses a repeated known field.
 //!
-//! A known field also occurs at most once. The native decoder keeps the last
-//! copy of a repeated field, as admission reads it, but writers never repeat
-//! a field, so admission refuses a repeated known field as malformed in every
-//! struct it walks.
+//! parquet 55.2.0's decoder also reserved room for every element a known list declares
+//! before it read the first. The compact parser bounds a count only by one byte per element,
+//! while one empty struct in a schema or key-value list takes one byte and reserved about 100
+//! or 48 bytes. Admission therefore refuses a list unless its bytes can hold the declared
+//! count at the fewest bytes a decoder accepts for each element.
 //!
-//! parquet 55.2.0's decoder also reserved room for every element a known list
-//! declares before it read the first. The compact parser bounds a count only
-//! by one byte per element, while one empty struct in a schema or key-value
-//! list takes one byte and reserved about 100 or 48 bytes. Admission
-//! therefore refuses a list unless its bytes can hold the declared count at
-//! the fewest bytes a decoder accepts for each element, so that a
-//! reservation never exceeds what decoding that many valid elements takes.
+//! The table follows the generated readers as this build calls them: they read every field
+//! that the format's Thrift definition declares, whatever features the build enables. The
+//! table also keeps the later fields that parquet 57 reads: the variant, geometry and
+//! geography logical types and the IEEE 754 total order, which 55 refuses, and geospatial
+//! statistics, which it skips. Checking their types refuses only files that no writer
+//! produces.
 //!
-//! Those minimums tie a reservation to the list's own bytes, not to any
-//! limit. So admission also refuses a list that declares more elements than a
-//! file the engine reads holds (`Shape::most`), and `check` reports the counts
-//! that framing compares with the schema's leaves (`Lists`). Framing bounds
-//! the schema and the row groups themselves.
+//! The walk also finds what parquet 55's decoder must be shown differently from the held
+//! bytes (`Presentation`, which only the differential harness applies), because parquet 55
+//! refuses some files that the rules read or refuse otherwise:
 //!
-//! The table follows the generated readers as this build calls them: the
-//! metadata decoder (`ParquetMetaDataReader::decode_metadata`) reads
-//! `FileMetaData` and everything below it, and the page reader reads each
-//! `PageHeader`. They read every field that the format's Thrift definition
-//! declares, whatever features the build enables: the encryption fields of
-//! `FileMetaData` and `ColumnChunk`, a column chunk's path and key-value
-//! metadata, and each data page header's statistics. The table also keeps the
-//! later fields that parquet 57 reads: the variant, geometry and geography
-//! logical types and the IEEE 754 total order, which 55 refuses, and
-//! geospatial statistics, which it skips. Checking their types refuses only
-//! files that no writer produces.
-//!
-//! The walk also finds what parquet 55's decoder must be shown differently
-//! from the held bytes (`Presentation`, which only the differential harness
-//! applies), because parquet 55 refuses some files that the rules read or
-//! refuse otherwise:
-//!
-//! - It reads a skipped binary as UTF-8 text, and refuses one that is not.
-//!   Such a binary holds only metadata (PARQUET-10), so it is shown as zero
-//!   bytes, in a footer and in a page header alike.
-//! - It knows no column order but the type-defined one. Column orders bear
-//!   only on statistics, which the engine never reads (PARQUET-10), so any
-//!   other order, such as the IEEE 754 total order, is shown as the
+//! - It reads a skipped binary as UTF-8 text, and refuses one that is not. Such a binary
+//!   holds only metadata (PARQUET-10), so it is shown as zero bytes.
+//! - It knows no column order but the type-defined one. Column orders bear only on
+//!   statistics, which the engine never reads, so any other order is shown as the
 //!   type-defined one.
-//! - It knows none of the variant, geometry and geography logical types,
-//!   which PARQUET-7 refuses as `source_field_type_unsupported` (#3155). A
-//!   schema element annotated with one as parquet 57 admitted it is shown
-//!   without the annotation, so the footer decodes to the types parquet 57
-//!   gave such a field, and the walk reports the element (`Checked`), whose
-//!   leaf the closed mapping then refuses. An annotation parquet 57 refused,
-//!   such as a geometry that is not a `BYTE_ARRAY`, stays, and the decoder
-//!   refuses it as an invalid file (PARQUET-5).
+//! - It knows none of the variant, geometry and geography logical types, which PARQUET-7
+//!   refuses as `source_field_type_unsupported` (#3155). A schema element annotated with one
+//!   as parquet 57 admitted it is shown without the annotation, and the walk reports the
+//!   element (`Checked`), whose leaf the closed mapping then refuses. An annotation parquet
+//!   57 refused stays, and the decoder refuses it as an invalid file (PARQUET-5).
 //!
 //! The native decoder reads the held bytes by those rules themselves.
 
@@ -71,30 +45,23 @@ use yamaa_core::limits::Limits;
 
 /// The most key-value metadata entries a footer, or a column chunk's
 /// metadata, may declare. The format bounds them by nothing; writers write a
-/// few and the engine reads one, so 1,024, the former column limit, serves
-/// as the bound.
+/// few and the engine reads one, so 1,024 serves as the bound.
 const KEY_VALUES: usize = 1024;
 
-/// The most geospatial types a column chunk's statistics may list. The format
-/// asks only that the codes be distinct, and its table names the most common
-/// ones rather than all. It defines these statistics for geometry and
-/// geography columns alone, which the engine does not read, so no file the
-/// engine reads lists any. 1,024 serves as the bound, as for key-value
-/// metadata: a geospatial file's own list, a few of the codes the table
-/// names, still reaches the refusal of its field type.
+/// The most geospatial types a column chunk's statistics may list. The format defines these
+/// statistics for geometry and geography columns alone, which the engine does not read, so
+/// no file the engine reads lists any. 1,024 serves as the bound, as for key-value metadata:
+/// a geospatial file's own list still reaches the refusal of its field type.
 const GEOSPATIAL_TYPES: usize = 1024;
 
-/// A Thrift struct or union that the native decoder reads field by field.
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Shape {
     FileMetaData,
     SchemaElement,
-    /// A union: the native decoder reads the one variant present.
     LogicalType,
     DecimalType,
     /// `TimeType` and `TimestampType`, which share one declaration.
     TimestampType,
-    /// A union of empty structs.
     TimeUnit,
     IntType,
     VariantType,
@@ -110,13 +77,10 @@ pub(super) enum Shape {
     GeospatialStatistics,
     BoundingBox,
     KeyValue,
-    /// A union whose one known variant is an empty struct.
     ColumnOrder,
-    /// A union of `AesGcmV1` and `AesGcmCtrV1`.
     EncryptionAlgorithm,
     /// `AesGcmV1` and `AesGcmCtrV1`, which share one declaration.
     AesGcm,
-    /// A union: an empty struct, or `EncryptionWithColumnKey`.
     ColumnCryptoMetaData,
     EncryptionWithColumnKey,
     PageHeader,
@@ -128,7 +92,6 @@ pub(super) enum Shape {
     Empty,
 }
 
-/// The wire type the native decoder reads a known field with.
 #[derive(Clone, Copy, Debug)]
 enum Wire {
     Bool,
@@ -143,8 +106,7 @@ enum Wire {
 }
 
 impl Wire {
-    /// Whether a held wire type is this one. Either boolean wire type carries
-    /// a boolean field's value.
+    /// Either boolean wire type carries a boolean field's value.
     fn admits(self, kind: u8) -> bool {
         matches!(
             (self, kind),
@@ -170,7 +132,6 @@ impl Wire {
         }
     }
 
-    /// Whether `bytes` can hold `count` elements of this wire type.
     fn fits(self, count: usize, bytes: usize) -> bool {
         let (first, each) = self.minimum();
         count == 0
@@ -181,8 +142,7 @@ impl Wire {
 }
 
 impl Shape {
-    /// The wire type of field `id`, or `None` for a field the native decoder
-    /// skips by its own wire type.
+    /// `None` for a field the native decoder skips by its own wire type.
     fn field(self, id: i16) -> Option<Wire> {
         use Shape::*;
         use Wire::{Binary, Bool, Byte, Double, List, I16, I32, I64};
@@ -330,15 +290,11 @@ impl Shape {
 /// schema's leaf count, which it knows only once it has admitted the schema.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Lists {
-    /// How many column orders the footer declares, if it holds the list.
     pub column_orders: Option<usize>,
-    /// The most sorting columns that any one row group declares.
     pub sorting_columns: usize,
 }
 
 impl Lists {
-    /// Note that the known list field `id` of `shape` declares `count`
-    /// elements, and refuse more than `Shape::most` allows.
     fn declare(&mut self, shape: Shape, id: i16, count: usize) -> Result<(), Error> {
         match (shape, id) {
             (Shape::FileMetaData, 7) => self.column_orders = Some(count),
@@ -357,11 +313,9 @@ impl Lists {
 /// start of the struct.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Presentation {
-    /// Each skipped binary whose bytes are not UTF-8: shown as zero bytes.
     pub opaque: Vec<Range<usize>>,
-    /// Each range shown as other bytes, in order: a column order shown as
-    /// the type-defined one, and a later logical type removed from its schema
-    /// element. Only a footer holds them, so a page header keeps its length.
+    /// Each range shown as other bytes, in order. Only a footer holds them, so
+    /// a page header keeps its length.
     pub splices: Vec<(Range<usize>, Vec<u8>)>,
 }
 
@@ -391,12 +345,9 @@ impl Presentation {
     }
 }
 
-/// What checking one held struct found.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Checked {
-    /// The declared lengths of the lists that framing bounds by the schema.
     pub lists: Lists,
-    /// How parquet 55's decoder is shown the struct.
     pub presentation: Presentation,
     /// Each schema element, by its position in the footer's schema list,
     /// whose variant, geometry or geography annotation the presentation
@@ -404,14 +355,13 @@ pub(super) struct Checked {
     pub annotated: Vec<usize>,
 }
 
-/// What the walk has found so far, and how many schema elements it has met.
 struct Walk {
     found: Checked,
     elements: usize,
 }
 
-/// One struct the walk read: how many fields it holds and the id of the
-/// first, which together name a union's variant.
+/// How many fields the struct holds and the id of the first together name a
+/// union's variant.
 struct Walked {
     fields: usize,
     first: Option<i16>,
@@ -420,12 +370,7 @@ struct Walked {
 /// A `ColumnOrder` union holding TYPE_ORDER, the type-defined order.
 const TYPE_ORDER: [u8; 3] = [0x1c, 0, 0];
 
-/// Refuse a known field of the admitted struct `value`, read as `shape`,
-/// whose held wire type is not the one the native decoder reads it with, a
-/// repeated known field, and a known list too short for the elements it
-/// declares or longer than its limit, at every depth the decoder reaches;
-/// and find how parquet 55's decoder must be shown the struct. Each byte is
-/// read once, but for the rare schema element that a later logical type
+/// Each byte is read once, but for the rare schema element that a later logical type
 /// annotates.
 pub(super) fn check(value: Value<'_>, shape: Shape) -> Result<Checked, Error> {
     let mut state = Walk {
@@ -539,11 +484,9 @@ fn walk(cursor: &mut Cursor<'_>, shape: Shape, state: &mut Walk) -> Result<Walke
     Ok(walked)
 }
 
-/// Skip the value, of wire type `kind`, of a field the native decoder does
-/// not know, and note each binary in it whose bytes are not UTF-8 (in
-/// `opaque`): parquet 55's skip reads each binary as text. A map or
-/// UUID is shown to it as one opaque binary already
-/// (`compact::native_metadata`), so nothing inside one is noted.
+/// Note each binary whose bytes are not UTF-8 (in `opaque`): parquet 55's skip reads each
+/// binary as text. A map or UUID is shown to it as one opaque binary already, so nothing
+/// inside one is noted.
 fn skip_unknown(
     cursor: &mut Cursor<'_>,
     kind: u8,
@@ -578,7 +521,7 @@ fn skip_unknown(
 }
 
 /// A field header in the long form: the wire type the native decoder skips
-/// the field's value by (`compact::native_opaque`), then the id itself.
+/// the field's value by, then the id itself.
 fn long_header(id: i16, kind: u8) -> Vec<u8> {
     let mut header = vec![compact::native_opaque(kind)];
     let mut value = ((i64::from(id) << 1) ^ (i64::from(id) >> 63)) as u64;
@@ -640,7 +583,6 @@ mod tests {
         bytes
     }
 
-    /// A Compact Protocol struct, written one field at a time.
     #[derive(Default)]
     struct Fields {
         bytes: Vec<u8>,
@@ -648,7 +590,6 @@ mod tests {
     }
 
     impl Fields {
-        /// A field header of wire type `kind`, then `value` as given.
         fn raw(mut self, id: i16, kind: u8, value: &[u8]) -> Self {
             match i32::from(id) - i32::from(self.last) {
                 delta @ 1..=15 => self.bytes.push((delta as u8) << 4 | kind),
@@ -693,7 +634,6 @@ mod tests {
             self.raw(id, 12, &value.end())
         }
 
-        /// A list of encoded elements of wire type `element`.
         fn list(self, id: i16, element: u8, items: &[Vec<u8>]) -> Self {
             self.collection(id, 9, element, items)
         }
@@ -706,7 +646,6 @@ mod tests {
             self.raw(id, kind, &bytes)
         }
 
-        /// The first form when `wrong`, the second otherwise.
         fn pick(self, wrong: bool, mistyped: fn(Self) -> Self, typed: fn(Self) -> Self) -> Self {
             if wrong {
                 mistyped(self)
@@ -715,7 +654,6 @@ mod tests {
             }
         }
 
-        /// The fields `field` adds, twice when `repeat`.
         fn twice(self, repeat: bool, field: fn(Self) -> Self) -> Self {
             let once = field(self);
             if repeat {
@@ -745,7 +683,6 @@ mod tests {
         Data,
     }
 
-    /// The fields one case adds, and where.
     type Addition = (At, fn(Fields) -> Fields);
 
     /// An independently authored file: one REQUIRED INT64 column `V` holding
@@ -1528,7 +1465,6 @@ mod tests {
         }
     }
 
-    /// The values of the authored file's column `V`, read whole.
     fn read_values(bytes: &[u8]) -> Result<Vec<i64>, reader::Error> {
         let decoded = reader::read(bytes)?;
         let values = decoded.integers(0);
@@ -1669,8 +1605,6 @@ mod tests {
         footer.list(4, 12, &[]).end()
     }
 
-    /// Check `footer` as admission does, then decode it as the native decoder
-    /// is shown it.
     fn shown(footer: &[u8]) -> (super::Checked, Result<ParquetMetaData, reader::Error>) {
         let (root, _) = super::super::compact::parse(footer).unwrap();
         let checked = super::check(root, super::Shape::FileMetaData).unwrap();
@@ -1852,8 +1786,7 @@ mod tests {
     fn mistyped_known_booleans_are_malformed_before_the_native_decoder_unwraps_them() {
         // The native decoder takes a known boolean from its field header, or
         // reads it from the next byte when an i32 zero carries it instead,
-        // so it would read other bytes than admission checked. (parquet
-        // 57.3.0 panicked there.)
+        // so it would read other bytes than admission checked.
         for bytes in [
             file(&[7], At::Group, |f| {
                 let sorting = Fields::default().i32(1, 0).i32(2, 0).bool(3, true);
@@ -1868,8 +1801,7 @@ mod tests {
         }
     }
 
-    /// A list value of wire type `kind` holding `count` elements: `first`,
-    /// then copies of `other`. It may be longer than `Fields::list` writes.
+    /// It may be longer than `Fields::list` writes.
     fn repeated(kind: u8, count: usize, first: &[u8], other: &[u8]) -> Vec<u8> {
         let mut bytes = vec![0xf0 | kind];
         varint(count as u64, &mut bytes);
@@ -1880,8 +1812,7 @@ mod tests {
         bytes
     }
 
-    /// A file with no page and no column: version 1, the schema list value
-    /// `schema`, no rows, then the fields `rest` adds.
+    /// A file with no page and no column.
     fn columnless(schema: &[u8], rest: impl Fn(Fields) -> Fields) -> Vec<u8> {
         let footer = rest(Fields::default().i32(1, 1).raw(2, 9, schema).i64(3, 0)).end();
         let mut bytes = b"PAR1".to_vec();
@@ -1898,8 +1829,7 @@ mod tests {
         repeated(12, count + 1, &root, &[0x15, 4, 0x25, 0, 0x18, 0, 0])
     }
 
-    /// A row-group list value: one row group with no column and no row,
-    /// whose sorting columns are the list value `sorting`.
+    /// A row-group list value: one row group with no column and no row.
     fn sorted(sorting: &[u8]) -> Vec<u8> {
         let group = Fields::default().raw(1, 9, &[0x0c]).i64(2, 0).i64(3, 0);
         repeated(12, 1, &group.raw(4, 9, sorting).end(), &[])
@@ -1907,11 +1837,7 @@ mod tests {
 
     /// The issue's crafted footers held 64 Mi empty key-value entries and 64
     /// Mi empty schema elements, and the native decoder reserves about 3 and
-    /// 6.5 GiB for them before it refuses the first. Here they are scaled down to as
-    /// many elements as each list may declare, beside the other lists the
-    /// decoder reserves by their declared count: a list of empty structs is
-    /// malformed, and a list of elements the decoder accepts, each as short
-    /// as it can be, is admitted.
+    /// 6.5 GiB for them before it refuses the first.
     #[test]
     fn a_list_too_short_for_the_elements_it_declares_is_malformed() {
         use super::closed_profile;

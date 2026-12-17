@@ -49,7 +49,6 @@ const BATCH_ROWS: usize = 65_536;
 /// Arrow Utf8 arrays address their bytes with signed 32-bit offsets.
 const OFFSET_LIMIT: usize = i32::MAX as usize;
 
-/// Read every clinical item of one admitted XML stream.
 pub(super) fn read<R: Read>(mut xml: Xml<R>) -> Result<PublicTable, Error> {
     let mut machine = Machine::default();
     loop {
@@ -113,7 +112,6 @@ struct Group {
     transaction_type: Option<String>,
 }
 
-/// What an `ItemData` inside `ClinicalData` held when it ends.
 #[derive(Default)]
 struct Item {
     oid: Option<String>,
@@ -128,8 +126,7 @@ struct Item {
     text_outside: bool,
 }
 
-/// The open element stack, keeping what each end needs. `Skipped` is a
-/// skipped element or anything inside one (ODM-1).
+/// `Skipped` is a skipped element or anything inside one (ODM-1).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Frame {
     Foreign,
@@ -222,7 +219,6 @@ impl Names {
 #[derive(Default)]
 struct Machine {
     root: Option<Root>,
-    /// Whether a `ClinicalData` element has started.
     clinical_seen: bool,
     names: Names,
     metadata_study: Option<String>,
@@ -239,7 +235,6 @@ struct Machine {
     sink: Sink,
 }
 
-/// The unprefixed attribute `attribute`, which must be non-empty.
 fn required(tag: &Tag, element: &'static str, attribute: &'static str) -> Result<String, Refusal> {
     tag.plain(attribute)
         .filter(|value| !value.is_empty())
@@ -699,7 +694,6 @@ impl<'a> Projected<'a> {
     }
 }
 
-/// Rows appended in batches of the clinical-item schema.
 struct Sink {
     text: [Text; SOURCE_ORDINAL],
     ordinals: Values<i64>,
@@ -713,7 +707,6 @@ struct Sink {
     bounds: Bounds,
 }
 
-/// The bytes one column's batch and the whole table's text may hold.
 #[derive(Clone, Copy)]
 struct Bounds {
     column: usize,
@@ -749,9 +742,8 @@ impl Sink {
         }
     }
 
-    /// Append one row, refusing a value over one batch's column bound
-    /// whichever column it is in, and a row past the table's bound, before
-    /// any of it is held.
+    /// Refuses a value over one batch's column bound whichever column it is
+    /// in, and a row past the table's bound, before any of it is held.
     fn push(&mut self, values: [Option<&str>; SOURCE_ORDINAL], ordinal: i64) -> Result<(), Error> {
         let lengths = values.map(|value| value.map_or(0, str::len));
         let limit = self.bounds.column;
@@ -810,7 +802,6 @@ impl Sink {
 mod tests {
     use super::*;
 
-    /// One row whose columns hold `values` at their indexes, the rest absent.
     fn row<'a>(values: &[(usize, &'a str)]) -> [Option<&'a str>; SOURCE_ORDINAL] {
         let mut row = [None; SOURCE_ORDINAL];
         for &(column, value) in values {
@@ -835,7 +826,7 @@ mod tests {
             table: 12,
         };
         // A value over the column bound is refused even when an earlier
-        // column's batch is full, which once ended the check at that column.
+        // column's batch is full.
         let mut sink = Sink::bounded(bounds);
         sink.push(row(&[(0, "abc")]), 1).unwrap();
         assert_eq!(

@@ -1,13 +1,9 @@
-//! A bounded TAR reader over a plain or gzip-compressed archive. It reads
-//! ustar, GNU and PAX headers and streams one member; it never extracts.
+//! A bounded TAR reader over a plain or gzip-compressed archive; it never extracts.
 //!
-//! Headers follow Python's `tarfile` where it is well defined: checksums may
-//! be signed or unsigned, numbers octal or base-256, AREGTYPE names ending in
-//! `/` are directories, directory names drop trailing slashes, and GNU long
-//! names and PAX `path`/`size` override the header. A PAX global header is
-//! validated and otherwise ignored. A zero block or the end of input at a
-//! header boundary ends the archive; any other malformed or truncated header
-//! or member is refused rather than read as the end of the archive.
+//! Headers follow Python's `tarfile` where it is well defined. A zero block or
+//! the end of input at a header boundary ends the archive; any other malformed
+//! or truncated header or member is refused rather than read as the end of the
+//! archive.
 use super::Fault;
 use flate2::read::MultiGzDecoder;
 use std::{
@@ -19,21 +15,17 @@ use yamaa_core::odm_items::Limit;
 pub(super) const BLOCK: usize = 512;
 /// GNU long names and PAX records describe one member; real ones are tiny.
 const MAX_METADATA_BYTES: u64 = 1024 * 1024;
-/// The extension headers (PAX `x`, `X` and `g`, GNU `L` and `K`) before one
-/// member: one of each kind a writer emits, so that the members
-/// `max_archive_members` counts bound every header an archive's pass reads.
+/// The extension headers before one member: one of each kind a writer emits, so
+/// that the members `max_archive_members` counts bound every header a pass reads.
 const MAX_EXTENSION_HEADERS: usize = 4;
 
-/// Where an archive's bytes come from: a local file, read and skipped in
-/// place so that no pass holds the archive, or the bytes a caller's resolver
-/// captured.
+/// A local file is read and skipped in place so that no pass holds the archive.
 pub(super) enum Source<'f> {
     File(BufReader<&'f File>),
     Bytes(&'f [u8]),
 }
 
 impl Source<'_> {
-    /// Skip `amount` bytes that the source holds.
     fn skip(&mut self, amount: u64) -> io::Result<()> {
         let truncated = || Fault::Archive("truncated TAR member data").into_io();
         match self {
@@ -59,9 +51,7 @@ impl Read for Source<'_> {
     }
 }
 
-/// The archive byte stream. Plain data is skipped within the source's known
-/// length; gzip data is decompressed and counted against the expansion bound
-/// across the whole archive.
+/// Gzip data is counted against the expansion bound across the whole archive.
 pub(super) enum Stream<'f> {
     Plain {
         source: Source<'f>,
@@ -76,7 +66,6 @@ pub(super) enum Stream<'f> {
 }
 
 impl<'f> Stream<'f> {
-    /// A plain archive of `length` bytes, read from the source's start.
     pub(super) fn plain(source: Source<'f>, length: u64) -> Self {
         Self::Plain {
             source,
@@ -85,7 +74,6 @@ impl<'f> Stream<'f> {
         }
     }
 
-    /// A gzip archive read from the source's start.
     pub(super) fn gzip(source: Source<'f>, limit: u64) -> Self {
         Self::Gzip {
             decoder: Box::new(MultiGzDecoder::new(source)),
@@ -151,7 +139,6 @@ impl Read for Stream<'_> {
     }
 }
 
-/// Fill `buffer` until it is full or the input ends; return the bytes read.
 pub(super) fn read_up_to(reader: &mut impl Read, buffer: &mut [u8]) -> io::Result<usize> {
     let mut filled = 0;
     while filled < buffer.len() {
@@ -165,12 +152,10 @@ pub(super) fn read_up_to(reader: &mut impl Read, buffer: &mut [u8]) -> io::Resul
     Ok(filled)
 }
 
-/// `size` rounded up to whole blocks, or `None` beyond `u64`.
 fn padded(size: u64) -> Option<u64> {
     size.checked_next_multiple_of(BLOCK as u64)
 }
 
-/// The bytes before the first NUL.
 fn until_nul(field: &[u8]) -> &[u8] {
     field
         .iter()
@@ -178,8 +163,8 @@ fn until_nul(field: &[u8]) -> &[u8] {
         .map_or(field, |end| &field[..end])
 }
 
-/// A numeric header field: base-256 with a 0x80 or 0xFF marker, or octal
-/// text before the first NUL, surrounded by optional whitespace.
+/// Base-256 with a 0x80 or 0xFF marker, or octal text before the first NUL,
+/// surrounded by optional whitespace.
 fn number(field: &[u8]) -> Option<i128> {
     match field.first()? {
         0x80 => Some(
@@ -211,7 +196,6 @@ fn number(field: &[u8]) -> Option<i128> {
     }
 }
 
-/// One validated 512-byte header block.
 struct Header<'b> {
     name: &'b [u8],
     prefix: &'b [u8],
@@ -269,13 +253,11 @@ impl<'b> Header<'b> {
     }
 }
 
-/// Whether a first block opens a TAR archive: a valid header or the
-/// end-of-archive zero block of an empty archive.
+/// A valid header or the end-of-archive zero block of an empty archive.
 pub(super) fn is_header(block: &[u8; BLOCK]) -> bool {
     block.iter().all(|&byte| byte == 0) || Header::parse(block).is_some()
 }
 
-/// Overrides that PAX extended records supply to the next member.
 #[derive(Default)]
 struct Pax {
     path: Option<Vec<u8>>,
@@ -337,7 +319,6 @@ fn parse_pax(data: &[u8], pax: &mut Pax) -> io::Result<()> {
     Ok(())
 }
 
-/// One archive member as admitted from its headers.
 pub(super) struct Member {
     pub(super) name: Vec<u8>,
     pub(super) regular: bool,
@@ -345,7 +326,6 @@ pub(super) struct Member {
     pub(super) size: u64,
 }
 
-/// Sequential members of one archive stream.
 pub(super) struct Tar<'f> {
     stream: Stream<'f>,
     pending: u64,
@@ -365,7 +345,6 @@ impl<'f> Tar<'f> {
         read_up_to(&mut self.stream, block)
     }
 
-    /// Read a metadata payload (PAX records or a GNU long name) and its padding.
     fn metadata(&mut self, size: u64) -> io::Result<Vec<u8>> {
         if size > MAX_METADATA_BYTES {
             return Err(Fault::Archive("TAR metadata header is too large").into_io());
@@ -379,7 +358,6 @@ impl<'f> Tar<'f> {
         Ok(data)
     }
 
-    /// The next member, skipping the unread data of the previous one.
     pub(super) fn next_member(&mut self) -> io::Result<Option<Member>> {
         if self.done {
             return Ok(None);
@@ -501,7 +479,6 @@ impl<'f> Tar<'f> {
         }
     }
 
-    /// Stream the data of the member just returned by [`Tar::next_member`].
     pub(super) fn into_member(self, size: u64) -> MemberData<'f> {
         MemberData {
             stream: self.stream,
@@ -510,7 +487,6 @@ impl<'f> Tar<'f> {
     }
 }
 
-/// Exactly the bytes of one member; a short archive is refused.
 pub(super) struct MemberData<'f> {
     stream: Stream<'f>,
     remaining: u64,
@@ -533,7 +509,7 @@ impl Read for MemberData<'_> {
     }
 }
 
-/// The final path component and every component, as `PurePosixPath` sees them.
+/// Every component, as `PurePosixPath` sees them.
 fn components(name: &[u8]) -> impl Iterator<Item = &[u8]> {
     name.split(|&byte| byte == b'/')
         .filter(|component| !component.is_empty() && *component != b".")
@@ -547,12 +523,10 @@ pub(super) fn is_os_metadata(name: &[u8]) -> bool {
         || components(name).any(|component| component == b"__MACOSX")
 }
 
-/// A candidate XML member name, compared ASCII case-insensitively.
 pub(super) fn is_xml_name(name: &[u8]) -> bool {
     name.len() >= 4 && name[name.len() - 4..].eq_ignore_ascii_case(b".xml")
 }
 
-/// A relative member path without parent references.
 pub(super) fn is_safe_name(name: &[u8]) -> bool {
     !name.starts_with(b"/") && !components(name).any(|component| component == b"..")
 }

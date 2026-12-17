@@ -62,8 +62,8 @@ impl From<yamaa_core::limits::LimitExceeded> for Error {
     }
 }
 /// A partition's table once its checks up to the table's admission have
-/// passed: each column of `schema`, in order, of `rows` records. A column
-/// may end the list early, as the stored columns did (`Runs::ordinary`).
+/// passed. A column may end the list early, as the stored columns did
+/// (`Runs::ordinary`).
 #[derive(Debug, PartialEq)]
 pub(super) struct Decoded {
     pub schema: TableSchema,
@@ -71,9 +71,8 @@ pub(super) struct Decoded {
     pub rows: usize,
 }
 
-/// One column of a [`Decoded`] table: the engine's column, or a temporal
-/// column's stored counts, which become civil values when the table builds
-/// (`table::build`), as the whole read converts them last.
+/// A temporal column's stored counts become civil values when the table
+/// builds (`table::build`), as the whole read converts them last.
 #[derive(Debug, PartialEq)]
 pub(super) enum Converted {
     Column(crate::column_table::Column),
@@ -97,8 +96,6 @@ impl Converted {
 
 #[cfg(test)]
 impl Decoded {
-    /// Column `index`'s payloads: an integer column's, or a datetime's
-    /// microseconds.
     pub(super) fn integers(&self, index: usize) -> &[i64] {
         match &self.columns[index] {
             Converted::Column(crate::column_table::Column::Int(values))
@@ -108,26 +105,19 @@ impl Decoded {
     }
 }
 
-/// What the reader decodes a file's footer, Arrow schema and stored columns
-/// with: the native decoders ([`NATIVE`]), and in the differential harness
-/// parquet 55's, which the reader read with until #3878.
+/// The native decoders ([`NATIVE`]), and in the differential harness
+/// parquet 55's.
 #[derive(Clone, Copy)]
 pub(super) struct Decoders {
-    /// The footer that framing admitted.
     pub footer: fn(&framing::Framing<'_>) -> Result<Footer, Error>,
-    /// The footer's Arrow schema, with the file's embedded schema as hints.
     pub arrow: fn(
         &framing::Framing<'_>,
         &Footer,
         Option<&metadata::Hint>,
     ) -> Result<arrow_schema::Schema, Error>,
-    /// The stored columns of a run of row groups (`columns::read`).
     pub columns: ReadColumns,
 }
 
-/// Read the kept leaves of row groups `groups` of the held file, from its
-/// admitted pages and any bodies their admission kept, to their stored
-/// columns.
 pub(super) type ReadColumns = fn(
     &[u8],
     &[framing::Page],
@@ -138,8 +128,6 @@ pub(super) type ReadColumns = fn(
     (std::ops::Range<usize>, Option<std::ops::Range<usize>>),
 ) -> Result<Vec<Column>, Error>;
 
-/// The native decoders: the footer (`footer`), its Arrow schema
-/// (`conversion`) and the column reader (`columns`).
 pub(super) const NATIVE: Decoders = Decoders {
     footer: |frame| Ok(footer::decode(frame.metadata)?),
     arrow: native_schema,
@@ -159,41 +147,32 @@ const ODM_TEXT: u8 = 12;
 const TEMPORAL: u8 = 14;
 /// Each column's arrays: its text, then its offsets, then its length.
 const ARRAYS: u8 = 15;
-/// Each partition's record batch.
 const BATCH: u8 = 16;
 
 /// The counts of one second of the table's datetimes, which an Arrow
 /// timestamp of microseconds holds (`TimestampMicrosecondArray`).
 const MICROS: i64 = super::format::TimeUnit::Micros.per_second();
 
-/// A held file read by partition (#3792): what its footer and pages admit,
-/// and what decodes one partition's row groups at a time, each partition
-/// once for its checks and again whenever a run reads it (#3830). Its
-/// checks read it alone, so the threads of a scan share it, each checking
-/// partitions of its own (#4220).
+/// A held file read by partition (#3792): each partition decodes once for
+/// its checks and again whenever a run reads it (#3830). Its checks read it
+/// alone, so the threads of a scan share it, each checking partitions of its
+/// own (#4220).
 pub(super) struct Runs {
     decoders: Decoders,
-    /// The held file, and its pages as framing admitted them.
     file: Vec<u8>,
     pages: Vec<framing::Page>,
     footer: Footer,
-    /// The row groups of each partition, as framing divided them.
     groups: Vec<std::ops::Range<usize>>,
     /// What the whole read admits once every page is, in its order, or the
     /// first of those findings.
     layout: Result<Layout, Error>,
 }
 
-/// What a file's partitions decode by, once its pages are admitted.
 struct Layout {
     keep: Vec<bool>,
     arrow_schema: arrow_schema::Schema,
-    /// The ODM fields' stored columns, or the profile's table: what each
-    /// partition's stored columns become.
     shape: Result<Shape, Error>,
-    /// Whether the row groups hold the records the file declares.
     groups_hold_rows: bool,
-    /// The records of each partition.
     records: Vec<usize>,
 }
 
@@ -210,8 +189,6 @@ pub(super) fn read_odm(bytes: &[u8]) -> Result<Decoded, Error> {
     whole(bytes, true, NATIVE)
 }
 
-/// The whole read with `decoders`: the file as one partition, its pages
-/// admitted, then what the whole file admits, then its stored columns.
 pub(super) fn whole(bytes: &[u8], odm: bool, decoders: Decoders) -> Result<Decoded, Error> {
     let runs = Runs::open(bytes, odm, None, decoders)?;
     let bodies = runs.admit(0)?;
@@ -222,9 +199,8 @@ pub(super) fn whole(bytes: &[u8], odm: bool, decoders: Decoders) -> Result<Decod
     runs.decoded(raw, 0, 0).map_err(|(_, error)| error)
 }
 
-/// The table schema the held file decodes to with `decoders`, from its
-/// footer alone (#3792): the fields [`read`], or with `odm` [`read_odm`],
-/// gives the table when it finds nothing. No page is decoded.
+/// The table schema the held file decodes to, from its footer alone (#3792).
+/// No page is decoded.
 pub(super) fn table_schema(
     bytes: &[u8],
     odm: bool,
@@ -268,11 +244,11 @@ pub(super) fn signature(bytes: &[u8]) -> Result<Vec<super::ColumnSignature>, Err
 }
 
 /// Admit the paths a signature spells, by the bytes of each leaf's, against
-/// the `held` bytes of their file, before one is built (#4782). A signature
-/// spells every leaf's path, and the leaves below a group share the names
-/// above them, so a footer of nested groups spells far more bytes than it
-/// holds. A file that reads as a table names each field by one leaf of that
-/// name, which the footer holds, so its paths are admitted.
+/// the `held` bytes of their file, before one is built (#4782). The leaves
+/// below a group share the names above them, so a footer of nested groups
+/// spells far more bytes than it holds. A file that reads as a table names
+/// each field by one leaf of that name, which the footer holds, so its paths
+/// are admitted.
 pub(super) fn admit_paths(
     paths: impl IntoIterator<Item = Option<usize>>,
     held: usize,
@@ -291,8 +267,7 @@ pub(super) fn admit_paths(
 
 /// Reconcile page counts with their held chunk and row-group metadata before
 /// any codec interprets a claimed value count as an allocation size. Repeated
-/// columns may contain more values than rows. The column reader may still
-/// retain storage for every admitted repeated value.
+/// columns may contain more values than rows.
 fn admit_page_counts(frame: &framing::Framing<'_>, footer: &Footer) -> Result<(), Error> {
     let leaves = &footer.schema.leaves;
     let mut pages = frame.pages.iter().peekable();
@@ -334,13 +309,9 @@ fn admit_page_counts(frame: &framing::Framing<'_>, footer: &Footer) -> Result<()
 /// Refuse a file whose pages share a byte, once one of its page headers would
 /// be presented otherwise: a header holding a value parquet 55's page reader
 /// could not skip (`compact::native_metadata`), or a skipped binary that is
-/// not UTF-8 (`framing::Framing::opaque`). parquet 55 read such a header
-/// rewritten in place in a copy of the held file, and the reader refused the
-/// file if two pages then shared a byte, since parquet 55 could read header
-/// or body bytes that admission never saw. The native reader reads the held
+/// not UTF-8 (`framing::Framing::opaque`). The native reader reads the held
 /// bytes, and keeps the refusal at the same point of the read, so the set of
-/// admitted files does not change (D283, #3878). Written files never overlap
-/// pages, and a file with nothing to present reads as held.
+/// admitted files does not change (D283, #3878).
 fn refuse_shared_presented_pages(bytes: &[u8], frame: &framing::Framing<'_>) -> Result<(), Error> {
     let mut presented = !frame.opaque.is_empty();
     for page in &frame.pages {
@@ -362,9 +333,8 @@ fn refuse_shared_presented_pages(bytes: &[u8], frame: &framing::Framing<'_>) -> 
     Ok(())
 }
 
-/// The Arrow schema of the admitted footer `footer`, with the file's embedded
-/// schema `hint` (`conversion`). A hint that nests deeper than the
-/// FlatBuffers verifier's default depth gives none (`metadata::Hint`).
+/// A hint that nests deeper than the FlatBuffers verifier's default depth
+/// gives none (`metadata::Hint`).
 fn native_schema(
     _: &framing::Framing<'_>,
     footer: &Footer,
@@ -421,7 +391,6 @@ fn annotated(frame: &framing::Framing<'_>, column: usize) -> bool {
     frame.annotated.binary_search(&column).is_ok()
 }
 
-/// The table schema of an ODM read: the eleven canonical text fields.
 fn odm_schema() -> Result<TableSchema, Error> {
     use yamaa_core::{odm_source::FIELDS, table::Column};
     TableSchema::new(
@@ -436,11 +405,6 @@ fn odm_schema() -> Result<TableSchema, Error> {
     .map_err(|_| Error::Malformed)
 }
 
-/// What the whole read checks of the held file once every page is
-/// admitted, in its order: the declared records, the Arrow schema, each
-/// partition's records, the columns the table keeps, and the pages no
-/// presented header shares. The profile's findings are held in the layout's shape,
-/// as they wait until every physical chunk is decoded.
 fn layout(
     bytes: &[u8],
     frame: &framing::Framing<'_>,
@@ -452,7 +416,6 @@ fn layout(
     let leaves = &footer.schema.leaves;
     let row_count = usize::try_from(footer.num_rows).map_err(|_| Error::Malformed)?;
     let arrow = (decoders.arrow)(frame, footer, hint)?;
-    // The records of each partition, which its row groups hold.
     let records = frame
         .partitions
         .iter()
@@ -468,8 +431,8 @@ fn layout(
         })
         .collect::<Result<Vec<_>, Error>>()?;
     let arrow_schema = schema::normalize(&arrow, hint.map(|hint| &hint.schema));
-    // Determine retention only. Profile errors remain deferred until every
-    // physical chunk has been decoded, including fields outside the profile.
+    // Profile errors remain deferred until every physical chunk has been
+    // decoded, including fields outside the profile.
     let keep: Vec<_> = leaves
         .iter()
         .enumerate()
@@ -510,14 +473,11 @@ fn layout(
 }
 
 impl Runs {
-    /// Admit the held file for a read by partition (#3792), with `decoders`:
-    /// its row groups divided into partitions of at most `rows` records
-    /// each, or, without `rows`, one partition holding the whole file. What
-    /// the whole read checks before any page is checked here; each
-    /// partition's pages are checked by [`Self::admit`], and what the whole
-    /// read checks after the pages is held for [`Self::layout`], since a
-    /// page's finding comes first. The checks the whole read makes after
-    /// every partition's columns are decoded wait for [`Self::deferred`].
+    /// Without `rows`, one partition holds the whole file. What the whole
+    /// read checks before any page is checked here; what it checks after the
+    /// pages is held for [`Self::layout`], since a page's finding comes
+    /// first, and the checks it makes after every partition's columns are
+    /// decoded wait for [`Self::deferred`].
     pub(super) fn open(
         bytes: &[u8],
         odm: bool,
@@ -558,10 +518,8 @@ impl Runs {
         self.groups.len()
     }
 
-    /// Check partition `partition`'s pages, as the whole read checks every
-    /// page before anything later, and keep their decoded bodies for the
-    /// column reader. The scan takes the partitions' checks in order, so the
-    /// first page that does not admit is the whole read's finding.
+    /// The scan takes the partitions' checks in order, so the first page that
+    /// does not admit is the whole read's finding.
     pub(super) fn admit(&self, partition: usize) -> Result<columns::Bodies, Error> {
         let leaves = &self.footer.schema.leaves;
         let count = self.footer.row_groups.len();
@@ -605,9 +563,6 @@ impl Runs {
         Ok(columns::Bodies::new(first, bodies))
     }
 
-    /// What the whole read checks once every page is admitted: the Arrow
-    /// schema and the pages no presented header shares, or the first of
-    /// their findings.
     pub(super) fn layout(&self) -> Result<(), Error> {
         self.layout.as_ref().map(|_| ()).map_err(Error::clone)
     }
@@ -618,15 +573,10 @@ impl Runs {
             .expect("a layout the read admitted (`Runs::layout`)")
     }
 
-    /// The records of partition `partition`.
     pub(super) fn records(&self, partition: usize) -> usize {
         self.admitted().records[partition]
     }
 
-    /// Partition `partition`'s stored columns, decoded from its row groups,
-    /// reading the pages' `bodies` its admission kept. The whole read
-    /// decodes every partition's before any later check, so the first
-    /// partition that does not decode is its finding.
     pub(super) fn raw(
         &self,
         partition: usize,
@@ -635,8 +585,6 @@ impl Runs {
         self.groups((self.groups[partition].clone(), None), Some(bodies))
     }
 
-    /// The stored columns of row groups `groups`, only the records `window`
-    /// keeps of them when there is one.
     fn groups(
         &self,
         groups: (std::ops::Range<usize>, Option<std::ops::Range<usize>>),
@@ -655,8 +603,7 @@ impl Runs {
     }
 
     /// The checks of the whole file the whole read makes once every
-    /// partition's stored columns are decoded: the row groups hold the
-    /// records the file declares, and the profile admits its fields.
+    /// partition's stored columns are decoded.
     pub(super) fn deferred(&self) -> Result<(), Error> {
         let layout = self.layout.as_ref().map_err(Error::clone)?;
         if !layout.groups_hold_rows {
@@ -668,10 +615,8 @@ impl Runs {
         }
     }
 
-    /// Partition `partition`'s table from its stored columns `raw`, whose
-    /// first record is record `before` of the file, or its first finding
-    /// with the finding's [`Position`]. A value's row is its row in the
-    /// whole file. Call it only once [`Self::deferred`] admits the file.
+    /// A value's row is its row in the whole file. Call it only once
+    /// [`Self::deferred`] admits the file.
     pub(super) fn decoded(
         &self,
         raw: Vec<Column>,
@@ -686,10 +631,8 @@ impl Runs {
         }
     }
 
-    /// The table of records `range` of the file, read from the row groups
-    /// that hold them, once the scan has admitted the file (#3830): only the
-    /// range's records are kept, so no table of the whole row groups is
-    /// built and copied from.
+    /// Only the range's records are kept, so no table of the whole row
+    /// groups is built and copied from (#3830).
     pub(super) fn range(&self, range: std::ops::Range<usize>) -> Result<Decoded, Error> {
         let (mut start, mut groups, mut offset) = (0usize, None, 0);
         for (index, group) in self.footer.row_groups.iter().enumerate() {
@@ -718,9 +661,6 @@ impl Runs {
         Ok(decoded)
     }
 
-    /// An ordinary partition's table: its temporal values, then its columns
-    /// one at a time, then the table as a whole, as the whole read checks
-    /// its one partition.
     fn ordinary(
         &self,
         mut raw: Vec<Column>,
@@ -823,11 +763,9 @@ impl Runs {
     }
 }
 
-/// One column from one partition's stored values, or the step of its check
-/// that failed, with the finding: text is validated (step 0) before its
-/// offsets are checked (step 1), and the whole read validates every
-/// partition's text before any partition's offsets. Missing and nonfinite
-/// floats are missing alike; a temporal column keeps its counts.
+/// Text is validated (step 0) before its offsets are checked (step 1), and
+/// the whole read validates every partition's text before any partition's
+/// offsets. Missing and nonfinite floats are missing alike.
 fn convert(
     kind: ColumnType,
     stored: Column,
@@ -875,8 +813,7 @@ fn convert(
     }))
 }
 
-/// `values` with each payload converted by `widen`, which keeps a missing
-/// slot's default payload the default.
+/// `widen` keeps a missing slot's default payload the default.
 fn widened<T: Copy + Default, U: Copy + Default>(
     values: columns::Stored<T>,
     widen: fn(T) -> U,
@@ -886,7 +823,6 @@ fn widened<T: Copy + Default, U: Copy + Default>(
     columns::Stored::from_parts(payloads, validity).expect("a payload per slot")
 }
 
-/// `values` with each nonfinite value missing.
 fn finite(values: columns::Stored<f64>) -> columns::Stored<f64> {
     let finite = |value: f64| yamaa_core::value::FiniteFloat::new(value).is_some();
     if values.payloads().iter().copied().all(finite) {
@@ -897,10 +833,9 @@ fn finite(values: columns::Stored<f64>) -> columns::Stored<f64> {
         .collect()
 }
 
-/// One partition of an ODM read: its eleven fields' text, a field at a
-/// time, each field's text validated (step 0), then its length (step 1),
-/// then its offsets (step 2), as the whole read checks each field over
-/// every partition before the next step.
+/// Each field's text is validated (step 0), then its length (step 1), then
+/// its offsets (step 2), as the whole read checks each field over every
+/// partition before the next step.
 fn odm_decoded(
     mut raw: Vec<Column>,
     stored: [usize; 11],
@@ -989,8 +924,7 @@ mod tests {
         bytes
     }
 
-    // Independently encoded Parquet metadata: one UTF8 BYTE_ARRAY column S,
-    // with the chosen repetition and supplied physical data pages.
+    // Independently encoded Parquet metadata: one UTF8 BYTE_ARRAY column S.
     fn container(
         repetition: i64,
         rows: usize,
@@ -1060,7 +994,6 @@ mod tests {
             assert_eq!(read(&bytes).unwrap_err(), Error::Malformed);
         }
         // Repetition permits a larger physical value count than the row count.
-        // Keep the ordinary unavailable-codec result instead of adding a cap.
         let bytes = container(2, 1, huge, 3, &[data_page(huge, &[])]);
         assert_eq!(read(&bytes).unwrap_err(), Error::Unavailable(3));
     }
@@ -1161,8 +1094,6 @@ mod tests {
         position
     }
 
-    /// Replace `range` of the footer with `with`, and update the footer
-    /// length in the trailer.
     fn splice_footer(bytes: &mut Vec<u8>, range: std::ops::Range<usize>, with: &[u8]) {
         let trailer = bytes.len() - 8;
         let length = u32::from_le_bytes(bytes[trailer..trailer + 4].try_into().unwrap());
@@ -1214,7 +1145,6 @@ mod tests {
         body.extend(progression(1, 0, 2));
         body.extend(b"ab"); // a, ab
         let plain = data_page(2, &body);
-        // The same page, with unknown fields of every kind in its header.
         let mut unskippable = plain.clone();
         let stop = plain.len() - body.len() - 1;
         unskippable.splice(stop..stop, unskippable_fields(0xaa));
@@ -1240,7 +1170,6 @@ mod tests {
         }
     }
 
-    /// A PLAIN dictionary page of the one value `entry`.
     fn dictionary_page(entry: &[u8]) -> Vec<u8> {
         let mut body = (entry.len() as u32).to_le_bytes().to_vec();
         body.extend(entry);
@@ -1252,8 +1181,6 @@ mod tests {
         page.extend(body);
         page
     }
-    /// A data page of `values` levels of `encoding` whose value bytes are
-    /// `body`, after `levels`, the page's definition levels if any.
     fn encoded_page(values: usize, encoding: u8, levels: &[u8], body: &[u8]) -> Vec<u8> {
         let bytes = [levels, body].concat();
         let mut page = data_page(values, &bytes);
@@ -1261,7 +1188,6 @@ mod tests {
         page[at] = encoding;
         page
     }
-    /// The source file limit's refusal, of `actual` bytes.
     fn source_bytes(actual: usize) -> Error {
         Error::ResourceLimit {
             resource: "source_bytes",
@@ -1270,11 +1196,7 @@ mod tests {
         }
     }
 
-    /// What a few bytes declare is refused before it is reserved (#5079):
-    /// one run of a dictionary's index or of absent levels, alone or over
-    /// several chunks of one read, and pages that declare more decoded bytes
-    /// than the source file limit, alone or as the one page that chunks name
-    /// again and again.
+    /// What a few bytes declare is refused before it is reserved (#5079).
     #[test]
     fn declared_sizes_past_the_source_limit_are_refused_before_they_are_held() {
         // RLE_DICTIONARY, bit width 0, one run of `count` repeats of index 0.
@@ -1483,7 +1405,7 @@ mod tests {
         // Only 65,536 strings and 64 KiB of suffixes reach DELTA in the old
         // ordering, which safely refuses their triangular reconstructed size.
         // The repeated row truth must now reject first, without authoring the
-        // unsafe i32::MAX-prefix allocation used by the original report.
+        // unsafe i32::MAX-prefix allocation.
         let bytes = container(2, 1, values, 0, &[data_page(values, &body)]);
         assert_eq!(read(&bytes).unwrap_err(), Error::Malformed);
     }

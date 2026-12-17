@@ -67,7 +67,6 @@ fn spellings(cases: &[(&str, &str, &[Expected])]) {
         );
         let after = fixed(&text);
         assert_eq!(after, SPELLED, "{text}");
-        // The fix is settled: fixing the fixed file changes nothing.
         assert_eq!(fixed(&after), after);
     }
 }

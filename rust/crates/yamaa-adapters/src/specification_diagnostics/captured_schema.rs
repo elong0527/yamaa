@@ -23,7 +23,6 @@ fn value(value: V<'_>) -> Value {
         V::TextList(values) => json!(values),
     }
 }
-/// The findings of `captured`.
 pub(super) fn findings(captured: &CapturedFindings) -> Result<Vec<Diagnostic>, Error> {
     schema_findings(
         captured.schema().structure(),

@@ -1,7 +1,5 @@
-//! The closed profile as data: `profile/parquet.toml`, included at build time
-//! and read once per process. Each lookup answers from one of its tables, so
-//! the reader admits only what the file lists, and the file is the one place
-//! each of those rules is written.
+//! The closed profile as data: `profile/parquet.toml`. Each lookup answers
+//! from one of its tables, so the reader admits only what the file lists.
 use super::format::{Codec, Converted, Encoding, Logical, PageType, Physical};
 use arrow_schema::DataType;
 use serde::{Deserialize, Deserializer};
@@ -26,7 +24,6 @@ struct Profile {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Column {
-    /// The column type such a field reads as.
     #[serde(rename = "type", deserialize_with = "column_type")]
     pub kind: ColumnType,
     physical: Physical,
@@ -103,9 +100,6 @@ fn profile() -> &'static Profile {
     PROFILE.get_or_init(|| toml::from_str(SOURCE).expect("the closed Parquet profile reads"))
 }
 
-/// The column type row a leaf of `physical` with the annotations `logical`
-/// and `converted` reads by, when the file's embedded Arrow schema names it
-/// in `layout` (PARQUET-7); `None` when no row admits it.
 pub(super) fn column(
     physical: Physical,
     logical: Option<Logical>,
@@ -124,9 +118,8 @@ pub(super) fn column(
     })
 }
 
-/// A layout as the profile names it: the Arrow C++ spelling of its type,
-/// a dictionary's being its value type's. A zone, even an empty one, makes a
-/// zoned timestamp.
+/// A layout as the profile names it: the Arrow C++ spelling of its type. A
+/// zone, even an empty one, makes a zoned timestamp.
 fn spelled_layout(layout: &DataType) -> String {
     match layout {
         DataType::Dictionary(_, value) => spelled_layout(value),
@@ -140,52 +133,42 @@ fn spelled_layout(layout: &DataType) -> String {
     }
 }
 
-/// The codec of format code `code`, and whether this build decodes it;
-/// `None` for a code the profile does not list.
+/// The codec of format code `code`, and whether this build decodes it.
 pub(super) fn codec(code: i64) -> Option<(Codec, bool)> {
     let row = profile().codec.iter().find(|row| row.code == code)?;
     Some((row.name, row.available))
 }
 
-/// The encoding of format code `code`; `None` for a code the profile does
-/// not list.
 pub(super) fn encoding(code: i64) -> Option<Encoding> {
     let row = profile().encoding.iter().find(|row| row.code == code)?;
     Some(row.name)
 }
 
-/// Whether a dictionary page's values may be in `encoding`.
 pub(super) fn dictionary_page(encoding: Encoding) -> bool {
     profile().dictionary.page.contains(&encoding)
 }
 
-/// Whether a data page in `encoding` holds dictionary indices.
 pub(super) fn dictionary_data(encoding: Encoding) -> bool {
     profile().dictionary.data.contains(&encoding)
 }
 
-/// The level encoding of a version 1 data page's format code `code`; `None`
-/// for a code the profile does not list for levels.
+/// The level encoding of a version 1 data page's format code `code`.
 pub(super) fn levels(code: i64) -> Option<Encoding> {
     encoding(code).filter(|encoding| profile().levels.v1.contains(encoding))
 }
 
-/// The physical type of format code `code`; `None` for a code the profile
-/// does not list.
 pub(super) fn physical(code: i64) -> Option<Physical> {
     let row = profile().physical.iter().find(|row| row.code == code)?;
     Some(row.name)
 }
 
 /// The fewest bytes a minimum or maximum statistic of `physical` holds, and
-/// whether it holds exactly that many; `None` when the profile bounds none.
+/// whether it holds exactly that many.
 pub(super) fn statistics(physical: Physical) -> Option<(usize, bool)> {
     let row = profile().physical.iter().find(|row| row.name == physical)?;
     row.statistics.map(|width| (width, row.exact))
 }
 
-/// Whether a data page of `physical` values decodes from `encoding`, a value
-/// encoding that holds no dictionary indices.
 pub(super) fn decodes(physical: Physical, encoding: Encoding) -> bool {
     profile()
         .physical
@@ -193,8 +176,6 @@ pub(super) fn decodes(physical: Physical, encoding: Encoding) -> bool {
         .any(|row| row.name == physical && row.encodings.contains(&encoding))
 }
 
-/// The page type of format code `code`; `None` for a code the profile does
-/// not list.
 pub(super) fn page(code: i64) -> Option<PageType> {
     let row = profile().page.iter().find(|row| row.code == code)?;
     Some(row.name)
@@ -250,7 +231,6 @@ mod tests {
             "codec codes",
             profile.codec.iter().map(|r| r.code).collect(),
         );
-        // Every encoding a table names is one the format codes.
         let coded: Vec<_> = profile.encoding.iter().map(|row| row.name).collect();
         let named = profile
             .physical
@@ -264,8 +244,6 @@ mod tests {
         }
     }
 
-    /// One row's column type for a leaf and the layout the embedded schema
-    /// names it in, if any.
     fn kind(
         physical: Physical,
         logical: Option<Logical>,
@@ -278,9 +256,7 @@ mod tests {
     /// The text, float, date and datetime rows, as the closed mapping of
     /// PARQUET-7 states them: a leaf reads by its logical type, by its
     /// converted type only without one, and by no annotation only where the
-    /// row says so; the layout is the embedded schema's, a dictionary's being
-    /// its value type's, and a zone, even an empty one, is not one of them.
-    /// A timestamp of each unit reads in the layout of that unit alone.
+    /// row says so.
     #[test]
     fn a_column_row_admits_its_annotations_and_layouts_alone() {
         use super::super::format::TimeUnit as Unit;
@@ -425,8 +401,6 @@ mod tests {
     /// An INT32 or INT64 leaf, unannotated or annotated as a signed integer
     /// whose width fits its physical type, reads as `int` in the layout of its
     /// width, and a narrower annotation bounds every stored value (PARQUET-7).
-    /// An unsigned annotation, a width the physical type does not hold, and a
-    /// layout of another width or type stay refused.
     #[test]
     fn signed_integer_fields_that_fit_their_physical_type_read_as_int() {
         use Converted as C;
@@ -442,7 +416,6 @@ mod tests {
             (32, false) => C::Uint32,
             _ => C::Uint64,
         };
-        // An unannotated INT32 or INT64 is a signed integer of its width.
         for (physical, layout) in [(P::Int32, DataType::Int32), (P::Int64, DataType::Int64)] {
             let actual = kind(physical, None, C::None, &layout);
             assert_eq!(actual, Some(ColumnType::Int), "{physical:?}");
@@ -454,7 +427,7 @@ mod tests {
             (P::Int32, 8, DataType::Int8),
         ] {
             // The logical type alone, both annotations, and the converted
-            // type alone, as DuckDB writes it; then the same unsigned.
+            // type alone, as DuckDB writes it.
             for signed in [true, false] {
                 for (logical, converted) in [
                     (int(bits, signed), C::None),

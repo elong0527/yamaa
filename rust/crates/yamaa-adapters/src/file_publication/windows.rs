@@ -1,5 +1,4 @@
-//! Windows publication through retained root, parent and source handles:
-//! the filesystem calls of [`super`] on Windows.
+//! Windows publication through retained root, parent and source handles.
 use super::{next_number, staging_name, with_cleanup, Entry, Error, Publisher};
 use crate::windows_file::{self, Directory, DirectoryLock, Identity, Kind};
 use std::{
@@ -9,7 +8,6 @@ use std::{
 };
 use yamaa_core::resource::ResourceFailure;
 
-/// The retained handle of a directory.
 pub(super) type Handle = Directory;
 /// The characters an anchored target's component may not hold.
 pub(super) const SEPARATORS: [char; 4] = ['/', '\\', ':', '\0'];
@@ -18,7 +16,7 @@ pub(super) const SEPARATORS: [char; 4] = ['/', '\\', ':', '\0'];
 pub(super) fn admit_name(name: &str) -> Result<(), Error> {
     windows_file::validate_publication_name(name).map_err(|_| Error::InvalidTarget)
 }
-/// The entry `name` beneath `parent`, without following a reparse point.
+/// Without following a reparse point.
 pub(super) fn inspect(parent: &Directory, name: &str) -> std::io::Result<(Entry, Identity)> {
     let status = parent.inspect(name)?;
     let entry = match status.kind {
@@ -28,18 +26,16 @@ pub(super) fn inspect(parent: &Directory, name: &str) -> std::io::Result<(Entry,
     };
     Ok((entry, status.identity))
 }
-/// Open the directory `name` beneath `parent`, without following a reparse
-/// point.
+/// Without following a reparse point.
 pub(super) fn directory(parent: &Directory, name: &str) -> std::io::Result<Directory> {
     parent.directory(name)
 }
-/// The identity of the directory `handle` holds.
 pub(super) fn held_identity(handle: &Directory) -> std::io::Result<Identity> {
     handle.identity()
 }
 impl Publisher {
-    /// Compare entries through retained physical parents, including selected-root
-    /// aliases and absent ordinal case aliases. No target is opened or written.
+    /// Compare entries through retained physical parents, including absent
+    /// ordinal case aliases. No target is opened or written.
     pub fn same_target(&self, other: &Self) -> Result<bool, Error> {
         Ok(self.parent.identity()? == other.parent.identity()?
             && crate::file_resources::equal_ignoring_case(
@@ -90,8 +86,6 @@ impl Publisher {
         publisher.check_target()?;
         Ok(publisher)
     }
-    /// Admit an absent target or a regular file; a reparse point or another
-    /// entry is unreachable.
     pub(super) fn check_target(&self) -> Result<(), Error> {
         match self.parent.inspect(&self.name) {
             Ok(status) if status.kind == Kind::RegularFile => Ok(()),
@@ -103,11 +97,9 @@ impl Publisher {
             Err(error) => Err(error.into()),
         }
     }
-    /// Open the staged file of `declared`: an empty private temporary file
-    /// beside the target, which [`Writing::append`] fills piece by piece,
-    /// such as one partition of an output after another (D264), and
-    /// [`Writing::finish`] stages, without making it visible. The target's
-    /// directory stays locked in `locks` until the save ends (OUTPUT-8).
+    /// [`Writing::append`] fills the staged file piece by piece, such as one
+    /// partition of an output after another (D264). The target's directory
+    /// stays locked in `locks` until the save ends (OUTPUT-8).
     pub fn open(&self, locks: &mut Locks, declared: &str) -> Result<Writing, Error> {
         if declared != self.declared {
             return Err(Error::PathMismatch);
@@ -124,8 +116,6 @@ impl Publisher {
     pub fn commit(&self, staged: Staged) -> Result<(), Error> {
         self.commit_with_checkpoint(staged, |_| Ok(()))
     }
-    /// Remove the staged file; the target stays as it was. A removal that
-    /// fails names the staging location it left behind.
     pub fn abort(&self, staged: Staged) -> Result<(), (PathBuf, std::io::Error)> {
         staged.abort()
     }
@@ -213,12 +203,9 @@ impl Publisher {
         Err(Error::StagingCollision)
     }
 }
-/// One staged file: its complete bytes in a private temporary file beside the
-/// target, not yet visible there. Dropping it removes the temporary file.
+/// Dropping it removes the temporary file.
 pub struct Staged(Pending);
 impl Staged {
-    /// Remove the staged file; the target stays as it was. A removal that
-    /// fails names the staging location it left behind.
     pub fn abort(self) -> Result<(), (PathBuf, std::io::Error)> {
         let mut temporary = self.0;
         temporary
@@ -226,16 +213,14 @@ impl Staged {
             .map_err(|cleanup| (temporary.parent_path.join(&temporary.name), cleanup))
     }
 }
-/// A staged file being written: the temporary file [`Publisher::open`]
-/// made, which nothing at the target shows, written through the handle that
-/// created it. Dropping it before [`Writing::finish`] removes it through that
-/// handle, as a failed or cancelled save does.
+/// Written through the handle that created it. Dropping it before
+/// [`Writing::finish`] removes it through that handle, as a failed or
+/// cancelled save does.
 pub struct Writing {
     temporary: Pending,
     written: usize,
 }
 impl Writing {
-    /// Append `bytes`, checking the saved-file bound before the file grows.
     pub fn append(&mut self, bytes: &[u8]) -> Result<(), Error> {
         yamaa_core::limits::Limits::output_extension(self.written, bytes.len())
             .map_err(Error::Limit)?;
@@ -244,8 +229,6 @@ impl Writing {
         self.written += bytes.len();
         Ok(())
     }
-    /// Flush and sync the complete file and keep it for a later commit; a
-    /// file that cannot be staged is removed.
     pub fn finish(self) -> Result<Staged, Error> {
         let Self { mut temporary, .. } = self;
         let written = (|| {
@@ -264,15 +247,13 @@ impl Writing {
             Err(error) => Err(temporary.failure(error)),
         }
     }
-    /// Stop writing for `error`: remove the file, keeping with the error
-    /// what a removal that fails leaves behind.
     pub fn fail(mut self, error: Error) -> Error {
         self.temporary.failure(error)
     }
 }
-/// The directory locks one save holds: one exclusive lock on each physical
-/// directory it publishes into, taken before the first file there is staged
-/// and released when the save ends, after its last commit (OUTPUT-8).
+/// One exclusive lock on each physical directory a save publishes into, taken
+/// before the first file there is staged and released when the save ends,
+/// after its last commit (OUTPUT-8).
 #[derive(Default)]
 pub struct Locks(Vec<(Identity, DirectoryLock)>);
 impl Locks {

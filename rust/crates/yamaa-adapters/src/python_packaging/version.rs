@@ -22,7 +22,6 @@ impl Number {
         self.0 == "0"
     }
 
-    /// The next integer.
     fn successor(&self) -> Self {
         let mut digits = self.0.clone().into_bytes();
         let mut index = digits.len();
@@ -76,8 +75,6 @@ impl Phase {
     }
 }
 
-/// One part of a local version label. Text sorts before a number, text
-/// compares lexically and numbers by value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Local {
     Text(String),
@@ -101,9 +98,9 @@ impl PartialOrd for Local {
     }
 }
 
-/// A parsed PEP 440 version. Two versions are equal when they denote the same
-/// version, as `1.0` and `1.0.0` do; [`fmt::Display`] prints the normalized
-/// form of the text it was parsed from, trailing zeros kept.
+/// Two versions are equal when they denote the same version, as `1.0` and
+/// `1.0.0` do; [`fmt::Display`] prints the normalized form of the text it was
+/// parsed from, trailing zeros kept.
 #[derive(Clone, Debug)]
 pub(crate) struct Version {
     epoch: Number,
@@ -114,7 +111,6 @@ pub(crate) struct Version {
     local: Option<Vec<Local>>,
 }
 
-/// The release without its trailing zeros, the part that ordering compares.
 fn significant(release: &[Number]) -> &[Number] {
     let end = release
         .iter()
@@ -190,8 +186,6 @@ impl Version {
         self.pre.is_some() || self.dev.is_some()
     }
 
-    /// Whether `other` is this version or one of its local variants: the same
-    /// public version, with any local label.
     fn same_public(&self, other: &Self) -> bool {
         self.same_base(other)
             && self.pre == other.pre
@@ -199,13 +193,10 @@ impl Version {
             && self.dev == other.dev
     }
 
-    /// Whether `other` has this version's epoch and release.
     fn same_base(&self, other: &Self) -> bool {
         self.epoch == other.epoch && significant(&self.release) == significant(&other.release)
     }
 
-    /// This version with only the given development release after its
-    /// pre-release and post-release.
     fn with_development(&self, dev: Number) -> Self {
         Self {
             dev: Some(dev),
@@ -214,8 +205,7 @@ impl Version {
         }
     }
 
-    /// The first development release of the next release at this version's
-    /// last release number: `1.2` gives `1.3.dev0`.
+    /// `1.2` gives `1.3.dev0`.
     fn next_prefix(epoch: &Number, release: &[Number]) -> Self {
         let mut release = release.to_vec();
         if let Some(last) = release.last_mut() {
@@ -305,15 +295,12 @@ pub(crate) const THRESHOLD: usize = 640;
 /// more than [`THRESHOLD`] digits needs it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Limit {
-    /// The interpreter's limit is not read yet.
     Unread,
-    /// The interpreter's limit: `None` when it is turned off.
+    /// `None` when the interpreter's limit is turned off.
     Read(Option<usize>),
 }
 
 impl Limit {
-    /// Refuse a version whose longest number has `digits` digits when it does
-    /// not convert, or when that needs the limit, which is unread.
     fn check(self, digits: usize) -> Result<(), Refusal> {
         match self {
             _ if digits <= THRESHOLD => Ok(()),
@@ -324,22 +311,18 @@ impl Limit {
     }
 }
 
-/// Why a text is not read as a version.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Refusal {
-    /// The text is no PEP 440 version.
     Invalid,
-    /// The text is a PEP 440 version, but its longest number has `digits`
-    /// digits, more than the interpreter's `limit`.
-    Digits { digits: usize, limit: usize },
-    /// The text is a PEP 440 version with a number of more than
-    /// [`THRESHOLD`] digits, so it needs the interpreter's limit, which is
-    /// unread.
+    Digits {
+        digits: usize,
+        limit: usize,
+    },
+    /// A number of more than [`THRESHOLD`] digits needs the interpreter's
+    /// limit, which is unread.
     Unread,
 }
 
-/// What a version text may hold besides the release: everything, as in a
-/// version; or what each specifier operator allows.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Grammar {
     Version,
@@ -354,7 +337,6 @@ enum Grammar {
 struct Cursor<'a> {
     text: &'a str,
     at: usize,
-    /// The digits of the longest number read.
     longest: usize,
 }
 
@@ -398,7 +380,6 @@ impl<'a> Cursor<'a> {
         })
     }
 
-    /// The first of `words` that the text continues with, ignoring ASCII case.
     fn word<T: Copy>(&mut self, words: &[(&str, T)]) -> Option<T> {
         let rest = self.rest().as_bytes();
         let (word, value) = words.iter().find(|(word, _)| {
@@ -408,7 +389,6 @@ impl<'a> Cursor<'a> {
         Some(*value)
     }
 
-    /// Read `digits` as a number, noting how long the longest is.
     fn read(&mut self, digits: &str) -> Number {
         self.longest = self.longest.max(digits.len());
         Number::new(digits)
@@ -422,21 +402,15 @@ impl<'a> Cursor<'a> {
     }
 }
 
-/// A version text that a grammar admits.
 struct Parsed {
     version: Version,
-    /// Whether the text ended in `.*`.
     wildcard: bool,
-    /// The digits of its longest number, which `packaging` converted only
-    /// when the interpreter's limit allowed.
     longest: usize,
 }
 
-/// Parse `text` as a version that `grammar` admits, after Python white space
-/// at either end. Each optional part is taken whole or not at all, as
-/// `packaging`'s possessive pattern takes it. The grammar decides first: a
-/// number of any length is admitted, and the longest is noted for the
-/// interpreter's limit.
+/// Each optional part is taken whole or not at all, as `packaging`'s
+/// possessive pattern takes it. The grammar decides first: a number of any
+/// length is admitted, and the longest is noted for the interpreter's limit.
 fn parse(text: &str, grammar: Grammar) -> Option<Parsed> {
     let text = text.trim_matches(is_python_space);
     let mut cursor = Cursor {
@@ -559,21 +533,16 @@ fn parse(text: &str, grammar: Grammar) -> Option<Parsed> {
     })
 }
 
-/// Parse a PEP 440 version, as `packaging.version.Version` does under the
-/// interpreter's integer limit `limit`: a text that is no version is invalid
-/// however long its numbers are, and a version with a number longer than the
-/// limit allows is refused apart.
+/// A text that is no version is invalid however long its numbers are, and a
+/// version with a number longer than the limit allows is refused apart.
 pub(crate) fn version(text: &str, limit: Limit) -> Result<Version, Refusal> {
     let parsed = parse(text, Grammar::Version).ok_or(Refusal::Invalid)?;
     limit.check(parsed.longest)?;
     Ok(parsed.version)
 }
 
-/// Print a version's normalized text, as `str(Version)` does under the
-/// interpreter's integer limit `limit`: CPython converts an integer of more
-/// than [`THRESHOLD`] digits back to text only within the limit too, counting
-/// its significant digits. A version whose number the limit refuses, or that
-/// needs the limit while it is unread, does not print.
+/// CPython converts an integer of more than [`THRESHOLD`] digits back to text
+/// only within the limit too, counting its significant digits.
 ///
 /// CPython checks an integer of more than about 9,000 digits only coarsely on
 /// its way back to text, which this does not reproduce. That matters only
@@ -586,7 +555,6 @@ pub(crate) fn printed(version: &Version, limit: Limit) -> Result<String, Refusal
     Ok(version.to_string())
 }
 
-/// The smallest version there is, `0.dev0`.
 fn minimum() -> Version {
     Version::release(Number::zero(), vec![Number::zero()]).with_development(Number::zero())
 }
@@ -603,21 +571,16 @@ enum Operator {
     Arbitrary,
 }
 
-/// One version specifier: what `packaging.specifiers.Specifier` accepts.
 #[derive(Debug)]
 pub(crate) struct Specifier {
     operator: Operator,
-    /// The version text after the operator, without surrounding white space.
     text: String,
-    /// The parsed version with the digits of its longest number, absent for
-    /// `===`. `packaging` converted the numbers only when a comparison read
-    /// the version, after its candidate.
+    /// Absent for `===`. `packaging` converted the numbers only when a
+    /// comparison read the version, after its candidate.
     version: Option<(Version, usize)>,
     wildcard: bool,
 }
 
-/// Parse a specifier, an operator directly followed by a version text, as
-/// `packaging.specifiers.Specifier` does. `None` when it is no specifier.
 pub(crate) fn specifier(text: &str) -> Option<Specifier> {
     let text = text.trim_matches(is_python_space);
     let operators = [
@@ -635,7 +598,6 @@ pub(crate) fn specifier(text: &str) -> Option<Specifier> {
         .find(|(spelling, _)| text.starts_with(spelling))?;
     let rest = text[spelling.len()..].trim_matches(is_python_space);
     if *operator == Operator::Arbitrary {
-        // Any text without white space, a semicolon or a closing parenthesis.
         return (!rest.contains(|c: char| is_python_space(c) || c == ';' || c == ')')).then(|| {
             Specifier {
                 operator: *operator,
@@ -738,10 +700,8 @@ impl Specifier {
 mod tests {
     use super::*;
 
-    /// CPython's default limit, read.
     const DEFAULT: Limit = Limit::Read(Some(DIGITS));
 
-    /// A version read under the default limit.
     fn version(text: &str) -> Result<Version, Refusal> {
         super::version(text, DEFAULT)
     }

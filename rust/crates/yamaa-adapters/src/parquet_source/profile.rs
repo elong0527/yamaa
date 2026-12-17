@@ -1,5 +1,4 @@
-//! A leaf's column type, read by the closed profile's column rows
-//! (`closed_profile`), and the table schema of a file's fields; the findings
+//! A leaf's column type and the table schema of a file's fields; the findings
 //! and their order are core-owned.
 use super::closed_profile;
 use super::footer::{Kind, Leaf, Schema as Stored};
@@ -10,10 +9,9 @@ pub(super) use core_profile::{temporal, Error};
 use std::collections::BTreeMap;
 use yamaa_core::{parquet_source as core_profile, table::TableSchema, value::ColumnType};
 
-/// The column row the leaf column `stored` reads by when the embedded Arrow
-/// schema names it in `arrow` (PARQUET-7). A leaf whose variant, geometry or
-/// geography annotation the footer reads as none, `annotated`
-/// (`wire::Checked`), reads by none: that annotation is outside the mapping.
+/// A leaf whose variant, geometry or geography annotation the footer reads
+/// as none, `annotated`, reads by no column row: that annotation is outside
+/// the mapping (PARQUET-7).
 fn row(
     stored: &Leaf,
     arrow: &DataType,
@@ -24,17 +22,15 @@ fn row(
     }
     closed_profile::column(stored.physical, stored.logical, stored.converted, arrow)
 }
-/// The bits of the signed integer every stored value of the leaf `stored`
-/// must fit, when the embedded schema names it in `arrow` (PARQUET-7).
 pub(super) fn width(stored: &Leaf, arrow: &DataType) -> Option<u8> {
     row(stored, arrow, false).and_then(|row| row.width)
 }
 pub(super) fn column_type(stored: &Leaf, arrow: &DataType, annotated: bool) -> Option<ColumnType> {
     row(stored, arrow, annotated).map(|row| row.kind)
 }
-/// How many of the leaf `stored`'s stored counts make one second: its
-/// timestamp or time annotation's unit, which every column row that reads
-/// as `datetime` or `time` names (PARQUET-9); `None` for a leaf of neither.
+/// How many stored counts make one second: the timestamp or time
+/// annotation's unit, which every column row that reads as `datetime` or
+/// `time` names (PARQUET-9).
 pub(super) fn per_second(stored: &Leaf) -> Option<i64> {
     match stored.logical {
         Some(Logical::Timestamp { unit, .. } | Logical::Time { unit, .. }) => {
@@ -43,13 +39,6 @@ pub(super) fn per_second(stored: &Leaf) -> Option<i64> {
         _ => None,
     }
 }
-/// The table schema of the fields `arrow` of the schema `stored`, or the
-/// first field's finding. A field has a column type when it is one leaf,
-/// not repeated, whose path is its name, and a column row admits that leaf
-/// (`column_type`). `annotated` lists the leaf columns whose variant,
-/// geometry or geography annotation the footer reads as none, and `later`
-/// the later types the embedded schema names (`storage_api::LaterTypes`),
-/// which a refused field's stored type spells.
 pub(super) fn columns(
     arrow: &Schema,
     stored: &Stored,
@@ -57,9 +46,8 @@ pub(super) fn columns(
     later: &[(Vec<usize>, LaterType)],
 ) -> Result<TableSchema, Error> {
     let leaves = &stored.leaves;
-    // The later types below each field, in their order, grouped once:
-    // searching them all for every field is work in fields times types
-    // (#4782).
+    // Grouped once: searching them all for every field is work in fields
+    // times types (#4782).
     let mut held: BTreeMap<usize, Vec<(&[usize], LaterType)>> = BTreeMap::new();
     for (path, later) in later {
         if let Some((&root, below)) = path.split_first() {
@@ -115,9 +103,7 @@ mod tests {
     use crate::parquet_source::format::{Converted, Logical, Physical, TimeUnit};
     use arrow_schema::TimeUnit as ArrowUnit;
 
-    /// A message of one optional leaf named `X` of each of `leaves`: its
-    /// physical type, logical type and converted type, as the footer holds
-    /// them.
+    /// A message of one optional leaf named `X` of each of `leaves`.
     fn stored(leaves: &[(Physical, Option<Logical>, Converted)]) -> Stored {
         let mut nodes = vec![Node {
             name: "schema".into(),

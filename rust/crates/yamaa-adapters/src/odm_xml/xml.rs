@@ -3,11 +3,7 @@
 //! quick-xml finds markup boundaries and checks UTF-8, end-tag names and
 //! comment hyphens. This layer adds the XML 1.0 and Namespaces 1.0 rules the
 //! libxml2 parser behind the Python reader enforced, so the reader is at least
-//! as strict: one root element, valid characters, names, attribute syntax and
-//! references, line-end and attribute-value normalization, bound prefixes,
-//! unique attributes, valid namespace URIs, a well-formed XML declaration
-//! naming UTF-8 or strictly checked US-ASCII, no DOCTYPE, and libxml2's
-//! default size and depth bounds.
+//! as strict.
 use super::Fault;
 use quick_xml::events::{BytesPI, Event as Token};
 use std::{
@@ -21,9 +17,9 @@ use yamaa_core::odm_items::{Error, Limit};
 /// The largest text node, attribute value, comment or processing instruction,
 /// in source bytes. libxml2 refuses 10,000,000 bytes by default.
 pub(super) const MAX_TOKEN_BYTES: usize = 9_999_999;
-/// The longest name component, the libxml2 default.
+/// The libxml2 default.
 pub(super) const MAX_NAME_BYTES: usize = 50_000;
-/// The deepest element nesting, the libxml2 default.
+/// The libxml2 default.
 pub(super) const MAX_DEPTH: usize = 256;
 /// In-scope namespace bindings; prefix lookup scans them, so they stay few.
 pub(super) const MAX_NAMESPACES: usize = 4096;
@@ -33,9 +29,9 @@ const XMLNS_NAMESPACE: &str = "http://www.w3.org/2000/xmlns/";
 const UTF8_BOM: [u8; 3] = [0xEF, 0xBB, 0xBF];
 const CHUNK: usize = 64 * 1024;
 
-/// One admitted XML event. Text arrives decoded and normalized, possibly in
-/// several pieces per text node; comments, processing instructions, the
-/// declaration and whitespace outside the root arrive as `Skip`.
+/// Text arrives decoded and normalized, possibly in several pieces per text
+/// node; comments, processing instructions, the declaration and whitespace
+/// outside the root arrive as `Skip`.
 pub(super) enum Event<'a> {
     Start(&'a Tag),
     End,
@@ -44,8 +40,7 @@ pub(super) enum Event<'a> {
     Eof,
 }
 
-/// A start tag with its resolved namespaces. Namespace declarations are not
-/// attributes; attribute values are normalized.
+/// Namespace declarations are not attributes; attribute values are normalized.
 #[derive(Default)]
 pub(super) struct Tag {
     arena: String,
@@ -80,7 +75,6 @@ impl Tag {
         })
     }
 
-    /// The value of the unprefixed attribute `name`.
     pub(super) fn plain(&self, name: &str) -> Option<&str> {
         self.attributes()
             .find(|(namespace, local, _)| namespace.is_none() && *local == name)
@@ -95,7 +89,6 @@ impl Tag {
     }
 }
 
-/// A raw attribute: the qualified name and its normalized value in the arena.
 struct RawAttribute {
     name: Range<usize>,
     colon: Option<usize>,
@@ -109,8 +102,7 @@ enum Root {
     After,
 }
 
-/// In-scope namespace bindings; `None` is the default namespace and an empty
-/// URI undeclares it.
+/// `None` is the default namespace and an empty URI undeclares it.
 #[derive(Default)]
 struct Scopes {
     bindings: Vec<(Option<Box<str>>, Rc<str>)>,
@@ -170,7 +162,6 @@ impl Scopes {
     }
 }
 
-/// Strict XML events from one UTF-8 byte stream.
 pub(super) struct Xml<R> {
     reader: quick_xml::Reader<CheckedXml<R>>,
     buf: Vec<u8>,
@@ -186,7 +177,6 @@ pub(super) struct Xml<R> {
 }
 
 impl<R: Read> Xml<R> {
-    /// `limit` bounds the bytes read from `input`; `depth_limit` the nesting.
     pub(super) fn new(input: R, limit: Option<u64>, depth_limit: usize) -> Self {
         let mut reader = quick_xml::Reader::from_reader(CheckedXml::new(input, limit));
         let config = reader.config_mut();
@@ -231,7 +221,6 @@ impl<R: Read> Xml<R> {
         Ok(())
     }
 
-    /// Read the next admitted event.
     pub(super) fn next(&mut self) -> Result<Event<'_>, Error> {
         // The tokenizer's offsets leave out the UTF-8 byte order mark that it
         // skips, which the byte source finds on its first read, so the event's
@@ -313,7 +302,6 @@ impl<R: Read> Xml<R> {
                 return Ok(Event::Skip);
             }
             Token::Text(text) => {
-                // Read up to markup, a reference or the end: the whole buffer.
                 let content = utf8(&text, position)?;
                 if self.root != Root::Inside {
                     if !is_spaces(content) {
@@ -424,9 +412,8 @@ impl<R: Read> Xml<R> {
     }
 }
 
-/// The text of event bytes that begin `at` in the source. quick-xml hands
-/// over each markup, text run and reference as read, and the reader decodes
-/// it as UTF-8 before it reads anything inside it.
+/// quick-xml hands over each markup, text run and reference as read, and the
+/// reader decodes it as UTF-8 before it reads anything inside it.
 fn utf8(bytes: &[u8], at: u64) -> Result<&str, Error> {
     std::str::from_utf8(bytes).map_err(|error| {
         malformed(
@@ -477,7 +464,6 @@ impl From<&str> for TagError {
     }
 }
 
-/// Map a tokenizer failure, recovering refusals raised by the byte sources.
 fn token_error(error: quick_xml::Error, position: u64) -> Error {
     match error {
         quick_xml::Error::Io(error) => Fault::from_io(&error),
@@ -494,7 +480,6 @@ fn is_spaces(text: &str) -> bool {
     text.bytes().all(is_space)
 }
 
-/// Report each line break as one LF, as XML processors must.
 fn normalize_line_ends(text: &str) -> String {
     let mut normalized = String::with_capacity(text.len());
     let mut rest = text;
@@ -541,7 +526,6 @@ fn is_name_char(character: char) -> bool {
             '-' | '.' | '0'..='9' | '\u{B7}' | '\u{300}'..='\u{36F}' | '\u{203F}'..='\u{2040}')
 }
 
-/// An XML name without colons.
 fn is_ncname(name: &str) -> bool {
     let mut characters = name.chars();
     characters
@@ -555,7 +539,6 @@ fn is_name(name: &str) -> bool {
     characters.next().is_some_and(is_name_start) && characters.all(is_name_char)
 }
 
-/// Validate a qualified name and return the position of its colon.
 fn check_qname(name: &str, what: &str) -> Result<Option<usize>, TagError> {
     if name.is_empty() {
         return Err(format!("{what} name expected").into());
@@ -582,7 +565,6 @@ fn check_qname(name: &str, what: &str) -> Result<Option<usize>, TagError> {
     Ok(colon)
 }
 
-/// Resolve a predefined entity or character reference body.
 fn resolve_reference(name: &str) -> Result<char, String> {
     let (digits, radix) = match name {
         "lt" => return Ok('<'),
@@ -618,8 +600,8 @@ fn resolve_reference(name: &str) -> Result<char, String> {
         .ok_or_else(|| format!("character reference &{name}; is not a valid XML character"))
 }
 
-/// Append a normalized attribute value: references resolve, each literal
-/// whitespace character (a CR LF pair counting once) becomes one space.
+/// Each literal whitespace character (a CR LF pair counting once) becomes one
+/// space.
 fn normalize_attribute(raw: &str, output: &mut String) -> Result<(), TagError> {
     let mut rest = raw;
     while let Some(index) = rest.find(['<', '&', '\t', '\n', '\r']) {
@@ -659,7 +641,6 @@ fn first_repeat<T: Eq + std::hash::Hash>(items: Vec<T>) -> Option<T> {
     items.into_iter().nth(position)
 }
 
-/// Parse one start tag into `tag`, binding its namespace declarations.
 fn parse_start(
     content: &str,
     tag: &mut Tag,
@@ -821,7 +802,6 @@ fn parse_start(
     Ok(())
 }
 
-/// Declaration failures: syntax, or a supported syntax naming another encoding.
 enum Declaration {
     Malformed(&'static str),
     Encoding(String),
@@ -847,7 +827,6 @@ fn trim_spaces(text: &str) -> &str {
     text.trim_start_matches([' ', '\t', '\n', '\r'])
 }
 
-/// Take one `name="value"` pseudo-attribute of the XML declaration.
 fn pseudo_attribute<'a>(
     rest: &mut &'a str,
     name: &str,
@@ -891,8 +870,8 @@ fn pseudo_attribute<'a>(
     Ok(Some(&after[..end]))
 }
 
-/// Read version 1.x and the optional encoding after `xml`. The caller checks
-/// source bytes in that encoding before validating the remaining suffix.
+/// The caller checks source bytes in the returned encoding before validating
+/// the remaining suffix.
 fn declaration_encoding(content: &[u8]) -> Result<(Encoding, &str), Declaration> {
     // Only a readable version and encoding prefix can select the byte mode.
     // The caller reports a later UTF-8 error after checking that mode's bytes.
@@ -931,7 +910,6 @@ fn declaration_encoding(content: &[u8]) -> Result<(Encoding, &str), Declaration>
     Ok((admitted, rest))
 }
 
-/// The declaration ends with an optional standalone yes or no and whitespace.
 fn check_declaration_end(mut rest: &str) -> Result<(), Declaration> {
     if let Some(standalone) = pseudo_attribute(&mut rest, "standalone", false)? {
         if standalone != "yes" && standalone != "no" {
@@ -948,8 +926,6 @@ fn check_declaration_end(mut rest: &str) -> Result<(), Declaration> {
     Ok(())
 }
 
-/// Processing instructions need a colon-free target other than `xml`. The
-/// caller has decoded the instruction as UTF-8.
 fn check_instruction(instruction: &BytesPI<'_>) -> Result<(), TagError> {
     if instruction.len() > MAX_TOKEN_BYTES {
         return Err(TagError::Limit(token_limit("processing instruction")));
@@ -982,8 +958,6 @@ fn is_sub_delim(byte: u8) -> bool {
     )
 }
 
-/// Whether every byte is unreserved, a sub-delimiter, one of `extra` or part
-/// of a percent-encoded octet.
 fn uri_chars(bytes: &[u8], extra: &[u8]) -> bool {
     let mut index = 0;
     while index < bytes.len() {
@@ -1097,10 +1071,8 @@ fn is_authority(authority: &[u8]) -> bool {
     })
 }
 
-/// A byte stream that refuses characters outside XML 1.0, a UTF-16 or
-/// UTF-32 encoding and bytes beyond an optional limit. A refusal surfaces
-/// only when the parser reaches its position, keeping refusals in document
-/// order.
+/// A refusal surfaces only when the parser reaches its position, keeping
+/// refusals in document order.
 pub(super) struct CheckedXml<R> {
     inner: R,
     buffer: Box<[u8]>,
@@ -1276,8 +1248,6 @@ fn incomplete_tail(bytes: &[u8]) -> usize {
     }
 }
 
-/// The first source fault: an ASCII encoding violation or a character outside
-/// XML 1.0 `Char`, in document order.
 /// Input is UTF-8, so C0 controls are single bytes and U+FFFE/U+FFFF have
 /// fixed three-byte forms.
 fn invalid_content(bytes: &[u8], offset: u64, encoding: Encoding) -> Option<(usize, Fault)> {

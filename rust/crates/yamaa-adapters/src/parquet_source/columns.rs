@@ -3,31 +3,9 @@
 //! a file reads to the same values, or is refused, as it was then.
 //!
 //! Admission (`framing`, `compression`, `payload`) has decoded and checked
-//! every page by the time a chunk is read here. What is left is what the
-//! column reader itself did with them:
-//!
-//! - It reads a chunk [`BATCH`] records at a time and loads a page only when
-//!   it needs the next one. A data page of no values ends the read that
-//!   loads it, so one that a read loads first ends the chunk there, and the
-//!   chunk is refused for its missing records.
-//! - Loading a data page checks its encodings, a version 2 page's row count,
-//!   and its statistics, as the footer's are checked (`footer::statistics`).
-//!   Its value encoding must be one its physical type decodes
-//!   (`closed_profile::decodes`), and a dictionary-encoded page needs the
-//!   chunk's dictionary. Each RLE decoder reads its first run when it is
-//!   given its bytes, and the repetition levels' decoder reads ahead
-//!   [`LEVELS`] levels at a time.
-//! - A repeated column's data page reads the next page header to tell
-//!   whether it ends a record. That read takes an index page's body for a
-//!   page header, which no index page's body is, so an index page with a
-//!   body after a repeated column's data page is refused.
-//! - Reading a page's values checks what admission leaves to the decoders:
-//!   RLE booleans and fixed-length values of no length. Admission has
-//!   checked byte stream split values (`payload::split`), which parquet 55
-//!   read from a page of any length.
-//!
-//! A chunk is refused, as `Error::Malformed`, wherever the column reader
-//! failed or panicked, and its values are those the column reader gave.
+//! every page by the time a chunk is read here. A data page of no values ends
+//! the read that loads it, so one that a read loads first ends the chunk
+//! there, and the chunk is refused for its missing records.
 use super::closed_profile;
 use super::compact::{self, Value};
 use super::compression;
@@ -39,7 +17,6 @@ use super::reader::Error;
 use super::{delta, rle, shape};
 use yamaa_core::limits::Limits;
 
-/// The most records a column reserves room for before it reads them.
 const RESERVED_RECORDS: usize = 1 << 20;
 
 /// The records one read of the column reader asks for.
@@ -47,29 +24,20 @@ const BATCH: usize = 256;
 /// The repetition levels its decoder reads at a time.
 const LEVELS: usize = 1024;
 
-/// What one read of row groups (`read`) holds beside its pages, which
-/// admission bounds (`reader::Runs::admit`), within the source file limit
-/// (`Limits::SOURCE_BYTES`), as what a compressed source decodes to is,
-/// refused as `source_bytes` before anything is reserved for it. A short
-/// run can declare levels by the billion, and a dictionary or a delta's
-/// prefixes can repeat values far past their page's bytes.
-///
-/// The kept columns' slots, a slot's width and a validity bit each, are held
-/// for every chunk before any is read, and each kept chunk's value bytes
-/// once it is appended; what reading a chunk takes only while it is read,
-/// its levels, its decoded values and whether each level holds one, is
-/// admitted beside them and released with the chunk.
+/// What one read of row groups holds beside its pages, within the source
+/// file limit (`Limits::SOURCE_BYTES`), refused as `source_bytes` before
+/// anything is reserved for it. A short run can declare levels by the
+/// billion, and a dictionary or a delta's prefixes can repeat values far
+/// past their page's bytes.
 #[derive(Clone, Copy, Debug, Default)]
 struct Budget {
-    /// The bytes the read's kept columns hold.
     held: usize,
     /// The values the chunk being read has repeated or extended so far.
     staged: usize,
 }
 
 impl Budget {
-    /// Admit `bytes` more beside those held and staged, without holding
-    /// them; `None`, a size past the platform's, is refused without one.
+    /// `None`, a size past the platform's, is refused without one.
     fn admit(&self, bytes: Option<usize>) -> Result<(), Error> {
         let bytes = bytes.ok_or(yamaa_core::limits::LimitExceeded {
             resource: "source_bytes",
@@ -80,32 +48,24 @@ impl Budget {
         Ok(())
     }
 
-    /// Admit and hold `bytes` more for the rest of the read.
     fn hold(&mut self, bytes: Option<usize>) -> Result<(), Error> {
         self.admit(bytes)?;
         self.held += bytes.expect("admitted bytes");
         Ok(())
     }
 
-    /// Admit and stage `bytes` more of the chunk being read.
     fn stage(&mut self, bytes: Option<usize>) -> Result<(), Error> {
         self.admit(bytes)?;
         self.staged += bytes.expect("admitted bytes");
         Ok(())
     }
 
-    /// The slots of `slots` values of the kept column `leaf`: its width, a
-    /// byte array's end offset, and a validity bit each.
     fn slots(leaf: &Leaf, slots: usize) -> Option<usize> {
         slots
             .checked_mul(stored_width(leaf))?
             .checked_add(slots.div_ceil(8))
     }
 
-    /// Admit what reading a chunk of `levels` levels of `leaf` takes only
-    /// while it is read: two bytes for each definition and repetition level
-    /// the column has, each value's stored width as it is decoded, and in a
-    /// kept column whether each level holds a value.
     fn admit_chunk(&self, leaf: &Leaf, levels: usize, keep: bool) -> Result<(), Error> {
         let level = |maximum: i16| if maximum > 0 { 2 } else { 0 };
         let each = level(leaf.max_definition)
@@ -116,8 +76,6 @@ impl Budget {
     }
 }
 
-/// The bytes a decoded value of `leaf` takes where it is stored: its fixed
-/// width, a byte array's end offset, or none for a type no kept column holds.
 fn stored_width(leaf: &Leaf) -> usize {
     match leaf.physical {
         Physical::Int32 | Physical::Int64 | Physical::Float | Physical::Double => width(leaf),
@@ -126,10 +84,8 @@ fn stored_width(leaf: &Leaf) -> usize {
     }
 }
 
-/// One leaf column's stored values, held as the engine's columns hold them
-/// (`crate::columns`): payloads beside their validity, byte arrays in one
-/// arena. `Discard` is a column the table does not keep, whose pages are
-/// read and their values dropped.
+/// `Discard` is a column the table does not keep, whose pages are read and
+/// their values dropped.
 #[derive(Debug, PartialEq)]
 pub(super) enum Column {
     Int32(Stored<i32>),
@@ -140,12 +96,9 @@ pub(super) enum Column {
     Discard,
 }
 
-/// Fixed-width stored values with their validity.
 pub(super) type Stored<T> = crate::columns::Values<T>;
 
 impl Column {
-    /// An empty column of the values `leaf` stores, which a kept column's
-    /// physical type is, with room for `rows` slots.
     fn new(leaf: &Leaf, rows: usize) -> Result<Self, Error> {
         fn room<T: Copy + Default>(rows: usize) -> Stored<T> {
             Stored::from_parts(
@@ -189,7 +142,6 @@ impl Default for Binary {
 }
 
 impl Binary {
-    /// Append one value, or a missing one.
     #[cfg(test)]
     pub(super) fn push(&mut self, value: Option<&[u8]>) {
         self.validity.push(value.is_some());
@@ -197,13 +149,10 @@ impl Binary {
         self.offsets.push(self.data.len());
     }
 
-    /// The values as the engine's text, or `None` when one is not UTF-8
-    /// (`crate::columns::Text::from_utf8_parts`).
     pub(super) fn text(self) -> Option<crate::columns::Text> {
         crate::columns::Text::from_utf8_parts(self.offsets, self.data, self.validity)
     }
 
-    /// The bytes of every value together.
     pub(super) fn bytes(&self) -> usize {
         self.data.len()
     }
@@ -227,9 +176,8 @@ impl Arena {
         self.ends.push(self.data.len());
     }
 
-    /// Append `count` copies of value `index` of `from`, their bytes and
-    /// ends staged in `budget` first. A short value is copied as a whole word
-    /// of its arena, then cut to its length, which copies without a call.
+    /// A short value is copied as a whole word of its arena, then cut to its
+    /// length, which copies without a call.
     fn repeat(
         &mut self,
         from: &Arena,
@@ -262,7 +210,6 @@ impl Arena {
         Ok(())
     }
 
-    /// Append `other`'s values.
     fn append(&mut self, other: Arena) {
         if self.ends.is_empty() && self.data.is_empty() {
             *self = other;
@@ -278,7 +225,6 @@ impl Arena {
 /// decoded them (`reader::Runs::admit`), so that the column reader does not
 /// decode a page twice.
 pub(super) struct Bodies {
-    /// The position of the first page among the file's pages.
     first: usize,
     bodies: Vec<Vec<u8>>,
 }
@@ -288,16 +234,15 @@ impl Bodies {
         Self { first, bodies }
     }
 
-    /// The body of page `page` of the file, when it is one of these.
     fn get(&self, page: usize) -> Option<&[u8]> {
         let index = page.checked_sub(self.first)?;
         self.bodies.get(index).map(Vec::as_slice)
     }
 }
 
-/// Present values of one page, a dictionary or a chunk: a kept column's, as
-/// each fixed-width value's little-endian bytes or as byte arrays, or only
-/// how many there are, for a physical type that no kept column holds.
+/// A kept column's values, as each fixed-width value's little-endian bytes
+/// or as byte arrays, or only how many there are, for a physical type that no
+/// kept column holds.
 #[derive(Debug)]
 enum Values {
     Fixed { width: usize, bytes: Vec<u8> },
@@ -314,7 +259,6 @@ impl Values {
         }
     }
 
-    /// No values of the physical type of `leaf`.
     fn empty(leaf: &Leaf) -> Self {
         match leaf.physical {
             Physical::Int32 | Physical::Int64 | Physical::Float | Physical::Double => Self::Fixed {
@@ -326,8 +270,6 @@ impl Values {
         }
     }
 
-    /// Append `count` copies of value `index` of `from`, of the same kind,
-    /// staged in `budget` first.
     fn repeat(
         &mut self,
         from: &Values,
@@ -365,7 +307,6 @@ impl Values {
         Ok(())
     }
 
-    /// Append `other`, of the same kind.
     fn append(&mut self, other: Values) {
         match (self, other) {
             (Self::Fixed { bytes, .. }, Self::Fixed { bytes: more, .. }) => {
@@ -382,19 +323,13 @@ impl Values {
     }
 }
 
-/// The bytes of one value of `leaf`'s physical type, as admission reads
-/// them (`payload::width`), or 0 when it has no fixed width; a fixed-length
-/// type of a negative length, which the footer refuses, has none.
+/// 0 when it has no fixed width; a fixed-length type of a negative length,
+/// which the footer refuses, has none.
 fn width(leaf: &Leaf) -> usize {
     payload::width(leaf).ok().flatten().unwrap_or(0)
 }
 
-/// Read the stored columns of the row groups `groups` of the admitted file
-/// `file`, whose footer is `footer` and whose pages framing admitted, in
-/// file order, as `pages`, each page's body read from `bodies` where its
-/// admission kept it, and decoded again otherwise. A column `keep` marks keeps its values; every
-/// column is read. Each fixed-size list of the Arrow schema `arrow` checks
-/// its rows' sizes from the levels (`shape`).
+/// A column `keep` marks keeps its values; every column is read.
 pub(super) fn read(
     file: &[u8],
     pages: &[Page],
@@ -424,7 +359,6 @@ pub(super) fn read(
             .fold(0usize, usize::saturating_add),
     }
     .min(RESERVED_RECORDS);
-    // Each group's records the window keeps, every one without it.
     let mut before = 0usize;
     let mut windows = Vec::with_capacity(row_groups.len());
     for group in row_groups {
@@ -495,7 +429,6 @@ pub(super) fn read(
     Ok(result)
 }
 
-/// The bytes of a kept column's values beside its slots: a byte array's.
 fn value_bytes(column: &Column) -> usize {
     match column {
         Column::Bytes(binary) => binary.bytes(),
@@ -503,10 +436,6 @@ fn value_bytes(column: &Column) -> usize {
     }
 }
 
-/// Append one chunk's values to the kept column read so far: a value for
-/// each level `present` marks, in order, and a missing value for the others.
-/// Only the levels `window` keeps are appended, and the column makes room
-/// for the `records` of every chunk it will hold.
 fn append(
     column: &mut Column,
     present: &[bool],
@@ -517,7 +446,6 @@ fn append(
     if count(present) != values.len() {
         return Err(Error::Malformed);
     }
-    // The present values before the window, and those in it.
     let window = window.start.min(present.len())..window.end.min(present.len());
     let skip = count(&present[..window.start]);
     let present = &present[window];
@@ -556,8 +484,6 @@ fn append(
             );
         }
         (Column::Bytes(out), Values::Bytes(arena)) => {
-            // The window's present values end to end: their bytes, moved
-            // when they are the chunk's and the column holds none yet.
             let end_of = |value: Option<usize>| value.map_or(0, |value| arena.ends[value]);
             let from = end_of(taken.start.checked_sub(1));
             let to = end_of(taken.end.checked_sub(1)).max(from);
@@ -595,8 +521,6 @@ fn append(
     Ok(())
 }
 
-/// Append to `out` a slot for each of `present`, holding the next of the
-/// little-endian `bytes`' values where it is present, as `decode` reads it.
 fn fixed_slots<T: Copy + Default, const N: usize>(
     out: &mut Stored<T>,
     present: &[bool],
@@ -622,39 +546,30 @@ fn fixed_slots<T: Copy + Default, const N: usize>(
     *out = Stored::from_parts(payloads, validity).expect("a payload per slot");
 }
 
-/// A data page the column reader has loaded: its levels, its values, and
-/// how far it has read them.
 struct Loaded {
     levels: usize,
     repetition: Vec<i16>,
     definition: Vec<i16>,
     /// RLE booleans, which the reader decodes as it reads them, and how many
-    /// the decoder was told the page holds; every other page's values are
-    /// decoded when it loads (`Chunk::values`).
+    /// the decoder was told the page holds.
     booleans: Option<(Rle<Box<[u8]>>, usize)>,
     /// Whether the page ends a record: it is the chunk's last.
     delimiter: bool,
-    /// The levels read.
     read: usize,
 }
 
-/// One column chunk as the column reader reads it.
 struct Chunk<'a> {
     file: &'a [u8],
     pages: &'a [Page],
-    /// The position of the chunk's first page among the file's pages.
     first: usize,
     bodies: Option<&'a Bodies>,
     leaf: &'a Leaf,
-    /// The next page to load.
     next: usize,
     dictionary: Option<Values>,
     page: Option<Loaded>,
-    /// The present values of every page loaded.
     values: Values,
     /// Whether a record is in progress (the reader's `has_partial`).
     partial: bool,
-    /// The read's budget, as this chunk grows it.
     budget: Budget,
 }
 
@@ -682,9 +597,7 @@ impl<'a> Chunk<'a> {
     }
 
     /// Read the chunk whole, as the old reader did: reads of [`BATCH`]
-    /// records until one reads nothing, then `rows` records and `levels`
-    /// levels in all, each level observed by the fixed-size lists `shapes`.
-    /// With `keep`, return whether each level holds a value.
+    /// records until one reads nothing.
     fn collect(
         &mut self,
         (rows, levels): (usize, usize),
@@ -736,8 +649,6 @@ impl<'a> Chunk<'a> {
         Ok(present)
     }
 
-    /// One read of [`BATCH`] records: the records and levels it read, with
-    /// each level's definition and repetition.
     fn read_records(
         &mut self,
         definitions: &mut Vec<i16>,
@@ -802,9 +713,6 @@ impl<'a> Chunk<'a> {
         Ok((records, levels))
     }
 
-    /// Whether the chunk has more levels, loading the next data page when the
-    /// loaded one is read. A page of no levels has none, though a later page
-    /// may.
     fn has_next(&mut self) -> Result<bool, Error> {
         match &self.page {
             Some(page) if page.levels != 0 && page.read != page.levels => Ok(true),
@@ -812,8 +720,6 @@ impl<'a> Chunk<'a> {
         }
     }
 
-    /// Load the next data page, after configuring the dictionary from any
-    /// dictionary page before it; false when the chunk has no more.
     fn load(&mut self) -> Result<bool, Error> {
         while let Some(page) = self.pages.get(self.next) {
             self.next += 1;
@@ -831,7 +737,6 @@ impl<'a> Chunk<'a> {
         Ok(false)
     }
 
-    /// Page `index`'s body: the one its admission kept, or decoded again.
     fn body(&self, index: usize) -> Result<std::borrow::Cow<'a, [u8]>, Error> {
         let kept = self
             .bodies
@@ -842,8 +747,6 @@ impl<'a> Chunk<'a> {
         })
     }
 
-    /// The chunk's dictionary, from its dictionary page: one per chunk, in a
-    /// plain encoding, read whole.
     fn configure_dictionary(&mut self, index: usize, code: i64, count: usize) -> Result<(), Error> {
         let encoding = closed_profile::encoding(code).ok_or(Error::Malformed)?;
         if !closed_profile::dictionary_page(encoding) || self.dictionary.is_some() {
@@ -854,8 +757,6 @@ impl<'a> Chunk<'a> {
         Ok(())
     }
 
-    /// Load the data page `page`: its levels and, when it holds any, its
-    /// present values.
     fn data_page(&mut self, index: usize) -> Result<Loaded, Error> {
         let (leaf, pages) = (self.leaf, self.pages);
         let page = &pages[index];
@@ -924,10 +825,8 @@ impl<'a> Chunk<'a> {
     }
 }
 
-/// What loading a data page checks of its header: the level encodings of a
-/// version 1 page are codes the format knows, even for levels the column
-/// does not have; a version 2 page's row count is not negative; and the
-/// page's statistics fit the leaf's physical type.
+/// The level encodings of a version 1 page are codes the format knows, even
+/// for levels the column does not have.
 fn check_header(file: &[u8], page: &Page, leaf: &Leaf) -> Result<(), Error> {
     let (header, _) = compact::parse(&file[page.header.clone()])?;
     let detail = match page.payload {
@@ -962,11 +861,8 @@ fn check_header(file: &[u8], page: &Page, leaf: &Leaf) -> Result<(), Error> {
     Ok(())
 }
 
-/// A page's levels of a column whose highest is `maximum`, `count` of them,
-/// from their bytes and encoding; none when the column has no such levels.
-/// An RLE decoder reads its first run when it is given its bytes, and the
-/// repetition levels' decoder, `ahead`, reads [`LEVELS`] levels at a time
-/// until it has read the page's.
+/// The repetition levels' decoder, `ahead`, reads [`LEVELS`] levels at a
+/// time until it has read the page's.
 fn levels(
     (bytes, encoding): (&[u8], i64),
     maximum: i16,
@@ -997,8 +893,7 @@ fn levels(
     Ok(levels)
 }
 
-/// The column reader's RLE decoder, counting the values it reads from the
-/// runs `bytes`, with its bit reader's position.
+/// The column reader's RLE decoder, counting the values it reads.
 struct Rle<B> {
     bytes: B,
     byte: usize,
@@ -1023,8 +918,6 @@ impl<B: AsRef<[u8]>> Rle<B> {
         Ok(decoder)
     }
 
-    /// Read `count` whole bytes from the next byte boundary; false when they
-    /// are not there.
     fn aligned(&mut self, count: usize) -> bool {
         self.byte += self.bit.div_ceil(8);
         self.bit = 0;
@@ -1036,8 +929,6 @@ impl<B: AsRef<[u8]>> Rle<B> {
         true
     }
 
-    /// Read an unsigned varint; none when the bytes end first. An eleventh
-    /// byte of one is malformed.
     fn vlq(&mut self) -> Result<Option<i64>, Error> {
         let mut value = 0i64;
         for index in 0..=10 {
@@ -1056,9 +947,7 @@ impl<B: AsRef<[u8]>> Rle<B> {
         unreachable!("the loop returns")
     }
 
-    /// Read the next run's header, and a repeated run's value, which must be
-    /// there; false when there is no next run. A header of zero ends the
-    /// runs of one read.
+    /// A header of zero ends the runs of one read.
     fn reload(&mut self) -> Result<bool, Error> {
         match self.vlq()? {
             None | Some(0) => Ok(false),
@@ -1076,7 +965,6 @@ impl<B: AsRef<[u8]>> Rle<B> {
         }
     }
 
-    /// Read up to `count` values; how many it read.
     fn get(&mut self, count: usize) -> Result<usize, Error> {
         let mut read = 0;
         while read < count {
@@ -1109,9 +997,7 @@ impl<B: AsRef<[u8]>> Rle<B> {
     }
 }
 
-/// A data page's value decoder, as the column reader makes it when it loads
-/// the page: one that its physical type has for its encoding. RLE booleans
-/// lie in the range it holds of the page's value bytes.
+/// RLE booleans lie in the range it holds of the page's value bytes.
 enum Decoder {
     Plain,
     Rle(std::ops::Range<usize>),
@@ -1148,9 +1034,6 @@ impl Decoder {
         })
     }
 
-    /// Append the page's `present` values, from its value bytes `body`, to
-    /// `values`; a dictionary's are copied there directly, and what grows
-    /// past the page's bytes is staged in `budget`.
     fn values(
         self,
         (values, budget): (&mut Values, &mut Budget),
@@ -1196,8 +1079,7 @@ impl Decoder {
     }
 }
 
-/// `count` plain values of `leaf`'s physical type from `body`. A
-/// fixed-length type of no length has none to read.
+/// A fixed-length type of no length has none to read.
 fn plain(body: &[u8], count: usize, leaf: &Leaf) -> Result<Values, Error> {
     match leaf.physical {
         Physical::Boolean => {
@@ -1230,7 +1112,6 @@ fn plain(body: &[u8], count: usize, leaf: &Leaf) -> Result<Values, Error> {
     }
 }
 
-/// Fixed-width values: a kept column's bytes, or how many of another's.
 fn fixed(leaf: &Leaf, width: usize, bytes: Vec<u8>) -> Values {
     match leaf.physical {
         Physical::Int32 | Physical::Int64 | Physical::Float | Physical::Double => {
