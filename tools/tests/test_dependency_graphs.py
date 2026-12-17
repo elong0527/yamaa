@@ -139,6 +139,21 @@ class DependencyGraphsTests(unittest.TestCase):
                 'vendored = {version = ">=0.2.1, <0.3", path = "../../vendor/v"}', text
             )
 
+    def test_pin_manifest_pins_every_dependency_table_cargo_reads(self):
+        # Cargo still reads the underscore spellings of two tables.
+        for table in (
+            "dependencies",
+            "build-dependencies",
+            "build_dependencies",
+            "dev-dependencies",
+            "dev_dependencies",
+        ):
+            with self.subTest(table=table), tempfile.TemporaryDirectory() as td:
+                path = Path(td) / "Cargo.toml"
+                path.write_text(f'[{table}]\nfoo = "1.2.3"\n')
+                pin_manifest(path)
+                self.assertEqual(path.read_text(), f'[{table}]\nfoo = "=1.2.3"\n')
+
     def test_python_minimum_preserves_markers_and_extras(self):
         self.assertEqual(
             minimum_python('example[extra]>=2.3; python_version >= "3.12"'),

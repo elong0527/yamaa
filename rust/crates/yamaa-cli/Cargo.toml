@@ -8,6 +8,11 @@ authors.workspace = true
 repository.workspace = true
 homepage.workspace = true
 description = "The yamaa command line: check and run clinical data specifications and build submissions"
+# docs.rs documents libraries alone, so the page of this crate links to the
+# site's.
+documentation = "https://elong0527.github.io/yamaa/articles/api/#command-line"
+keywords = ["clinical-trials", "cdisc", "sdtm", "adam", "define-xml"]
+categories = ["command-line-utilities", "science"]
 publish = ["crates-io"]
 autotests = false
 
