@@ -6,10 +6,10 @@ STUDYID, USUBJID, LBSEQ, PARAMCD, PARAM, VISITNUM, VISIT, ADY, AVISITN,
 AVISIT, AVAL
 
 PARAM is 'Alanine Aminotransferase (U/L)' for ALT and
-'Aspartate Aminotransferase (U/L)' for AST. A scheduled visit keeps its
-visit number as AVISITN. An unscheduled visit has AVISITN 1 on day 1 or
-earlier, 2 on days 2 through 21, and 99 otherwise. AVISIT is 'Baseline' for
-AVISITN 1, 'Week 2' for 2 and 'Unscheduled' for 99. AVAL is not rounded.
+'Aspartate Aminotransferase (U/L)' for AST. AVISIT is 'Baseline' for
+AVISITN 1, 'Week 2' for 2 and 'Unscheduled' for 99. A scheduled visit has a
+whole visit number and an unscheduled visit a decimal one. AVAL is not
+rounded.
 
 Read the source datasets from /app/input and save the completed dataset as
 /app/output/adlb.csv.
