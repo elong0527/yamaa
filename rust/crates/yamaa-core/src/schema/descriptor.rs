@@ -5,7 +5,6 @@ use crate::language::LanguageVersion;
 use crate::portable_regex;
 use std::vec;
 
-/// Ordered structural findings retain source occurrence ids where rendering needs them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DescriptorIssue {
     ExpectedMapping,
@@ -39,9 +38,7 @@ pub enum DescriptorIssue {
     SingleOrList {
         member: String,
     },
-    /// `kind` names none of the closed field kinds (#3030 D31).
     InvalidKind,
-    /// `since` names no language version (P-VER-1).
     InvalidSince,
 }
 
@@ -53,7 +50,6 @@ pub enum DescriptorSite {
     ClassField,
     /// A named value type: it may write `kind`, the kind of the fields it types.
     NamedType,
-    /// A registry entry's payload descriptor.
     RegistryEntry,
 }
 
@@ -67,7 +63,6 @@ pub const FIELD_KINDS: [&str; 6] = [
     "structure",
 ];
 
-/// Policy and unsupported-language outcomes are never structural schema diagnostics.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum DescriptorError {
     #[error("schema descriptor invalid node")]
@@ -78,7 +73,7 @@ pub enum DescriptorError {
     Regex(portable_regex::CompileError),
 }
 
-/// Admitted structure; references and any default still require the complete bundle.
+/// References and any default still require the complete bundle.
 #[derive(Clone, Debug)]
 pub struct Descriptor {
     members: Vec<TypeExpression>,
@@ -100,15 +95,12 @@ pub struct DescriptorReport {
     descriptor: Option<Descriptor>,
 }
 impl DescriptorReport {
-    /// Preserve schema declaration order; no diagnostic is sorted or deduplicated here.
     pub fn issues(&self) -> &[DescriptorIssue] {
         &self.issues
     }
-    /// Return unresolved occurrences, including duplicates, in written union order.
     pub fn references(&self) -> &[String] {
         &self.references
     }
-    /// Only structurally valid descriptors can enter subsequent bundle resolution.
     pub fn into_descriptor(self) -> Option<Descriptor> {
         self.descriptor
     }
@@ -120,7 +112,6 @@ fn trim(text: &str) -> &str {
 }
 
 impl Descriptor {
-    /// Admit closed syntax and compile patterns without resolving references or defaults.
     pub fn admit(
         document: &Document,
         node: usize,
@@ -343,7 +334,6 @@ impl Descriptor {
         })
     }
 
-    /// Keep ordered union occurrences rather than collapsing equivalent named types.
     pub fn members(&self) -> &[TypeExpression] {
         &self.members
     }
@@ -359,7 +349,6 @@ impl Descriptor {
     pub fn permitted(&self) -> Option<&[String]> {
         self.permitted.as_deref()
     }
-    /// Retain exact pattern spelling alongside its precompiled portable matcher.
     pub fn pattern(&self) -> Option<(&str, &portable_regex::Pattern)> {
         self.pattern
             .as_ref()
@@ -373,7 +362,6 @@ impl Descriptor {
     pub fn size(&self) -> Option<&str> {
         self.size.as_deref()
     }
-    /// The kind a named value type declares for the fields it types (#3030 D31).
     pub fn kind(&self) -> Option<&str> {
         self.kind.as_deref()
     }
@@ -382,7 +370,6 @@ impl Descriptor {
     pub fn since(&self) -> Option<LanguageVersion> {
         self.since
     }
-    /// Compare finite document lengths with an arbitrary-width admitted minimum.
     pub fn length_meets_minimum(&self, length: usize) -> bool {
         self.minimum.as_ref().is_none_or(|bound| {
             let actual = length.to_string();

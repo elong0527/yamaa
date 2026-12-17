@@ -1,10 +1,3 @@
-//! The binder: one check of a parsed expression against its context.
-//!
-//! A context refuses some constructs anywhere; those are found first, by
-//! source position. Then one postorder walk checks every function and
-//! reduction, and that truth values and plain values stand where each belongs.
-//! Literals are decoded and regular-expression literals compiled once.
-
 use super::syntax::{parse, NodeKind, Parsed, SourceSpan, TemporalKind};
 use super::{
     CompileError, Construct, Context, Failure, Function, FunctionResult, Reducer, Resource,
@@ -12,7 +5,6 @@ use super::{
 use crate::portable_regex::{self, Pattern};
 use crate::value::Value;
 
-/// What a reduction reads from each record of its relation.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ReductionOperand {
     /// A bare name: its values keep their type for `MIN`, `MAX` and `ONLY`,
@@ -20,11 +12,9 @@ pub enum ReductionOperand {
     Value(String),
     /// `COUNT(D.*)` counts the records of relation `D`.
     Records(String),
-    /// Any other argument is a numeric expression evaluated per record.
     Numeric,
 }
 
-/// One reduction of an aggregate expression, in written order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reduction {
     pub reducer: Reducer,
@@ -42,8 +32,7 @@ pub enum AggregateResult {
     Numeric,
 }
 
-/// An admitted expression: its parse, context, decoded literals and compiled
-/// patterns. Evaluation never reparses, folds or caches a value.
+/// Evaluation never reparses, folds or caches a value.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CompiledExpression {
     pub(super) context: Context,
@@ -69,19 +58,15 @@ impl CompiledExpression {
     pub fn expression(&self) -> &str {
         self.syntax.expression()
     }
-    /// The specification path copied into every evaluation failure.
     pub fn spec_path(&self) -> &str {
         &self.spec_path
     }
-    /// The admitted parse.
     pub fn syntax(&self) -> &Parsed {
         &self.syntax
     }
-    /// Distinct case-sensitive names in first written occurrence order.
     pub fn identifiers(&self) -> impl Iterator<Item = &str> {
         self.identifiers.iter().map(String::as_str)
     }
-    /// Distinct `COUNT(D.*)` relations in written order.
     pub fn record_relations(&self) -> impl Iterator<Item = &str> {
         self.record_relations.iter().map(String::as_str)
     }
@@ -103,7 +88,6 @@ impl CompiledExpression {
     }
 }
 
-/// Admit one text for its context before any name is resolved or value read.
 pub fn compile(
     text: &str,
     context: Context,
@@ -186,7 +170,6 @@ pub fn compile(
     })
 }
 
-/// Mark a subtree as read inside a reduction.
 fn mark(syntax: &Parsed, node: usize, reduced: &mut [bool]) {
     reduced[node] = true;
     for child in children(&syntax.nodes()[node].kind) {
@@ -194,7 +177,6 @@ fn mark(syntax: &Parsed, node: usize, reduced: &mut [bool]) {
     }
 }
 
-/// The children of a node in written order.
 pub(super) fn children(kind: &NodeKind) -> Vec<usize> {
     match kind {
         NodeKind::Number { .. }
@@ -227,7 +209,6 @@ pub(super) fn children(kind: &NodeKind) -> Vec<usize> {
     }
 }
 
-/// Decode a literal once; evaluation copies the decoded value.
 fn literal(kind: &NodeKind) -> Option<Value> {
     Some(match kind {
         NodeKind::Number {
@@ -258,7 +239,6 @@ fn literal(kind: &NodeKind) -> Option<Value> {
     })
 }
 
-/// Whether a context refuses a construct wherever it is written.
 fn refuses(context: Context, construct: Construct) -> bool {
     match context {
         Context::Predicate => false,
@@ -267,15 +247,10 @@ fn refuses(context: Context, construct: Construct) -> bool {
     }
 }
 
-/// What a position requires of the node written there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Need {
-    /// An operand of `AND`, `OR` or `NOT`, or a predicate's root.
     Truth,
-    /// A comparison or reduction operand, or an expression field's root, of
-    /// any value type.
     Value,
-    /// An operand of arithmetic or a numeric function, or a numeric root.
     Number,
 }
 
@@ -294,9 +269,6 @@ impl Binder<'_> {
         }
     }
 
-    /// `aggregate` refuses comparisons, Boolean logic and text or temporal
-    /// literals wherever they are written, and an expression field refuses
-    /// comparisons and Boolean logic; report the first one.
     fn refused_constructs(&self) -> Result<(), CompileError> {
         let refused = self
             .syntax
@@ -379,7 +351,6 @@ impl Binder<'_> {
         }
     }
 
-    /// A value where a truth value belongs: an operator was expected after it.
     fn value(&self, id: usize, need: Need) -> Result<(), CompileError> {
         if need == Need::Truth {
             return Err(self.invalid(
@@ -391,7 +362,6 @@ impl Binder<'_> {
         Ok(())
     }
 
-    /// A truth value where a value belongs.
     fn truth(&self, id: usize, need: Need) -> Result<(), CompileError> {
         if need != Need::Truth {
             return Err(self.invalid(
@@ -424,8 +394,6 @@ impl Binder<'_> {
         arguments: &[usize],
         need: Need,
     ) -> Result<(), CompileError> {
-        // An unknown name, or a function its declaration does not admit in
-        // this context, such as str_contains outside a predicate.
         let Some(function) = Function::lookup(self.syntax.slice(name))
             .filter(|function| function.contexts().contains(&self.context))
         else {
@@ -468,10 +436,7 @@ impl Binder<'_> {
         }
     }
 
-    /// A `str_contains` pattern is a string literal holding a portable regex,
-    /// compiled once here.
     fn pattern(&mut self, call: usize, pattern: usize) -> Result<(), CompileError> {
-        // The messages write the function as its lower-case spelling.
         let function = Function::StrContains.name().to_ascii_lowercase();
         let node = &self.syntax.nodes()[pattern];
         let NodeKind::String(text) = &node.kind else {
@@ -523,7 +488,6 @@ impl Binder<'_> {
         self.value(id, need)
     }
 
-    /// The first reduction in written order, searched depth-first.
     fn first_reduction(&self, node: usize) -> Option<Reducer> {
         let kind = &self.syntax.nodes()[node].kind;
         if let NodeKind::Reduction { reducer, .. } = kind {

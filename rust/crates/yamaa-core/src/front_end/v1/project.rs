@@ -1,25 +1,6 @@
-//! Lower 1.0 project, function and codelist files into the project roots of
-//! [`crate::ast::project`] (D8, D16, P-TYPE-1).
-//!
-//! Each file was admitted against the 1.0 closure its `type` selects, at the
-//! version its `yamaa` declares, before it lowers here. Every written scalar
-//! of a definition or a codelist converts to the value the engine runs with,
-//! and lowering reports each one that does not, and each node whose shape the
-//! schema should have refused, as a finding at the file's own path to it,
-//! keeping the text it is written as. Those findings decide preparation;
-//! nothing after lowering reads the file.
-//!
-//! - A project file ([`project`]) lists its function files in `functions` and
-//!   holds each host language's lock in `environments.<host>.lock`, both
-//!   relative to the project file (D8). A section writes `standards` and
-//!   `transport` (D16, P-PRJ-1).
-//! - A function file ([`function`]) names its function and writes the
-//!   callable of each host language under `implementations`. Its test
-//!   arguments, results and defaults are typed by the parameter and return
-//!   types it declares, so a date is written as text (P-FN-1).
-//! - A codelist file ([`codelists`]) holds one codelist source (P-TYPE-1).
-//! - An analysis results file ([`analysis_results`]) holds one analysis
-//!   results source (DEFINE-32).
+//! A project file lists its function files in `functions` and holds each host
+//! language's lock in `environments.<host>.lock`, both relative to the
+//! project file (D8).
 
 use crate::ast::{
     AnalysisResults, Codelists, Function, FunctionDeclaration, Header, HostEnvironment,
@@ -35,8 +16,8 @@ use crate::project_function::Language;
 use crate::project_function_document::{Finding, Kind, Reader};
 use crate::schema::{Document, DocumentNode as N};
 
-/// The header `yamaa` declares. The file's `type` selected the closure it was
-/// admitted against, and so the root it lowers into.
+/// The file's `type` selected the closure it was admitted against, and so the
+/// root it lowers into.
 fn header(
     reader: &mut Reader<'_>,
     metas: &mut Metas<'_>,
@@ -61,10 +42,9 @@ fn header(
     }
 }
 
-/// Lower a project file. Its study and sections lower beside it: a project
-/// whose declarations Define-XML composition could not read still prepares,
-/// and a specification still builds with it, so their refusal is kept in
-/// [`Project::submission`].
+/// A project whose declarations Define-XML composition could not read still
+/// prepares, and a specification still builds with it, so their refusal is
+/// kept in [`Project::submission`].
 pub fn project(
     document: &Document,
     positions: Option<&Positions>,
@@ -122,8 +102,7 @@ pub fn project(
     })
 }
 
-/// Lower the study and sections of a whole project document, as [`project`]
-/// does, into an arena of their own, keeping why they cannot be read.
+/// Lower the study and sections as [`project`] does, keeping why they cannot be read.
 pub fn sections(
     input: &Document,
 ) -> Result<crate::ast::SubmissionDeclarations, sections::Error<'_>> {
@@ -133,8 +112,7 @@ pub fn sections(
     sections::lower(input, input.root(), &mut metas, meta)
 }
 
-/// Each host language's `environments` entry, which holds only its lock. A
-/// host that declares no lock has no entry (PROJECT-2).
+/// A host that declares no lock has no entry (PROJECT-2).
 fn environments(
     reader: &mut Reader<'_>,
     metas: &mut Metas<'_>,
@@ -219,8 +197,6 @@ pub fn function(
     })
 }
 
-/// `implementations`: the callable of each host language the file writes,
-/// in written order.
 fn implementations(
     reader: &mut Reader<'_>,
     metas: &mut Metas<'_>,
@@ -288,9 +264,7 @@ pub fn codelists(
     })
 }
 
-/// Lower an analysis results file: one analysis results source under its own
-/// header (DEFINE-32), by the lowering that reads a source a project file
-/// writes inline.
+/// Lower an analysis results file: one analysis results source under its own header (DEFINE-32).
 pub fn analysis_results(
     document: &Document,
     positions: Option<&Positions>,
@@ -362,8 +336,6 @@ mod tests {
         ]
     }
 
-    /// A definition's body: what a function file writes beside its name and
-    /// implementations.
     fn body(default: Tree, argument: Tree, result: Tree) -> Vec<(&'static str, Tree)> {
         vec![
             ("description", Tree::text("Days from a date")),
@@ -470,13 +442,10 @@ mod tests {
         let path = |meta: Meta| project.paths.render(meta.path);
         assert_eq!(project.header.version.text, "1.0");
         assert_eq!(path(project.header.meta), "yamaa");
-        // A function file names its own function; it is relative to the
-        // project file.
         let functions = project.functions.as_ref().unwrap();
         assert_eq!(functions.len(), 2);
         assert_eq!(functions[1].file.text, "functions/shift.yaml");
         assert_eq!(path(functions[1].meta), "functions[1]");
-        // Only the host that declares a lock has an entry.
         assert!(project.environment(Language::Python).is_none());
         let r = project.environment(Language::R).unwrap();
         let lock = r.lock.as_ref().unwrap();
@@ -512,9 +481,8 @@ mod tests {
 
     #[test]
     fn a_section_keeps_to_its_own_surface_spellings() {
-        // `standard` and `datasets`, which 0.5 wrote, are not section
-        // fields, and `json` is no transport; the schema refuses them first,
-        // and the section lowering refuses them too (D16, P-PRJ-1).
+        // `standard` and `datasets` are not section fields, and `json` is no transport; the schema
+        // refuses them first, and the section lowering refuses them too (D16, P-PRJ-1).
         for (field, value) in [
             (
                 "standard",
@@ -642,8 +610,7 @@ mod tests {
         ) else {
             panic!("a guide of another model")
         };
-        // A 1.0 section reports it as `standard_model_mismatch` (D58), naming
-        // the guide, the section and the section's model.
+        // A 1.0 section reports it as `standard_model_mismatch` (D58).
         assert!(
             findings
                 .iter()
@@ -683,7 +650,6 @@ mod tests {
         assert_eq!(path(function.header.meta), "yamaa");
         assert_eq!(function.name.name, "shift");
         assert_eq!(path(function.name.meta), "name");
-        // Each host language's callable, in written order.
         assert_eq!(
             function
                 .implementations
@@ -743,8 +709,7 @@ mod tests {
                 ("tests[0].result", Kind::InvalidDateTime, Some("2024-03-01")),
             ]
         );
-        // A tagged value, which 0.5 wrote, is refused by the schema: no value
-        // of a function file is a mapping.
+        // A tagged value is refused by the schema: no value of a function file is a mapping.
         let tagged = function_file(
             Tree::map(vec![("date", Tree::text("2024-01-01"))]),
             Tree::text("2024-02-29"),

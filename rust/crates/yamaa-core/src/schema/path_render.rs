@@ -5,8 +5,7 @@ use super::{Document, DocumentNode as N, ValidationError};
 /// Pins label representation independently of a host's Unicode release.
 pub const DIAGNOSTIC_UNICODE_VERSION: &str = "18.0.0";
 
-/// Share scalar labels with source diagnostics, before a complete document has
-/// been admitted. This is diagnostic spelling, not runtime value conversion.
+/// This is diagnostic spelling, not runtime value conversion.
 pub fn scalar_diagnostic_label(node: &N) -> Option<String> {
     Some(match node {
         N::Text(text) | N::Integer(text) => text.clone(),
@@ -17,7 +16,6 @@ pub fn scalar_diagnostic_label(node: &N) -> Option<String> {
     })
 }
 
-/// Quote text in the shared diagnostic vocabulary with the shared Unicode contract.
 pub fn quoted_diagnostic_text(text: &str) -> String {
     let mut renderer = Renderer {
         output: String::new(),

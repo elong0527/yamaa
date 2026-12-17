@@ -1,5 +1,3 @@
-//! One mapping, cut or decode declaration shared by root, row and case
-//! dispatch.
 use super::*;
 use crate::mapping_cut::{AdmissionError, Cut, Decode, Mapping};
 
@@ -9,10 +7,6 @@ fn admission<T>(result: Result<T, AdmissionError>) -> Result<T, Refusal> {
         AdmissionError::Diagnostic(finding) => Refusal::Findings(vec![finding]),
     })
 }
-/// The executor's mapping, cut or decode at `e`. Its source is a source
-/// binding, whose declaration preparation admits first; it binds as the
-/// scope decides, and its type is a lookup read's donor type or the
-/// catalog's type of the name. A dictionary file is refused before binding.
 /// A decode reads the codelist its project supplied to the tree, which
 /// preparation has admitted (EXPR-15).
 pub(super) fn from_tree(spec: &Spec, e: ExprId) -> Result<Operation, Refusal> {

@@ -2,26 +2,19 @@
 //!
 //! Every refusal of the source itself is a registered `source_odm_*`
 //! condition in the `ingest` phase, naming the source in `context.path`
-//! (#3030 D73, D158). An option below its minimum is refused before the
-//! source is read, as `value_not_permitted` at the option's name, and a
-//! source the host cannot read is the opaque resource refusal every
-//! unreadable file reports. A path that reaches no regular file is refused
-//! before the reader runs, with FILE-7's and FILE-8's conditions.
+//! (#3030 D73, D158). A path that reaches no regular file is refused before
+//! the reader runs, with FILE-7's and FILE-8's conditions.
 use super::{ConditionCode as C, Context, Diagnostic};
 use crate::application_issue::{rejected, Fault, Step};
 use crate::json::Value as V;
 use crate::odm_items::Error;
 
-/// One refusal of an ODM source with what names the source: its path as the
-/// caller gave it to `read_odm`, or as an input declares it, with that
-/// input's dataset. An input's refusal is reported at `input.<dataset>.path`
-/// and names the dataset too; a `read_odm` refusal has no spec path.
 #[derive(Clone, Copy, Debug)]
 pub struct OdmReadFinding<'a> {
     pub refusal: &'a Error,
     /// The source as given or as declared, never a resolved path.
     pub path: &'a str,
-    /// The input dataset that reads the source; `None` for `read_odm`.
+    /// `None` for `read_odm`.
     pub dataset: Option<&'a str>,
 }
 
@@ -29,7 +22,6 @@ fn text(value: &str) -> V {
     V::String(value.into())
 }
 
-/// An ODM limit that cannot be admitted, reported at its argument.
 pub fn invalid_odm_limit(option: &str, minimum: u64, value: V) -> Diagnostic {
     Diagnostic::new(
         C::OdmSourceOptionInvalid,
@@ -42,8 +34,6 @@ pub fn invalid_odm_limit(option: &str, minimum: u64, value: V) -> Diagnostic {
 }
 
 impl OdmReadFinding<'_> {
-    /// The registered cause of the refusal, or `None` for the opaque
-    /// refusal of a source the host cannot read.
     pub fn code(self) -> Option<C> {
         Some(match self.refusal {
             Error::Io { .. } => return None,
@@ -66,8 +56,6 @@ impl OdmReadFinding<'_> {
         })
     }
 
-    /// The issue the refusal reports: its cause, where it is reported and
-    /// the facts its message names.
     pub fn diagnostic(self) -> Diagnostic {
         let Some(code) = self.code() else {
             // A host read failure is no fact about the document (D107).

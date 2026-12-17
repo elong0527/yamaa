@@ -1,5 +1,3 @@
-//! Schema-directed named-window expansion, without host values or filesystem IO.
-
 use super::{
     walk::Visit, Document, DocumentNode as N, NormalizationError, SchemaContext, SchemaDiagnostic,
     SchemaStructure, ValidationError,
@@ -7,14 +5,12 @@ use super::{
 use crate::diagnostic::ConditionCode;
 use std::{collections::BTreeMap, vec};
 
-/// Logical use-site and final definition; hosts may attach their retained layer origins.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WindowReference {
     pub path: String,
     pub definition: String,
 }
 
-/// Every expanded occurrence owns its children. Origins address the retained input tree.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ExpandedWindows {
     pub document: Document,
@@ -36,7 +32,6 @@ struct Run<'a> {
 }
 
 impl Visit for Run<'_> {
-    /// A written window name is a reference to a root definition.
     fn member(
         &mut self,
         kind: &str,
@@ -58,7 +53,6 @@ impl Run<'_> {
     fn reference(&mut self, value: usize, logical: &str, name: &str) {
         let definition = self.definitions.and_then(|id| self.input.field(id, name));
         if let Some(definition) = definition {
-            // Account for lookup and retained logical metadata before allocation.
             self.replacements.insert(value, definition);
             self.references.push(WindowReference {
                 path: logical.into(),
@@ -126,7 +120,6 @@ impl Run<'_> {
 }
 
 impl SchemaStructure {
-    /// Expand normalized composed documents without changing their caller scope.
     /// Non-strict mode preserves unknown references for inherited-declaration pruning.
     /// Strict mode diagnoses surviving unknown names and removes root definitions.
     /// Definitions are validated even when unused. Every declaration is checked in written order.
@@ -153,7 +146,6 @@ impl SchemaStructure {
                 .iter()
                 .find(|field| field.name == "windows")
                 .ok_or(ValidationError::InvalidDescriptor)?;
-            // Window expansion reads a normalized or composed document.
             let diagnostics = self.validate_canonical_descriptor(
                 field.descriptor,
                 input,

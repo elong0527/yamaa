@@ -1,14 +1,9 @@
-//! Lower what a project's own files share into the project roots of
-//! [`crate::ast::project`]: codelist sources, and a definition's parameters
-//! and tests. The study and sections lower in [`super::sections`], and each
-//! file type's header and own fields in [`crate::front_end::v1::project`].
-//!
-//! A spec lowers totally and its analyses refuse what they cannot read. These
-//! files are read as before instead: every written scalar of a definition or
-//! a codelist converts to the value the engine runs with, and lowering
-//! reports each one that does not, and each node whose shape the schema
-//! should have refused, with the file's path to it. Those findings decide
-//! preparation; nothing after lowering reads the file.
+//! A spec lowers totally and its analyses refuse what they cannot read. Here
+//! every written scalar of a definition or a codelist converts to the value
+//! the engine runs with, and lowering reports each one that does not, and
+//! each node whose shape the schema should have refused, with the file's path
+//! to it. Those findings decide preparation; nothing after lowering reads the
+//! file.
 
 use super::Positions;
 use crate::ast::{
@@ -20,8 +15,6 @@ use crate::project_function_document::{Finding, Kind, Reader};
 use crate::schema::{Document, DocumentNode as N};
 use crate::value::{ColumnType, Value, ValueType};
 
-/// The metas of one document's nodes, in the arena of the root they lower
-/// into.
 pub(in crate::front_end) struct Metas<'a> {
     positions: Option<&'a Positions>,
     paths: &'a mut Paths,
@@ -38,20 +31,15 @@ impl<'a> Metas<'a> {
         node.and_then(|node| self.positions?.nodes.get(node).copied().flatten())
             .unwrap_or(inherited)
     }
-    /// Where the document's nodes were written, for a source that lowers
-    /// into an arena of its own.
     pub(super) fn positions(&self) -> Option<&'a Positions> {
         self.positions
     }
-    /// The arena's root, the document's root node.
     pub(in crate::front_end) fn root(&self, node: usize) -> Meta {
         Meta {
             path: self.paths.root(),
             span: self.span(Some(node), Span::UNKNOWN),
         }
     }
-    /// The node `segment` names inside `parent`; an absent node takes the
-    /// parent's position.
     pub(super) fn child(&mut self, parent: Meta, segment: Segment, node: Option<usize>) -> Meta {
         Meta {
             path: self.paths.child(parent.path, segment),
@@ -74,7 +62,6 @@ impl<'a> Metas<'a> {
     }
 }
 
-/// Prefix each finding of a nested source with the path that declares it.
 fn prefix(findings: Vec<Finding>, path: &str) -> Vec<Finding> {
     findings
         .into_iter()
@@ -97,9 +84,7 @@ pub(in crate::front_end) fn text_of(document: &Document, node: usize) -> Option<
 }
 
 /// The codelist sources a project file declares in `codelists`, each written
-/// inline or as the path of a codelist file (CT-1, P-TYPE-1). An inline
-/// source is a root of its own; each of its findings, prefixed with its
-/// declaration, goes to `leaves`.
+/// inline or as the path of a codelist file (CT-1, P-TYPE-1).
 pub(in crate::front_end) fn codelist_declarations(
     document: &Document,
     positions: Option<&Positions>,
@@ -169,7 +154,6 @@ pub(in crate::front_end) fn column_kind(
     }
 }
 
-/// A text field's value and meta, read through `reader` as the field `name`.
 pub(in crate::front_end) fn text_field(
     reader: &mut Reader<'_>,
     metas: &mut Metas<'_>,
@@ -185,7 +169,6 @@ pub(in crate::front_end) fn text_field(
     }
 }
 
-/// An optional text field, read through `reader` as the field `name`.
 fn optional_text(
     reader: &mut Reader<'_>,
     metas: &mut Metas<'_>,
@@ -201,7 +184,6 @@ fn optional_text(
     })
 }
 
-/// `comparison_decimals`, which the schema defaults.
 pub(in crate::front_end) fn comparison_decimals(reader: &mut Reader<'_>, root: usize) -> i64 {
     reader
         .field(root, "comparison_decimals", "comparison_decimals")
@@ -217,7 +199,6 @@ pub(in crate::front_end) fn comparison_decimals(reader: &mut Reader<'_>, root: u
         .unwrap_or_default()
 }
 
-/// The value type a column type's values have.
 fn value_type(kind: ColumnType) -> ValueType {
     ValueType::from(kind)
 }
@@ -260,9 +241,8 @@ pub(in crate::front_end) fn parameters(
         .collect()
 }
 
-/// The definition's `tests`. A case's arguments are typed by the parameters
-/// they name and its result by `returns`, so a date is written as text
-/// (P-FN-1).
+/// A case's arguments are typed by the parameters they name and its result by
+/// `returns`, so a date is written as text (P-FN-1).
 pub(in crate::front_end) fn cases(
     reader: &mut Reader<'_>,
     metas: &mut Metas<'_>,
@@ -326,8 +306,6 @@ pub(in crate::front_end) fn cases(
         .collect()
 }
 
-/// Decode a normalized codelist source written inline at `root`, keeping the
-/// authored source and list order.
 fn codelists_at(
     document: &Document,
     positions: Option<&Positions>,
@@ -351,8 +329,6 @@ fn codelists_at(
     })
 }
 
-/// The `standard` and `codelists` of the codelist source whose root is
-/// `root`, read through `reader` into `metas`' arena.
 pub(in crate::front_end) fn codelist_source(
     reader: &mut Reader<'_>,
     metas: &mut Metas<'_>,

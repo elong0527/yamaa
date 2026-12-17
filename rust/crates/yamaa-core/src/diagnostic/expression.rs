@@ -1,7 +1,3 @@
-//! Expression findings: the parser's and binder's, static types and evaluation.
-//! Each keeps the original spelling: a field's text is its `expr`, and a
-//! predicate field also names it under `predicate`, with the character
-//! position.
 use super::{ConditionCode as C, Context, Diagnostic, ProjectionError};
 use crate::expression::TemporalKind;
 use crate::expression::{
@@ -21,8 +17,6 @@ fn type_name(kind: ValueType) -> &'static str {
     kind.name()
 }
 
-/// A written integer literal's value: its sign without `+`, and its digits
-/// without leading zeros.
 fn canonical_integer(literal: &str) -> String {
     let (sign, digits) = match literal.as_bytes().first() {
         Some(b'-') => ("-", &literal[1..]),
@@ -37,11 +31,7 @@ fn canonical_integer(literal: &str) -> String {
 
 /// What a call of a name the grammar refuses, but another dialect gives a
 /// function, is written as instead (`replaced` in
-/// `yaml/grammar/expression.yaml`, FORMULA-13). A registered expression stands
-/// only where an expression field does, so a predicate reads the value a
-/// derivation gives it. An aggregate's derivations run on each record before
-/// the reduction, so an expression over a reduced value goes in a later
-/// column's derivation over the aggregate's result instead.
+/// `yaml/grammar/expression.yaml`, FORMULA-13).
 fn replacement_hint(replacement: Replacement, field: Option<Field>) -> String {
     match replacement {
         Replacement::Functions(functions) => {
@@ -86,20 +76,15 @@ impl Failure {
             Self::NestedReduction { .. } => C::ExpressionNestedReduction,
         }
     }
-    /// The registered condition, independent of diagnostic rendering.
     pub fn condition(&self) -> &'static str {
         self.diagnostic_code().definition().condition
     }
-    /// The rule owning the finding.
     pub fn rule(&self) -> &'static str {
         self.diagnostic_code()
             .definition()
             .rule
             .expect("expression findings have a normative rule")
     }
-    /// The construct, function or reducers a finding names. `field` is the
-    /// field the text is written in, or `None` for the standalone syntax
-    /// facts.
     fn facts(&self, field: Option<Field>, context: &mut Context) {
         match self {
             Self::ProhibitedConstruct { construct } => {
@@ -121,8 +106,7 @@ impl Failure {
                 context.insert("outer".into(), text(outer.name()));
                 context.insert("inner".into(), text(inner.name()));
             }
-            // The literal and the range it leaves, as a specification's
-            // scalar literal reports them (VALUE-5).
+            // As a specification's scalar literal reports them (VALUE-5).
             Self::IntegerOverflow { literal } => {
                 if let Ok(number) = canonical_integer(literal).parse::<crate::json::Number>() {
                     context.insert("actual".into(), V::Number(number));
@@ -131,8 +115,7 @@ impl Failure {
                 context.insert("minimum".into(), V::from(i64::MIN));
                 context.insert("maximum".into(), V::from(i64::MAX));
             }
-            // The literal's type and why its text is not one, with the one
-            // form that text takes (FORMULA-3, VALUE-15).
+            // The literal's type and why its text is not one (FORMULA-3, VALUE-15).
             Self::InvalidTemporal { kind, error } => {
                 context.insert("literal_type".into(), text(kind.name()));
                 context.insert(
@@ -179,8 +162,6 @@ impl Failure {
             | Self::PatternNotLiteral => {}
         }
     }
-    /// A specification finding: the field's text, a predicate's character
-    /// position, and the construct, function or reducers the finding names.
     pub fn diagnostic(
         &self,
         field: Field,
@@ -197,8 +178,6 @@ impl Failure {
         self.facts(Some(field), &mut context);
         Diagnostic::new(self.diagnostic_code(), vec![path.into()], context)
     }
-    /// Standalone syntax facts, without a specification path or field text:
-    /// a rejected regex's byte and reason, or a temporal literal's cause.
     pub fn syntax_diagnostic(&self) -> Diagnostic {
         let mut context = Context::new();
         match self {
@@ -250,7 +229,6 @@ impl Condition {
             Self::Arithmetic(kind) => kind.diagnostic_code(),
         }
     }
-    /// A binding fault is a validation finding; an arithmetic one a derivation.
     pub fn phase(&self) -> &'static str {
         self.diagnostic_code().definition().phase
     }
@@ -263,8 +241,6 @@ impl Condition {
             .rule
             .expect("expression conditions have a normative rule")
     }
-    /// A comparison's facts name its operands' types; a numeric operand's
-    /// facts carry the expression and the failing operation's values.
     pub(crate) fn diagnostic_context(&self, expression: &str) -> Context {
         let mut context = Context::new();
         let mut insert = |key: &str, value: V| {
@@ -272,8 +248,7 @@ impl Condition {
         };
         match self {
             Self::UnknownField { identifier } => insert("identifier", text(identifier)),
-            // The right operand's type is the one the comparison does not
-            // accept beside the left one's (FORMULA-5).
+            // The right operand's type is the one the comparison does not accept (FORMULA-5).
             Self::IncompatiblePair { left, right } => {
                 insert("left_type", text(type_name(*left)));
                 insert("right_type", text(type_name(*right)));
@@ -348,7 +323,6 @@ impl<E: std::fmt::Debug> std::fmt::Display for EvaluationDiagnosticError<'_, E> 
 impl<E: std::fmt::Debug> std::error::Error for EvaluationDiagnosticError<'_, E> {}
 
 impl<E> EvaluationError<E> {
-    /// Keep the typed facts, the route and any arithmetic source extent.
     pub fn diagnostic(&self) -> Result<Diagnostic, EvaluationDiagnosticError<'_, E>> {
         let condition = match &self.kind {
             ErrorKind::Resolution { error, .. } => {
@@ -366,9 +340,7 @@ impl<E> EvaluationError<E> {
     }
 }
 
-/// The hint of a comparison of a date, datetime or time with a string
-/// literal whose text is a value of that type: a quoted text alone is a
-/// `str`, and the temporal literal needs its keyword (FORMULA-3).
+/// A quoted text alone is a `str`, and the temporal literal needs its keyword (FORMULA-3).
 fn temporal_literal_hint(
     left: ValueType,
     right: ValueType,
@@ -377,7 +349,6 @@ fn temporal_literal_hint(
     [(right, &literals[0]), (left, &literals[1])]
         .into_iter()
         .find_map(|(kind, literal)| {
-            // Only text that is a value of the type takes the keyword.
             let literal = literal.as_ref()?;
             let keyword = match kind {
                 ValueType::Date => literal
@@ -403,7 +374,6 @@ fn temporal_literal_hint(
 }
 
 impl TypeFinding {
-    /// Project a static fault at its site, before any value is read.
     pub fn diagnostic(&self, path: &str, expression: &str) -> Result<Diagnostic, ProjectionError> {
         let (condition, steps) = match self {
             Self::NumericOperand { source, actual } => (

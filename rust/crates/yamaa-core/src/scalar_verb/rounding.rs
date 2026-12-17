@@ -1,8 +1,5 @@
-//! Original YAML rounding is one admitted scalar operation, not a formula rewrite.
 use super::*;
 
-/// The executor's rounding for the verb at `e`; its source binds as the
-/// scope decides.
 pub(super) fn from_tree(spec: &Spec, e: ExprId) -> Result<Operation, Refusal> {
     let ExprKind::Scalar {
         op: ScalarOp::RoundHalfAwayFromZero { digits },

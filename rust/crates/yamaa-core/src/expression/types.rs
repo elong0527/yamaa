@@ -1,7 +1,3 @@
-//! Static operand types: the type facts a site checks against its names before
-//! any value is read, and the result type expression-field text and
-//! `aggregate` declare.
-
 use super::bind::{children, AggregateResult, CompiledExpression, ReductionOperand};
 use super::evaluate::Step;
 use super::syntax::NodeKind;
@@ -10,15 +6,12 @@ use crate::numeric::BinaryOperator;
 use crate::result_type::ResultType;
 use crate::value::{comparable_types, ValueType};
 
-/// A static type fault, found from the site's declared types alone.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TypeFinding {
-    /// An operand of arithmetic or of a numeric function that is not
-    /// numeric, named by its written text.
-    NumericOperand { source: String, actual: ValueType },
-    /// Two comparison operands whose types are not mutually comparable,
-    /// with the written name of each operand that is a bare name, and the
-    /// text of each operand that is a string literal.
+    NumericOperand {
+        source: String,
+        actual: ValueType,
+    },
     IncompatiblePair {
         left: ValueType,
         right: ValueType,
@@ -26,28 +19,31 @@ pub enum TypeFinding {
         literals: [Option<String>; 2],
         route: Vec<Step>,
     },
-    /// A non-text `LIKE` operand.
-    ExpectedText { actual: ValueType, route: Vec<Step> },
-    /// A non-text `str_contains` source.
-    ContainsExpectedText { actual: ValueType, route: Vec<Step> },
-    /// A reducer that requires a number, such as `SUM`, `MEAN` or `MEDIAN`,
-    /// over a bare name that is not numeric.
+    ExpectedText {
+        actual: ValueType,
+        route: Vec<Step>,
+    },
+    ContainsExpectedText {
+        actual: ValueType,
+        route: Vec<Step>,
+    },
     ReductionInput {
         reducer: Reducer,
         source: String,
         actual: ValueType,
     },
-    /// A reduction or grouping column that is not numeric, read by
-    /// `aggregate.expr`'s arithmetic (FORMULA-23), named by its written text.
-    AggregateOperand { source: String, actual: ValueType },
+    AggregateOperand {
+        source: String,
+        actual: ValueType,
+    },
 }
 
 fn numeric(kind: ValueType) -> bool {
     matches!(kind, ValueType::Int | ValueType::Float)
 }
 
-/// An arithmetic operand's possible numbers. A name of no numeric type is a
-/// fault its site reports; its arithmetic still yields a number.
+/// A name of no numeric type is a fault its site reports; its arithmetic
+/// still yields a number.
 fn number(kind: ResultType) -> ResultType {
     match kind.numeric() {
         numbers if numbers.is_missing() && !kind.is_missing() => ResultType::NUMBER,
@@ -73,16 +69,12 @@ fn promote(left: ResultType, right: ResultType) -> ResultType {
 
 impl CompiledExpression {
     /// The result type of expression-field text and of `aggregate` (EXPR-14)
-    /// from the types `lookup` gives each name: VALUE-10 for operators and
-    /// functions and FORMULA-23 for reductions. `/` and the real-valued
-    /// functions are `float`, and `NULLIF` is a `float` when either argument
-    /// is.
+    /// from the types `lookup` gives each name.
     pub fn result_type(&self, lookup: impl Fn(&str) -> ResultType) -> ResultType {
         self.infer(self.syntax.root(), &lookup)
     }
 
-    /// The expression as the site that binds it types each name: every
-    /// `NULLIF` whose result type is `float` widens the `int` it returns
+    /// Every `NULLIF` whose result type is `float` widens the `int` it returns
     /// under VALUE-8, also when its `float` argument is missing.
     pub fn typed(&self, lookup: impl Fn(&str) -> ResultType) -> Self {
         let mut typed = self.clone();
@@ -159,7 +151,6 @@ impl CompiledExpression {
                     Reducer::Sum => number(reduced),
                     Reducer::Min | Reducer::Max | Reducer::Only => reduced,
                     Reducer::StrJoin => ResultType::STR,
-                    // `MEAN` and the statistical reducers are real-valued.
                     Reducer::Mean
                     | Reducer::Median
                     | Reducer::Q1
@@ -174,9 +165,7 @@ impl CompiledExpression {
         }
     }
 
-    /// Every static type fault, in the order a site reports them. `kind`
-    /// gives a name's declared type, or None when it is not known. With
-    /// `collected_sources`, a qualified name a grouped reduction collects is
+    /// With `collected_sources`, a qualified name a grouped reduction collects is
     /// checked on its present values at run time instead.
     pub fn type_findings(
         &self,
@@ -226,8 +215,6 @@ impl CompiledExpression {
                                     // Both accept any type; a join's text is
                                     // checked below.
                                     Reducer::Count | Reducer::StrJoin => break 'operand,
-                                    // `SUM`, `MEAN` and the statistical
-                                    // reducers require a number.
                                     reducer => findings.push(TypeFinding::ReductionInput {
                                         reducer,
                                         source: name.clone(),
@@ -298,7 +285,6 @@ impl CompiledExpression {
         }
     }
 
-    /// Distinct names of a subtree in written order.
     fn names<'a>(&'a self, node: usize, names: &mut Vec<&'a str>) {
         let kind = &self.syntax.nodes()[node].kind;
         if *kind == NodeKind::Identifier {
@@ -313,8 +299,6 @@ impl CompiledExpression {
     }
 }
 
-/// The type facts of a predicate (numeric operands, comparable pairs and
-/// text) and of an expression field (numeric operands).
 struct Checker<'a, K> {
     compiled: &'a CompiledExpression,
     kind: &'a K,
@@ -392,7 +376,6 @@ impl<K: Fn(&str) -> Option<ValueType>> Checker<'_, K> {
         self.route.pop();
     }
 
-    /// The numeric operands inside comparison operands.
     fn operands(&mut self, operands: &[usize]) {
         for &operand in operands {
             self.numeric_leaves(operand, false);
@@ -430,7 +413,6 @@ impl<K: Fn(&str) -> Option<ValueType>> Checker<'_, K> {
     fn operand_type(&self, id: usize) -> Option<ValueType> {
         match self.node(id) {
             NodeKind::Group(inner) => self.operand_type(*inner),
-            // A decoded literal: an overflowing float literal is missing.
             NodeKind::Number { .. } | NodeKind::String(_) | NodeKind::Temporal { .. } => {
                 self.compiled.literals[id]
                     .as_ref()
@@ -447,7 +429,6 @@ impl<K: Fn(&str) -> Option<ValueType>> Checker<'_, K> {
         }
     }
 
-    /// Whether arithmetic has an operand of a known non-numeric type.
     fn faulty(&self, id: usize) -> bool {
         match self.node(id) {
             NodeKind::Identifier => {
@@ -458,7 +439,6 @@ impl<K: Fn(&str) -> Option<ValueType>> Checker<'_, K> {
         }
     }
 
-    /// A comparison operand's written name, when it is a bare name.
     fn operand_name(&self, id: usize) -> Option<String> {
         match self.node(id) {
             NodeKind::Group(inner) => self.operand_name(*inner),
@@ -467,7 +447,6 @@ impl<K: Fn(&str) -> Option<ValueType>> Checker<'_, K> {
         }
     }
 
-    /// A comparison operand's text, when it is a string literal.
     fn operand_literal(&self, id: usize) -> Option<String> {
         match self.node(id) {
             NodeKind::Group(inner) => self.operand_literal(*inner),
@@ -498,8 +477,6 @@ mod tests {
     use super::super::compile;
     use super::*;
 
-    /// The static findings of `text` in `context`, where `A` is a `str`
-    /// column and `N` an `int` column.
     fn findings(text: &str, context: Context) -> Vec<TypeFinding> {
         let kind = |name: &str| match name {
             "A" => Some(ValueType::Str),
@@ -520,12 +497,9 @@ mod tests {
 
     #[test]
     fn an_expression_field_types_only_the_operands_of_its_arithmetic() {
-        // A name or a literal written alone keeps its own type.
         for text in ["A", "(A)", "'DM'", "DATE '2025-06-01'", "NULL", "N"] {
             assert_eq!(findings(text, Context::Derivation), Vec::new(), "{text}");
         }
-        // Every operand of arithmetic or of a numeric function is numeric,
-        // and each one is reported once, in written order.
         assert_eq!(
             findings("POWER(A, 2) / A + N", Context::Derivation),
             [numeric_operand("A", ValueType::Str)]

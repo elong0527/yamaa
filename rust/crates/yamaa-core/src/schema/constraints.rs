@@ -14,7 +14,6 @@ pub enum ConstraintViolation {
 }
 
 impl Descriptor {
-    /// Check all declared constraints in order, without substituting for type validation.
     pub fn check_constraints(&self, value: &DocumentNode) -> Vec<ConstraintViolation> {
         let mut findings = Vec::new();
         if let Some(permitted) = self.permitted() {

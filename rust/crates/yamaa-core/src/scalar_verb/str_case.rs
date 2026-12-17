@@ -1,9 +1,6 @@
-//! Original string-case declarations bind named operands without coercion.
 use super::*;
 use crate::text_case::{self, Case, Delimiters};
 
-/// The executor's case conversion for the verb at `e`; its source binds as
-/// the scope decides.
 pub(super) fn from_tree(spec: &Spec, e: ExprId) -> Result<Operation, Refusal> {
     let operation = case(spec, e)?;
     Ok(Operation {
@@ -37,10 +34,8 @@ fn case(spec: &Spec, e: ExprId) -> Result<StringCase, Refusal> {
     .ok_or(Refusal::Internal)
 }
 
-/// The case `to` names, with the `delimiters` written beside it, of the
-/// declaration at `path`: only `proper` takes a list, which names at least
-/// one ASCII scalar, each once, and without one `proper` takes SAS
-/// `PROPCASE`'s six (TEXT-5).
+/// Only `proper` takes a list, which names at least one ASCII scalar, each once,
+/// and without one `proper` takes SAS `PROPCASE`'s six (TEXT-5).
 fn mode(to: ast::TextCase, delimiters: Option<&str>, path: &str) -> Result<Case, Diagnostic> {
     let mode = match to {
         ast::TextCase::Proper => {
@@ -63,9 +58,7 @@ fn mode(to: ast::TextCase, delimiters: Option<&str>, path: &str) -> Result<Case,
 }
 
 /// `str_case`'s declaration findings: its `delimiters` (TEXT-5), or else a
-/// source that is not text (TEXT-1). With `rows` a bare name's phase is
-/// binding's to decide, so its type is not checked here; binding checks a
-/// row template's bare name on its captured type.
+/// source that is not text (TEXT-1).
 pub(super) fn preflight(
     spec: &Spec,
     e: ExprId,

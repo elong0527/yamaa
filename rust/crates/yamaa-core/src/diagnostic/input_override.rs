@@ -1,9 +1,6 @@
-//! Host input overrides name aliases from the composed specification.
 use super::{ConditionCode, Context, Diagnostic};
 use crate::json::Value;
 
-/// A supplied alias must name a declared input. Available aliases have a
-/// stable sorted order in the refusal, independent of declaration order.
 pub fn input_override(alias: &str, allowed: &[&str]) -> Option<Diagnostic> {
     if allowed.contains(&alias) {
         return None;
@@ -29,18 +26,13 @@ pub fn input_override(alias: &str, allowed: &[&str]) -> Option<Diagnostic> {
     ))
 }
 
-/// What the shared Arrow admission refused in a host stream: the stream
-/// as a whole, named by `value`, or one of its columns.
 #[derive(Clone, Copy, Debug)]
 pub enum FrameCause<'a> {
-    /// The stream as a whole, such as a batch whose schema is not the
-    /// stream's.
-    Stream { value: &'a str },
-    /// A column, by its name and its Arrow type as Arrow C++ spells it: a
-    /// type no frame admits, or, with `record`, a value in that one-based
-    /// record of the stream, with the `reason` the value is refused: text
-    /// that is not UTF-8, or a temporal value that is no whole second, time
-    /// within one day or date within the years 1 to 9999.
+    Stream {
+        value: &'a str,
+    },
+    /// A column, by its name and its Arrow type as Arrow C++ spells it, or,
+    /// with `record`, a value in that one-based record of the stream.
     Column {
         column: &'a str,
         arrow_type: &'a str,
@@ -48,8 +40,6 @@ pub enum FrameCause<'a> {
     },
 }
 
-/// A host stream that the shared Arrow admission refused, with the stable
-/// table `code` of its cause.
 pub fn input_frame(alias: &str, code: &str, cause: FrameCause<'_>) -> Diagnostic {
     let mut context = Context::from([("code".into(), Value::String(code.into()))]);
     match cause {
@@ -76,9 +66,8 @@ pub fn input_frame(alias: &str, code: &str, cause: FrameCause<'_>) -> Diagnostic
     )
 }
 
-/// A host frame's column whose type is not the one the input's `types`
-/// declare for it (INPUT-5): the frame stands in for the declared dataset,
-/// so its declaration still types it.
+/// The frame stands in for the declared dataset, so its declaration still
+/// types it (INPUT-5).
 pub fn input_frame_type(
     alias: &str,
     column: &str,

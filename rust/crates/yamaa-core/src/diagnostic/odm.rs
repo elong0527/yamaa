@@ -1,4 +1,3 @@
-//! Typed ODM causes preserve fixed-schema metadata and complete row scope.
 use super::{ConditionCode as C, Diagnostic};
 use crate::json::Value as V;
 use crate::{

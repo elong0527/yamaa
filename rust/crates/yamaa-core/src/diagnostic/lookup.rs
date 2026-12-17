@@ -1,6 +1,5 @@
 //! One cause per lookup fault, whichever kind of lookup raises it (LOOKUP-25):
-//! an implicit join, a named intermediate or an aggregate. Each finding keeps
-//! the facts of the site that raised it.
+//! an implicit join, a named intermediate or an aggregate.
 use super::{ConditionCode as C, Context, Diagnostic};
 use crate::expression_table::Verb;
 use crate::json::Value as JsonValue;
@@ -14,9 +13,6 @@ fn texts(values: &[&str]) -> JsonValue {
     JsonValue::Array(values.iter().map(|value| text(value)).collect())
 }
 
-/// The lookup that raised a finding, named in its context when it has a
-/// name: a named intermediate, or the variable a source binding reads; or
-/// the window operation whose order a finding names.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Owner<'a> {
     Intermediate(&'a str),
@@ -42,8 +38,7 @@ impl Owner<'_> {
     }
 }
 
-/// A key pair whose two sides cannot compare (LOOKUP-9), from static
-/// admission and from a raw runtime comparison alike.
+/// A key pair whose two sides cannot compare (LOOKUP-9).
 pub(crate) fn key_type(
     path: &str,
     owner: Owner<'_>,
@@ -61,10 +56,7 @@ pub(crate) fn key_type(
     Diagnostic::new(C::LookupKeyType, vec![path.into()], context)
 }
 
-/// A read of an input that declares no `key`, by an implicit join or by a
-/// qualified aggregate without `key` of its own, at the read (LOOKUP-1,
-/// LOOKUP-5; D23, D63). A pair relation, which can declare no input `key`,
-/// is read through a lookup or an aggregate keyed on its own (LOOKUP-27).
+/// A read of an input that declares no `key` (LOOKUP-1, LOOKUP-5; D23, D63).
 pub(crate) fn undeclared_input_key(
     path: &str,
     dataset: &str,
@@ -87,9 +79,8 @@ pub(crate) fn undeclared_input_key(
     )
 }
 
-/// An intermediate read as a lookup without `key`, at its `key` (LOOKUP-3,
-/// ROW-2; D23, D63). The record is the schema's own for a missing required
-/// field: the field and its class.
+/// An intermediate read as a lookup without `key` (LOOKUP-3, ROW-2). The
+/// record is the schema's own for a missing required field.
 pub(crate) fn key_required(path: &str) -> Diagnostic {
     Diagnostic::new(
         C::IntermediateKeyRequired,
@@ -102,7 +93,6 @@ pub(crate) fn key_required(path: &str) -> Diagnostic {
     )
 }
 
-/// A written `key` that names no pair (LOOKUP-5).
 pub(crate) fn empty_key(path: &str, owner: Owner<'_>, dataset: &str) -> Diagnostic {
     let mut context: Context = [
         ("dataset".into(), text(dataset)),
@@ -113,28 +103,24 @@ pub(crate) fn empty_key(path: &str, owner: Owner<'_>, dataset: &str) -> Diagnost
     Diagnostic::new(C::LookupEmptyKey, vec![path.into()], context)
 }
 
-/// A `key` column the relation does not have (LOOKUP-5).
 pub(crate) fn donor_key_reference(path: &str, owner: Owner<'_>, identifier: &str) -> Diagnostic {
     let mut context: Context = [("identifier".into(), text(identifier))].into();
     owner.add(&mut context);
     Diagnostic::new(C::LookupDonorKeyReference, vec![path.into()], context)
 }
 
-/// A match value that reads no known current-row value (LOOKUP-5).
 pub(crate) fn match_value_reference(path: &str, owner: Owner<'_>, identifier: &str) -> Diagnostic {
     let mut context: Context = [("identifier".into(), text(identifier))].into();
     owner.add(&mut context);
     Diagnostic::new(C::LookupMatchValueReference, vec![path.into()], context)
 }
 
-/// A `between` that states neither bound (LOOKUP-9).
 pub(crate) fn range_declaration(path: &str, owner: Owner<'_>) -> Diagnostic {
     let mut context: Context = [("expected".into(), text("at least one of lower, upper"))].into();
     owner.add(&mut context);
     Diagnostic::new(C::LookupRangeDeclaration, vec![path.into()], context)
 }
 
-/// A `between` bound or value that names no admitted field (LOOKUP-9).
 pub(crate) fn range_reference(path: &str, owner: Owner<'_>, identifier: &str) -> Diagnostic {
     let mut context: Context = [("identifier".into(), text(identifier))].into();
     owner.add(&mut context);
@@ -156,7 +142,6 @@ pub(crate) fn selection_unpaired(
     ]
     .into();
     match owner {
-        // A source binding names the operation it belongs to.
         Owner::Source(_) => {
             context.insert("operation".into(), text(Verb::Source.name()));
         }
@@ -165,10 +150,8 @@ pub(crate) fn selection_unpaired(
     Diagnostic::new(C::LookupSelectionUnpaired, vec![path.into()], context)
 }
 
-/// An order term whose field holds values of types that do not all compare
-/// under VALUE-19, a type with itself included, so the term orders nothing
-/// (VALUE-22): a named intermediate's `order_by` or a window's order, before
-/// any record is read. `actual` is the field's type, decided per value.
+/// An order term whose field holds values of types that do not all compare under VALUE-19,
+/// a type with itself included, so the term orders nothing (VALUE-22).
 pub(crate) fn order_term_type(
     path: &str,
     owner: Owner<'_>,
@@ -184,9 +167,7 @@ pub(crate) fn order_term_type(
     Diagnostic::new(C::OrderTermType, vec![path.into()], context)
 }
 
-/// `order_by` or `keep` beside a nearest selection, which replaces them
-/// (LOOKUP-26): each field written, then `nearest`, in specification order.
-/// `construct` is the first field written, which its message names.
+/// `order_by` or `keep` beside a nearest selection, which replaces them (LOOKUP-26).
 pub(crate) fn nearest_beside_selection(
     paths: Vec<String>,
     owner: Owner<'_>,
@@ -197,8 +178,6 @@ pub(crate) fn nearest_beside_selection(
     Diagnostic::new(C::LookupNearestSelection, paths, context)
 }
 
-/// A nearest selection's `source` that names no field of the lookup's
-/// relation (LOOKUP-26).
 pub(crate) fn nearest_source_reference(
     path: &str,
     owner: Owner<'_>,
@@ -209,8 +188,6 @@ pub(crate) fn nearest_source_reference(
     Diagnostic::new(C::LookupNearestSourceReference, vec![path.into()], context)
 }
 
-/// A nearest selection's `source` whose type is neither `date` nor
-/// `datetime` (LOOKUP-26).
 pub(crate) fn nearest_source_type(
     path: &str,
     owner: Owner<'_>,
@@ -227,8 +204,6 @@ pub(crate) fn nearest_source_type(
     Diagnostic::new(C::LookupNearestSourceType, vec![path.into()], context)
 }
 
-/// A nearest selection's `to` whose type is not its `source`'s, before any
-/// record is read or when a value decided per value is read (LOOKUP-26).
 pub(crate) fn nearest_reference_type(
     path: &str,
     owner: Owner<'_>,
@@ -244,9 +219,7 @@ pub(crate) fn nearest_reference_type(
     Diagnostic::new(C::LookupNearestReferenceType, vec![path.into()], context)
 }
 
-/// What a pivot admits none of beside it (LOOKUP-28): each of `columns` and
-/// `require_match` written beside it and a `SELF` relation, then `pivot`.
-/// `construct` is the first of them, a field's name or `SELF`.
+/// What a pivot admits none of beside it (LOOKUP-28).
 pub(crate) fn pivot_construct(paths: Vec<String>, owner: Owner<'_>, construct: &str) -> Diagnostic {
     let hint = match construct {
         "columns" => "it is written beside pivot, whose fields list is the only fields a read through the intermediate names; delete columns",
@@ -262,30 +235,24 @@ pub(crate) fn pivot_construct(paths: Vec<String>, owner: Owner<'_>, construct: &
     Diagnostic::new(C::LookupPivotConstruct, paths, context)
 }
 
-/// A pivot whose `fields` names nothing (LOOKUP-28).
 pub(crate) fn pivot_no_fields(path: &str, owner: Owner<'_>) -> Diagnostic {
     let mut context: Context = [("expected".into(), text("at least one field"))].into();
     owner.add(&mut context);
     Diagnostic::new(C::LookupPivotNoFields, vec![path.into()], context)
 }
 
-/// A pivot field named twice, or named as a stored or derived field of the
-/// lookup's relation (LOOKUP-28).
 pub(crate) fn pivot_field_duplicate(path: &str, owner: Owner<'_>, identifier: &str) -> Diagnostic {
     let mut context: Context = [("identifier".into(), text(identifier))].into();
     owner.add(&mut context);
     Diagnostic::new(C::LookupPivotFieldDuplicate, vec![path.into()], context)
 }
 
-/// A pivot's `name` or `value` that names no field of the lookup's relation
-/// (LOOKUP-28).
 pub(crate) fn pivot_field_reference(path: &str, owner: Owner<'_>, identifier: &str) -> Diagnostic {
     let mut context: Context = [("identifier".into(), text(identifier))].into();
     owner.add(&mut context);
     Diagnostic::new(C::LookupPivotFieldReference, vec![path.into()], context)
 }
 
-/// A pivot's `name` whose type is not `str` (LOOKUP-28).
 pub(crate) fn pivot_name_type(
     path: &str,
     owner: Owner<'_>,
@@ -302,10 +269,7 @@ pub(crate) fn pivot_name_type(
     Diagnostic::new(C::LookupPivotNameType, vec![path.into()], context)
 }
 
-/// What a pair relation's `inner_join` admits none of beside it (LOOKUP-27):
-/// each field written that selects, ranges or answers absence, and a side
-/// that names `SELF`, then `inner_join`, in LOOKUP-27's listed order. `construct`
-/// is the first of them, a field's name or `SELF`, which its message names.
+/// What a pair relation's `inner_join` admits none of beside it (LOOKUP-27).
 pub(crate) fn pair_construct(
     paths: Vec<String>,
     intermediate: &str,
@@ -328,9 +292,6 @@ pub(crate) fn pair_construct(
     )
 }
 
-/// A pair relation without its `key` or its `derivations`, each of which it
-/// requires (LOOKUP-27). The record is the schema's own for a missing
-/// required field: the field and its class.
 pub(crate) fn pair_required(path: &str, field: &str) -> Diagnostic {
     Diagnostic::new(
         if field == "key" {
@@ -347,10 +308,6 @@ pub(crate) fn pair_required(path: &str, field: &str) -> Diagnostic {
     )
 }
 
-/// A side of a pair relation that its records cannot come from, at the
-/// pair's field that names it (LOOKUP-27): an intermediate that declares a
-/// field a row driver may not, or that reads no input (ROW-2), named with
-/// each such field.
 pub(crate) fn pair_side(path: &str, side: &str, fields: &[&str], current: &[String]) -> Diagnostic {
     let mut finding = side_finding(C::LookupPairSide, path, side, fields);
     if !current.is_empty() {
@@ -364,10 +321,6 @@ pub(crate) fn pair_side(path: &str, side: &str, fields: &[&str], current: &[Stri
     finding
 }
 
-/// A record relation that its records cannot come from, at the `dataset`
-/// of the lookup that reads it (LOOKUP-3): an intermediate that declares a
-/// field a row driver may not, that reads no input, or whose filter or
-/// derivations read a current row (ROW-2), named with each such field.
 pub(crate) fn records_side(
     path: &str,
     relation: &str,
@@ -402,14 +355,10 @@ pub(crate) fn records_side(
     finding
 }
 
-/// Fields without one column type (EXPR-14) that a record relation would
-/// expose, at the `dataset` of the lookup that reads it (LOOKUP-3).
 pub(crate) fn records_field_type(path: &str, relation: &str, columns: &[&str]) -> Diagnostic {
     field_type_finding(C::LookupRecordsFieldType, path, relation, columns)
 }
 
-/// An intermediate whose records a reader cannot read as a row driver's,
-/// at the reader's field that names it, with each field that prevents it.
 fn side_finding(code: C, path: &str, side: &str, fields: &[&str]) -> Diagnostic {
     Diagnostic::new(
         code,
@@ -422,8 +371,6 @@ fn side_finding(code: C, path: &str, side: &str, fields: &[&str]) -> Diagnostic 
     )
 }
 
-/// A pair relation whose two sides are one relation, which no qualifier
-/// could tell apart (LOOKUP-27): at `inner_join`, then `dataset`.
 pub(crate) fn pair_side_repeated(
     inner_join: String,
     dataset: String,
@@ -436,15 +383,11 @@ pub(crate) fn pair_side_repeated(
     )
 }
 
-/// Fields without one column type (EXPR-14), at the pair relation's field
-/// that exposes them (LOOKUP-27): a side intermediate's derived fields at
-/// the side's field, or the pair relation's own derivations.
 pub(crate) fn pair_field_type(path: &str, intermediate: &str, columns: &[&str]) -> Diagnostic {
     field_type_finding(C::LookupPairFieldType, path, intermediate, columns)
 }
 
-/// Fields of a relation read as a row driver's records that have no one
-/// column type (EXPR-14), at the reader's field that names the relation.
+/// Fields of a relation read as a row driver's records that have no one column type (EXPR-14).
 fn field_type_finding(code: C, path: &str, intermediate: &str, columns: &[&str]) -> Diagnostic {
     Diagnostic::new(
         code,
@@ -457,9 +400,6 @@ fn field_type_finding(code: C, path: &str, intermediate: &str, columns: &[&str])
     )
 }
 
-/// A pair relation's key column, or the left value of a mapping pair, that
-/// names no field of its side, at `key` (LOOKUP-27). `identifier` is the
-/// name qualified by the side.
 pub(crate) fn pair_key_reference(path: &str, intermediate: &str, identifier: &str) -> Diagnostic {
     Diagnostic::new(
         C::LookupPairKeyReference,
@@ -472,9 +412,6 @@ pub(crate) fn pair_key_reference(path: &str, intermediate: &str, identifier: &st
     )
 }
 
-/// A pair relation's key pair whose two sides' types cannot compare
-/// (LOOKUP-27, LOOKUP-9): `source` is the right side's column qualified by
-/// it, `expected` the left value's type and `actual` the column's.
 pub(crate) fn pair_key_type(
     path: &str,
     intermediate: &str,
@@ -495,9 +432,6 @@ pub(crate) fn pair_key_type(
     )
 }
 
-/// A name a pair relation's `filter` or derivation reads that is no field of
-/// its two sides, qualified by the side, and no derivation declared before
-/// it (LOOKUP-27).
 pub(crate) fn pair_reference(path: &str, intermediate: &str, identifier: &str) -> Diagnostic {
     Diagnostic::new(
         C::LookupPairReference,
@@ -510,10 +444,7 @@ pub(crate) fn pair_reference(path: &str, intermediate: &str, identifier: &str) -
     )
 }
 
-/// What a counted relation's `repeat` admits none of beside it (LOOKUP-29):
-/// each field written that pairs, matches, ranges, selects or answers
-/// absence, and a `dataset` that names `SELF`, then `repeat`, in LOOKUP-29's
-/// listed order. `construct` is the first of them, a field's name or `SELF`.
+/// What a counted relation's `repeat` admits none of beside it (LOOKUP-29).
 pub(crate) fn repeat_construct(
     paths: Vec<String>,
     intermediate: &str,
@@ -536,8 +467,6 @@ pub(crate) fn repeat_construct(
     )
 }
 
-/// A counted relation's `index` that names one of the relation's own
-/// derivations, which its bare name already reads (LOOKUP-29).
 pub(crate) fn repeat_index(path: &str, intermediate: &str, identifier: &str) -> Diagnostic {
     Diagnostic::new(
         C::LookupRepeatIndex,
@@ -550,8 +479,6 @@ pub(crate) fn repeat_index(path: &str, intermediate: &str, identifier: &str) -> 
     )
 }
 
-/// A counted relation's `count` that names no field of its dataset: a bare
-/// name, or a name another relation qualifies, written alone (LOOKUP-29).
 pub(crate) fn repeat_count_reference(
     path: &str,
     intermediate: &str,
@@ -568,8 +495,6 @@ pub(crate) fn repeat_count_reference(
     )
 }
 
-/// A counted relation's `count` whose result type is not `int` alone
-/// (LOOKUP-29): another type, or a type decided per value.
 pub(crate) fn repeat_count_type(path: &str, intermediate: &str, actual: ResultType) -> Diagnostic {
     Diagnostic::new(
         C::LookupRepeatCountType,
@@ -583,8 +508,7 @@ pub(crate) fn repeat_count_type(path: &str, intermediate: &str, actual: ResultTy
     )
 }
 
-/// `require_match: true` beside a declared absence value (LOOKUP-24), naming
-/// the dataset the lookup reads.
+/// `require_match: true` beside a declared absence value (LOOKUP-24).
 pub(crate) fn absence_conflict(
     answer: String,
     require_match: String,

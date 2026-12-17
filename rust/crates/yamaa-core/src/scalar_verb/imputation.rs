@@ -1,5 +1,3 @@
-//! Imputation declarations read their declared type, literal handlers and
-//! named operand scope, and `date_text` its declared forms.
 use super::*;
 use crate::dataset::{
     completion_policy_findings, DatePolicyError, DayDeclaration, ImputationKind, TemporalType,
@@ -36,8 +34,6 @@ fn policy(
         Err(DatePolicyError::Shape) => Err(Refusal::Internal),
     }
 }
-/// `impute`'s completion policy from the tree, collecting month, day and
-/// time findings in declaration order.
 fn tree_completion(
     kind: ast::TemporalType,
     month: Option<&str>,
@@ -53,8 +49,6 @@ fn tree_completion(
     policy(target, month, day, time, path)
 }
 
-/// One imputation verb's executor operation from the tree. Each operand
-/// binds as the scope decides; the operation needs every one.
 pub(super) fn from_tree(spec: &Spec, e: ExprId) -> Result<Operation, Refusal> {
     let operation = imputation(spec, e)?;
     let operands = operation
@@ -120,10 +114,6 @@ fn imputation(spec: &Spec, e: ExprId) -> Result<Imputation, Refusal> {
     .ok_or(Refusal::Internal)
 }
 
-/// One imputation verb's declaration findings at `path`: its completion
-/// policy, then each operand whose declared type it does not accept. With
-/// `rows` a bare name's phase is binding's to decide, so its type is not
-/// checked here.
 pub(super) fn preflight(
     spec: &Spec,
     e: ExprId,
@@ -163,7 +153,6 @@ mod tests {
     use crate::test_document::Tree;
     use crate::test_specification::{column, derivation, document, lower, op};
 
-    /// The completion of an `impute` of a date with `rules`.
     fn completion(rules: &[(&str, Tree)]) -> Result<Completion, Refusal> {
         let mut payload = vec![
             ("source", Tree::text("SRC.DTC")),

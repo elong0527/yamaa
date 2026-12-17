@@ -1,12 +1,10 @@
 //! Composition of the normalized layers of a 1.x specification (LAYER-3 to
 //! LAYER-9, P-CLR-1).
 //!
-//! Layers compose root ancestor first. Before a layer's own fields compose,
-//! each path its `clear` lists removes the value the layer inherits there;
-//! the layer's fields then compose as a 0.5 layer's do (LAYER-5, LAYER-6),
-//! except that YAML null is the missing value and composes as the value it
-//! is, never removing anything (P-NULL-1). `parent`, `include` and `clear`
-//! are consumed and never contributed.
+//! Before a layer's own fields compose, each path its `clear` lists removes
+//! the value the layer inherits there; the layer's fields then compose
+//! (LAYER-5, LAYER-6), except that YAML null is the missing value and
+//! composes as the value it is, never removing anything (P-NULL-1).
 
 use super::{
     document::scalar_keys_equal,
@@ -20,7 +18,6 @@ use super::{
 };
 use std::collections::BTreeSet;
 
-/// Why the layers of a 1.x specification do not compose.
 #[derive(Clone, Debug, PartialEq)]
 pub enum VersionedCompositionError {
     /// The layer numbered `layer` in contribution order lists in `clear` a
@@ -30,7 +27,6 @@ pub enum VersionedCompositionError {
         layer: usize,
         findings: Vec<SchemaDiagnostic>,
     },
-    /// The normalized layers are not shaped as their schema admits.
     Normalization(NormalizationError),
 }
 
@@ -41,11 +37,7 @@ impl From<NormalizationError> for VersionedCompositionError {
 }
 
 impl SchemaStructure {
-    /// Compose the normalized layers of a 1.x specification, root ancestor
-    /// first, each normalized by [`SchemaStructure::normalize_versioned_layer`]
-    /// against the view of the version it declares. A layer's `clear` paths
-    /// remove the values it inherits before its own fields compose, so
-    /// clearing a mapping and writing it in one layer replaces it (LAYER-9).
+    /// Clearing a mapping and writing it in one layer replaces it (LAYER-9).
     /// No defaults are materialized here: the resolved specification's
     /// normalization fills each field the composed document lacks, a cleared
     /// one included (LAYER-7). Provenance names keyed members by identity, in
@@ -89,18 +81,14 @@ pub(crate) fn shorthand_key(
     })
 }
 
-/// One step of a finding's path as the validator writes it in 1.x notation.
 enum Step<'p> {
-    /// `name` or `.name`: a bare key, or a list member's identity.
     Bare(&'p str),
-    /// `['key']`: a quoted key.
     Quoted(String),
     /// `[label]`: a list index, or an integer or Boolean key.
     Bracket(&'p str),
 }
 
-/// The steps of `path`, each with its written text; `None` for a path this
-/// reader does not split, such as `$`.
+/// `None` for a path this reader does not split, such as `$`.
 fn steps(path: &str) -> Option<Vec<(Step<'_>, &str)>> {
     let bytes = path.as_bytes();
     let mut steps = Vec::new();
@@ -148,11 +136,9 @@ fn steps(path: &str) -> Option<Vec<(Step<'_>, &str)>> {
     Some(steps)
 }
 
-/// A finding's `path` through the composed `document`, written as the spec
-/// path notation names it: a key `transparent` reports as written by
-/// shorthand expansion is left out, so a finding inside a value written bare
-/// names it through its shorthand, as its layer wrote it (P-CLR-2). Steps
-/// beyond the composed values are kept as written.
+/// A key `transparent` reports as written by shorthand expansion is left
+/// out, so a finding inside a value written bare names it through its
+/// shorthand, as its layer wrote it (P-CLR-2).
 pub(crate) fn written_path(
     document: &Document,
     transparent: &dyn Fn(usize) -> bool,
@@ -174,7 +160,6 @@ pub(crate) fn written_path(
                 .iter()
                 .find(|&&(key, _)| matches!(&document.nodes()[key], N::Text(key) if key == name))
                 .map(|&(key, value)| (Some(key), value)),
-            // A list member is named by its identity, or by its index.
             (N::Sequence(items), Some(name), _) => items
                 .iter()
                 .find(|&&item| {
@@ -209,10 +194,8 @@ pub(crate) fn written_path(
     written
 }
 
-/// What the value at a step of a clear path is expected to be.
 #[derive(Clone, Copy)]
 enum Expected<'s> {
-    /// A field of this descriptor: one of its union members.
     Descriptor(usize),
     /// One type of a union, and the union's members it came from, whose
     /// shorthand a clear path may name its value through.
@@ -221,15 +204,12 @@ enum Expected<'s> {
         node: usize,
         union: &'s [TypeExpression],
     },
-    /// The fields of a class, or of a class-shaped registry payload.
     Fields {
         fields: &'s [SchemaField],
         class: Option<&'s SchemaClass>,
         union: &'s [TypeExpression],
     },
-    /// A registry value: a mapping holding one keyword and its payload.
     Registry(usize),
-    /// A `dict[K, V]` value, whose keys are written by the layers.
     Dictionary {
         expression: &'s TypeExpression,
         value: usize,
@@ -238,8 +218,6 @@ enum Expected<'s> {
     Leaf,
 }
 
-/// The value a clear path names: the mapping entry holding it, and whether
-/// removing it is refused.
 #[derive(Clone, Copy)]
 struct Located {
     mapping: usize,
@@ -255,7 +233,6 @@ struct Clearing<'a> {
     origins: &'a [Option<CompositionOrigin>],
 }
 
-/// The member type of a keyed collection field, a `list[T]` or `dict[K, T]`.
 fn member_type(schema: &SchemaStructure, collection: usize) -> Option<(&TypeExpression, usize)> {
     let [expression] = schema.descriptors().get(collection)?.descriptor.members() else {
         return None;
@@ -268,9 +245,8 @@ fn member_type(schema: &SchemaStructure, collection: usize) -> Option<(&TypeExpr
 }
 
 impl<'a> Clearing<'a> {
-    /// Remove what each path of `input`'s `clear` names from the accumulated
-    /// value. Every entry is checked before anything is removed; any fault
-    /// stops composition with the layer's findings, in list order.
+    /// Every entry is checked before anything is removed; any fault stops
+    /// composition with the layer's findings, in list order.
     fn apply(
         &self,
         layer: usize,
@@ -316,7 +292,6 @@ impl<'a> Clearing<'a> {
         Ok((document, copy.kept))
     }
 
-    /// The entry of `mapping` whose key is `key`, if any.
     fn entry(&self, mapping: usize, key: &str) -> Option<(usize, usize)> {
         let N::Mapping(items) = &self.document.nodes()[mapping] else {
             return None;
@@ -331,8 +306,6 @@ impl<'a> Clearing<'a> {
             .map(|(index, &(_, value))| (index, value))
     }
 
-    /// Whether the value at `node` came from a schema default rather than a
-    /// layer: nothing a layer inherits.
     fn defaulted(&self, node: usize) -> bool {
         self.origins[node].is_none_or(|origin| {
             matches!(
@@ -342,10 +315,9 @@ impl<'a> Clearing<'a> {
         })
     }
 
-    /// The value `path` names in the accumulated value, or `None` when it
-    /// names nothing the layer inherits. A keyed member is addressed by its
-    /// identity, and a value written through a shorthand union by the
-    /// spelling its shorthand gives it (P-CLR-1).
+    /// `None` when `path` names nothing the layer inherits. A keyed member is
+    /// addressed by its identity, and a value written through a shorthand
+    /// union by the spelling its shorthand gives it (P-CLR-1).
     fn locate(&self, path: &SpecPath) -> Result<Option<Located>, NormalizationError> {
         let schema: &'a SchemaStructure = self.schema;
         let keys = path.keys();
@@ -368,9 +340,7 @@ impl<'a> Clearing<'a> {
         };
         let mut expected: Expected<'a> = Expected::Descriptor(field.descriptor);
         let mut rest = &keys[1..];
-        // A keyed list member is addressed by its identity, and a member of a
-        // keyed mapping by its key. The member itself stays: a path that
-        // ends at it is refused.
+        // The member itself stays: a path that ends at it is refused.
         let identity = IDENTITIES
             .iter()
             .find(|(collection, _)| *collection == keys[0])
@@ -609,8 +579,6 @@ impl<'a> Clearing<'a> {
     }
 }
 
-/// A copy of the accumulated value without the entries a layer clears, each
-/// kept node with its origin.
 struct Copy<'a> {
     document: &'a Document,
     origins: &'a [Option<CompositionOrigin>],

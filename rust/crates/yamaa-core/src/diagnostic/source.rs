@@ -1,4 +1,3 @@
-//! Borrowed ingestion facts with complete diagnostic contexts.
 use super::{ConditionCode as C, Context, Diagnostic};
 use crate::json::Value as V;
 use crate::{
@@ -6,7 +5,6 @@ use crate::{
     value::ColumnType,
 };
 
-/// Exact codec facts. Codec parsing and physical schema conversion remain external.
 #[derive(Clone, Copy, Debug)]
 pub enum ParquetFinding<'a> {
     Invalid,
@@ -27,41 +25,37 @@ pub enum ParquetFinding<'a> {
     },
 }
 
-/// A Dataset-JSON input's closed cause (DSJSON-5) with the facts that
-/// locate it. A field is named by its `columns` entry, except an empty name,
-/// which only its one-based position names.
 #[derive(Clone, Copy, Debug)]
 pub enum DatasetJsonCause<'a> {
-    /// The bytes are not the representation's JSON text.
     Malformed,
-    /// `datasetJSONVersion` is not a 1.1 release.
     Version,
-    /// A member the profile reads is absent, repeated or of another JSON
-    /// kind; `field` is the position of the `columns` entry that holds it.
     Member {
         member: &'a str,
         field: Option<usize>,
     },
-    /// An empty or repeated column name.
-    FieldName { field: &'a Field },
-    /// A `dataType` that names no column type.
-    DataType { field: &'a str, data_type: &'a str },
-    /// A `types` entry the field's `dataType` does not admit.
+    FieldName {
+        field: &'a Field,
+    },
+    DataType {
+        field: &'a str,
+        data_type: &'a str,
+    },
     FieldType {
         field: &'a str,
         data_type: &'a str,
         declared: ColumnType,
     },
-    /// The rows are not as many as `records` counts.
     Records,
-    /// A row that is not an array of one value per column.
-    RowWidth { record: usize },
-    /// A value of another JSON kind than its column's `dataType` spells.
-    Cell { record: usize, field: &'a str },
+    RowWidth {
+        record: usize,
+    },
+    Cell {
+        record: usize,
+        field: &'a str,
+    },
 }
 
 impl DatasetJsonCause<'_> {
-    /// The cause's closed spelling.
     pub fn name(self) -> &'static str {
         match self {
             Self::Malformed => "malformed",
@@ -77,13 +71,9 @@ impl DatasetJsonCause<'_> {
     }
 }
 
-/// A classified failure borrows the original error, declaration and codec spelling.
 #[derive(Clone, Copy, Debug)]
 pub enum SourceFinding<'a> {
-    /// A SAS or Transport input the reader cannot decode (SAS-7), with the
-    /// field that locates it: its name, or the position of a field whose
-    /// name is empty or does not decode; and the `record` of a value that
-    /// does not decode.
+    /// A SAS or Transport input the reader cannot decode (SAS-7).
     Sas {
         dataset: &'a str,
         path: &'a str,
@@ -91,7 +81,6 @@ pub enum SourceFinding<'a> {
         field: Option<&'a Field>,
         record: Option<usize>,
     },
-    /// A declared encoding contradicting the dataset's recorded encoding.
     SasEncodingMismatch {
         dataset: &'a str,
         path: &'a str,
@@ -104,8 +93,7 @@ pub enum SourceFinding<'a> {
         path: &'a str,
         cause: DatasetJsonCause<'a>,
     },
-    /// A Dataset-JSON value that does not parse as its field's type, which
-    /// its `dataType` supplies or a `types` entry `declared` (DSJSON-3).
+    /// A Dataset-JSON value that does not parse as its field's type (DSJSON-3).
     DatasetJsonValue {
         dataset: &'a str,
         field: &'a str,
@@ -157,15 +145,13 @@ const SAS_DELETED_RECORDS_HINT: &str = "rewrite the SAS dataset first, for examp
 fn text(value: &str) -> V {
     V::String(value.into())
 }
-/// A field named by its name, or by its position when it has none.
 fn field(value: &Field) -> V {
     match value {
         Field::Index(index) => V::from(*index),
         Field::Name(name) => text(name),
     }
 }
-/// The one text form of a temporal type (VALUE-15), as a refused value's
-/// hint states it.
+/// The one text form of a temporal type (VALUE-15).
 fn text_form(value: ColumnType) -> Option<&'static str> {
     match value {
         ColumnType::Date => Some("YYYY-MM-DD"),
@@ -200,7 +186,6 @@ impl SourceFinding<'_> {
             },
         }
     }
-    /// Materialize the complete retained fact without reading a source again.
     pub fn diagnostic(self) -> Diagnostic {
         if let Self::Odm { dataset, finding } = self {
             return finding.finding(dataset).diagnostic();
@@ -282,7 +267,6 @@ impl SourceFinding<'_> {
                         context.insert("field".into(), text(field));
                         context.insert("data_type".into(), text(data_type));
                     }
-                    // The `types` entry the field's `dataType` does not admit.
                     DatasetJsonCause::FieldType {
                         field,
                         data_type,
@@ -307,8 +291,6 @@ impl SourceFinding<'_> {
                 }
                 format!("input.{dataset}.path")
             }
-            // A field its `dataType` types fails at the input's path, and one
-            // a `types` entry narrows at that entry.
             Self::DatasetJsonValue {
                 field,
                 target,
@@ -411,7 +393,6 @@ impl SourceFinding<'_> {
     }
 }
 
-/// Project the retained report in order without replaying source effects.
 pub fn source_diagnostics<'a>(
     findings: &'a [SourceFinding<'a>],
 ) -> impl ExactSizeIterator<Item = Diagnostic> + 'a {

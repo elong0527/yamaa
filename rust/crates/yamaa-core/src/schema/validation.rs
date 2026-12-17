@@ -1,5 +1,3 @@
-//! Ordered decoded-value validation and post-resolution default validation.
-
 use super::{
     ConstraintViolation, Document, DocumentKind, DocumentNode as N, SchemaAliasKind, SchemaClass,
     SchemaField, SchemaRegistry, SchemaShape, SchemaStructure, TypeError, TypeExpression, TypeNode,
@@ -35,8 +33,6 @@ pub(super) fn shorthand_field<'s>(
     }
 }
 
-/// The one field of `fields` that its class declares required, when exactly
-/// one is (SCHEMA-13).
 fn only_required_field<'s>(
     schema: &SchemaStructure,
     fields: &'s [SchemaField],
@@ -49,8 +45,7 @@ fn only_required_field<'s>(
 }
 
 /// Whether a nested text reads back as the same text when written unquoted
-/// in YAML flow form: an identifier, or identifiers joined by `.` as a
-/// qualified variable is, that is no YAML keyword such as `null` or `yes`.
+/// in YAML flow form.
 fn plain_text(text: &str) -> bool {
     const KEYWORDS: [&str; 10] = [
         "true", "false", "null", "yes", "no", "on", "off", "y", "n", "~",
@@ -65,9 +60,6 @@ fn plain_text(text: &str) -> bool {
         })
 }
 
-/// Render a shorthand to write as compact YAML flow text; nested strings are
-/// double-quoted, unless they are plain identifiers, so the result reads back
-/// as the same value.
 fn flow_text(input: &Document, node: usize, level: usize) -> Result<String, ValidationError> {
     depth(level)?;
     Ok(match &input.nodes()[node] {
@@ -119,7 +111,6 @@ fn flow_text(input: &Document, node: usize, level: usize) -> Result<String, Vali
 pub enum SchemaContext {
     Text(String),
     Boolean(bool),
-    /// A decoded value rejected by a schema descriptor or value constraint.
     ValueKind(DocumentKind),
     Count(usize),
     Null,
@@ -128,11 +119,9 @@ pub enum SchemaContext {
     DescriptorPattern(usize),
     DescriptorMinimum(usize),
     DescriptorSize(usize),
-    /// A list of text values, such as the language versions an engine reads.
     TextList(Vec<String>),
 }
 
-/// Portable validation findings retain ordered context and exact declaring paths.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SchemaDiagnostic {
     pub path: String,
@@ -146,7 +135,6 @@ impl SchemaDiagnostic {
     }
 }
 
-/// Each default is interpreted against its descriptor after all references resolve.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DefaultDiagnostics {
     pub descriptor: usize,
@@ -166,15 +154,12 @@ pub enum ValidationError {
 /// How YAML null reads in a decoded document (LAYER-9).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum NullPolicy {
-    /// Null is an ordinary value, as in environments and held dictionaries.
     #[default]
     Value,
     /// A specification: null written for a class field or a mapping entry leaves
     /// it absent, and null for a required field is an invalid clear. A keyed
     /// member itself, a list item and a registry payload such as
-    /// `literal: null` are values, never clears. The schema walker's member
-    /// selection reads this way; every validation and normalization entry
-    /// reads null as a value.
+    /// `literal: null` are values, never clears.
     Absent,
 }
 impl NullPolicy {
@@ -183,12 +168,9 @@ impl NullPolicy {
     }
 }
 
-/// The language a document is written in (#3030 D75). One rule belongs to the
-/// 0.5 language alone: a bare string in a derivation or case result is the
-/// source shorthand (EXPR-5 at the `yamaa-v0.5.0` tag). A 1.x document's
-/// expression fields hold the closed grammar's text instead, and its findings
-/// write the spec path notation: a key that is not a bare segment is quoted
-/// (P-CLR-1, P-CLR-2).
+/// The language a document is written in (#3030 D75). A 1.x document's
+/// findings write the spec path notation: a key that is not a bare segment is
+/// quoted (P-CLR-1, P-CLR-2).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Surface {
     #[default]
@@ -196,17 +178,13 @@ pub(super) enum Surface {
     Versioned,
 }
 
-/// How a document is read: whether as its author wrote it or as
-/// normalization or composition produced it, and the surface it is written
-/// in. YAML null is an ordinary value in every such read (LAYER-9).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Mode {
     pub written: bool,
     pub surface: Surface,
 }
 
-/// Root fields whose members compose by identifier from a mapping; each member
-/// value is a definition, never a clearing null.
+/// Each member value is a definition, never a clearing null.
 const MAPPING_MEMBERS: [&str; 2] = ["input", "windows"];
 
 pub(super) fn diagnostic(
@@ -225,12 +203,8 @@ pub(super) fn diagnostic(
     }
 }
 
-/// The hint for a list of parents: a layer names at most one, so its layers
-/// compose as a chain (LAYER-2). An undeclared `parents` key carries it, and
-/// so does a list written at a 1.x specification's `parent`.
-/// The hint for more than one parent in a file whose root class is `class`:
-/// a specification, whose shared fragments go under `include`, or a project
-/// file, which includes none (LAYER-2, PROJECT-16).
+/// A layer names at most one parent, so its layers compose as a chain
+/// (LAYER-2); a project file includes none (PROJECT-16).
 pub(super) fn one_parent_hint(class: &str) -> (&'static str, SchemaContext) {
     let mut hint = String::from(
         "write at most one parent per file; replace parents: [organization.yaml, compound.yaml] with parent: compound.yaml in the entry and parent: organization.yaml in compound.yaml; organization.yaml has no parent",
@@ -243,12 +217,10 @@ pub(super) fn one_parent_hint(class: &str) -> (&'static str, SchemaContext) {
     ("hint", SchemaContext::Text(hint))
 }
 
-/// Shared context for an undeclared field, including a retired parent list.
 pub(super) fn unknown_field_context(
     field: &str,
     class: &str,
 ) -> Vec<(&'static str, SchemaContext)> {
-    // The unknown field is the identifier the document writes there.
     let mut context = vec![
         ("field", SchemaContext::Text(field.into())),
         ("class", SchemaContext::Text(class.into())),
@@ -305,7 +277,6 @@ pub(super) fn depth(depth: usize) -> Result<(), ValidationError> {
     }
 }
 
-/// Normalization selects only validated members and retains the caller's alias guards.
 pub(super) fn matches_member(
     schema: &SchemaStructure,
     input: &Document,
@@ -347,11 +318,9 @@ struct Site<'a> {
     path: &'a str,
     depth: usize,
     fragment: bool,
-    /// The specification root, whose mapping-keyed collections hold members.
     root: bool,
     /// A mapping whose entries are keyed members rather than clearable fields.
     members: bool,
-    /// A keyed list, each of whose members carries this identity field.
     keyed: Option<&'static str>,
     /// A member of a keyed list, which carries this identity field even
     /// where requiredness is deferred (LAYER-4).
@@ -441,8 +410,7 @@ impl ConstraintOwner {
 }
 
 /// One written value that a validation walk read under the structure it
-/// chose for the document ([`SchemaStructure::written_sites`]): its node in
-/// the written document, its spec path and what the schema reads it as.
+/// chose for the document ([`SchemaStructure::written_sites`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WrittenSite {
     pub node: usize,
@@ -450,7 +418,6 @@ pub struct WrittenSite {
     pub role: SiteRole,
 }
 
-/// What a schema reads one written value as.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SiteRole {
     /// The value of a class field: the class, or the registry entry whose
@@ -460,15 +427,14 @@ pub enum SiteRole {
         field: String,
         descriptor: usize,
     },
-    /// A value read as the named value type `name`.
-    Alias { name: String },
-    /// A long form that restates the shorthand of its union (SCHEMA-15), which
-    /// validation accepts and the lint reports: the field it writes and the
+    Alias {
+        name: String,
+    },
+    /// A long form that restates the shorthand of its union (SCHEMA-15): the
     /// node of the shorthand to write instead, or no node when the shorthand
-    /// is the bare keyword `field`. When the long
-    /// form is the payload of an operation, `operation` is that operation's
-    /// mapping, which the shorthand replaces whole: a bare read replaces
-    /// `{source: {variable: X}}` (EXPR-5).
+    /// is the bare keyword `field`. When the long form is the payload of an
+    /// operation, `operation` is that operation's mapping, which the
+    /// shorthand replaces whole (EXPR-5).
     LongForm {
         field: String,
         shorthand: Option<usize>,
@@ -487,7 +453,6 @@ struct Run<'a> {
     /// long forms as its own spelling, so none of its sites is one.
     written: bool,
     surface: Surface,
-    /// The written sites read so far, when the caller asked for them.
     sites: Option<Vec<WrittenSite>>,
 }
 
@@ -495,7 +460,6 @@ impl Run<'_> {
     fn step(&mut self, site: Site<'_>) -> Result<(), ValidationError> {
         depth(site.depth)
     }
-    /// Record that `site`'s value is read as `role`.
     fn record(&mut self, site: Site<'_>, role: SiteRole) {
         if let Some(sites) = &mut self.sites {
             sites.push(WrittenSite {
@@ -516,7 +480,6 @@ impl Run<'_> {
             .map(|sites| sites.split_off(mark))
             .unwrap_or_default()
     }
-    /// Keep the sites of the union member whose result the union returns.
     fn keep(&mut self, kept: Vec<WrittenSite>) {
         if let Some(sites) = &mut self.sites {
             sites.extend(kept);
@@ -551,9 +514,7 @@ impl Run<'_> {
             ],
         )])
     }
-    /// The hint for an intermediate's `key` written as one bare name, where
-    /// only `none` is a bare value: a key of one column is a list of one
-    /// (LOOKUP-5).
+    /// The hint for an intermediate's `key` written as one bare name (LOOKUP-5).
     fn none_key_hint(&self, name: &str, value: usize) -> Option<String> {
         let N::Text(written) = &self.input.nodes()[value] else {
             return None;
@@ -563,8 +524,7 @@ impl Run<'_> {
         })
     }
     /// The hint for a positional field's `columns` written as other than
-    /// its text `<first>-<last>` (CSV-18): a whole number names one
-    /// position, which is written as a range of one.
+    /// its text `<first>-<last>` (CSV-18).
     fn column_range_hint(&self, name: &str, value: usize) -> Option<String> {
         if name != "column_range" {
             return None;
@@ -580,12 +540,8 @@ impl Run<'_> {
         Ok(self.input.field(value, name))
     }
     /// The hint for a mapping whose keys are exactly a result wrapper's
-    /// `value` and `unconvertible`, written where only an expression fits,
-    /// such as a case's `otherwise` (EXPR-5): the innermost derivation that
-    /// holds it takes the wrapper around its whole expression (COLUMN-13),
-    /// and an intermediate's derivation takes `type`, `derivation` and
-    /// `unconvertible` instead (LOOKUP-15), each the type of that name in
-    /// `yaml/schema_derivation.yaml`. Outside both, no hint.
+    /// `value` and `unconvertible`: the innermost derivation that holds it
+    /// takes the wrapper around its whole expression (COLUMN-13).
     fn result_wrapper_hint(
         &mut self,
         items: &[(usize, usize)],
@@ -615,10 +571,7 @@ impl Run<'_> {
     }
     /// The hint for a mapping that writes one operation of `registry` beside
     /// fields of that operation's own mapping, such as `severity` beside a
-    /// short-form `unique` (SCHEMA-7): those fields go inside the operation,
-    /// whose mapping is its class, or each class its descriptor's union names.
-    /// A key that names another operation, or no field of this one, has no
-    /// hint.
+    /// short-form `unique` (SCHEMA-7).
     fn payload_field_hint(
         &mut self,
         registry: &SchemaRegistry,
@@ -674,11 +627,7 @@ impl Run<'_> {
     /// The hint for a number or a Boolean written as the last of
     /// `first_available`'s `sources`, which name variables: the value
     /// returned when every source is missing is the expression's `missing`
-    /// (EXPR-9). Only the last source moves there with the same meaning: a
-    /// constant before another source is never missing, so it would always be
-    /// returned, while `missing` is returned only when every source is
-    /// missing. Such a constant, and a null source, which is no constant, has
-    /// no hint.
+    /// (EXPR-9). Only the last source moves there with the same meaning.
     fn constant_source_hint(
         &mut self,
         payload: Site<'_>,
@@ -716,10 +665,7 @@ impl Run<'_> {
     }
     /// The hint for an operation whose class requires one field, written with
     /// a bare value instead of its mapping, such as `to_date: PC.PCDTC`
-    /// (SCHEMA-12): when the value is one that field admits, the mapping
-    /// that writes it there, `{source: PC.PCDTC}`. A value the field does
-    /// not admit either, a bare null where null clears a field, and an
-    /// operation that requires several fields or none, has no hint.
+    /// (SCHEMA-12).
     fn lone_field_hint(
         &mut self,
         fields: &[SchemaField],
@@ -839,11 +785,9 @@ impl Run<'_> {
         let N::Mapping(items) = &self.input.nodes()[site.value] else {
             return self.invalid(site, name);
         };
-        // A member of a keyed list carries, in the layer that writes it, the
-        // identity composition matches it by (LAYER-4). A member read as a
-        // class without that field, a copy entry, expands before the layers
-        // compose, so nothing completes it later: it is complete where it is
-        // written (SPEC-9).
+        // A member read as a class without the keyed list's identity field, a
+        // copy entry, expands before the layers compose, so it is complete
+        // where it is written (SPEC-9).
         let site = match site.identity {
             Some(identity) if !fields.iter().any(|field| field.name == identity) => Site {
                 fragment: false,
@@ -854,8 +798,7 @@ impl Run<'_> {
         };
         let mut diagnostics = Vec::new();
         // A retired parent list may supply the absent root fields. Report its
-        // spelling before asking for those fields; written values, including
-        // missing fields inside them, still receive their own findings.
+        // spelling before asking for those fields.
         let retired_parent = site.root
             && self.nulls.clears()
             && name == "root_class"
@@ -1060,10 +1003,8 @@ impl Run<'_> {
     }
     /// SCHEMA-15: after a written value matched `member` of `members`, a mapping
     /// that holds only the field a shorthand of the same union fills restates
-    /// that shorthand. It means what the shorthand means, so validation accepts
-    /// it and records it as a written site, which the lint reports. `alias`
-    /// names the value type whose union this is, for the source shorthand of
-    /// EXPR-5.
+    /// that shorthand. `alias` names the value type whose union this is, for
+    /// the source shorthand of EXPR-5.
     fn restated(
         &mut self,
         members: &[TypeExpression],
@@ -1087,8 +1028,7 @@ impl Run<'_> {
         };
         let source = self.surface == Surface::Legacy
             && alias.is_some_and(|name| SOURCE_SHORTHAND.contains(&name));
-        // The string of a written `{source: <string>}`, the source shorthand's
-        // long form in a derivation or case result.
+        // The string of a written `{source: <string>}`.
         let source_text = |node: usize| match &self.input.nodes()[node] {
             N::Mapping(items) => match items.as_slice() {
                 &[(key, value)]
@@ -1156,7 +1096,6 @@ impl Run<'_> {
     /// expression field, which is that variable's text (EXPR-5). Text the
     /// grammar reads as anything but that one name, such as an unqualified
     /// reserved word, is no read of it, so its long form restates nothing.
-    /// Validation accepts the long form and records it for the lint.
     fn restated_read(&mut self, operation: Site<'_>, payload: Site<'_>) {
         if !self.written || self.sites.is_none() || self.surface != Surface::Versioned {
             return;
@@ -1333,8 +1272,6 @@ impl Run<'_> {
                             ("operation", Self::text(&operation)),
                         ];
                         if registry.name == "expressions" {
-                            // A retired name, and the verb and type that
-                            // replace it.
                             let hint = match operation.as_str() {
                                 "date_diff" => Some((Verb::Diff, TemporalType::Date)),
                                 "datetime_diff" => Some((Verb::Diff, TemporalType::DateTime)),
@@ -1580,7 +1517,6 @@ impl Run<'_> {
 }
 
 impl SchemaStructure {
-    /// Bind caller-selected type expressions to this closed snapshot before reading values.
     pub fn parse_query_types(
         &self,
         types: &[String],
@@ -1602,7 +1538,6 @@ impl SchemaStructure {
         }
         Ok(result)
     }
-    /// Validate a projected type union without inventing an extra schema declaration.
     pub fn validate_types(
         &self,
         types: &[TypeExpression],
@@ -1617,9 +1552,6 @@ impl SchemaStructure {
         };
         self.validate_types_on(types, input, value, path, fragment, mode)
     }
-    /// Validate a projected type union read in `mode`: in its surface, as an
-    /// author wrote it or, when it is not `written`, as normalization
-    /// produced it.
     pub(super) fn validate_types_on(
         &self,
         types: &[TypeExpression],
@@ -1657,7 +1589,6 @@ impl SchemaStructure {
             },
         )
     }
-    /// Validate a raw document as its author wrote it against the root class.
     pub fn validate_document(
         &self,
         input: &Document,
@@ -1690,7 +1621,6 @@ impl SchemaStructure {
             Site { path: "", ..site },
         )
     }
-    /// Interpret an admitted descriptor against a decoded value or inherited fragment.
     pub fn validate_descriptor(
         &self,
         descriptor: usize,
@@ -1707,8 +1637,7 @@ impl SchemaStructure {
     }
     /// Interpret a descriptor over a 1.x document as its author wrote it, in
     /// which YAML null is an ordinary value its type admits or refuses.
-    /// `keyed` names the identity field each member of a keyed list carries
-    /// (LAYER-4).
+    /// `keyed` names the identity field each member of a keyed list carries.
     pub(super) fn validate_versioned_descriptor(
         &self,
         descriptor: usize,
@@ -1735,8 +1664,6 @@ impl SchemaStructure {
     ) -> Result<(Vec<SchemaDiagnostic>, Vec<WrittenSite>), ValidationError> {
         self.versioned_walk(descriptor, input, (value, path), fragment, keyed, true)
     }
-    /// The 1.x walk of one descriptor value, with its written sites when
-    /// `sites` asks for them.
     fn versioned_walk(
         &self,
         descriptor: usize,

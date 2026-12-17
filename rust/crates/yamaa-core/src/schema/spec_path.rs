@@ -1,21 +1,13 @@
 //! The spec path notation of a 1.x specification (P-CLR-1, P-CLR-2): the
-//! dotted paths a layer's `clear` writes and its findings report.
-//!
-//! A path is a name followed by `.segment` or `['quoted']` steps. A segment is
-//! made of ASCII letters, digits, `_` and `-`; any other mapping key, such as
-//! `NOT REPORTED`, is quoted, with `'` written twice. Keyed members are
-//! addressed by identity, so `clear` never writes a list index; a finding's
-//! path may end in one (`verifications[0]`) and `$` names the root.
+//! dotted paths a layer's `clear` writes and its findings report. Keyed
+//! members are addressed by identity, so `clear` never writes a list index.
 
 use std::borrow::Cow;
 
-/// Whether `text` is one bare segment of a spec path.
 pub(crate) fn plain(text: &str) -> bool {
     bare(text) == Some(text.len())
 }
 
-/// The length of the bare segment `text` starts with; `None` when it starts
-/// with none.
 fn bare(text: &str) -> Option<usize> {
     let end = text
         .bytes()
@@ -24,9 +16,6 @@ fn bare(text: &str) -> Option<usize> {
     (end > 0).then_some(end)
 }
 
-/// Read the step `text` starts with, `.segment` or `['quoted']`: the key it
-/// names and the text after it. `None` when `text` starts with no step, such
-/// as a list index, an empty segment or an unclosed quote.
 pub(crate) fn read_step(text: &str) -> Option<(String, &str)> {
     if let Some(rest) = text.strip_prefix('.') {
         let end = bare(rest)?;
@@ -47,7 +36,6 @@ pub(crate) fn read_step(text: &str) -> Option<(String, &str)> {
     }
 }
 
-/// One key as a path step: `.key` when it is a bare segment, else `['key']`.
 pub(crate) fn step(key: &str) -> Cow<'_, str> {
     if plain(key) {
         Cow::Owned(format!(".{key}"))
@@ -56,8 +44,6 @@ pub(crate) fn step(key: &str) -> Cow<'_, str> {
     }
 }
 
-/// `path` followed by the step that names `key`; a key at the root starts the
-/// path bare when it can.
 pub(crate) fn join(path: &str, key: &str) -> String {
     if path.is_empty() && plain(key) {
         key.into()
@@ -66,17 +52,14 @@ pub(crate) fn join(path: &str, key: &str) -> String {
     }
 }
 
-/// A path a layer writes in `clear`, as the keys it names, root first.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct SpecPath {
     keys: Vec<String>,
 }
 
 impl SpecPath {
-    /// Read a `clear` entry: a bare first segment, then `.segment` and
-    /// `['quoted']` steps. `$`, list indexes and empty segments name no
-    /// clearable value, so they are refused like any other spelling outside
-    /// the notation.
+    /// `$`, list indexes and empty segments name no clearable value, so they
+    /// are refused like any other spelling outside the notation.
     pub(crate) fn parse(text: &str) -> Option<Self> {
         let first = bare(text)?;
         let mut keys = vec![text[..first].to_string()];
@@ -93,12 +76,10 @@ impl SpecPath {
         &self.keys
     }
 
-    /// The key the path ends at, which a finding about it names.
     pub(crate) fn last(&self) -> &str {
         self.keys.last().expect("a path names at least one key")
     }
 
-    /// Whether this path names `other` or a value that holds it.
     pub(crate) fn covers(&self, other: &Self) -> bool {
         other.keys.starts_with(&self.keys)
     }

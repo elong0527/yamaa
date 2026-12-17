@@ -1,12 +1,7 @@
-//! Lower one analysis results source (DEFINE-32) into its root,
-//! [`AnalysisResults`]: a source a project file writes inline, or the root
-//! of an analysis results file.
-//!
-//! The source lowers as a specification does, totally over what the schema
-//! admits, with the construct lowering a specification's submission metadata
-//! uses: a where clause, a comment and a document reference are each read
-//! by the one function that reads a value-level entry's, a column's and an
-//! origin's. Composition refuses what a source may not declare.
+//! Lower one analysis results source (DEFINE-32): a source a project file
+//! writes inline, or the root of an analysis results file. It lowers totally
+//! over what the schema admits; composition refuses what a source may not
+//! declare.
 
 use super::{Lower, Positions};
 use crate::ast::{
@@ -15,9 +10,6 @@ use crate::ast::{
 };
 use crate::schema::Document;
 
-/// Lower the analysis results source whose root is `root`, into an arena of
-/// its own. A file's root carries the header `yamaa` declares; a source
-/// written in a project file has none.
 pub(crate) fn lower(
     d: &Document,
     positions: Option<&Positions>,
@@ -51,8 +43,6 @@ pub(crate) fn lower(
 }
 
 impl Lower<'_> {
-    /// The node of the list `owner` writes in `field`, its meta and its
-    /// items, or nothing when it writes no such list.
     fn listed(&mut self, owner: usize, parent: Meta, field: &'static str) -> Vec<(usize, Meta)> {
         let Some(list) = self.field(owner, field) else {
             return Vec::new();

@@ -1,14 +1,4 @@
 //! Typed semantic diagnostics and canonical owned JSON context.
-//! Public issue envelopes and host exceptions belong to adapters. Each
-//! record's severity and message come from the condition registry: its
-//! message renders from the template `yaml/conditions.yaml` registers for its
-//! condition (`message`).
-//!
-//! Registry keys identify causes, not public condition strings: the language uses
-//! `conversion_failed` for several requirements. Migrated causes cover numeric
-//! evaluation, completed-result conversion, classified resource failures and
-//! original-document preflight and output declarations. Other families retain their existing error types
-//! until their semantics and provenance migrate here.
 
 use crate::expression::SourceSpan;
 
@@ -57,25 +47,22 @@ pub enum ProjectionError {
     InvalidContext,
 }
 
-/// A cause's canonical public vocabulary, including explicit application refusals.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Definition {
     pub phase: &'static str,
     pub condition: &'static str,
-    /// Language failures cite their owning rule. Only implementation refusals
-    /// listed by COLUMN-15 retain an absent rule.
+    /// Only implementation refusals listed by COLUMN-15 retain an absent rule.
     pub rule: Option<&'static str>,
 }
 
-/// The severity of an issue. The registry gives every 1.0 condition error
-/// severity (D28); warning-severity findings are rows of the run report.
+/// The registry gives every 1.0 condition error severity (D28);
+/// warning-severity findings are rows of the run report.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Severity {
     Error,
 }
 
 impl Severity {
-    /// The value of the issues table's `severity` column.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Error => "error",
@@ -120,7 +107,6 @@ impl ScalarSubmissionRule {
     }
 }
 
-/// Each citation owner is reached by independent raw decoder controls.
 pub const SCALAR_SUBMISSION_RULES: &[ScalarSubmissionRule] = &[
     ScalarSubmissionRule::Identifier,
     ScalarSubmissionRule::DefineId,
@@ -143,7 +129,6 @@ macro_rules! conditions {
         pub enum ConditionCode { $($code,)* }
 
         impl ConditionCode {
-            /// Resolve one canonical public mapping without consulting a host.
             pub fn definition(self) -> Definition {
                 match self {
                     $(Self::$code => Definition {
@@ -152,14 +137,10 @@ macro_rules! conditions {
                 }
             }
 
-            /// The severity of the cause's condition: error for every 1.0
-            /// condition (D28).
             pub fn severity(self) -> Severity {
                 Severity::Error
             }
 
-            /// The cause whose public mapping is `condition` under `rule`, as
-            /// a run report's check row names it.
             pub fn named(condition: &str, rule: Option<&str>) -> Option<Self> {
                 CONDITIONS.iter().copied().find(|code| {
                     let definition = code.definition();
@@ -168,7 +149,7 @@ macro_rules! conditions {
             }
         }
 
-        /// Every migrated cause must be reached by the diagnostic integration tests,
+        /// Every cause must be reached by the diagnostic integration tests,
         /// which render the message of each record a cause makes there.
         pub const CONDITIONS: &[ConditionCode] = &[$(ConditionCode::$code,)*];
     };
@@ -245,8 +226,6 @@ conditions! {
     ToDateInput => ("validation", "incompatible_input_type", Some("TIME-2")),
     ToDateInvalid => ("validation", "invalid_date_text", Some("TIME-2")),
     ToDateIntervalText => ("impute", "interval_or_duration_text", Some("TIME-2")),
-    // `date_text`'s source type, its declared forms and the text it reads
-    // (TIME-22).
     DateFormsInput => ("validation", "incompatible_input_type", Some("TIME-22")),
     DateFormsList => ("validation", "invalid_field_type", Some("TIME-22")),
     DateFormsInvalid => ("impute", "invalid_date_text", Some("TIME-22")),
@@ -285,8 +264,7 @@ conditions! {
     ResourceEmptySegment => ("validation", "resource_path_not_normalized", Some("FILE-5")),
     ResourceSymlink => ("validation", "resource_path_symlink", Some("FILE-8")),
     ResourceContentChanged => ("ingest", "resource_path_content_changed", Some("FILE-10")),
-    // A save's refusal of a target whose walk stops, decided while publishing
-    // (FILE-7, FILE-8; #3030 D189).
+    // A save's refusal of a target whose walk stops, decided while publishing (#3030 D189).
     PublicationTargetMissing => ("output", "resource_path_missing", Some("FILE-7")),
     PublicationTargetNotRegularFile => ("output", "resource_path_not_regular_file", Some("FILE-7")),
     PublicationTargetSymlink => ("output", "resource_path_symlink", Some("FILE-8")),
@@ -295,14 +273,11 @@ conditions! {
     SchemaUnknownField => ("validation", "unknown_field", Some("SCHEMA-13")),
     SchemaInvalidOperationCount => ("validation", "invalid_operation_count", Some("SCHEMA-7")),
     SchemaUnknownOperation => ("validation", "unknown_operation", Some("SCHEMA-7")),
-    // The 1.x header (SCHEMA-2, LAYER-4, P-VER-1): a file a call reads, the file a
-    // referencing field names, and a parent layer.
+    // The 1.x header (SCHEMA-2, LAYER-4, P-VER-1).
     HeaderLanguageVersion => ("validation", "unsupported_language_version", Some("SCHEMA-2")),
     HeaderFileType => ("validation", "unexpected_file_type", Some("SCHEMA-2")),
     ReferenceLanguageVersion => ("validation", "unsupported_language_version", Some("SCHEMA-2")),
     ReferenceFileType => ("validation", "unexpected_file_type", Some("SCHEMA-2")),
-    // A file type a call takes as its argument, which names no file: the type
-    // whose JSON Schema `schema` gives.
     ArgumentFileType => ("validation", "unexpected_file_type", Some("SCHEMA-2")),
     SchemaUnknownFieldSince => ("validation", "unknown_field", Some("SCHEMA-2")),
     SchemaCaseItems => ("validation", "invalid_field_type", Some("EXPR-7")),
@@ -362,8 +337,6 @@ conditions! {
     SourceUnknownProfile => ("validation", "source_profile_unknown", Some("INPUT-1")),
     SasSourceEncoding => ("validation", "source_encoding_required", Some("SAS-2")),
     SasInvalid => ("ingest", "source_sas_invalid", Some("SAS-7")),
-    // A Dataset-JSON input's refusal with its closed cause (DSJSON-5), and a
-    // cell that does not parse as its field's type (DSJSON-3).
     DatasetJsonInvalid => ("ingest", "source_dataset_json_invalid", Some("DSJSON-5")),
     DatasetJsonFieldParse => ("ingest", "field_parse_failed", Some("DSJSON-3")),
     SourceOrdinalCollision => ("validation", "ordinal_field_collision", Some("INPUT-4")),
@@ -404,7 +377,6 @@ conditions! {
     ExpressionProhibitedConstruct => ("validation", "prohibited_construct", Some("FORMULA-27")),
     ExpressionProhibitedFunction => ("validation", "prohibited_function", Some("FORMULA-13")),
     ExpressionNestedReduction => ("validation", "nested_reduction", Some("FORMULA-21")),
-    // A `quantile` outside 0 through 1 (FORMULA-18).
     AggregateQuantileRange => ("validation", "invalid_field_type", Some("FORMULA-18")),
     AggregateMultipleRecords => ("derivation", "aggregate_multiple_records", Some("FORMULA-20")),
     AggregateRowMultipleRecords => ("row_construction", "aggregate_multiple_records", Some("FORMULA-20")),
@@ -427,8 +399,7 @@ conditions! {
     OdmInvalidContext => ("validation", "invalid_odm_context", Some("NAME-11")),
     OdmNotUnique => ("derivation", "odm_not_unique", Some("NAME-13")),
     OdmRowNotUnique => ("row_construction", "odm_not_unique", Some("NAME-13")),
-    // The refusals of an ODM source (ODM-1; #3030 D73, D158): `read_odm`
-    // reports each with the source as given.
+    // The refusals of an ODM source (ODM-1; #3030 D73, D158).
     OdmSourceArchiveInvalid => ("ingest", "source_odm_archive_invalid", Some("ODM-1")),
     OdmSourceArchiveMember => ("ingest", "source_odm_archive_member", Some("ODM-1")),
     OdmSourceAttributeAmbiguous => ("ingest", "source_odm_attribute_ambiguous", Some("ODM-1")),
@@ -444,20 +415,16 @@ conditions! {
     OdmSourceValueUnsupported => ("ingest", "source_odm_value_unsupported", Some("ODM-1")),
     OdmSourceXmlMalformed => ("ingest", "source_odm_xml_malformed", Some("ODM-1")),
     OdmSourceXmlUnsupported => ("ingest", "source_odm_xml_unsupported", Some("ODM-1")),
-    // A `read_odm` option below its minimum, refused before the source is
-    // read, as a submission's `created` argument is (DEFINE-3).
+    // Refused before the source is read, as a submission's `created` argument is (DEFINE-3).
     OdmSourceOptionInvalid => ("validation", "value_not_permitted", Some("ODM-1")),
     CsvInvalidText => ("ingest", "invalid_text", Some("CSV-10")),
     CsvByteOrderMark => ("ingest", "source_byte_order_mark", Some("CSV-16")),
-    // A byte-order mark declared on an input that another profile reads.
     CsvByteOrderMarkProfile => ("validation", "value_not_permitted", Some("CSV-10")),
     CsvHeaderAbsent => ("ingest", "source_header_absent", Some("CSV-16")),
     CsvFieldNameEmpty => ("ingest", "source_field_name_empty", Some("CSV-16")),
     CsvFieldNameDuplicate => ("ingest", "source_field_name_duplicate", Some("CSV-16")),
     CsvRecordWidth => ("ingest", "source_record_width", Some("CSV-16")),
     CsvRecordShort => ("ingest", "source_record_short", Some("CSV-16")),
-    // A positional reading declared where the csv profile does not read
-    // delimited records (CSV-18).
     CsvFixedWidthNotPermitted => ("validation", "value_not_permitted", Some("CSV-18")),
     CsvFixedWidthColumns => ("validation", "fixed_width_columns_invalid", Some("CSV-18")),
     CsvFixedWidthDuplicate => ("validation", "duplicate_identifier", Some("CSV-18")),
@@ -486,16 +453,13 @@ conditions! {
     IntermediateDriverType => ("validation", "unknown_intermediate_driver_type", Some("ROW-2")),
     IntermediateUniqueCorrelatedDerivation => ("validation", "correlated_derivation_with_unique_verification", Some("LOOKUP-17")),
     IntermediateDuplicateRecords => ("verification", "duplicate_intermediate_records", Some("LOOKUP-17")),
-    // Text order deciding between collected date texts of two precisions: a
-    // warning row of the run report, never an issue (CHECK-27).
+    // A warning row of the run report, never an issue (CHECK-27).
     TextDateOrder => ("derivation", "text_date_order", Some("CHECK-27")),
-    // A source selection over a row's base records that chose nothing: a
-    // warning row of the run report, never an issue (LOOKUP-10).
+    // A warning row of the run report, never an issue (LOOKUP-10).
     UnchosenSelection => ("derivation", "unchosen_selection", Some("LOOKUP-10")),
     IntermediateUniqueField => ("validation", "unknown_field", Some("LOOKUP-17")),
     IntermediateUniqueCorrelatedFilter => ("validation", "correlated_filter_with_unique_verification", Some("LOOKUP-17")),
-    // A `warning` unique on an intermediate without `keep` and `order_by`
-    // (D210).
+    // A `warning` unique on an intermediate without `keep` and `order_by` (D210).
     IntermediateUniqueSeverity => ("validation", "value_not_permitted", Some("LOOKUP-17")),
     IntermediateIdentifierCollision => ("validation", "duplicate_identifier", Some("LOOKUP-3")),
     // A 1.0 intermediate read as a lookup without `key` (D23, D63).
@@ -569,8 +533,6 @@ conditions! {
     SubmissionModelRequired => ("validation", "missing_required_field", Some("SUB-3")),
     // A listed specification's `model` outside the section's model (D58).
     SubmissionModelMismatch => ("validation", "standard_model_mismatch", Some("SUB-3")),
-    // A 1.0 section's guide outside the section's model, and a guide name an
-    // earlier entry of its `standards` takes (D16).
     SectionStandardModel => ("validation", "standard_model_mismatch", Some("DEFINE-6")),
     SectionStandardDuplicate => ("validation", "duplicate_identifier", Some("DEFINE-6")),
     SubmissionDefineExtension => ("validation", "value_not_permitted", Some("DEFINE-2")),
@@ -606,11 +568,7 @@ conditions! {
     DefineArtifactCollision => ("validation", "artifact_path_collision", Some("JSON-2")),
     DefineTransportCollision => ("validation", "transport_path_collision", Some("JSON-2")),
     DefineCreatedInvalid => ("validation", "value_not_permitted", Some("DEFINE-3")),
-    // An analysis results source's own refusals at composition (#4756): a
-    // `datasets` key the section does not compose, a variable or where
-    // column its dataset cannot answer, a display name or a result id
-    // declared twice, a list or field a result needs, and a join with
-    // nothing to join.
+    // An analysis results source's own refusals at composition (#4756).
     AnalysisUnknownDataset => ("validation", "unknown_dataset", Some("DEFINE-32")),
     AnalysisDatasetInvalid => ("validation", "analysis_dataset_invalid", Some("DEFINE-32")),
     AnalysisDuplicateName => ("validation", "duplicate_define_identifier", Some("DEFINE-32")),
@@ -636,17 +594,12 @@ conditions! {
     WindowBaselineOrder => ("validation", "value_not_permitted", Some("WINDOW-5")),
     WindowRepeatedGroup => ("validation", "invalid_field_type", Some("WINDOW-3")),
     WindowBaselineInputType => ("validation", "incompatible_input_type", Some("VALUE-2")),
-    // An order term, a named intermediate's or a window's, over a field whose
-    // types do not all compare (VALUE-19), such as `str` beside `int` (#4068).
+    // An order term over a field whose types do not all compare (VALUE-19, #4068).
     OrderTermType => ("validation", "incompatible_input_type", Some("VALUE-22")),
-    // A column-level window's read of a driver that some row template does
-    // not share names nothing that template's rows hold, as a range value
-    // reading such a driver does (LOOKUP-9).
     WindowDriverReference => ("validation", "unknown_field", Some("WINDOW-11")),
     LookupSelectionReference => ("validation", "unknown_field", Some("LOOKUP-7")),
     LookupValueReference => ("validation", "unknown_field", Some("LOOKUP-11")),
-    // One cause per lookup fault, whichever kind of lookup raises it
-    // (LOOKUP-25): an implicit join, a named intermediate or an aggregate.
+    // One cause per lookup fault, whichever kind of lookup raises it (LOOKUP-25).
     LookupEmptyKey => ("validation", "invalid_field_type", Some("LOOKUP-5")),
     LookupNoApplicableKeys => ("validation", "no_applicable_keys", Some("LOOKUP-5")),
     LookupDonorKeyReference => ("validation", "unknown_field", Some("LOOKUP-5")),
@@ -661,15 +614,13 @@ conditions! {
     LookupNearestSourceReference => ("validation", "unknown_field", Some("LOOKUP-26")),
     LookupNearestSourceType => ("validation", "incompatible_input_type", Some("LOOKUP-26")),
     LookupNearestReferenceType => ("validation", "incompatible_input_type", Some("LOOKUP-26")),
-    // The pivot of a named intermediate (LOOKUP-28).
     LookupPivotConstruct => ("validation", "prohibited_construct", Some("LOOKUP-28")),
     LookupPivotNoFields => ("validation", "invalid_field_type", Some("LOOKUP-28")),
     LookupPivotFieldDuplicate => ("validation", "duplicate_derivation", Some("LOOKUP-28")),
     LookupPivotFieldReference => ("validation", "unknown_field", Some("LOOKUP-28")),
     LookupPivotNameType => ("validation", "incompatible_input_type", Some("LOOKUP-28")),
     LookupPivotUnlisted => ("join", "unlisted_pivot_name", Some("LOOKUP-28")),
-    // The pair relation of a named intermediate that writes `inner_join`
-    // (LOOKUP-27, D263).
+    // The pair relation of a named intermediate that writes `inner_join` (LOOKUP-27, D263).
     LookupPairConstruct => ("validation", "prohibited_construct", Some("LOOKUP-27")),
     LookupPairKeyRequired => ("validation", "missing_required_field", Some("LOOKUP-27")),
     LookupPairDerivationsRequired => ("validation", "missing_required_field", Some("LOOKUP-27")),
@@ -680,16 +631,13 @@ conditions! {
     LookupPairKeyType => ("validation", "incompatible_input_type", Some("LOOKUP-27")),
     LookupPairReference => ("validation", "unknown_field", Some("LOOKUP-27")),
     LookupPairFieldType => ("validation", "unknown_intermediate_driver_type", Some("LOOKUP-27")),
-    // The counted relation of a named intermediate that writes `repeat`
-    // (LOOKUP-29). What its binding shares with a pair relation's keeps the
-    // pair relation's causes.
+    // What a counted relation's binding shares with a pair relation's keeps the
+    // pair relation's causes (LOOKUP-29).
     LookupRepeatConstruct => ("validation", "prohibited_construct", Some("LOOKUP-29")),
     LookupRepeatIndex => ("validation", "duplicate_derivation", Some("LOOKUP-29")),
     LookupRepeatCountReference => ("validation", "unknown_field", Some("LOOKUP-29")),
     LookupRepeatCountType => ("validation", "incompatible_input_type", Some("LOOKUP-29")),
     LookupRepeatCount => ("join", "invalid_repeat_count", Some("LOOKUP-29")),
-    // A lookup's `dataset` that names an intermediate whose records no row
-    // template could drive on (LOOKUP-3, ROW-2).
     LookupRecordsSide => ("validation", "invalid_intermediate_driver", Some("LOOKUP-3")),
     LookupRecordsFieldType => ("validation", "unknown_intermediate_driver_type", Some("LOOKUP-3")),
     FlagMissingValueRequired => ("validation", "missing_value_required", Some("EXPR-8")),
@@ -723,15 +671,10 @@ conditions! {
 /// JSON context retains arbitrary-width integer numbers and ordered sequences.
 pub type Context = crate::json::Map<String, crate::json::Value>;
 
-/// The one diagnostic record, from the failure site to the edge: the
-/// registered cause, the specification paths in authored order, the
-/// structured context and, when recorded, the span and operand route.
-///
 /// Phase, condition and rule are not stored: each is a pure function
 /// of `code` in this registry. Missing geometry means unavailable, never
 /// zero: a present `start == end == 0` span and a present empty route are
-/// recorded facts. The context is an owned JSON tree whose numbers keep their
-/// exact spelling; JSON text is made only at the edge that renders it.
+/// recorded facts.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Diagnostic {
     pub code: ConditionCode,
@@ -742,8 +685,6 @@ pub struct Diagnostic {
 }
 
 impl Diagnostic {
-    /// A record of `code` at `spec_paths` with `context`, and neither a
-    /// source span nor an operand route recorded.
     pub fn new(code: ConditionCode, spec_paths: Vec<String>, context: Context) -> Self {
         Self {
             code,
@@ -758,22 +699,18 @@ impl Diagnostic {
         self.code.definition()
     }
 
-    /// The lifecycle phase of the cause.
     pub fn phase(&self) -> &'static str {
         self.definition().phase
     }
 
-    /// The public condition of the cause.
     pub fn condition(&self) -> &'static str {
         self.definition().condition
     }
 
-    /// The rule the cause cites, absent only for implementation refusals.
     pub fn rule(&self) -> Option<&'static str> {
         self.definition().rule
     }
 
-    /// The severity of the cause's condition.
     pub fn severity(&self) -> Severity {
         self.code.severity()
     }

@@ -1,4 +1,3 @@
-//! Aggregate causes retain the authored expression and enclosing row grain.
 use super::{ConditionCode as C, Diagnostic, ProjectionError};
 use crate::json::Value as V;
 use crate::{
@@ -44,12 +43,10 @@ pub enum AggregateFinding<'a> {
         expression: &'a str,
         relations: &'a [String],
     },
-    /// A declared `key` column the relation does not have.
     DonorKeyReference {
         path: &'a str,
         identifier: &'a str,
     },
-    /// A match value that reads no known current-row value.
     MatchValueReference {
         path: &'a str,
         identifier: &'a str,

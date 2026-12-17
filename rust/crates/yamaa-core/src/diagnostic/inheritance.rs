@@ -1,12 +1,7 @@
-//! Pure inheritance traversal and composition causes with original
-//! declaring-file provenance.
 use super::{ConditionCode as C, Diagnostic, ProjectionError};
 use crate::inheritance::Named;
 use crate::json::Value as JsonValue;
 
-/// Borrow facts retained by the traversal or the composition. This grants no
-/// source authority and leaves opaque host errors, schema-arena findings and
-/// policy failures separate.
 pub enum InheritanceFinding<'a> {
     InvalidParent {
         declaring: &'a str,
@@ -19,49 +14,36 @@ pub enum InheritanceFinding<'a> {
     /// The layer `source` lies on the network share `parent_root` and writes
     /// `path` relative to itself, while the entry lies below `entry_root`: no
     /// written path names that location from the entry (LAYER-10, FILE-4).
-    /// The resolver port names both roots; only it knows how an identity is
-    /// rooted.
     ParentOnAnotherShare {
         source: &'a str,
         path: &'a str,
         parent_root: &'a str,
         entry_root: &'a str,
     },
-    /// The field `named`, a `parent` or an `include` entry of the layer
-    /// before the last in `path`, reaches a layer still being composed
-    /// (LAYER-3).
+    /// The field `named` reaches a layer still being composed (LAYER-3).
     Cycle {
         path: &'a [String],
         returns_to_entry: bool,
         named: Named,
     },
-    /// The `include` entry at `index` of `declaring`, written `path`, reaches
-    /// `layer`, which the composition already reached (LAYER-3).
     Repeated {
         declaring: &'a str,
         index: usize,
         path: &'a str,
         layer: &'a str,
     },
-    /// The fragment `source` declares `field`, `parent` or `include`, which a
-    /// layer an `include` entry names does not (LAYER-4): reported at that
-    /// field of the fragment.
     Fragment {
         source: &'a str,
         entry: &'a str,
         field: &'a str,
     },
-    /// A caller named a parent, `value` as the caller gave it, for an entry
-    /// that declares `field`, `parent` or `include`, so the entry is no
-    /// fragment to check on it (LAYER-4, #3694): reported at `parent`, the
-    /// argument, which no file holds.
+    /// A caller named a parent for an entry that declares `field`, `parent`
+    /// or `include`, so the entry is no fragment (LAYER-4, #3694).
     NotFragment {
         field: &'a str,
         value: &'a str,
     },
-    /// A layer declares a language version the engine does not read (SCHEMA-2,
-    /// LAYER-4): reported at the entry's `yamaa`, or at the `parent` or
-    /// `include` entry naming it, which the layer `declaring` writes.
+    /// A layer declares a language version the engine does not read (SCHEMA-2).
     LanguageVersion {
         source: &'a str,
         entry: &'a str,
@@ -71,9 +53,7 @@ pub enum InheritanceFinding<'a> {
         declaring: Option<&'a str>,
     },
     /// A layer declares a type other than `expected`, the one every layer of
-    /// its chain declares (SCHEMA-2, LAYER-4, PROJECT-16): reported at the
-    /// entry's `type`, or at the `parent` or `include` entry naming it, which
-    /// the layer `declaring` writes.
+    /// its chain declares (SCHEMA-2, LAYER-4, PROJECT-16).
     FileType {
         source: &'a str,
         entry: &'a str,
@@ -90,9 +70,7 @@ fn text(value: &str) -> JsonValue {
 
 /// The `parent` or `include[i]` that names a refused layer, with the layer
 /// that writes it recorded as `declaring_source`, which locates the issue in
-/// that layer (P-ISSUE-1); none for the entry, which no field names. A field
-/// without the layer that writes it, or the entry with one, has no semantic
-/// projection.
+/// that layer (P-ISSUE-1); none for the entry, which no field names.
 fn naming_field(
     context: &mut super::Context,
     named: Named,
@@ -109,8 +87,6 @@ fn naming_field(
 }
 
 impl InheritanceFinding<'_> {
-    /// Preserve the existing phase, authored path and source/entry/parent
-    /// context. A contradictory closed-loop carrier has no semantic projection.
     pub fn diagnostic(self) -> Result<Diagnostic, ProjectionError> {
         let mut context = super::Context::new();
         let parent = || String::from("parent");

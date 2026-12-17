@@ -1,17 +1,6 @@
-//! The construct lowering of a resolved 1.x specification into the AST.
-//!
-//! The 1.0 front end ([`crate::front_end::v1::spec`]) enters it with the
-//! version the specification declares (`lower_specification`). Lowering
-//! runs once per specification, after composition and pruning, on the
-//! resolved document. Pruning lowers the composed document before that, only
-//! to find what each declaration reads.
-//!
 //! Lowering is total over every document the schema admits. An operation
 //! outside the language lowers to [`ExprKind::Unsupported`], which
 //! preparation refuses.
-//!
-//! What a project's own files write alike in both surfaces lowers in
-//! [`project`], and a project's study and sections in [`sections`].
 
 pub(crate) mod analysis;
 mod expressions;
@@ -30,17 +19,14 @@ use crate::cdisc_vocabulary::ModelKind;
 use crate::schema::{Document, DocumentNode as N};
 use crate::value::ColumnType;
 
-/// Where each node of the admitted document was written.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Positions {
     /// The spec's layer list, which [`Span::file`] indexes.
     pub files: Vec<FileRef>,
-    /// The written position of each document node. A node a schema default
-    /// materialized has none and takes its nearest written ancestor's.
+    /// A node a schema default materialized has none and takes its nearest written ancestor's.
     pub nodes: Vec<Option<Span>>,
 }
 
-/// A lowered spec.
 #[derive(Clone, Debug)]
 pub struct Lowered {
     spec: Spec,
@@ -55,9 +41,6 @@ impl Lowered {
     }
 }
 
-/// Lower a resolved specification. Without positions every span is
-/// [`Span::UNKNOWN`]. The 1.0 front end enters here from
-/// [`crate::front_end::v1::spec::lower`].
 pub(crate) fn lower_specification(d: &Document, positions: Option<&Positions>) -> Lowered {
     let mut lower = Lower {
         d,
@@ -84,7 +67,6 @@ pub(super) struct Lower<'d> {
     exprs: Vec<Expr>,
 }
 
-/// The path segment of a written registry keyword, such as an operation.
 fn keyword(name: &str) -> Segment {
     Segment::Key(name.into())
 }
@@ -97,7 +79,6 @@ impl<'d> Lower<'d> {
     fn node(&self, id: usize) -> &'d N {
         &self.d.nodes()[id]
     }
-    /// A field that is written and not null.
     fn field(&self, id: usize, name: &str) -> Option<usize> {
         self.d
             .field(id, name)
@@ -124,8 +105,7 @@ impl<'d> Lower<'d> {
             _ => &[],
         }
     }
-    /// Which of `fields` `owner` writes, in written order. A null is the
-    /// missing value written in a value or expression field (D18), so
+    /// A null is the missing value written in a value or expression field (D18), so
     /// `absent: null` declares an absence answer (LOOKUP-24).
     pub(super) fn written(&self, owner: usize, fields: &[&'static str]) -> Written {
         Written(
@@ -148,7 +128,6 @@ impl<'d> Lower<'d> {
         node.and_then(|node| self.positions?.nodes.get(node).copied().flatten())
             .unwrap_or(inherited)
     }
-    /// The meta of the node `segment` names inside `parent`.
     pub(super) fn meta(&mut self, parent: Meta, segment: Segment, node: Option<usize>) -> Meta {
         Meta {
             path: self.paths.child(parent.path, segment),
@@ -158,8 +137,7 @@ impl<'d> Lower<'d> {
     fn field_meta(&mut self, parent: Meta, name: &'static str, node: usize) -> Meta {
         self.meta(parent, Segment::Field(name), Some(node))
     }
-    /// `meta`'s path at the position of `node`, the deepest node written
-    /// there: a 1.0 expression field's text or scalar, which a composed
+    /// `meta`'s path at the position of `node`, the deepest node written there, which a composed
     /// wrapper above it may hold from another layer (P-ISSUE-1).
     pub(super) fn written_at(&self, meta: Meta, node: usize) -> Meta {
         Meta {
@@ -190,7 +168,6 @@ impl<'d> Lower<'d> {
             meta,
         }
     }
-    /// An identifier field; a required one the model guarantees.
     fn named(&mut self, parent: Meta, owner: usize, name: &'static str) -> Option<Named> {
         let node = self.field(owner, name)?;
         let text = self.text(node)?;
@@ -205,7 +182,6 @@ impl<'d> Lower<'d> {
             meta: self.field_meta(parent, name, node),
         })
     }
-    /// A field the model requires; an absent one is empty text at the parent.
     fn required_text(&mut self, parent: Meta, owner: usize, name: &'static str) -> Text {
         self.text_field(parent, owner, name).unwrap_or(Text {
             text: String::new(),
@@ -238,7 +214,6 @@ impl<'d> Lower<'d> {
             })
             .collect()
     }
-    /// A scalar as written; YAML null is the missing value (D18).
     pub(super) fn literal(&self, node: usize) -> Literal {
         match self.node(node) {
             N::Null => Literal::Missing,
@@ -287,8 +262,7 @@ impl<'d> Lower<'d> {
     }
 
     fn spec(&mut self, root: usize, meta: Meta) -> Spec {
-        // A resolved specification records the chain's version in `yamaa`
-        // (P-VER-1).
+        // A resolved specification records the chain's version in `yamaa` (P-VER-1).
         let version = self.required_text(meta, root, "yamaa");
         let header = Header {
             meta: version.meta,
@@ -349,8 +323,7 @@ impl<'d> Lower<'d> {
             let Some(name) = self.text(key) else { continue };
             let meta = self.meta(list, Segment::Key(name.into()), Some(source));
             let path = self.required_text(meta, source, "path");
-            // `.xml` selects the ODM profile (INPUT-1, P-ODMIN-1), and `.json`
-            // and `.ndjson` the Dataset-JSON profiles (DSJSON-1).
+            // The extension selects the profile (INPUT-1, P-ODMIN-1, DSJSON-1).
             let profile =
                 crate::specification::SourceProfile::from_path(&path.text).map(|profile| {
                     use crate::specification::SourceProfile as Source;
@@ -742,9 +715,8 @@ impl<'d> Lower<'d> {
             let entry = self.meta(list, Segment::Index(index as u32), Some(check));
             let (operation, payload) = match (self.entries(check), self.text(check)) {
                 (&[(key, payload)], _) => (self.text(key).unwrap_or_default(), payload),
-                // A check that declares no field is written as its bare
-                // keyword, `- not_missing` (P-HND-4); it keeps the keyword's
-                // path.
+                // A check that declares no field is written as its bare keyword, `- not_missing`
+                // (P-HND-4); it keeps the keyword's path.
                 (_, Some(keyword)) => (keyword, check),
                 _ => ("", check),
             };
@@ -959,8 +931,7 @@ impl<'d> Lower<'d> {
             has_no_data: self.boolean(node, "has_no_data", false),
             domain: self.named(meta, node, "domain"),
             comment: self.comment(node, meta),
-            // The section standard a 1.0 spec selects (P-STD-1); P1-13
-            // checks it.
+            // The section standard a 1.0 spec selects (P-STD-1); P1-13 checks it.
             standard: self.named(meta, node, "standard"),
             non_standard: self.boolean(node, "non_standard", false),
             meta,
@@ -1004,9 +975,6 @@ impl<'d> Lower<'d> {
         }
     }
 
-    /// The `where` clause `owner` writes, one term per where column in
-    /// written order, or none when it writes no clause (SUB-12). A
-    /// value-level entry and an analysis dataset write the one form.
     fn where_clause(&mut self, owner: usize, parent: Meta) -> Option<Vec<WhereClause>> {
         let clause = self.field(owner, "where")?;
         let clause_meta = self.field_meta(parent, "where", clause);
@@ -1016,12 +984,9 @@ impl<'d> Lower<'d> {
                 continue;
             };
             let meta = self.meta(clause_meta, Segment::Key(column.into()), Some(values));
-            // 1.0 holds the list in its comparison class, beside an optional
-            // NE or NOTIN (P-VLM-1), and the tree keeps which one was
-            // written: SUB-12 gives NE one value and NOTIN two or more. A
-            // class holding only `values` is the expanded list written bare,
-            // or a long form restating it (SCHEMA-15), whose values keep
-            // their written paths.
+            // 1.0 holds the list beside an optional NE or NOTIN (P-VLM-1), and the tree keeps
+            // which one was written (SUB-12). A class holding only `values` is the expanded list
+            // written bare, or a long form restating it (SCHEMA-15).
             let (comparator, list, list_meta) = match self.field(values, "values") {
                 Some(list) => match self.text_of(values, "comparator") {
                     Some(written) => (
@@ -1132,9 +1097,6 @@ impl<'d> Lower<'d> {
         self.comment_at(owner, parent, "comment")
     }
 
-    /// The comment `owner` writes in `field`, as text or as text with the
-    /// documents it refers to: a submission comment, or the join comment or
-    /// documentation of an analysis result.
     fn comment_at(&mut self, owner: usize, parent: Meta, field: &'static str) -> Option<Comment> {
         let node = self.field(owner, field)?;
         let meta = self.field_meta(parent, field, node);

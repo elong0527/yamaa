@@ -1,23 +1,13 @@
 //! The column form of the one evaluator: a compiled expression evaluated
 //! over a whole selection of rows, one node at a time, instead of one row at
-//! a time.
-//!
-//! Each identifier occurrence is read once over the selection, as the column
-//! its site lends; then every operator applies over the operand columns, row
-//! by row, through the same judgements the row evaluator applies
-//! (`evaluate.rs`): comparison, `LIKE`, `str_contains`, the three-valued
-//! connectives and the numeric operations. Evaluation is eager, as there:
-//! every operand is read for every row, so a selection that succeeds reads
-//! exactly what the row evaluator reads.
+//! a time. Evaluation is eager, as in the row evaluator: every operand is
+//! read for every row, so a selection that succeeds reads exactly what the
+//! row evaluator reads.
 //!
 //! The form keeps no diagnostics. When any row would fail, or the site's
 //! read fails, the evaluation stops, and the site evaluates the selection
 //! through the row evaluator, which reports the first failure where it
 //! meets it.
-//!
-//! An operator whose operands are literals, computed numbers or columns
-//! that lend their typed storage runs one loop specialised to their layouts
-//! (`typed.rs`, #4218); any other operator applies cell by cell.
 
 use super::bind::CompiledExpression;
 use super::evaluate::{
@@ -31,21 +21,18 @@ use crate::table::{ColumnRef, ValueRef};
 use crate::text_date_order::Least;
 use std::collections::TryReserveError;
 
-/// One identifier occurrence's values over the selection, one per row.
 pub trait Column {
     fn get(&self, row: usize) -> ValueRef<'_>;
 
-    /// The typed storage the values are read from, when the column holds
-    /// it, so that an operator reads the payloads without a `ValueRef` per
-    /// cell; a column that answers None is read through [`Column::get`].
+    /// The typed storage the values are read from, so that an operator reads
+    /// the payloads without a `ValueRef` per cell.
     fn lend(&self) -> Option<Lent<'_>> {
         None
     }
 }
 
-/// A column's typed storage over the selection: selected row `row` is row
-/// `offset + rows[row]` of `view`, or `offset + row` without `rows`, and
-/// lends the value [`Column::get`] gives for it.
+/// Selected row `row` is row `offset + rows[row]` of `view`, or `offset + row`
+/// without `rows`, and lends the value [`Column::get`] gives for it.
 #[derive(Clone, Copy, Debug)]
 pub struct Lent<'c> {
     pub view: ColumnRef<'c>,
@@ -53,28 +40,17 @@ pub struct Lent<'c> {
     pub offset: usize,
 }
 
-/// The owning site reads each occurrence over the whole selection.
 pub trait ColumnResolver {
     type Error;
     type Column: Column;
-    /// Read one occurrence for every row of the selection, or answer None
-    /// when the name is absent.
     fn column(&mut self, identifier: &str) -> Result<Option<Self::Column>, Self::Error>;
 
-    /// As [`Resolver::text_date_order`](super::Resolver::text_date_order):
-    /// text order decided a comparison of the expression at `spec_path`
-    /// between two collected date texts (CHECK-27). The default records
-    /// nothing.
     fn text_date_order(&mut self, _spec_path: &str, _shorter: &str, _longer: &str) {}
 }
 
-/// Why a column evaluation stopped. Either way the site evaluates the
-/// selection again through the row evaluator, which owns the diagnostic.
 #[derive(Debug)]
 pub enum Stop<E> {
-    /// The site's read failed.
     Resolution(E),
-    /// A row met a language condition, or a buffer could not be reserved.
     Refused,
 }
 
@@ -97,7 +73,6 @@ impl<E> From<TryReserveError> for Stop<E> {
 }
 
 impl CompiledExpression {
-    /// The truth of a predicate on each of `rows` rows.
     pub fn truth_column<R: ColumnResolver>(
         &self,
         rows: usize,
@@ -111,7 +86,6 @@ impl CompiledExpression {
         .truth(self.syntax.root())
     }
 
-    /// The number of a numeric expression on each of `rows` rows.
     pub fn number_column<R: ColumnResolver>(
         &self,
         rows: usize,
@@ -130,8 +104,6 @@ impl CompiledExpression {
     }
 }
 
-/// A numeric operand: one number for every row, as a literal is, or one
-/// per row, as numbers of either type or as floats with their presence.
 enum Numbers {
     Scalar(Number),
     Rows(Vec<Number>),
@@ -147,7 +119,6 @@ impl Numbers {
         }
     }
 
-    /// The same numbers as a scalar or one number per row.
     fn listed(self) -> Result<Self, TryReserveError> {
         Ok(match self {
             Self::Floats(floats) => Self::Rows(floats.numbers()?),
@@ -156,8 +127,6 @@ impl Numbers {
     }
 }
 
-/// A comparison operand: a literal, a name's column with its own types, or
-/// arithmetic.
 enum Lane<'c, C> {
     Literal(ValueRef<'c>),
     Column(C),
@@ -173,7 +142,6 @@ impl<C: Column> Lane<'_, C> {
         }
     }
 
-    /// The operand's layout, when the typed loops cover it.
     fn typed(&self) -> Option<Typed<'_>> {
         match self {
             Self::Literal(value) => Typed::literal(*value),
@@ -192,7 +160,6 @@ struct Columns<'a, R> {
 }
 
 impl<'a, R: ColumnResolver> Columns<'a, R> {
-    /// One result per row, reserved for the selection before it is filled.
     fn each<T, F>(
         &self,
         mut row: impl FnMut(usize) -> Result<T, F>,
@@ -387,9 +354,6 @@ impl<'a, R: ColumnResolver> Columns<'a, R> {
         }
     }
 
-    /// `BETWEEN` over its subject and bounds through the typed loops, its
-    /// two comparisons joined as [`between`] joins them; None when either
-    /// comparison's pair of layouts is not covered.
     fn typed_between(
         &self,
         [first, lower, second, upper]: [&Lane<'a, R::Column>; 4],
@@ -409,7 +373,6 @@ impl<'a, R: ColumnResolver> Columns<'a, R> {
         }))
     }
 
-    /// A comparison operand: a name keeps its type; arithmetic is numeric.
     fn lane(&mut self, id: usize) -> Result<Lane<'a, R::Column>, Stop<R::Error>> {
         let compiled = self.compiled;
         match &compiled.syntax.nodes()[id].kind {
@@ -468,10 +431,8 @@ impl<'a, R: ColumnResolver> Columns<'a, R> {
     }
 }
 
-/// One operation over its operand columns, each row's result written over
-/// an operand's own buffer, so no buffer is allocated for it. A binary
-/// operator over floats and a present number or other floats stays over
-/// floats ([`Floats::binary`]); any other operation reads them as numbers.
+/// Each row's result is written over an operand's own buffer, so no buffer is
+/// allocated for it.
 fn arithmetic<E>(
     operation: Arithmetic,
     left: Numbers,
@@ -546,12 +507,8 @@ fn arithmetic<E>(
     })
 }
 
-/// Apply `operation` to each row's operands, which `operands` gives from
-/// the row and the buffer's own number, writing the result over that
-/// number. A binary operator over two present numbers that are not both
-/// ints applies the float arithmetic `numeric::binary` applies to them
-/// (#4218), each result stored in its branch; every other pair goes through
-/// `Arithmetic::apply`.
+/// A binary operator over two present numbers that are not both ints applies
+/// the float arithmetic `numeric::binary` applies to them (#4218).
 #[inline]
 fn in_place<E>(
     operation: Arithmetic,
@@ -601,8 +558,6 @@ mod tests {
         }
     }
 
-    /// Named columns of `rows` rows; `failing` fails its read, and every
-    /// read is counted by name.
     struct Columns {
         columns: BTreeMap<&'static str, Vec<Value>>,
         failing: Option<&'static str>,

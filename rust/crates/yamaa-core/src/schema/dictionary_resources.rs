@@ -1,4 +1,3 @@
-//! Schema-directed planning dictionary references, without host YAML expansion.
 use super::{
     walk::{join, Visit},
     Document, DocumentNode as N, NormalizationError, SchemaStructure, ValidationError,
@@ -6,7 +5,6 @@ use super::{
 use crate::expression_table::Verb;
 use std::collections::BTreeMap;
 
-/// An admitted expression dictionary path and its exact normalized occurrence.
 /// Construction is private; arbitrary metadata keys cannot invent a resource use.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MappingDictionaryReference {
@@ -25,7 +23,6 @@ impl MappingDictionaryReference {
         &self.written
     }
 }
-/// Collects the `dict` of each expression `mapping` entry the walk reaches.
 struct Dictionaries<'a> {
     input: &'a Document,
     references: Vec<MappingDictionaryReference>,
@@ -61,8 +58,6 @@ impl Visit for Dictionaries<'_> {
     }
 }
 impl SchemaStructure {
-    /// Collect surviving expression dictionaries in schema traversal order.
-    /// Literal values, handlers and unrelated metadata remain opaque values.
     pub fn mapping_dictionary_references(
         &self,
         input: &Document,
@@ -76,7 +71,6 @@ impl SchemaStructure {
     }
 }
 
-/// A separately captured dictionary admitted against the inline schema contract.
 /// Its original raw arena remains the engine capture catalog's diagnostic source.
 #[derive(Clone, Debug)]
 pub struct AdmittedMappingDictionary {
@@ -93,7 +87,6 @@ impl AdmittedMappingDictionary {
 }
 impl SchemaStructure {
     /// Validate at the original expression use site before normalizing a held dictionary.
-    /// Wrong roots, non-string keys and nonliteral values use ordinary schema findings.
     pub fn admit_mapping_dictionary(
         &self,
         reference: MappingDictionaryReference,
@@ -111,12 +104,9 @@ impl SchemaStructure {
         })
     }
 
-    /// Derive a compiler-only copy of the resolved specification `input` from
-    /// admitted held content. The caller retains its original document and
-    /// origins; this result grants no source IO and must not be exposed as
-    /// authored or resolved specification provenance. Beside the derived
-    /// document, each of its nodes names the node of `input` it copies, or,
-    /// for a node of a dictionary, the reference that read it.
+    /// Derive a compiler-only copy of the resolved specification `input`. This
+    /// result grants no source IO and must not be exposed as authored or
+    /// resolved specification provenance.
     pub fn materialize_mapping_dictionary_document(
         &self,
         input: &Document,
@@ -156,8 +146,6 @@ struct Materialize<'a> {
     sources: Vec<usize>,
 }
 impl Materialize<'_> {
-    /// Copy `value` of `input`, the specification when `reference` is none
-    /// and otherwise the dictionary that reference node reads.
     fn copy(
         &mut self,
         input: &Document,

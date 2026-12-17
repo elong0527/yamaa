@@ -1,6 +1,3 @@
-//! The one evaluator: truth for predicates, numbers for arithmetic, and the
-//! written values of comparison operands.
-//!
 //! Evaluation is eager and keeps written order: every operand of `AND`, `OR`
 //! and arithmetic is evaluated even when the result is already known, and a
 //! failure stops the evaluation. Each identifier occurrence, including the
@@ -19,7 +16,6 @@ use crate::portable_regex::Pattern as Regex;
 use crate::table::ValueRef;
 use crate::value::{compare_present_refs, Selection, Value, ValueType};
 
-/// Predicate truth is distinct from the runtime bool value and missing scalar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Truth {
     True,
@@ -35,7 +31,6 @@ impl Truth {
             Self::False
         }
     }
-    /// Negation keeps an unknown truth unknown.
     pub fn negate(self) -> Self {
         match self {
             Self::True => Self::False,
@@ -43,7 +38,6 @@ impl Truth {
             Self::Unknown => Self::Unknown,
         }
     }
-    /// Combine evaluated operands under the three-valued AND table.
     pub fn and(self, right: Self) -> Self {
         match (self, right) {
             (Self::False, _) | (_, Self::False) => Self::False,
@@ -51,7 +45,6 @@ impl Truth {
             _ => Self::True,
         }
     }
-    /// Combine evaluated operands under the three-valued OR table.
     pub fn or(self, right: Self) -> Self {
         match (self, right) {
             (Self::True, _) | (_, Self::True) => Self::True,
@@ -67,7 +60,6 @@ pub trait Resolver {
     /// Resolve one occurrence, keeping absence apart from a present missing value.
     fn resolve(&mut self, identifier: &str) -> Result<Selection, Self::Error>;
 
-    /// Optionally lend a normalized cell until the evaluator copies it.
     fn resolve_value(&mut self, identifier: &str) -> Result<Resolved<'_>, Self::Error> {
         self.resolve(identifier).map(|selection| match selection {
             Selection::Absent => Resolved::Absent,
@@ -77,8 +69,7 @@ pub trait Resolver {
 
     /// Note that text order decided a comparison of the expression at
     /// `spec_path` between two collected date texts, `shorter` a proper
-    /// prefix of `longer` (CHECK-27). A site of a run records it; the
-    /// default records nothing.
+    /// prefix of `longer` (CHECK-27).
     fn text_date_order(&mut self, _spec_path: &str, _shorter: &str, _longer: &str) {}
 }
 
@@ -89,8 +80,7 @@ pub enum Resolved<'a> {
     Borrowed(ValueRef<'a>),
 }
 
-/// One structural step from a node to the operand that failed. Truth nodes and
-/// arithmetic nodes keep their own historical spellings.
+/// Truth nodes and arithmetic nodes keep their own historical spellings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
     Child,
@@ -107,10 +97,8 @@ pub enum Step {
     RightOperand,
 }
 
-/// A failure the language owns, apart from the resolver's own failures.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Condition {
-    /// A comparison operand names no available value.
     UnknownField {
         identifier: String,
     },
@@ -118,20 +106,16 @@ pub enum Condition {
         left: ValueType,
         right: ValueType,
     },
-    /// A non-text `LIKE` operand.
     ExpectedText {
         actual: ValueType,
     },
-    /// A non-text `str_contains` source.
     ContainsExpectedText {
         actual: ValueType,
     },
     DanglingEscape,
-    /// A numeric operand names no available value.
     NumericUnknownField {
         identifier: String,
     },
-    /// A numeric operand holds a value of another type.
     NumericInput {
         identifier: String,
         actual: ValueType,
@@ -166,7 +150,6 @@ pub struct EvaluationError<E> {
 }
 
 impl CompiledExpression {
-    /// Evaluate a predicate afresh; reuse never memoizes values or failures.
     pub fn evaluate_truth<R: Resolver>(
         &self,
         resolver: &mut R,
@@ -174,7 +157,6 @@ impl CompiledExpression {
         Evaluator::new(self, resolver, &[], false).truth(self.syntax.root())
     }
 
-    /// Evaluate a numeric expression in written association.
     pub fn evaluate_number<R: Resolver>(
         &self,
         resolver: &mut R,
@@ -182,7 +164,6 @@ impl CompiledExpression {
         Evaluator::new(self, resolver, &[], false).number(self.syntax.root())
     }
 
-    /// Evaluate an aggregate's arithmetic once every reduction has its value.
     pub fn evaluate_aggregate<R: Resolver>(
         &self,
         resolver: &mut R,
@@ -191,7 +172,6 @@ impl CompiledExpression {
         Evaluator::new(self, resolver, reductions, true).number(self.syntax.root())
     }
 
-    /// Evaluate one reduction's numeric argument for one record.
     pub fn evaluate_operand<R: Resolver>(
         &self,
         reduction: usize,
@@ -254,7 +234,6 @@ impl<'a, R: Resolver> Evaluator<'a, R> {
         self.failure(ErrorKind::Condition(condition), source_span)
     }
 
-    /// Visit an operand and restore the route for its following sibling.
     fn nested<T>(&mut self, step: Step, visit: impl FnOnce(&mut Self) -> T) -> T {
         self.route.push(step);
         let result = visit(self);
@@ -262,7 +241,6 @@ impl<'a, R: Resolver> Evaluator<'a, R> {
         result
     }
 
-    /// Resolve one occurrence and copy any lent cell at once.
     fn resolve(&mut self, identifier: &str) -> Result<Option<Value>, R::Error> {
         Ok(match self.resolver.resolve_value(identifier)? {
             Resolved::Absent => None,
@@ -357,8 +335,6 @@ impl<'a, R: Resolver> Evaluator<'a, R> {
         truth.map_err(|condition| self.condition(condition, None))
     }
 
-    /// Tell the resolver when text order decides this comparison between
-    /// collected date texts (CHECK-27).
     fn note(&mut self, operator: Comparison, left: &Value, right: &Value) {
         if let Some((shorter, longer)) = text_date_pair(operator, left.into(), right.into()) {
             self.resolver
@@ -370,7 +346,6 @@ impl<'a, R: Resolver> Evaluator<'a, R> {
         self.nested(step, |e| e.value(id))
     }
 
-    /// A comparison operand: a name keeps its type; arithmetic is numeric.
     fn value(&mut self, id: usize) -> Result<Value, Box<EvaluationError<R::Error>>> {
         let compiled = self.compiled;
         match &compiled.syntax.nodes()[id].kind {
@@ -538,7 +513,6 @@ pub(super) fn text_date_pair<'v>(
     }
 }
 
-/// Whether two present operands in `ordering` satisfy `operator`.
 #[inline]
 pub(super) fn holds(operator: Comparison, ordering: Ordering) -> bool {
     match operator {
@@ -551,13 +525,10 @@ pub(super) fn holds(operator: Comparison, ordering: Ordering) -> bool {
     }
 }
 
-/// `IS NULL`, or `IS NOT NULL` when negated.
 pub(super) fn is_null(value: ValueRef<'_>, negated: bool) -> Truth {
     Truth::from_bool(matches!(value, ValueRef::Missing) != negated)
 }
 
-/// `BETWEEN` over its subject and lower bound, then its repeated subject
-/// and upper bound, each pair resolved before either comparison.
 pub(super) fn between(
     [first, lower]: [ValueRef<'_>; 2],
     [second, upper]: [ValueRef<'_>; 2],
@@ -568,7 +539,6 @@ pub(super) fn between(
         .map(|truth| if negated { truth.negate() } else { truth })
 }
 
-/// `LIKE` of a value and a pattern; a missing operand is unknown.
 pub(super) fn like_truth(
     value: ValueRef<'_>,
     pattern: ValueRef<'_>,
@@ -590,7 +560,6 @@ pub(super) fn like_truth(
     .map(|truth| if negated { truth.negate() } else { truth })
 }
 
-/// `str_contains` of a value and its compiled pattern.
 pub(super) fn contains_truth(value: ValueRef<'_>, pattern: &Regex) -> Result<Truth, Condition> {
     match value {
         ValueRef::Missing => Ok(Truth::Unknown),
@@ -601,8 +570,6 @@ pub(super) fn contains_truth(value: ValueRef<'_>, pattern: &Regex) -> Result<Tru
     }
 }
 
-/// The operation of an arithmetic node: an operator or a numeric function,
-/// applied to its evaluated operands.
 #[derive(Clone, Copy)]
 pub(super) enum Arithmetic {
     Unary(UnaryOperator),
@@ -619,8 +586,6 @@ pub(super) enum Arithmetic {
 }
 
 impl Arithmetic {
-    /// The operation of an arithmetic node, and its one operand or its two
-    /// in written order.
     pub(super) fn of(compiled: &CompiledExpression, id: usize) -> (Self, usize, Option<usize>) {
         match &compiled.syntax.nodes()[id].kind {
             NodeKind::Unary { operator, operand } => (Self::Unary(*operator), *operand, None),
@@ -656,8 +621,6 @@ impl Arithmetic {
         }
     }
 
-    /// The result for one row's operands; `right` is present exactly when
-    /// the operation takes two.
     #[inline]
     pub(super) fn apply(
         self,

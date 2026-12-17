@@ -1,10 +1,8 @@
-//! Original scalar padding shares named-reference and phase binding authority.
 use super::*;
 use crate::text_pad::DeclarationError;
 
 /// The executor's padding for the verb at `e`, or its width defect, which
 /// binding reports at the derivation's checkpoint ([`Operation::defect`]).
-/// Its source binds as the scope decides; a defect leaves nothing to wrap.
 pub(super) fn from_tree(spec: &Spec, e: ExprId) -> Result<Operation, Refusal> {
     let ExprKind::Scalar {
         op: ScalarOp::StrPad { width },
