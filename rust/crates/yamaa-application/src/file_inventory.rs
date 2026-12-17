@@ -1,11 +1,10 @@
-//! The study inventory: the specifications a project's sections list.
 use crate::{
     file_preparation, file_resources::Resources, project_source::OwnedEnvironment,
     specification_source::PreparedDocument,
 };
 use yamaa_core::submission_inventory as service;
 /// The specifications a project's sections list, each prepared as its own
-/// entry from the project file `root`, with the study's dataset names.
+/// entry from the project file `root`.
 fn capture(
     resources: &mut Resources,
     root: &crate::specification_source::CapturedDocument,

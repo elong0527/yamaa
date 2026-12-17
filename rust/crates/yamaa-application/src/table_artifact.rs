@@ -1,27 +1,12 @@
 //! A table saved to a file its caller names, as the command line's
 //! `read-odm SOURCE OUT` saves the item table `read_odm` returns.
 //!
-//! - **Profile.** The case-insensitive extension of the path's last segment
-//!   selects the `csv` or `parquet` profile from OUTPUT-5's closed mapping;
-//!   any other extension, or none, fails as `unknown_artifact_profile` before
-//!   anything is written.
-//! - **Bytes.** The encoders of a run's output write the table, with no
-//!   display precision, so the file holds the bytes a run saves for the same
-//!   table under those profiles.
-//! - **Publication.** The file is saved as a save of one file through the one
-//!   save's publisher: its target is opened, the file is staged beside it,
-//!   then committed (OUTPUT-8). Through the local file resolver the path is a
-//!   caller path: its parent directory is selected once, and its last segment
-//!   is the caller's own file name (FILE-7, FILE-8). Through a caller's
-//!   resolver, the path is that resolver's name for the target.
-//!
-//! The refusals are a run's: a target in a directory that does not exist, a
-//! target that is a directory or a link, fails with FILE-7's or FILE-8's
-//! condition under `output`, naming the path as given at no field; any other
-//! target that cannot be written fails as `engine_rejected` in the `output`
-//! stage with the save's code, and a file that cannot be staged or committed
-//! also names the path and the attempt, as a specification's file does,
-//! without a spec path.
+//! The encoders of a run's output write the table, with no display precision,
+//! so the file holds the bytes a run saves for the same table. It is saved as a
+//! save of one file: its target is opened, the file is staged beside it, then
+//! committed (OUTPUT-8). Through the local file resolver the path is a caller
+//! path: its parent directory is selected once, and its last segment is the
+//! caller's own file name (FILE-7, FILE-8). The refusals are a run's.
 
 use std::sync::Arc;
 
@@ -41,11 +26,9 @@ use crate::{
     publisher::AnchoredTarget,
 };
 
-/// Save `table` to the file `written` names and return the path written:
-/// absolute with forward slashes through the local file resolver, or the
-/// reference a caller's resolver gave its target (D38, D99). `resolver` is a
-/// caller's resolver, or `None` for the local file resolver. A refusal writes
-/// nothing.
+/// Return the path written: absolute with forward slashes through the local
+/// file resolver (`resolver` is `None`), or the reference a caller's resolver
+/// gave its target (D38, D99). A refusal writes nothing.
 pub fn save(
     table: &PublicTable,
     written: &str,
@@ -70,8 +53,8 @@ pub fn save(
         .map_err(|stop| refusal(stop.cause, written))
 }
 
-/// The profile OUTPUT-5's closed mapping gives the file `written` names. A
-/// Windows path separates its segments with either separator.
+/// OUTPUT-5's closed mapping. A Windows path separates its segments with either
+/// separator.
 fn profile(written: &str) -> Option<&'static str> {
     if cfg!(windows) {
         yamaa_core::specification::artifact_profile(&written.replace('\\', "/"))
@@ -113,7 +96,6 @@ fn encode(table: &PublicTable, profile: &str) -> Result<Vec<u8>, Failure> {
     }
 }
 
-/// A bound the encoded file exceeds.
 fn over(resource: &'static str, limit: usize, actual: Option<usize>) -> Failure {
     vec![issue::resource_rejected(
         Step::Output,
@@ -125,8 +107,7 @@ fn over(resource: &'static str, limit: usize, actual: Option<usize>) -> Failure 
     )]
 }
 
-/// A table no profile can carry, such as an issues table with list columns:
-/// `output_schema`, naming the first column of another type.
+/// A table no profile can carry, such as an issues table with list columns.
 fn unrepresentable(table: &PublicTable, error: TableError) -> Failure {
     let mut finding = issue::rejected(Step::Output, Fault::OutputSchema);
     if let TableError::ArrayType { column, .. } = error {
@@ -138,12 +119,8 @@ fn unrepresentable(table: &PublicTable, error: TableError) -> Failure {
     vec![finding]
 }
 
-/// The target of the file `written` names. Through the local file resolver,
-/// a path whose last segment is empty, `.` or `..` names no file, and a name
-/// that cannot be one cannot be written: each fails as `invalid_target`. A
-/// parent directory that does not exist reaches no entry, and a file in its
-/// place stops the walk as not a regular file (FILE-7). Through a caller's
-/// resolver, a refused target reply fails as a run's does.
+/// A parent directory that does not exist reaches no entry, and a file in its
+/// place stops the walk as not a regular file (FILE-7).
 fn target(written: &str, resolver: Option<Arc<dyn Resolver>>) -> Result<AnchoredTarget, Failure> {
     if let Some(resolver) = resolver {
         return Resources::with_resolver(resolver, written)
@@ -169,9 +146,7 @@ fn target(written: &str, resolver: Option<Arc<dyn Resolver>>) -> Result<Anchored
     resources.caller_target(&name).map_err(refused)
 }
 
-/// The issues of a save stopped at its one file, as a run's save records a
-/// stop: a target refused before the save entered the file, or a file that
-/// could not be staged or committed, naming the file and the attempt.
+/// The issues of a save stopped at its one file, as a run's save records a stop.
 fn refusal(cause: Cause, written: &str) -> Failure {
     let at = |issues| publication_stop(issues, None, written, 1, 0);
     match cause {

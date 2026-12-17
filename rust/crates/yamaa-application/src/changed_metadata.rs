@@ -1,7 +1,6 @@
-//! The authored declaration of a held metadata file that no longer matches its
-//! snapshot. A refusal names the field that declared the file and the path as
-//! written, with the file's own condition (FILE-10, FILE-11). Nothing here reads
-//! a file: every fact comes from what preparation already holds.
+//! The refusal of a held metadata file that no longer matches its snapshot names
+//! the field that declared the file and the path as written, with the file's own
+//! condition (FILE-10, FILE-11). Nothing here reads a file.
 use crate::{
     project_source::{DocumentCapture, LockCapture, Origin},
     specification_source::{
@@ -15,13 +14,8 @@ use yamaa_core::{
     resource::ResourceFailure,
 };
 
-/// The project file, its lowered root and the documents it names, as
-/// captured.
 pub(crate) struct Environment<'a> {
-    /// The project file path as preparation was given it.
     pub(crate) written: &'a str,
-    /// The host language, or none for an engine that claims no host language,
-    /// which holds no lock.
     pub(crate) host: Option<Language>,
     pub(crate) root: &'a CapturedDocument,
     pub(crate) parents: &'a [CapturedParent],
@@ -30,10 +24,6 @@ pub(crate) struct Environment<'a> {
     pub(crate) captures: &'a [DocumentCapture],
 }
 
-/// What one specification's preparation holds that declares a metadata file:
-/// the entry, as written, and its document; the producing specifications its
-/// `schema` links name; and, with a project, the specifications the project
-/// lists for the submission inventory and the project's own documents.
 pub(crate) struct Held<'a> {
     pub(crate) entry: &'a str,
     pub(crate) document: &'a PreparedDocument,
@@ -44,9 +34,7 @@ pub(crate) struct Held<'a> {
 }
 
 /// The declaration of the held file `identity` locates, searched from the
-/// entry outward: the entry with its layers and dictionaries, the producers
-/// its links name, the specifications the project lists, then the project's
-/// own documents.
+/// entry outward.
 pub(crate) fn declaration(
     held: &Held<'_>,
     identity: &str,
@@ -64,8 +52,6 @@ pub(crate) fn declaration(
     .or_else(|| environment(held.environment.as_ref()?, identity, failure))
 }
 
-/// A specification document declared by `field` as `written`: the document
-/// itself, then its layers and dictionaries under their own fields.
 pub(crate) fn specification(
     field: &str,
     written: &str,
@@ -79,8 +65,6 @@ pub(crate) fn specification(
     document.resource_diagnostic_for_identity(identity, failure)
 }
 
-/// The producing specifications the consumer's `schema` links name, each
-/// declared by `input.<dataset>.schema`.
 pub(crate) fn links(
     consumer: &PreparedDocument,
     links: &[LinkedSpecification],
@@ -95,8 +79,7 @@ pub(crate) fn links(
     })
 }
 
-/// The specifications a project's sections list, captured for the submission
-/// inventory in listing order, each declared by `<section>.specs[<index>]`.
+/// `documents` are captured for the submission inventory in listing order.
 pub(crate) fn inventory(
     project: &ast::Project,
     documents: &[PreparedDocument],
@@ -119,8 +102,7 @@ pub(crate) fn inventory(
         })
 }
 
-/// The environment's own documents: the project file and the lock, function
-/// files and codelists it declares (D8).
+/// The project file and the lock, function files and codelists it declares (D8).
 pub(crate) fn environment(
     environment: &Environment<'_>,
     identity: &str,

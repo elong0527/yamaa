@@ -1,4 +1,3 @@
-//! Resolve held lock origins and represent core-owned classified diagnostic facts.
 use crate::{project_lock::Finding, project_source::CapturedEnvironment};
 use yamaa_core::diagnostic::{lock_diagnostics, Diagnostic, LockDiagnosticError, LockOrigins};
 use yamaa_core::project_function::Language;
@@ -7,11 +6,9 @@ use yamaa_core::project_function::Language;
 pub enum Error {
     InvalidContext,
 }
-/// The lock findings of `host`, the language that verified the lock, each at
-/// the field that declares the lock: the project file's
-/// `environments.<host>.lock`, which the lock's path resolves from (FUNC-3,
-/// D8). Only a host language verifies a lock, so without one no finding has
-/// an origin.
+/// Each finding at the field that declares the lock, the project file's
+/// `environments.<host>.lock` (FUNC-3, D8). Only a host language verifies a lock, so
+/// without one no finding has an origin.
 pub fn issues(
     environment: &CapturedEnvironment,
     host: Option<Language>,

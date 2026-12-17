@@ -1,4 +1,3 @@
-//! Encode admitted core codelist facts without rerunning checks or table reads.
 use crate::project_diagnostic_projection::owned;
 use yamaa_core::dataset::CheckRecord;
 use yamaa_core::diagnostic::Diagnostic;

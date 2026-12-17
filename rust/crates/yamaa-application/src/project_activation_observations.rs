@@ -1,5 +1,3 @@
-//! Complete activation evidence from one owned build. This reads held metadata
-//! and actual engine observations; it never queries a host or invokes a case.
 use crate::json;
 use crate::{report_scalar::ScalarValue, specification_run::PreparedRun};
 use yamaa_core::json::Value as Json;
@@ -36,7 +34,6 @@ fn function(run: &PreparedRun, selected: usize) -> Result<(&Function, &str), Err
     {
         return Err(Error::InvalidObservation);
     }
-    // The function file that holds the definition.
     let source = run
         .captured_environment()
         .function_origin(index)

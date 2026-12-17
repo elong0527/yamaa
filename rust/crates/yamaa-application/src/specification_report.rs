@@ -28,8 +28,6 @@ pub struct Identity<'a> {
     pub base_directory: &'a str,
 }
 impl<'a> Identity<'a> {
-    /// Every host reports the same engine version and base directory; only
-    /// the runtime name, its version, the example and the specification vary.
     pub fn new(
         runtime: &'a str,
         runtime_version: &'a str,
@@ -45,8 +43,6 @@ impl<'a> Identity<'a> {
             base_directory: ".",
         }
     }
-    /// Map the five positional report fields both hosts capture, in order:
-    /// runtime version, engine version, example, specification, base directory.
     pub fn from_fields(runtime: &'a str, fields: &'a [String]) -> Self {
         Self {
             runtime,
@@ -59,7 +55,6 @@ impl<'a> Identity<'a> {
     }
 }
 pub use crate::report_storage::Error;
-/// One authored scalar as a plain context value: text, number, boolean or null.
 fn plain(value: &Scalar) -> Value {
     match value {
         Scalar::Missing => Value::Null,
@@ -78,8 +73,6 @@ fn fields(values: &[(String, Scalar)]) -> Map<String, Value> {
         .map(|(name, value)| (name.clone(), plain(value)))
         .collect()
 }
-/// An execution finding with the row keys, matched intermediate key or
-/// baseline partition it names added to its context.
 pub(crate) fn condition(run: &PreparedRun, condition: &Condition) -> Result<Diagnostic, Error> {
     let mut diagnostic = condition.diagnostic.clone();
     if let Some(identity) = &condition.identity {
@@ -161,8 +154,6 @@ fn inspected_failures<'a, C, E>(
     Ok(failures)
 }
 
-/// The findings of a run that stopped while reading its sources, each
-/// naming its own declaration.
 fn run_findings(
     run: &PreparedRun,
     error: &RunError<crate::specification_run::Error>,
@@ -214,8 +205,7 @@ fn run_findings(
 }
 
 /// The observations of a failed attempt that called no project function,
-/// as its report holds them before output preparation. Outcomes outside this
-/// formatter are refused instead of inventing observations.
+/// as its report holds them before output preparation.
 pub fn failure<C, E>(
     run: &PreparedRun,
     attempt: &Attempt<C, E>,
@@ -380,7 +370,6 @@ where
     })
 }
 
-/// The report metadata of a table of `schema`.
 fn table_metadata(
     schema: &yamaa_core::table::TableSchema,
     id: &Identity<'_>,
@@ -411,10 +400,9 @@ fn observation_ranges(
 }
 
 /// The observation of a source read by partition (#3792), whose records the
-/// run holds no copy of (#3830): its rows are decoded again from `bytes`,
-/// the held bytes its scan read, a partition at a time, and encoded only
-/// when the observations are serialized, so they are the rows a whole read
-/// would give.
+/// run holds no copy of (#3830): its rows are decoded again from `bytes` a
+/// partition at a time, and encoded only when the observations are
+/// serialized, so they are the rows a whole read would give.
 fn scanned_observation(
     scanned: &std::sync::Arc<crate::source_decoding::Scanned>,
     bytes: std::sync::Arc<[u8]>,
@@ -499,7 +487,6 @@ pub(crate) fn envelope_sources<E>(
         tables,
     )
 }
-/// Record every registered handler path and its count, in registration order.
 pub(crate) fn set_handler_counts(report: &mut Value, counts: &[HandlerCount]) {
     report["handler_counts"] = Value::Array(
         counts
@@ -512,10 +499,8 @@ pub(crate) fn set_handler_counts(report: &mut Value, counts: &[HandlerCount]) {
     report["nodes"][0]["handler_counts"] = report["handler_counts"].clone();
 }
 
-/// The primary artifact of an accepted build: the path its specification
-/// declares, its encoded bytes, where each partition of them ends, and the
-/// projection they hold. They belong to the build; a save publishes them a
-/// partition at a time and never encodes again.
+/// The primary artifact of an accepted build. Its bytes belong to the build; a
+/// save publishes them a partition at a time and never encodes again.
 #[derive(Debug)]
 struct Artifact {
     path: String,
@@ -527,17 +512,14 @@ struct Artifact {
     projection: Vec<usize>,
 }
 
-/// A completed build's prepared observations, with its primary artifact only
-/// when the build was accepted. The observations may describe a prospective
-/// publication; only a save performs one.
+/// The observations may describe a prospective publication; only a save
+/// performs one.
 #[derive(Debug)]
 struct PreparedOutput {
     report: StoredReport,
     artifact: Option<Artifact>,
 }
 impl PreparedOutput {
-    /// A diagnostic-only result: it has no primary artifact, including after
-    /// an encoding refusal.
     fn failed(report: StoredReport) -> Self {
         Self {
             report,
@@ -547,8 +529,6 @@ impl PreparedOutput {
     fn prepared_report(&self) -> &StoredReport {
         &self.report
     }
-    /// Formatting may enrich the prospective observations without replacing
-    /// the artifact.
     fn replace_report(&mut self, report: StoredReport) {
         self.report = report;
     }
@@ -560,39 +540,29 @@ impl PreparedOutput {
 /// How a build hands its accepted output to its host (#3697).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HostView {
-    /// The whole table, built with the result.
     Table,
-    /// No table: a run whose output is read as a stream builds each batch
-    /// as it is read, from the accepted rows (`PublicBatches`). The build
-    /// checks that the whole table could be built, so it fails exactly when
-    /// a [`HostView::Table`] build fails.
+    /// The build checks that the whole table could be built, so it fails
+    /// exactly when a [`HostView::Table`] build fails.
     Deferred,
 }
 
-/// The host view an accepted result holds.
 #[derive(Debug)]
 enum View {
-    /// The output table, built when first read.
     Table(HostTable),
-    /// Nothing built: the batches are built as they are read.
     Deferred,
 }
 
 /// An admitted output table, built from the accepted rows when it is first
 /// read (#4201), so that a caller that never reads it, such as the command
 /// line, never pays for the copy. The admission ran with the build, so
-/// whether the run accepted its output does not wait on the read; once
-/// built, the table no longer holds the rows.
+/// whether the run accepted its output does not wait on the read.
 #[derive(Debug)]
 struct HostTable {
-    /// The table's rows and columns, known without building it.
     dimensions: (usize, usize),
     rows: std::sync::Mutex<Option<AdmittedRows>>,
     table: std::sync::OnceLock<crate::public_table::PublicTable>,
 }
 
-/// The accepted rows of an admitted output, its columns among them, and the
-/// logical schema the admission returned.
 #[derive(Debug)]
 struct AdmittedRows {
     dataset: yamaa_core::dataset::Dataset,
@@ -619,7 +589,6 @@ impl HostTable {
         }
     }
 
-    /// The table, built on the first call.
     fn get(&self) -> &crate::public_table::PublicTable {
         self.table.get_or_init(|| {
             let rows = self
@@ -638,9 +607,7 @@ impl HostTable {
     }
 }
 
-/// An owned build result; obtaining it never calls a publisher. Its table is
-/// the admitted output projection, while private report artifacts are prospective.
-/// Every result holds its verified run report.
+/// An owned build result; obtaining it never calls a publisher.
 #[derive(Debug)]
 pub struct BuildResult {
     prepared: PreparedOutput,
@@ -649,27 +616,21 @@ pub struct BuildResult {
     report: crate::run_report::HeldReport,
 }
 impl BuildResult {
-    /// The accepted output table, held only by a whole-table build.
     pub fn output(&self) -> Option<&crate::public_table::PublicTable> {
         match &self.view {
             Some(View::Table(table)) => Some(table.get()),
             _ => None,
         }
     }
-    /// The accepted output table's rows and columns, held only by a
-    /// whole-table build, without building the table.
     pub fn output_dimensions(&self) -> Option<(usize, usize)> {
         match &self.view {
             Some(View::Table(table)) => Some(table.dimensions),
             _ => None,
         }
     }
-    /// Whether the build accepted its primary output, whatever its view.
     pub fn accepted(&self) -> bool {
         self.view.is_some()
     }
-    /// The positions of the output's columns among the accepted dataset's,
-    /// for a build that accepted its output.
     pub(crate) fn projection(&self) -> Option<&[usize]> {
         self.view.as_ref()?;
         self.prepared
@@ -679,15 +640,12 @@ impl BuildResult {
     pub fn issues(&self) -> &[Diagnostic] {
         &self.issues
     }
-    /// The run report table, which every result holds.
     pub fn run_report(&self) -> &crate::public_table::PublicTable {
         self.report.table()
     }
-    /// Whether the specification declares a report file for publication.
     pub(crate) fn report_file(&self) -> bool {
         self.report.file().is_some()
     }
-    /// The accepted primary artifact's serialized bytes, shared, not copied.
     pub(crate) fn artifact(&self) -> Option<std::sync::Arc<[u8]>> {
         self.view.as_ref()?;
         self.prepared
@@ -695,9 +653,8 @@ impl BuildResult {
             .map(|artifact| std::sync::Arc::clone(&artifact.bytes))
     }
     /// Failed results have only an explicit diagnostic publication capability:
-    /// the declared report file. The primary artifact requires the accepted
-    /// primary owner. Each item is the path its specification wrote, its
-    /// complete bytes, where each of its partitions ends (none for a file
+    /// the declared report file. Each item is the path its specification wrote,
+    /// its complete bytes, where each of its partitions ends (none for a file
     /// written whole) and its artifact observation.
     pub(crate) fn publication_items(&self) -> Vec<(&str, &[u8], &[usize], &Value)> {
         let mut items = Vec::new();
@@ -720,10 +677,8 @@ impl BuildResult {
         }
         items
     }
-    /// The files a save of this result writes, each with the path its
-    /// specification wrote and its complete bytes, in publication order: the
+    /// The files a save of this result writes, in publication order: the
     /// declared report file, then the accepted primary artifact (OUTPUT-10).
-    /// A failed build writes only its report file.
     pub fn files(&self) -> Vec<(&str, &[u8])> {
         self.publication_items()
             .into_iter()
@@ -766,10 +721,8 @@ impl BuildResult {
     }
 }
 
-/// Why one attempt has no public result: its report could not be built, a
-/// host failure carries no classification facts, or the activation boundary
-/// ended without a classified failure. Each refuses the build with one closed
-/// code; the original payload stays with the attempt.
+/// Why one attempt has no public result. Each refuses the build with one
+/// closed code; the original payload stays with the attempt.
 #[derive(Debug)]
 pub enum Refusal<'a, E> {
     Report(Error),
@@ -787,7 +740,6 @@ impl<E> From<crate::source_diagnostics::SourceProjectionError> for Refusal<'_, E
     }
 }
 impl<E> Refusal<'_, E> {
-    /// The issues that refuse a build with no public result.
     pub fn issues(&self) -> crate::file_application::Failure {
         let code = match self {
             Self::Opaque(_) => Fault::OpaqueHost,
@@ -801,10 +753,6 @@ impl<E> Refusal<'_, E> {
     }
 }
 
-/// Prepare the public result of one attempt without recapturing data or
-/// publishing bytes. Every build, with or without a project, reports here;
-/// `facts` classify the attempt's retained host failures, and a build with a
-/// project also records its activation evidence.
 pub fn build_result<'a, C, E>(
     run: &PreparedRun,
     attempt: &'a Attempt<C, E>,
@@ -821,12 +769,11 @@ pub fn build_result<'a, C, E>(
     )
 }
 
-/// [`build_result`] with the host view `view`: a [`HostView::Deferred`]
-/// result builds no table, and its report, issues and status are the
-/// [`HostView::Table`] result's. Up to `threads` of the output's row groups
-/// are encoded at once, the run's threads (#4220), with the bytes of one.
-/// `overridden` identifies memory inputs even when inspection or an earlier
-/// capture prevented this attempt from entering those sources.
+/// A [`HostView::Deferred`] result builds no table, and its report, issues and
+/// status are the [`HostView::Table`] result's. Up to `threads` of the output's
+/// row groups are encoded at once (#4220). `overridden` identifies memory
+/// inputs even when inspection or an earlier capture prevented this attempt
+/// from entering those sources.
 pub fn build_result_with<'a, C, E>(
     run: &PreparedRun,
     attempt: &'a Attempt<C, E>,
@@ -937,12 +884,8 @@ pub(crate) fn prepare_result(
     })
 }
 
-/// Prepare one build's output without publishing it. Only a successful
-/// execution reaches the encoder: a failed capture, decoding, binding or
-/// execution supplies none, and its observations are the failed report.
 /// Output declaration findings precede encoding, and the encoded bytes are
-/// bounded before the report that describes them is completed. A Parquet
-/// output encodes up to `threads` row groups at once.
+/// bounded before the report that describes them is completed.
 fn prepare_output(
     run: &PreparedRun,
     execution: Option<&yamaa_core::dataset::Execution>,
@@ -1062,13 +1005,11 @@ pub(crate) fn output_diagnostics(
         .map(|finding| finding.diagnostic())
         .collect()
 }
-/// Encode the projected output under the specification's output `profile`,
-/// with its CSV display `decimals` and `missing` text, one partition of the output at a time
-/// (D264): its bytes, and where each partition's bytes end, the last at
-/// their length. The output of a run not divided is one partition. Each codec
-/// bounds its allocation as it encodes; the caller bounds the bytes it
-/// returns. Parquet encodes up to `threads` row groups at once (#4220); the
-/// CSV writer writes on the calling thread.
+/// Encode one partition of the output at a time (D264): its bytes, and where
+/// each partition's bytes end, the last at their length. Each codec bounds its
+/// allocation as it encodes; the caller bounds the bytes it returns. Parquet
+/// encodes up to `threads` row groups at once (#4220); the CSV writer writes
+/// on the calling thread.
 fn encode(
     profile: Option<&'static str>,
     text: crate::csv_artifact::Text<'_>,
@@ -1090,9 +1031,6 @@ fn encode(
     }
 }
 
-/// The error of a CSV encoding failure of the file the declaration `path`
-/// names: a bound decimal formatting reached names `output.decimals`, any
-/// other bound `path`, and any other failure is an invalid observation.
 pub(crate) fn csv_error<E>(path: &'static str) -> impl Fn(crate::csv_artifact::Error<E>) -> Error {
     move |error| match error {
         crate::csv_artifact::Error::Limit {
@@ -1115,9 +1053,6 @@ pub(crate) fn csv_error<E>(path: &'static str) -> impl Fn(crate::csv_artifact::E
     }
 }
 
-/// The error of a Parquet encoding failure of the file the declaration
-/// `path` names: a build without Parquet lacks the capability, a bound names
-/// `path`, and any other failure is an invalid observation.
 pub(crate) fn parquet_error<E>(
     path: &'static str,
 ) -> impl Fn(crate::parquet_artifact::Error<E>) -> Error {
@@ -1215,15 +1150,12 @@ pub(crate) fn artifact_report(
     };
     report["artifacts"] = json!([{"name":run.compiled().output_name(),"profile":profile,"columns":run.compiled().projection(),"types":projection.iter().map(|&c|specification_diagnostics::type_name(table.schema().columns()[c].kind)).collect::<Vec<_>>(),"row_count":table.row_count(),"records":null,"byte_length":bytes.len(),"content":null}]);
     report.defer_content(encode);
-    // The output observed as it is held: whole, or a partition at a time,
-    // its rows encoded only when the observations are serialized (#3870).
     report.push_table(deferred_observation(table, id, "derived", "output")?)?;
     report["outcome"] = json!("success");
     report["nodes"][0]["outcome"] = json!("success");
     Ok(report)
 }
 
-/// `value` as JSON text.
 fn raw<T: serde::Serialize + ?Sized>(
     value: &T,
 ) -> Result<std::sync::Arc<serde_json::value::RawValue>, Error> {

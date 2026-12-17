@@ -1,19 +1,13 @@
-//! Lossless values in retained report observations; no request protocol.
 use yamaa_core::temporal::Precision;
 use yamaa_core::value::Value;
 
-/// Represent retained scalar facts without host numeric coercion.
 pub(crate) struct ScalarValue(Scalar);
 
 impl ScalarValue {
-    /// Encode a core value using the lossless scalar representation.
     pub(crate) fn from_core(value: Value) -> Self {
         Self(Scalar::from_core(value))
     }
 
-    /// Project to the owned JSON tree: one key naming the type, holding the
-    /// value's exact text, its bits or its date or datetime text and
-    /// precision.
     pub(crate) fn to_json(&self) -> yamaa_core::json::Value {
         use yamaa_core::json::Value as Json;
         let (key, value) = match &self.0 {
@@ -75,7 +69,6 @@ struct Temporal {
 }
 
 impl Scalar {
-    /// Encode an actual normalized core value while retaining temporal metadata.
     fn from_core(value: Value) -> Self {
         match value {
             Value::Missing => Self::Missing(()),

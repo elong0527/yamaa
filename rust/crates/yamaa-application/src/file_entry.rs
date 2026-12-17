@@ -1,6 +1,4 @@
-//! Native capture of one original entry and the producing specifications its
-//! `schema` links name. Capture retains metadata only: a linked producer is read
-//! and validated as a specification, never compiled or executed.
+//! A linked producer is read and validated as a specification, never compiled or executed.
 use crate::{
     file_preparation,
     file_resources::{Error as ResourceError, Resources},
@@ -10,8 +8,8 @@ use crate::{
 
 #[derive(Debug)]
 pub enum Error {
-    /// The entry, the caller's own path given as `path`, could not be
-    /// resolved or captured (FILE-7, FILE-8, FILE-11).
+    /// The entry, the caller's own path, could not be resolved or captured
+    /// (FILE-7, FILE-8, FILE-11).
     Caller {
         path: String,
         error: ResourceError,
@@ -22,14 +20,14 @@ pub enum Error {
     },
     Document(file_preparation::Error),
 }
-/// Identifies the original input declaration whose producing specification was
-/// being read when a native failure occurred.
+/// The original input declaration whose producing specification was being read
+/// when a native failure occurred.
 #[derive(Debug)]
 pub struct Origin {
     pub dataset: String,
 }
 /// A refused capture still owns the original raw bytes, the prepared entry when
-/// it was reached and the environment capture. No IO is retried.
+/// it was reached and the environment capture.
 pub struct RejectedEntry {
     error: Error,
     entry: String,
@@ -46,14 +44,12 @@ impl RejectedEntry {
     pub fn error(&self) -> &Error {
         &self.error
     }
-    /// Retain the original root request.
     pub fn entry(&self) -> &str {
         &self.entry
     }
     pub fn origin(&self) -> Option<&Origin> {
         self.origin.as_ref()
     }
-    /// The prepared entry document, when preparation reached it.
     pub fn document(&self) -> Option<&PreparedDocument> {
         self.document.as_ref()
     }
@@ -61,11 +57,10 @@ impl RejectedEntry {
         &self.environment
     }
     /// Raw captures include failed entry/parent decoding, independently of the
-    /// successfully prepared documents. These held bytes require no reread.
+    /// successfully prepared documents.
     pub fn captured_sources(&self) -> impl Iterator<Item = (String, &[u8])> {
         self.resources.captured_sources()
     }
-    /// Bounded raw rejection evidence. No preparation or IO is retried.
     pub fn retained_sources(&self) -> crate::file_resources::RetainedSources {
         self.resources.retain_sources()
     }
@@ -84,8 +79,7 @@ impl std::fmt::Debug for RejectedEntry {
     }
 }
 
-/// Constructed only by the approved original native capture boundary. Moving
-/// this whole owner never supplies an arbitrary document or environment.
+/// Constructed only by the approved original native capture boundary.
 pub(crate) struct CapturedEntry {
     resources: Resources,
     written: String,
@@ -112,12 +106,9 @@ impl CapturedEntry {
     }
 }
 
-/// Capture the entry, its inventory metadata and every producing specification
-/// its `schema` links name, then verify all held snapshots. No activation,
-/// study, runtime or publisher port is accepted or exposed. `written` names
-/// the entry to `resources`; `given` is the path the caller passed, which an
-/// entry that cannot be read names. With a `parent` the caller names, the
-/// entry is a fragment checked on that file as its parent (#3694).
+/// `written` names the entry to `resources`; `given` is the path the caller
+/// passed, which an entry that cannot be read names. With a `parent` the caller
+/// names, the entry is a fragment checked on that file as its parent (#3694).
 pub(crate) fn capture(
     mut resources: Resources,
     given: &str,
@@ -182,11 +173,9 @@ pub(crate) fn capture(
     }
 }
 
-/// A held snapshot that no longer matches: a file that changed or disappeared
-/// fails with its own condition at the field that declared it, the path as
-/// written, when `entry` and what it holds declare it (FILE-10, FILE-11); the
-/// snapshot is named by its location, as the documents carry it, so this holds
-/// on every resolver. Any other failure stays the snapshot's own refusal.
+/// A file that changed or disappeared fails with its own condition at the field
+/// that declared it (FILE-10, FILE-11); the snapshot is named by its location,
+/// as the documents carry it, so this holds on every resolver.
 fn changed(
     document: &PreparedDocument,
     entry: &str,

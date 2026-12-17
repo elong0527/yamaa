@@ -1,6 +1,4 @@
-//! One submission section's composition, as both public hosts compose it:
-//! the Define service, the reads it makes through the engine's resolver, and
-//! the files a save of it publishes.
+//! One submission section's composition, as both public hosts compose it.
 use crate::{
     file_configuration, file_preparation, file_project, file_publication,
     file_resources::{self, Resources},
@@ -20,9 +18,8 @@ pub enum Failure {
     Project(project_application::Error),
     /// A specification the section lists at `listing` (`adam.specs[1]`)
     /// that did not prepare for a refusal at one of its `schema` links: each
-    /// refusal is named under the listing, as when composition reads the
-    /// link itself, since two listed specifications may declare the same
-    /// input.
+    /// refusal is named under the listing, since two listed specifications may
+    /// declare the same input.
     ListedLink {
         listing: String,
         error: project_application::Error,
@@ -49,11 +46,9 @@ pub enum Failure {
 }
 use service::Extent;
 pub use service::PublicationState;
-/// Representation and original opaque failure owner for both public hosts.
 pub struct Define {
     reads: Reads,
     application: service::Application,
-    /// The section composed, whose `define` decides where its files go.
     section: Submission,
     failure: Option<Failure>,
     issues: Vec<Diagnostic>,
@@ -61,10 +56,7 @@ pub struct Define {
 #[derive(Debug)]
 pub struct SaveError;
 impl Define {
-    /// Compose `section`'s submission from the project file `environment`,
-    /// reading it and everything it declares through `resolver`: the
-    /// caller's, or the local file resolver without one. The caller selects
-    /// a section the project declares (PROJECT-14).
+    /// The caller selects a section the project declares (PROJECT-14).
     pub fn prepare(
         environment: &str,
         section: Submission,
@@ -83,10 +75,9 @@ impl Define {
         )
     }
     /// Compose `section` as [`Define::prepare`] does up to the first read of
-    /// a published artifact, and no further: what composition refuses from
-    /// the project file and the specifications alone, which a project check
-    /// reports (PROJECT-7). It holds no file to save, so its creation time,
-    /// fixed rather than read from the clock, is never written (DEFINE-3).
+    /// a published artifact, and no further (PROJECT-7). It holds no file to
+    /// save, so its creation time, fixed rather than read from the clock, is
+    /// never written (DEFINE-3).
     pub fn admit(
         environment: &str,
         section: Submission,
@@ -142,7 +133,6 @@ impl Define {
         result
     }
     fn refuse(&mut self, failure: Failure) {
-        // A publication failure names the file of the section it stopped at.
         let written = match &failure {
             Failure::TargetAdmission { index, .. } | Failure::Publication { index, .. } => self
                 .application
@@ -157,9 +147,7 @@ impl Define {
     pub fn issues(&self) -> &[Diagnostic] {
         &self.issues
     }
-    /// What locates the composition's issues (P-ISSUE-1): the project file
-    /// and the files it reads, and each specification a section lists,
-    /// linked from the listing that names it (`sdtm.specs[0]`).
+    /// What locates the composition's issues (P-ISSUE-1).
     pub fn locator(&self) -> crate::issue_location::Locator {
         crate::issue_location::project(
             self.reads
@@ -211,10 +199,8 @@ impl Define {
                 .collect(),
         )
     }
-    /// What the latest save did with this composition's files: `committed`
-    /// replaced their targets, and, when the save stopped at one of them,
-    /// which and why. A stop fails the composition, whose issues then say why;
-    /// an earlier file that names the same target is this composition's own.
+    /// A stop fails the composition, whose issues then say why; an earlier
+    /// file that names the same target is this composition's own.
     pub fn record(
         &mut self,
         committed: usize,
@@ -275,19 +261,14 @@ impl Define {
             }
         }
     }
-    /// A save that stopped at this composition for `issues` of its own,
-    /// before any of its files was written.
     pub fn refuse_save(&mut self, issues: Vec<Diagnostic>) {
         let failure = Failure::Diagnostic(issues);
         self.application.record(0, Some(&failure));
         self.refuse(failure);
     }
-    /// Save this composition alone, as an outcome of one member saves it.
     pub fn save(&mut self) -> Result<bool, SaveError> {
         self.save_with(|_| Ok(()))
     }
-    /// [`Self::save`], calling `before` with each file's position before it
-    /// is committed.
     pub(crate) fn save_with(
         &mut self,
         before: impl FnMut(usize) -> Result<(), file_publication::Error>,
@@ -313,12 +294,11 @@ impl Define {
 /// The current UTC time as a composition records it when `created` is
 /// omitted (DEFINE-3), so that one submission can give every section the
 /// same time; `None` when the system clock gives no time the calendar
-/// admits, before 1970 or after the year 9999.
+/// admits.
 pub fn current_time() -> Option<String> {
     utc_seconds().and_then(yamaa_core::define::utc_time)
 }
 
-/// Whole seconds since the UTC epoch, from the system clock.
 fn utc_seconds() -> Option<u64> {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -326,16 +306,9 @@ fn utc_seconds() -> Option<u64> {
         .map(|duration| duration.as_secs())
 }
 
-/// What a composition reads: the project file, the specifications its
-/// sections list and the files they declare, captured through the caller's
-/// resolver or the local file resolver, with the written paths they resolve
-/// to and the targets a save writes.
 struct Reads {
     resources: Option<Resources>,
-    /// The caller's resolver, which serves the project file under the name
-    /// it is given; the local file resolver reads a caller path without one.
     resolver: Option<std::sync::Arc<dyn crate::host_resources::Resolver>>,
-    /// The host language, or none for an engine that claims no host language.
     host: Option<Language>,
     environment: Option<std::sync::Arc<OwnedEnvironment>>,
     environment_written: String,
@@ -482,11 +455,10 @@ impl Reads {
         ));
         Ok(document)
     }
-    /// Each input of the listed specification `document` whose `schema` link
-    /// names a producer, with that producer's `domain`, read as checking the
-    /// specification reads its links (INPUT-10): the predecessor dataset the
-    /// input is (SUB-20). A link that cannot be read fails as it does there,
-    /// at its field under `listing`, the listing that names the specification.
+    /// Each input whose `schema` link names a producer, with that producer's
+    /// `domain`, read as checking the specification reads its links (INPUT-10):
+    /// the predecessor dataset the input is (SUB-20). A link that cannot be read
+    /// fails at its field under `listing`.
     fn producers(
         &mut self,
         listing: &str,
@@ -571,8 +543,7 @@ impl Reads {
     /// Verify every held metadata snapshot again before the composition is
     /// published. A changed or deleted one is named by the identity its
     /// document holds, whichever resolver serves the composition, so it fails
-    /// with FILE-10's condition, `resource_path_content_changed` or
-    /// `resource_path_missing`, at the field that declared it.
+    /// with FILE-10's condition at the field that declared it.
     fn verify_metadata(&mut self, path: &str, source: &str) -> Result<(), Failure> {
         use yamaa_core::resource::ResourceFailure as R;
         self.resources().verify_held().map_err(|(identity, error)| {
@@ -653,8 +624,8 @@ fn resource(path: &str, written: &str, error: file_resources::Error) -> Failure 
         error,
     }
 }
-/// The issues of `failure`; `written` is the file a publication failure
-/// stopped at, as the section writes it.
+/// `written` is the file a publication failure stopped at, as the section
+/// writes it.
 fn issues(failure: &Failure, written: &str) -> Vec<Diagnostic> {
     match failure {
         Failure::Project(error) => project_application::failure(error),

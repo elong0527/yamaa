@@ -1,9 +1,7 @@
-//! The Define service over retained native snapshots. It owns admission and
-//! composition, decides when each file is rendered, and holds the artifacts
+//! The Define service over retained native snapshots. It holds the artifacts
 //! in the order a save publishes them; the save itself is the one save's
-//! (`crate::publication`). It reads everything through [`Reads`], renders
-//! with the Define-XML, Dataset-JSON and XPT encoders, and admits every
-//! target through the publisher port before the composition is held.
+//! (`crate::publication`). It admits every target through the publisher port
+//! before the composition is held.
 use super::{Failure, Reads};
 use crate::{
     column_table::ColumnTable,
@@ -30,7 +28,6 @@ use yamaa_core::{
 };
 
 pub(super) struct EnvironmentView<'a> {
-    /// The project file, lowered.
     pub project: &'a ast::Project,
     pub catalogue: &'a Catalogue,
     pub source: &'a str,
@@ -45,11 +42,9 @@ pub(super) struct SpecificationView<'a> {
     pub tree: &'a ast::Spec,
     pub source: &'a str,
     pub output: Option<WrittenPath<'a>>,
-    /// The written origin of `output.report`, when the specification
-    /// declares one: the run report the staleness guard reads (PROJECT-15).
     pub report: Option<WrittenPath<'a>>,
-    /// Every declared input dataset and the written origin of its path; a
-    /// transport file never replaces one (JSON-2).
+    /// Every declared input dataset; a transport file never replaces one
+    /// (JSON-2).
     pub inputs: Vec<(&'a str, WrittenPath<'a>)>,
 }
 impl SpecificationView<'_> {
@@ -113,7 +108,6 @@ fn published_csv_failure(
         .diagnostic()]),
     }
 }
-/// A published artifact of `dataset` the Parquet profile does not read.
 fn published_parquet_failure(dataset: &str, written: &str) -> Failure {
     Failure::Metadata(vec![Finding::cause(
         ConditionCode::ProducerContractMismatch,
@@ -122,7 +116,6 @@ fn published_parquet_failure(dataset: &str, written: &str) -> Failure {
     )
     .with("dataset", dataset)])
 }
-/// A published artifact whose extension selects no dataset profile.
 fn published_format_failure(written: &str) -> Failure {
     Failure::Metadata(vec![Finding::unsupported(
         written,
@@ -144,7 +137,6 @@ fn published_typed_csv_failure(
         .with("dataset", dataset),
     )
 }
-/// One published artifact held for a transport, as its profile decoded it.
 enum Held {
     Csv(yamaa_core::typed_csv::TypedRows),
     Parquet(ColumnTable),
@@ -176,10 +168,6 @@ impl TableAccess for Held {
         }
     }
 }
-/// Whether a resolved specification declares `submission.has_no_data: true`.
-/// The section's listed specifications as composition reads them, each with
-/// its artifact's location, its package reference and the producer each of
-/// its linked inputs names (SUB-20).
 fn composition_inputs<'a>(
     specifications: &'a [Arc<PreparedDocument>],
     locations: &'a [String],
@@ -210,11 +198,9 @@ fn declares_no_data(document: &Document) -> bool {
         .and_then(|submission| document.field(submission, "has_no_data"))
         .is_some_and(|node| document.nodes()[node] == DocumentNode::Boolean(true))
 }
-/// Refuse one dataset's transport file over its held table for what the file
-/// as a whole cannot carry, such as XPT-10's size and blank last row. Every
-/// value was admitted first (`submission_transport::admit`) and the lengths
-/// measured; this runs for every dataset with data before the document is
-/// rendered again.
+/// Refuse what the file as a whole cannot carry, such as XPT-10's size and
+/// blank last row. Every value was admitted first
+/// (`submission_transport::admit`) and the lengths measured.
 fn admit_transport<T: TableAccess>(
     transport: Transport,
     study: &Study,
@@ -232,8 +218,7 @@ fn admit_transport<T: TableAccess>(
         Transport::DatasetJson | Transport::DatasetNdjson => Ok(()),
     }
 }
-/// Encode one admitted transport file over its held table; `define` is the
-/// file name of the document that describes it.
+/// `define` is the file name of the document that describes it.
 fn render_transport<T: TableAccess>(
     transport: Transport,
     study: &Study,
@@ -284,23 +269,18 @@ struct Artifact {
 }
 pub(super) struct Request<'a> {
     pub environment: &'a str,
-    /// The section to compose, one the caller found the project declares
-    /// (PROJECT-14).
     pub section: Submission,
     pub created: Option<&'a str>,
     pub installed: &'a str,
     pub extent: Extent,
 }
-/// How far a composition goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Extent {
-    /// Every file rendered and admitted for a save.
     Complete,
     /// The document's metadata composed and rendered once, before any
     /// published artifact or run report is read (PROJECT-7).
     Metadata,
 }
-/// The service retains the actual snapshot owners and admitted artifact prefix.
 /// Callers may inspect bytes and state, but cannot replace documents or targets.
 pub(super) struct Application {
     environment: Option<Arc<OwnedEnvironment>>,
@@ -345,7 +325,6 @@ impl Application {
         installed: &str,
         extent: Extent,
     ) -> Result<(), Failure> {
-        // The section's project key, which begins every path reported below.
         let standard = composition::family_name(family);
         let created = define::created_time(created, super::utc_seconds)
             .map_err(|finding| Failure::Metadata(vec![finding]))?;
@@ -360,9 +339,8 @@ impl Application {
             )
             .with("field", "submission")])
         })?;
-        // The caller selected a section the project declares. A project file
-        // that no longer declares it when read here is refused as any
-        // undeclared section is (PROJECT-14).
+        // A project file that no longer declares the caller's section when
+        // read here is refused as any undeclared section is (PROJECT-14).
         let Some(declared) = declarations
             .sections
             .iter()
@@ -377,9 +355,6 @@ impl Application {
                 yamaa_core::project_scope::unknown_section(standard, &sections),
             ]));
         };
-        // A run needs only a section's specifications. Submission composition
-        // additionally requires the study and the section's guide and target,
-        // and reports every one that is missing together.
         // Only the `adam` section declares analysis results, which the
         // project's preparation read with its codelist files (DEFINE-32).
         let analysis = if family == Submission::Adam {
@@ -559,8 +534,6 @@ impl Application {
         if extent == Extent::Metadata {
             return Ok(());
         }
-        // A specification that declares a run report composes only with the
-        // artifact and the inputs that report records (PROJECT-15).
         self.guard(reads, standard, &composed, &outputs)?;
         let mut tables = Vec::new();
         if let Some(transport) = transport {
@@ -659,12 +632,8 @@ impl Application {
     }
     /// The staleness guard (PROJECT-15): in entry order, each listed
     /// specification that declares `output.report` composes only with the
-    /// artifact and the inputs its saved run report records. Its `run` row
-    /// records a successful run of the declared `output.path` and the rows the
-    /// artifact holds, `submission.has_no_data` agrees with those rows, and
-    /// each declared input holds the byte length and records its `input` row
-    /// records. The first mismatch fails with `stale_artifact`; a report, an
-    /// artifact or an input that cannot be read fails as it does elsewhere.
+    /// artifact and the inputs its saved run report records. The first
+    /// mismatch fails with `stale_artifact`.
     fn guard(
         &self,
         reads: &mut Reads,
@@ -734,7 +703,6 @@ impl Application {
         }
         Ok(())
     }
-    /// One published artifact's bytes, within the source byte limit.
     fn artifact_bytes(
         reads: &mut Reads,
         dataset: &composition::Dataset,
@@ -751,8 +719,7 @@ impl Application {
         }
         Ok(bytes)
     }
-    /// The rows one published artifact holds, read under the profile its
-    /// extension selects without typing its values (PROJECT-15).
+    /// Read without typing its values (PROJECT-15).
     fn published_rows(
         reads: &mut Reads,
         dataset: &composition::Dataset,
@@ -774,7 +741,7 @@ impl Application {
         }
     }
     /// JSON-5: read one published artifact exactly as a consumer reads its
-    /// producer's artifact, under the profile its extension selects.
+    /// producer's artifact.
     fn published(
         reads: &mut Reads,
         dataset: &composition::Dataset,
@@ -812,8 +779,7 @@ impl Application {
             Err(published_format_failure(written))
         }
     }
-    /// Admit every artifact's target through the publisher port, and refuse
-    /// two artifacts whose targets are one physical target (JSON-2).
+    /// Refuse two artifacts whose targets are one physical target (JSON-2).
     fn preflight(&self) -> Result<Vec<Publisher>, Failure> {
         let mut publishers: Vec<Publisher> = Vec::with_capacity(self.artifacts.len());
         for (index, artifact) in self.artifacts.iter().enumerate() {
@@ -861,8 +827,6 @@ impl Application {
             .iter()
             .map(|a| (a.written.as_str(), a.bytes.as_slice(), a.state))
     }
-    /// Whether the composition, or an earlier save of it, failed; it then
-    /// publishes nothing.
     pub(super) fn failed(&self) -> bool {
         self.failed
     }
@@ -873,9 +837,8 @@ impl Application {
             .iter()
             .map(|a| (&a.target, a.written.as_str(), a.bytes.as_slice()))
     }
-    /// What a save did with the artifacts: the first `published` replaced
-    /// their targets, and a `failure` at one of them fails the composition,
-    /// so it publishes nothing again.
+    /// The first `published` replaced their targets, and a `failure` at one
+    /// of them fails the composition, so it publishes nothing again.
     pub(super) fn record(&mut self, published: usize, failure: Option<&Failure>) {
         for artifact in self.artifacts.iter_mut().take(published) {
             artifact.state = PublicationState::Published;

@@ -26,10 +26,8 @@ impl From<model::Error> for Error {
     }
 }
 
-/// Initial resolution uses precisely the existing preparation/compilation routes,
-/// reading through `resolver`: the caller's, or the local file resolver
-/// without one. Once returned, the owned artifact has no file reader,
-/// callback or executable plan.
+/// Once returned, the owned artifact has no file reader, callback or executable
+/// plan.
 pub fn resolve(
     specification: &str,
     environment: Option<&str>,
@@ -39,9 +37,7 @@ pub fn resolve(
     resolve_located(specification, environment, host, resolver).map_err(|(issues, _)| issues)
 }
 
-/// [`resolve`], whose refusal keeps what locates its issues: the
-/// specification as far as it was read and the project files read
-/// (P-ISSUE-1).
+/// [`resolve`], whose refusal keeps what locates its issues (P-ISSUE-1).
 pub fn resolve_located(
     specification: &str,
     environment: Option<&str>,
@@ -80,12 +76,9 @@ pub fn resolve_located(
 }
 
 /// The resolved specification of a 1.x chain, written as the artifact
-/// `resolve()` returns: the resolved model, which records the chain's
-/// version in `yamaa` and holds neither `parent` nor `clear`; the origin of
-/// every value, kept through composition; the layers in contribution order;
-/// and every resource the specification names, each written as its layer
-/// wrote it and located by `location` from the base its declaration selects
-/// (FILE-2). `resolve()` returns it for every 1.x specification (#3030 D76).
+/// `resolve()` returns (#3030 D76). Every resource the specification names is
+/// written as its layer wrote it and located by `location` from the base its
+/// declaration selects (FILE-2).
 pub fn versioned(
     prepared: &PreparedSpecification,
     project: Option<String>,
@@ -275,9 +268,6 @@ pub fn versioned(
     )?)
 }
 
-/// The origin of every value of a 1.x resolved specification: the layer that
-/// wrote it, with the line and column it wrote the value at, the schema
-/// module whose default it is, or composition itself.
 fn versioned_origins(prepared: &PreparedSpecification) -> BTreeMap<String, FieldOrigin> {
     let resolved = prepared.resolved();
     let positions = &prepared.positions().nodes;

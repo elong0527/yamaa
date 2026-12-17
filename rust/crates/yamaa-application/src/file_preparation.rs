@@ -1,4 +1,3 @@
-//! Original file preparation through retained native resources and the shipped schema.
 use crate::{
     file_resources::{Error as ResourceError, Resources, RunScope},
     specification_run::{Attempt, PreparedRun, RejectedRun},
@@ -23,9 +22,8 @@ pub enum Error {
         error: InheritanceError<ResourceError>,
         diagnostic: Box<yamaa_core::diagnostic::Diagnostic>,
     },
-    /// The file a referencing field names declares a version the engine
-    /// does not read, or another type: refused at that field before the
-    /// file is prepared (SCHEMA-2, [`refused_header`]).
+    /// Refused at the referencing field before the file is prepared (SCHEMA-2,
+    /// [`refused_header`]).
     Reference(Box<yamaa_core::diagnostic::Diagnostic>),
 }
 impl Error {
@@ -55,10 +53,8 @@ impl Error {
             error => error,
         }
     }
-    /// A refusal at a field of a specification a project lists, named under
-    /// the listing that names it (`adam.specs[1].input.SL.schema`), as a
-    /// listed specification's other refusals are: two listed specifications
-    /// may write the same field.
+    /// Named under the listing that names it (`adam.specs[1].input.SL.schema`):
+    /// two listed specifications may write the same field.
     pub(crate) fn listed(mut self, listing: &str) -> Self {
         if let Self::ResourceFinding { diagnostic, .. }
         | Self::PreparationFinding { diagnostic, .. }
@@ -70,8 +66,7 @@ impl Error {
     }
     /// Whether the specification did not prepare for a refusal at one of its
     /// `schema` links, which a `copy` entry reads as it prepares (SPEC-9,
-    /// INPUT-10): the refusals [`Self::listed`] names under a listing when
-    /// composition reads the link itself.
+    /// INPUT-10).
     pub(crate) fn at_link(&self) -> bool {
         use crate::document::{ProducerFailure, SpecificationError};
         matches!(
@@ -80,9 +75,8 @@ impl Error {
                 if matches!(**error, SpecificationError::Producer(ProducerFailure::Findings(_)))
         )
     }
-    /// The producer `producer` that `consumer`'s `schema` link `field` names
-    /// did not prepare: its own findings, the header's included, are in the
-    /// producer and name the link (SCHEMA-2, INPUT-10).
+    /// The producer's own findings, the header's included, are in the producer
+    /// and name the link (SCHEMA-2, INPUT-10).
     fn linked(
         self,
         consumer: &crate::specification_source::PreparedDocument,
@@ -101,17 +95,14 @@ impl Error {
     }
 }
 
-/// `diagnostic`, a refusal at a field of the specification a project lists
-/// at `listing`, named under the listing ([`Error::listed`]).
 pub(crate) fn listed(listing: &str, diagnostic: &mut yamaa_core::diagnostic::Diagnostic) {
     for path in &mut diagnostic.spec_paths {
         *path = format!("{listing}.{path}");
     }
 }
 
-/// One prepared specification, alone or with its project, and its
-/// compile-time metadata authority. Study inputs, their snapshots and Save
-/// targets belong to each run's [`RunScope`].
+/// Study inputs, their snapshots and Save targets belong to each run's
+/// [`RunScope`].
 pub struct FileSpecification {
     run: PreparedRun,
     resources: Resources,
@@ -163,8 +154,7 @@ impl FileSpecification {
         let (resources, entry, document, links, environment) = entry.into_parts();
         Self::compile(resources, entry, document, links, environment)
     }
-    /// Compile a captured document against its environment, admitting its
-    /// output locations before any study read.
+    /// Admits its output locations before any study read.
     pub(crate) fn compile(
         resources: Resources,
         entry: String,
@@ -224,7 +214,6 @@ impl FileSpecification {
         )
     }
 
-    /// Open one run's study scope; see [`Resources::run_scope`].
     pub fn run_scope(
         &self,
         resolver: Option<Arc<dyn crate::host_resources::Resolver>>,
@@ -232,11 +221,8 @@ impl FileSpecification {
         self.resources.run_scope(resolver)
     }
     /// Verify every held metadata snapshot at run start, before activation or
-    /// any study read: the entry, its layers, dictionaries and linked
-    /// producing specifications and, with a project, the project file and
-    /// the lock, function files and codelist files it declares. A changed or
-    /// missing file refuses the run naming its declaration; see
-    /// [`crate::file_application::verify_held`].
+    /// any study read. A changed or missing file refuses the run naming its
+    /// declaration.
     pub fn verify_metadata(&self) -> Result<(), crate::file_application::Failure> {
         use crate::changed_metadata as changed;
         let captured = self.run.captured_environment();
@@ -264,13 +250,11 @@ impl FileSpecification {
             changed::declaration(&held, identity, failure)
         })
     }
-    /// Bounded aliases of the held metadata bytes; no file access or replay.
     pub fn retained_sources(&self) -> crate::file_resources::RetainedSources {
         self.resources.retain_sources()
     }
-    /// The save target of the output file `field` declares, resolved in
-    /// `run`; a target its resolver cannot reach is refused as a save's walk
-    /// refuses it, at `output.<field>`.
+    /// A target its resolver cannot reach is refused as a save's walk refuses
+    /// it, at `output.<field>`.
     pub(crate) fn publication_field_target(
         &self,
         run: &RunScope,
@@ -290,8 +274,7 @@ impl FileSpecification {
             })
     }
     /// Activate through `functions`, the build's host-functions port, then
-    /// capture, decode, bind and execute in `run`; this value is unchanged. A
-    /// specification that calls no project function never enters `functions`.
+    /// capture, decode, bind and execute in `run`; this value is unchanged.
     pub fn build<A: HostFunctions>(
         &self,
         run: &mut RunScope,
@@ -303,11 +286,8 @@ impl FileSpecification {
     }
 }
 
-/// Retain one native capture/inheritance path for ordinary and project
-/// specifications, read with the package-owned 1.0 closures: the entry when
-/// no file declares it, and otherwise a file `declaring` names. Recursive
-/// metadata uses the original declaring identity and written spelling. A
-/// reader-returned canonical identity is never reinterpreted as authored
+/// The entry when no file declares it, and otherwise a file `declaring` names.
+/// A reader-returned canonical identity is never reinterpreted as authored
 /// text.
 pub(crate) fn prepare_document_from(
     resources: &mut Resources,
@@ -319,10 +299,9 @@ pub(crate) fn prepare_document_from(
     })
 }
 
-/// [`prepare_document_from`] of the entry a caller names, `written`, as a
-/// fragment checked on the parent a caller names (#3694): that file is read
-/// as a file the caller names (FILE-1), and a fragment that declares `parent`
-/// or `include` refuses it (LAYER-4).
+/// `written` as a fragment checked on the parent a caller names (#3694): that
+/// file is read as a file the caller names (FILE-1), and a fragment that
+/// declares `parent` or `include` refuses it (LAYER-4).
 pub(crate) fn prepare_fragment_from(
     resources: &mut Resources,
     written: &str,
@@ -333,9 +312,7 @@ pub(crate) fn prepare_fragment_from(
     })
 }
 
-/// Capture the entry `written` names, prepare its document with `prepare`
-/// through a cache that keeps every spelling that located a metadata file,
-/// and, only once it has prepared, capture every spelling of each file it
+/// Only once the document has prepared, capture every spelling of each file it
 /// holds again (FILE-9, FILE-10). Only then does the entry become the scope's
 /// base.
 fn prepare_with(
@@ -384,14 +361,10 @@ fn prepare_with(
     Ok(document)
 }
 
-/// The refusal at `field` of the specification it names, `written` from
-/// `declaring` and resolved as `identity`, read before that file is prepared
-/// (SCHEMA-2), as a 1.0 project reads a function or codelist file it lists:
-/// a header that declares a version the engine does not read, including a
-/// `schema_version` file of language 0.5, or a type other than `spec`, is
-/// refused at the field, naming the file as `source`. A malformed header is a
-/// finding in the file, and a file that cannot be read or decoded fails as
-/// before, each when the file is prepared.
+/// The refusal at `field` of the specification it names, read before that file
+/// is prepared (SCHEMA-2): a header that declares a version the engine does not
+/// read, including a `schema_version` file of language 0.5, or a type other
+/// than `spec`.
 pub(crate) fn refused_header(
     resources: &mut Resources,
     declaring: &str,
@@ -405,17 +378,13 @@ pub(crate) fn refused_header(
     }
 }
 
-/// What a field that names a specification reads of it before preparing it.
 pub(crate) enum Header {
-    /// The refusal at the field, as [`refused_header`] gives it.
     Refused(yamaa_core::diagnostic::Diagnostic),
-    /// The file as written, decoded but not prepared, whose header the field
-    /// does not refuse.
+    /// The file as written, decoded but not prepared.
     Admitted(yamaa_core::schema::Document),
 }
 
-/// [`refused_header`], keeping the decoded file when its header is not
-/// refused; `None` when the file cannot be read or decoded.
+/// `None` when the file cannot be read or decoded.
 pub(crate) fn read_header(
     resources: &mut Resources,
     declaring: &str,
@@ -441,7 +410,6 @@ pub(crate) fn read_header(
     )
 }
 
-/// A classified failure observed for a `schema` link keeps its authored field.
 fn link_resource(error: ResourceError, field: &str, written: &str) -> Error {
     match crate::file_resources::resource_failure(&error) {
         Some(failure) => Error::ResourceFinding {
@@ -452,13 +420,10 @@ fn link_resource(error: ResourceError, field: &str, written: &str) -> Error {
     }
 }
 
-/// Read each producing specification a `schema` link names once, as a validated
-/// specification document; aliases share the one prepared document. The
-/// consumer checks the producer's header at its link before the producer is
-/// prepared ([`refused_header`], SCHEMA-2). A linked
-/// producer's own links are not followed: a link supplies only the stored
-/// artifact's output contract, and the producer is never compiled or executed.
-/// `origin` names the input being read when a failure returns.
+/// Aliases share the one prepared document. A linked producer's own links are
+/// not followed: a link supplies only the stored artifact's output contract,
+/// and the producer is never compiled or executed. `origin` names the input
+/// being read when a failure returns.
 pub(crate) fn capture_links(
     resources: &mut Resources,
     document: &crate::specification_source::PreparedDocument,
@@ -547,7 +512,6 @@ pub(crate) fn capture_links(
     Ok(links)
 }
 
-/// Return only unclassified native failures; observed facts retain their source owner.
 pub fn opaque_resource_failure<E>(
     attempt: &crate::specification_run::CapturedAttempt<ResourceError, E>,
 ) -> Option<&ResourceError> {
@@ -796,8 +760,6 @@ mod dispatch_policy_tests {
     struct ChangeAfterSuccess {
         path: PathBuf,
     }
-    /// A content change at `field`, naming the path as `written` and, at a
-    /// `parent`, the layer that writes it as `source`.
     fn assert_content_change(
         diagnostic: &yamaa_core::diagnostic::Diagnostic,
         field: &str,
@@ -912,8 +874,6 @@ mod dispatch_policy_tests {
         assert!(!study.0.join("entry/never-written.csv").exists());
     }
     impl ChangeAfterSuccess {
-        /// Prepare `entry/root.yaml`, changing the file at this path once the
-        /// document has prepared.
         fn prepare(
             &self,
             resources: &mut Resources,
@@ -992,7 +952,6 @@ mod default_resolver_tests {
     use crate::host_resources::{Failure, Kind, Operation, Reply, Request, Resolver};
     use std::sync::{Arc, Mutex};
 
-    /// The local file resolver, with every request it serves recorded.
     struct Recording {
         files: Arc<FileResolver>,
         requests: Mutex<Vec<(Operation, Kind, String)>>,

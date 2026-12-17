@@ -1,26 +1,8 @@
 //! The engine's application layer: the use cases that prepare, bind, execute
 //! and publish over the ports of `yamaa-core`, through the readers, writers
 //! and resolvers of `yamaa-adapters`. The facade is its one caller.
-//!
-//! - **Files and projects.** One specification's lifecycle on the file route
-//!   (`file_application`): its capture (`file_entry`, `file_workflow`), its
-//!   preparation (`file_preparation`, `changed_metadata`), a project's
-//!   (`file_project`, `project_application`, `project_scope`), and the
-//!   locations of the issues they report (`issue_location`).
-//! - **Runs.** A prepared specification's build (`specification_run`), its
-//!   static check (`specification_check`) and the attempt it leaves
-//!   (`project_attempt`, `project_activation_observations`).
-//! - **Reports.** The result builder (`specification_report`), the run report
-//!   (`run_report`), a project's half of it (`project_report` and the
-//!   `project_*_diagnostics` it renders) and the measurements of one
-//!   application (`application_measurements`).
-//! - **Saves.** A save of every file an outcome writes (`publication`), a
-//!   table saved on its own (`table_artifact`), a submission section's
-//!   composition (`file_define`) and the versioned facts of a preparation
-//!   (`resolved_artifact`).
 #![deny(unsafe_code)]
 
-// The adapters' modules, at the paths the modules below name them by.
 #[cfg(all(test, feature = "yaml"))]
 pub(crate) use yamaa_adapters::canonical_path;
 pub(crate) use yamaa_adapters::{

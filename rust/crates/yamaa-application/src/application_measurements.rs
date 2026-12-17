@@ -1,5 +1,3 @@
-//! Measurements captured during the original application. Reading them
-//! later never runs a source, function, serializer or publisher again.
 use serde::Serialize;
 use std::{
     sync::Mutex,
@@ -69,9 +67,8 @@ struct Refusal {
 fn resource_name(resource: yamaa_core::dataset::Resource) -> &'static str {
     crate::resource_diagnostics::resource_name(resource)
 }
-/// How the run divided its driver input (#3794): `whole_table`, or
-/// `key_bounded` or `consecutive` partitions, with the leading keys they keep
-/// whole, the most records each holds and how many there were.
+/// How the run divided its driver input (#3794): the leading keys its
+/// partitions keep whole, the most records each holds and how many there were.
 #[derive(Serialize)]
 struct Partitions {
     strategy: &'static str,
@@ -124,10 +121,8 @@ impl Default for Measurements {
         Self::new()
     }
 }
-/// One stage the original application entered, as [`Measurements::stages`]
-/// reads it: its phase, when it was entered and completed, as offsets from
-/// the measurements' origin, and its outcome. A stage a panic left has no
-/// completion and no outcome.
+/// `entered` and `completed` are offsets from the measurements' origin. A stage
+/// a panic left has no completion and no outcome.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Stage {
     pub phase: Phase,
@@ -166,8 +161,7 @@ impl Measurements {
     pub fn plan(&self, status: &'static str) {
         self.state().plan = Some(status);
     }
-    /// Every stage entered, in the order entered (#3762). Reading them runs
-    /// nothing again.
+    /// Every stage entered, in the order entered (#3762).
     pub fn stages(&self) -> Vec<Stage> {
         let offset = |nanos: u64| Duration::from_nanos(nanos);
         self.state()
@@ -184,8 +178,7 @@ impl Measurements {
             })
             .collect()
     }
-    /// How the run divided its driver input, as its evidence names it (#3794):
-    /// the strategy and the number of partitions; none before it divided.
+    /// The strategy and the number of partitions; none before it divided.
     pub fn division(&self) -> Option<(&'static str, usize)> {
         self.state()
             .partitions
@@ -243,9 +236,7 @@ impl Measurements {
             });
         }
     }
-    /// Record a finished save from its result. Every host maps the same
-    /// result to the same outcome: a saved build is `succeeded`, a refused
-    /// save is `refused`, and any error is `failed`.
+    /// Every host maps the same result to the same outcome.
     pub fn save_completed_result<E>(&self, result: &Result<bool, E>) {
         self.save_completed(match result {
             Ok(true) => "succeeded",
