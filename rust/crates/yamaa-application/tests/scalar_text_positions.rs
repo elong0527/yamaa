@@ -7,14 +7,12 @@ use yamaa_core::{
     diagnostic::Diagnostic, domain_entry::Request, json::Value, project_function::Language,
 };
 
-/// The issue rows of `issues`, as the shared truth writes them.
 fn rows(issues: &[Diagnostic]) -> Vec<Value> {
     issues.iter().map(issue_row).collect()
 }
 
 /// Each case of the `text_positions` group: its check before any input
-/// exists, then its run, with the authored issue rows, saved CSV and count of
-/// `missing` answers.
+/// exists, then its run.
 #[test]
 fn positional_text_cases_match_the_shared_host_truth() {
     let truth: Value =

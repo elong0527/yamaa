@@ -62,8 +62,6 @@ mod file {
             fn write(&self, name: &str, bytes: &str) {
                 fs::write(self.0.join(name), bytes).unwrap();
             }
-            /// Prepare the specification in `entry/` with the project file,
-            /// on the route every host prepares a request.
             fn prepare(&self) -> Result<FileSpecification, SelectionError> {
                 file_application::select(
                     Some(Language::Python),
@@ -307,7 +305,6 @@ mod file {
                 captures.lock().unwrap().source.bytes,
                 b"version = 1\npackage = []\n"
             );
-            // The project's function file and codelist file are its captures.
             assert_eq!(captures.captures().len(), 2);
             assert_eq!(captures.captures()[0].origin, Origin::FunctionFile(0));
             assert!(captures.captures()[0]
@@ -404,7 +401,7 @@ mod file {
         }
 
         /// Seam: held environment locks, typed activation boundaries and observations,
-        /// and dataset/capture state after refusal; public replay cases own rows and logs.
+        /// and dataset/capture state after refusal.
         #[test]
         fn project_functions_build_without_any_adjacent_packaging_lock() {
             let study = Study::new();
@@ -427,7 +424,7 @@ mod file {
             assert_eq!(attempt.activation.lock, LockObservation::NotRequested);
         }
         /// Seam: held environment locks, typed activation boundaries and observations,
-        /// and dataset/capture state after refusal; public replay cases own rows and logs.
+        /// and dataset/capture state after refusal.
         #[test]
         fn functions_without_a_lock_still_reject_bindings_and_cases_before_study_reads() {
             let study = Study::new();
@@ -466,7 +463,7 @@ mod file {
             }
         }
         /// Seam: held environment locks, typed activation boundaries and observations,
-        /// and dataset/capture state after refusal; public replay cases own rows and logs.
+        /// and dataset/capture state after refusal.
         #[test]
         fn native_project_activation_rejection_precedes_even_a_missing_study_file() {
             let study = Study::new();
@@ -488,8 +485,6 @@ mod file {
             assert_eq!(run_scope.capture_reads(), 5);
         }
 
-        /// Each build gives the host-functions port the exact lock bytes the
-        /// prepared project holds, without copying them.
         #[test]
         fn each_build_verifies_the_lock_bytes_the_prepared_project_holds() {
             // Seam: the lock bytes the port receives, by address, on each of two builds.
@@ -634,9 +629,7 @@ mod file {
 
         #[test]
         fn a_section_that_lists_only_specs_reads_none_of_them() {
-            // Seam: the prepared project's capture reads. The run's issues and
-            // output are project_activation.json's
-            // a_section_that_lists_only_specs_admits_a_run_without_study_standard_or_define.
+            // Seam: the prepared project's capture reads.
             let study = Study::new();
             study.write(
                 "project.yaml",
@@ -908,8 +901,6 @@ mod file {
         use yamaa_core::resource::ResourceFailure;
         use yamaa_core::specification::{SourceDeclaration, SourceProfile};
 
-        /// The finding a failed read of an input reports through the
-        /// resolver port, or `None` when the failure stays opaque.
         fn input_failure(resources: &Resources, error: &Error) -> Option<ResourceFailure> {
             let input = SourceDeclaration {
                 name: "SRC".into(),

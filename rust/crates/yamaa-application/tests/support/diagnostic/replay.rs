@@ -2,28 +2,17 @@
 //!
 //! Each file of `tests/fixtures/diagnostics/` holds the cases of one family,
 //! and the reader module that owns the file declares it. A member name
-//! written twice in one object is refused, as core's reader refuses it. A
-//! case names the behaviour it proves (`case`), the operation that reaches it
-//! (`operation`, read by [`super::operations`]; a list names several that
-//! must each report the same complete rows, each study directory written
-//! `{study}/`), that operation's `input`, and the issues it reports, in
-//! order. An issue row is the record a run report renders: `phase`,
-//! `condition`, `rule` (`null` when the cause cites no card), `spec_paths`
-//! and `context`, and `source_span` and `operand_route` only when the issue
-//! carries them, so a row without them asserts their absence.
+//! written twice in one object is refused, as core's reader refuses it. An
+//! issue row is the record a run report renders: `phase`, `condition`, `rule`
+//! (`null` when the cause cites no card), `spec_paths` and `context`, and
+//! `source_span` and `operand_route` only when the issue carries them, so a
+//! row without them asserts their absence.
 //!
 //! A case whose test compared only part of each record says which fields in
 //! `compares`, and its rows hold those alone: a field, or one key of the
 //! context written `context.<key>`, which every row's `context` then holds,
 //! with no other key. A compared field that a row leaves out asserts its
-//! absence; a case naming a key of the context does not name the context
-//! whole. A case whose test read the first of several issues by position
-//! says `prefix`: its rows are the first issues reported, in order, and the
-//! issues after them are not compared. A case whose test found its issues by
-//! their cause among others says `among`: each row equals a distinct
-//! reported issue, in any order, and the issues no row names are not
-//! compared. Nothing a test did not compare is filled in. These are the
-//! `compares` and [`form::Order`] core's replay reads.
+//! absence.
 //!
 //! An input's files are written to a fresh study directory: a file is its
 //! text, a document of the fixture's `documents` taken by name (`base`), or
@@ -34,16 +23,7 @@
 //! row's text that starts with `{study}/` names a file of that directory as
 //! the engine spells its path.
 //!
-//! A positive case also states the output table's rows, the run report's
-//! rows or the files its operation created, changed or removed, as
-//! [`super::form`] reads them for both crates' replays, and each is
-//! compared with what the operation reports.
-//!
-//! The cases run in parallel ([`form::in_parallel`]), each operation in a
-//! study directory of its own.
-//!
-//! Every row was authored: in the test it moved from, or from the rule card,
-//! registry entry or sibling record its pull request names. No run wrote one.
+//! Every row was authored. No run wrote one.
 use super::{
     form::{self, Stated},
     operations::{self, Reported},
@@ -51,7 +31,6 @@ use super::{
 use std::{collections::BTreeSet, path::Path};
 use yamaa_core::json::{Map, Value};
 
-/// The fields of an issue row, in the order a run report writes them.
 const FIELDS: [&str; 7] = [
     "phase",
     "condition",
@@ -62,34 +41,25 @@ const FIELDS: [&str; 7] = [
     "operand_route",
 ];
 
-/// The prefix of a row's text that names a file of the study directory.
 const STUDY: &str = "{study}/";
 
-/// One authored case.
 pub struct Case {
-    /// The fixture file and the case's name, as a failure names it.
     pub label: String,
     pub operations: Vec<String>,
     pub input: Value,
-    /// The fields the case compares, when its test compared fewer than all.
     pub compares: Option<Vec<String>>,
-    /// How the rows stand to the issues reported.
     pub order: form::Order,
     pub issues: Vec<Value>,
-    /// The tables and files the case states beside its issues.
     pub stated: Stated,
 }
 
 impl Case {
-    /// The case's label, which names it in a failure.
     pub fn label(&self) -> &str {
         &self.label
     }
 }
 
-/// Every case of every fixture file, by file name and then as written. A
-/// case's name is unique across the files, so a reader names it as
-/// `<file>::<name>`.
+/// Every case of every fixture file, by file name and then as written.
 pub fn cases() -> Vec<Case> {
     let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/diagnostics");
     let mut files = operations::files().collect::<Vec<_>>();
@@ -157,11 +127,6 @@ pub fn cases() -> Vec<Case> {
     cases
 }
 
-/// Replay every case: the issues each of its operations reports must equal
-/// its rows, begin with them for a `prefix`, or, for a case found `among`
-/// them, include each of its rows, the tables and files the operation
-/// reports must be the ones the case states, and the operations of a case
-/// that names several must report the same complete rows.
 pub fn replay() {
     form::in_parallel(&cases(), Case::label, |case| {
         let mut reported = Vec::new();
@@ -192,8 +157,6 @@ pub fn replay() {
     });
 }
 
-/// Compare the issues of a call with the case's authored rows. API seams
-/// reuse this projection and path expansion when comparing a first issue.
 pub fn compare_issues(
     case: &Case,
     issues: &[yamaa_core::diagnostic::Diagnostic],
@@ -236,8 +199,6 @@ pub fn compare_issues(
     }
 }
 
-/// The entries of a `compares`: each a field, or a key of the context, once,
-/// and not every field whole.
 fn compared_fields(fields: &Value, label: &str) -> Vec<String> {
     let fields = items(fields)
         .iter()
@@ -272,8 +233,6 @@ fn compared_fields(fields: &Value, label: &str) -> Vec<String> {
     fields
 }
 
-/// `issue` holds only the fields `fields` names, and its `context` exactly
-/// the keys they name.
 fn held_alone(issue: &Value, fields: &[String], label: &str) {
     let keys = fields
         .iter()
@@ -297,7 +256,6 @@ fn held_alone(issue: &Value, fields: &[String], label: &str) {
     }
 }
 
-/// `row` with only the fields and context keys `compares` names, or whole.
 fn compared(row: &Value, compares: Option<&[String]>) -> Value {
     let Some(compares) = compares else {
         return row.clone();
@@ -325,8 +283,6 @@ fn compared(row: &Value, compares: Option<&[String]>) -> Value {
     Value::Object(projected)
 }
 
-/// `row` with each text that names a file of the study directory spelt as
-/// the engine spells that file's path.
 fn expanded(row: &Value, study: Option<&crate::support::Scratch>, label: &str) -> Value {
     match row {
         Value::String(written) => match written.strip_prefix(STUDY) {
@@ -353,9 +309,8 @@ fn expanded(row: &Value, study: Option<&crate::support::Scratch>, label: &str) -
     }
 }
 
-/// `row` with the study `directory`, wherever a text names it, written
-/// `{study}/` as an authored row writes it, so that the rows of two
-/// operations, each run in a study directory of its own, compare.
+/// `row` with the study `directory` written `{study}/`, so that the rows of
+/// two operations, each run in a study directory of its own, compare.
 fn unexpanded(row: &Value, directory: &str) -> Value {
     match row {
         Value::String(text) => Value::String(text.replace(directory, STUDY)),
@@ -375,8 +330,6 @@ fn unexpanded(row: &Value, directory: &str) -> Value {
     }
 }
 
-/// `input` with each of its `files` that is a document of the fixture or an
-/// authored file of the repository written as its text.
 fn resolved(documents: Option<&Value>, input: &Value, label: &str) -> Value {
     let Some(files) = input.get("files") else {
         return input.clone();
@@ -396,9 +349,6 @@ fn resolved(documents: Option<&Value>, input: &Value, label: &str) -> Value {
     Value::Object(input)
 }
 
-/// The text of the document `base` names, or of the authored file `file`
-/// names by its path from the repository root, with each of its `edits`
-/// made.
 fn edited(documents: Option<&Value>, source: &Value, label: &str) -> String {
     let members = closed(source, &["base", "file", "edits"]);
     let text = match (members.get("base"), members.get("file")) {
@@ -416,8 +366,6 @@ fn edited(documents: Option<&Value>, source: &Value, label: &str) -> String {
     edit(text, source.get("edits").map_or(&[][..], items), label)
 }
 
-/// `text` with each of `edits` made in order, each replacing its `from`,
-/// which occurs exactly once, with its `to`.
 pub fn edit(mut text: String, edits: &[Value], label: &str) -> String {
     for edit in edits {
         closed(edit, &["from", "to"]);
@@ -435,14 +383,11 @@ pub fn edit(mut text: String, edits: &[Value], label: &str) -> String {
     text
 }
 
-/// Refuse a member name written twice in one object of the fixture `name`:
-/// `json_wire` keeps the last value, so a repeated `issues` would replay as
-/// whichever came last. A member name is a string followed by `:`; `json`
-/// is JSON that `json_wire` has admitted.
+/// Refuse a member name written twice in one object: `json_wire` keeps the
+/// last value, so a repeated `issues` would replay as whichever came last.
+/// `json` is JSON that `json_wire` has admitted.
 fn unique_members(json: &str, name: &str) {
     let bytes = json.as_bytes();
-    // One entry per open container: the names of an object, or none for an
-    // array.
     let mut open: Vec<Option<BTreeSet<String>>> = Vec::new();
     let mut at = 0;
     while at < bytes.len() {
@@ -475,8 +420,7 @@ fn unique_members(json: &str, name: &str) {
 }
 
 /// Names the file being read or the case being replayed when a reader, a
-/// comparison or an operation panics, since their own messages do not know
-/// it.
+/// comparison or an operation panics, since their own messages do not know it.
 struct Naming(String);
 
 impl Drop for Naming {
@@ -487,8 +431,7 @@ impl Drop for Naming {
     }
 }
 
-/// This object, whose members must all be among `members`, so a misspelt or
-/// unknown member fails rather than being ignored.
+/// A misspelt or unknown member fails rather than being ignored.
 #[track_caller]
 pub fn closed<'a>(value: &'a Value, members: &[&str]) -> &'a Map<String, Value> {
     let object = object(value);
@@ -501,7 +444,6 @@ pub fn closed<'a>(value: &'a Value, members: &[&str]) -> &'a Map<String, Value> 
     object
 }
 
-/// The member `key` of an object, which it must have.
 #[track_caller]
 pub fn field<'a>(value: &'a Value, key: &str) -> &'a Value {
     object(value)

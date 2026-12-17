@@ -1,18 +1,10 @@
 //! The define route's operation: one submission section of a project
 //! composed as both hosts compose it (`file_define::Define`), then saved.
 //!
-//! `define` composes the `section` (`sdtm`, `adam` or `send`) the project
-//! file `project` declares, for the `host` it runs for, `python` unless
-//! written, at the creation time `created` and with the installed version
-//! `0.3.0` every case gives, then saves the composition, as `save` saves a
-//! build. Each specification its `built` names is first built and saved
-//! alone, with no project, in order, as a run of that specification saves
-//! its artifact and its run report, which the composition then reads back
-//! (PROJECT-15). It returns the issues afterwards, so a save that fails
-//! reports its own, and each file of the study directory the save created,
-//! changed or removed, read against the directory as the case staged it,
-//! once its `built` specifications saved; a refused composition saves
-//! nothing. It takes the study a case stages ([`super::study`]).
+//! Each specification its `built` names is first built and saved alone, with
+//! no project, in order, as a run of that specification saves its artifact
+//! and its run report, which the composition then reads back (PROJECT-15). It
+//! returns the issues afterwards, so a save that fails reports its own.
 use super::{build_first, contents, host, path, section, study, File, Reported, STUDY};
 use crate::support::diagnostic::{
     form::{self, Outcome},

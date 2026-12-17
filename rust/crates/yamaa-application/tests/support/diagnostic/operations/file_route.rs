@@ -2,24 +2,9 @@
 //! or built as every host runs it, through the host-functions port's empty
 //! double.
 //!
-//! `check` is the static check of a request
-//! (`file_application::check_located`): what a refused preparation reports,
-//! or the compiled specification's own findings, with no study input read.
-//! Each projection a refusal has, of a refused capture or of a refused
-//! compilation, is one of these: the rows
-//! `project_application::selection_failure` gives it. `build` prepares and
-//! runs the request (`support::study::domain`) and returns the issues of its
-//! result or of its refusal, with the output table and the run report a
-//! result holds; each specification its `built` names is built and saved
-//! first, in order. `save` builds as `build` does, then saves the result, and returns
-//! its issues afterwards. Refused or not, it also returns each file of the
-//! study directory the request created, changed or removed, read against the
-//! directory as the case staged it, once its `built` specifications saved; a
-//! refused request saves nothing, and a save that fails reports its own
-//! issues, such as an output directory that does not exist. Each takes the
-//! study a case stages ([`super::study`]), the `specification` and the
-//! optional `project` a request names, and the `host` it runs for, `python`
-//! unless written.
+//! `save` builds as `build` does, then saves the result, and returns its
+//! issues afterwards: a refused request saves nothing, and a save that fails
+//! reports its own issues, such as an output directory that does not exist.
 use super::{contents, host, path, rows, study, File, Reported, STUDY};
 use crate::support::diagnostic::{
     form::{self, Outcome},

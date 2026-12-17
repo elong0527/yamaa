@@ -492,12 +492,10 @@ fn named_window_descendants_keep_the_definition_origin_and_root_keeps_the_use_si
     assert!(!origins.contains_key(&format!("{prefix}/order_by/0/nulls")));
 }
 
-/// The resolved artifact lists each value of each declaration pruning
-/// removes (LAYER-11) by the file and field that wrote it, at the line and
-/// column, and the exclusive end, where that file wrote it. The child keeps
-/// one of its parent's output columns, so the parent's `WEIGHT` and the
-/// input only it reads are pruned, and the label the child gives `WEIGHT`
-/// with them; the parent's other fields of `WEIGHT` are the column's.
+/// Each value pruning removes is listed at the line and column, and the
+/// exclusive end, where its file wrote it. The child keeps one of its parent's
+/// output columns, so the parent's `WEIGHT` and the input only it reads are
+/// pruned, and the label the child gives `WEIGHT` with them.
 #[test]
 fn a_pruned_declaration_is_listed_by_the_file_and_field_that_wrote_it() {
     use yamaa_application::resolved_artifact::model::PrunedValue;

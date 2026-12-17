@@ -1,16 +1,8 @@
 //! The preparation's operation: a specification read through the shipped
 //! schema, as every route reads it before it compiles anything.
 //!
-//! `prepare_specification` prepares the `specification` a case stages
-//! ([`super::study`]) with the closures the package ships
-//! (`shipped_schema::prepare`): its layers are admitted, composed and
-//! lowered, each parent read beside the file that declares it, by its
-//! canonical path (`support::inheritance::Files`). It returns the findings a
-//! refused preparation reports (`inheritance_failure_ref`), naming the layer
-//! each is in and the entry, or none when the preparation admits the
-//! specification. Nothing is compiled, no study input is read and nothing is
-//! saved. A refusal that is not the language findings of the specification,
-//! such as a fault, fails the reader rather than the case.
+//! A refusal that is not the language findings of the specification, such as
+//! a fault, fails the reader rather than the case.
 use super::{path, study, File, Reported, STUDY};
 use crate::support::diagnostic::{
     form::Outcome,

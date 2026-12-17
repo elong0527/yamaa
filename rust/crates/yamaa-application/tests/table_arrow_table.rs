@@ -2,8 +2,7 @@
 //! precision, CSV source, parquet artifact, predicate diagnostics and public
 //! table.
 //!
-//! Each module names the seam its tests prove. What a save with output
-//! decimals writes or refuses is a case of
+//! What a save with output decimals writes or refuses is a case of
 //! `fixtures/diagnostics/csv_precision.json` (#3798).
 mod table {
     mod column_table {
@@ -20,7 +19,6 @@ mod table {
             value::ColumnType as CT,
         };
 
-        /// Read and require an actual date, with its collected precision.
         fn date(table: &ColumnTable, row: usize, column: usize) -> Date {
             let ValueRef::Date(value) = table.cell(row, column).unwrap() else {
                 panic!("date required")
@@ -28,7 +26,6 @@ mod table {
             value
         }
 
-        /// Read and require an actual datetime, with its collected precision.
         fn datetime(table: &ColumnTable, row: usize, column: usize) -> DateTime {
             let ValueRef::DateTime(value) = table.cell(row, column).unwrap() else {
                 panic!("datetime required")
@@ -37,8 +34,6 @@ mod table {
         }
 
         #[test]
-        /// Retain full-range integers, exact text and finite bits; admission
-        /// makes a nonfinite float missing.
         fn exact_scalars_are_kept_and_nonfinite_floats_are_missing() {
             let schema = logical_schema(&[
                 ("text", CT::Str),
@@ -94,7 +89,6 @@ mod table {
         }
 
         #[test]
-        /// A projection and an appended column keep record and column order.
         fn projected_and_appended_columns_keep_record_and_column_order() {
             let schema = logical_schema(&[("B", CT::Str), ("A", CT::Int)]);
             let table = ColumnTable::new(
@@ -136,8 +130,6 @@ mod table {
         }
 
         #[test]
-        /// Keep imputed fields and every rung of the one collected-precision
-        /// ladder beside the completed fields, for dates and datetimes alike.
         fn temporal_fields_and_every_collected_precision_survive() {
             let dates = [P::None, P::Year, P::Month, P::Day]
                 .map(|precision| Date::new(2025, 3, 4, precision).unwrap());
@@ -182,7 +174,6 @@ mod table {
         }
 
         #[test]
-        /// Retain declared schema with no records and record counts with no columns.
         fn zero_rows_and_zero_columns_retain_independent_shapes() {
             let schema = logical_schema(&[("D", CT::Date), ("T", CT::Str)]);
             let empty = ColumnTable::new(
@@ -206,9 +197,7 @@ mod table {
         }
 
         #[test]
-        /// A table past the former 1,024-column and 10,000,000-row limits
-        /// (#4773) is checked column by column; a missing column, or a
-        /// column of another type or length, is refused in column order.
+        /// The former 1,024-column and 10,000,000-row limits (#4773).
         fn column_checks_are_in_column_order_past_the_former_limits() {
             let wide = TableSchema::new(
                 (0..1_025)
@@ -249,7 +238,6 @@ mod table {
         }
 
         #[test]
-        /// Keep explicit missing values separate from i64 sentinels and finite float bits.
         fn null_validity_never_collides_with_exact_scalar_payloads() {
             let schema = logical_schema(&[("I", CT::Int), ("F", CT::Float)]);
             let bits = [1, 0x7fefffffffffffff, 0xffefffffffffffff];
@@ -288,7 +276,6 @@ mod table {
         use yamaa_core::temporal::{Date, Precision as P};
 
         #[test]
-        /// Compare independent epoch anchors and every day of a Gregorian cycle.
         fn epoch_calendar_anchors_and_full_gregorian_cycle() {
             for (days, fields) in [
                 (-719162, (1, 1, 1)),
@@ -326,7 +313,6 @@ mod table {
         }
 
         #[test]
-        /// Check negative epochs and range endpoints of civil seconds.
         fn datetime_range_and_negative_epochs_are_strict() {
             for seconds in [i64::MIN, i64::MAX, -62135596801, 253402300800] {
                 assert_eq!(datetime_from_seconds(seconds, P::Second), None, "{seconds}");
@@ -494,12 +480,11 @@ mod table {
             );
         }
 
-        /// The encoder's partitions (D264), a seam no benchmark reaches: a
-        /// file written a partition at a time has the whole render's bytes,
-        /// the display precision read with the first record even when an
-        /// empty partition comes first. Each partition ends where its records
-        /// do in the bytes above: the header is 6 bytes and the records 10,
-        /// 13, 4 and 9.
+        /// The encoder's partitions (D264), a seam no benchmark reaches: the
+        /// display precision read with the first record even when an empty
+        /// partition comes first. Each partition ends where its records do in
+        /// the bytes above: the header is 6 bytes and the records 10, 13, 4
+        /// and 9.
         #[test]
         fn a_file_written_a_partition_at_a_time_has_the_whole_renders_bytes() {
             let table = Table {
@@ -665,10 +650,6 @@ mod table {
     }
     #[cfg(feature = "yaml")]
     mod csv_precision {
-        // What a save of a specification with output decimals writes, and how
-        // its refusals publish nothing, are the cases of
-        // `fixtures/diagnostics/csv_precision.json`. The tests left here
-        // compare what no case states.
         use crate::support::ports::{NoFunctions, Sources};
         use crate::support::Edit as _;
         use yamaa_adapters::specification_source::Source;
@@ -691,7 +672,6 @@ mod table {
             .unwrap();
             PreparedRun::prepare(document).unwrap()
         }
-        /// The one CSV input of the csv-precision cases, served at `input.csv`.
         fn study() -> Sources {
             Sources::by_path([(
                 "input.csv",
@@ -712,8 +692,6 @@ mod table {
         /// Seam: the scripted `Sources` port's read count and the result's
         /// observation records: no artifact before the save, and the saved
         /// report's artifact holding the rounded bytes once the run is gone.
-        /// The unrounded output and the bytes a save writes are the case
-        /// `csv_precision.json::two_decimals_round_the_saved_bytes_and_leave_the_output_unrounded`.
         #[test]
         fn a_result_reads_its_input_once_and_records_its_rounded_bytes_only_when_saved() {
             let run = prepared("2");
@@ -776,7 +754,6 @@ mod table {
             assert_eq!(table.cell(1, 1).unwrap(), ValueRef::Str("NA"));
             assert!(table.cell(2, 0).is_err());
             assert_eq!(parse_text_table(b"A,B").unwrap().row_count(), 0);
-            // A header past the former 1,024-column limit (#4773) is read.
             let wide = (0..1_025)
                 .map(|i| format!("C{i}"))
                 .collect::<Vec<_>>()
@@ -845,7 +822,6 @@ mod table {
                 rows,
             }
         }
-        /// A Parquet file in its own scratch directory.
         struct Source(crate::support::Scratch);
         impl Source {
             fn new(bytes: &[u8]) -> Self {
@@ -969,10 +945,9 @@ mod table {
         #[test]
         fn a_time_saves_as_a_zone_free_count_of_microseconds_since_midnight() {
             // PARQUET-1 and PARQUET-2: a `time` column is an INT64 leaf
-            // annotated TIME of microseconds, not adjusted to UTC, holding
-            // the whole seconds since midnight; the counts were written by
-            // hand. The record API reads no TIME, so the values come back
-            // through parquet's Arrow reader.
+            // annotated TIME of microseconds, not adjusted to UTC. The record
+            // API reads no TIME, so the values come back through parquet's
+            // Arrow reader.
             use arrow_array::{Array, Time64MicrosecondArray};
             let table = table(
                 &[("A", ColumnType::Time)],
@@ -1207,7 +1182,7 @@ mod table {
         fn artifacts_keep_complete_temporal_fields_and_drop_collected_precision() {
             use yamaa_core::temporal::{Date, DateTime, Precision};
             // VALUE-17: precision is internal provenance. Even imputed values carry
-            // complete calendar fields; artifacts deliberately retain only those fields.
+            // complete calendar fields; artifacts retain only those fields.
             let table = table(
                 &[("D", ColumnType::Date), ("T", ColumnType::DateTime)],
                 [
@@ -1294,8 +1269,6 @@ mod table {
     }
     #[cfg(feature = "yaml")]
     mod predicate_diagnostics {
-        //! Complete original-document outcomes captured independently from Python.
-        //!
         //! Already data: the authored reports of
         //! `fixtures/predicate_context_diagnostics.tsv`, with the scripted
         //! port's captured inputs.
@@ -1413,9 +1386,8 @@ mod table {
             ColumnTable::new(schema, columns, rows).unwrap()
         }
 
-        /// The public Arrow form keeps every value exactly and each missing
-        /// value as a null, a date as its epoch day and a datetime as its
-        /// epoch second, without collected precision.
+        /// The public Arrow form keeps a date as its epoch day and a datetime
+        /// as its epoch second, without collected precision.
         #[test]
         fn public_columns_preserve_exact_values_missing_and_temporal_null_masks() {
             let table = PublicTable::from_table(&source(3), &[0, 1, 2, 3, 4]).unwrap();

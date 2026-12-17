@@ -1,13 +1,10 @@
 //! Windows network shares behind the file rules (D15): a specification, its
 //! inputs, its project file and its outputs on a UNC path are read and saved
 //! through the local file resolver, and links, junctions and other reparse
-//! points on a share stay refused (FILE-8). Each study reaches its temporary
-//! directory through the administrative share of its drive
-//! (`\\localhost\C$\...`). A host where that share is unreachable fails these
-//! tests, so CI's Windows lanes never pass them unrun; a developer without the
-//! share sets `YAMAA_SKIP_NETWORK_SHARES=1` to skip them with a message, and no
-//! CI lane sets it. The path classification these walks rely on is tested on
-//! every host in `file_resolver.rs`.
+//! points on a share stay refused (FILE-8). A host where the administrative
+//! share is unreachable fails these tests, so CI's Windows lanes never pass
+//! them unrun; a developer without the share sets `YAMAA_SKIP_NETWORK_SHARES=1`
+//! to skip them with a message, and no CI lane sets it.
 //!
 //! The seam is a study spelled through `\\localhost\C$`, read through
 //! `file_configuration::resources` and `Project::read`, and a junction that
@@ -25,8 +22,6 @@ use yamaa_core::{domain_entry::Request, project_function::Language};
 
 const SPEC: &str = "yamaa: \"1.0\"\ntype: spec\ndomain: TEST\nkeys: [ID]\ninput: {SRC: {path: ../data/src.csv, types: {ID: int}}}\noutput: {path: out/result.csv, columns: [ID]}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n";
 
-/// A temporary study and its spelling through the drive's administrative
-/// share.
 struct Study {
     local: crate::support::Scratch,
     share: PathBuf,

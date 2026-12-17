@@ -1,6 +1,3 @@
-//! Scripted doubles for the ports the application's suites drive, one per port:
-//! a test scripts what each answers and reads back what the engine asked.
-//! A test that needs an answer these cannot script keeps its own double.
 use std::{collections::BTreeMap, convert::Infallible, sync::Arc};
 use yamaa_core::{
     function_invocation::{Argument, HostError},
@@ -12,14 +9,9 @@ use yamaa_core::{
     value::Value,
 };
 
-/// The least uv lock the project decoder reads: version 1 and no package.
 pub const UV_LOCK: &str = "version = 1\npackage = []\n";
-/// The least renv lock the project decoder reads: an R version and no
-/// package.
 pub const RENV_LOCK: &str = r#"{"R":{"Version":"4.6.1"},"Packages":{}}"#;
 
-/// The least lock of the packaging tool `kind`, for a double that serves a
-/// project's lock.
 pub fn lock(kind: LockKind) -> &'static str {
     match kind {
         LockKind::Uv => UV_LOCK,
@@ -27,10 +19,9 @@ pub fn lock(kind: LockKind) -> &'static str {
     }
 }
 
-/// The host-functions port's empty double. Like the empty port it keeps no
-/// project functions: a build that calls one gets D110's refusal before
-/// anything enters the port, and a specification that calls none never asks
-/// it anything, so its other methods are never reached.
+/// The host-functions port's empty double: a build that calls a project
+/// function gets D110's refusal before anything enters the port, so its other
+/// methods are never reached.
 pub struct NoFunctions;
 
 impl HostFunctions for NoFunctions {
@@ -59,11 +50,8 @@ impl HostFunctions for NoFunctions {
     }
 }
 
-/// A resolver that serves inputs authored bytes and records every capture.
-/// `by_path` serves each input by its written path, and `any` serves the
-/// same bytes to every input. A capture
-/// of an input the double does not serve fails the test, so a source a test
-/// did not script can never be read.
+/// A capture of an input the double does not serve fails the test, so a source
+/// a test did not script can never be read.
 pub struct Sources {
     bytes: BTreeMap<String, Arc<[u8]>>,
     key: Key,
@@ -76,12 +64,10 @@ enum Key {
 }
 
 impl Sources {
-    /// Bytes per written path.
     pub fn by_path<'a>(sources: impl IntoIterator<Item = (&'a str, &'a [u8])>) -> Self {
         Self::new(sources, Key::Path)
     }
 
-    /// The same bytes for every input.
     pub fn any(bytes: &[u8]) -> Self {
         Self::new([("", bytes)], Key::Any)
     }
@@ -102,7 +88,6 @@ impl Sources {
         &self.captured
     }
 
-    /// How many captures the engine made.
     pub fn reads(&self) -> usize {
         self.captured.len()
     }

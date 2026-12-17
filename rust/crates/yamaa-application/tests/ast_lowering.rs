@@ -1,20 +1,10 @@
 #![cfg(feature = "yaml")]
 //! The extra check of #3133: lowering is total on every specification the
 //! benchmark harness admits, and each lowered declaration renders the spec
-//! path today's compiler cites.
-//!
-//! Each case's entry specifications (its `benchmark.yaml` entries, or its
-//! one `spec*.yaml`) are prepared with the shipped closures, standalone or
-//! through their parents, and read in the lowering the 1.0 front end
-//! prepared. Every admitted specification lowers without an
-//! unsupported node, its sites partition the expression arena, every
-//! expression carries the position its layer's decoder recorded, and every
-//! spec path the case's expected first issue names is a lowered node's
-//! path or a field of one. Compiling each entry through the file route
+//! path today's compiler cites. Compiling each entry through the file route
 //! runs the compiler's own comparison of every declaration path with the
 //! tree's, which debug builds enforce
-//! (`yamaa-core/src/specification/lowering_audit.rs`); the Rust tests that
-//! prepare a specification run the same comparison.
+//! (`yamaa-core/src/specification/lowering_audit.rs`).
 //!
 //! The seam is the lowered `Spec` that `shipped_schema::prepare` returns: its
 //! sites, expression arena, spans and rendered paths, which no run reports,
@@ -41,8 +31,7 @@ fn items(d: &Document, node: usize) -> &[usize] {
     }
 }
 
-/// The specifications the harness opens for a case, in either host
-/// (`tools/benchmark.py`): the declared entries, or the case's one spec.
+/// The specifications the harness opens for a case (`tools/benchmark.py`).
 fn entries(case: &Path) -> Vec<String> {
     if let Ok(bytes) = fs::read(case.join("benchmark.yaml")) {
         let d = decode_yaml(&bytes).unwrap().document;
@@ -72,7 +61,6 @@ fn entries(case: &Path) -> Vec<String> {
     specs.pop().into_iter().collect()
 }
 
-/// The spec paths of a negative case's expected first issue.
 fn expected_paths(case: &Path) -> Vec<String> {
     let Ok(bytes) = fs::read(case.join("expected/error.yaml")) else {
         return Vec::new();
@@ -90,8 +78,6 @@ fn expected_paths(case: &Path) -> Vec<String> {
 
 use crate::support::inheritance::Files;
 
-/// Every construct of an admitted benchmark lowers to its node, and every
-/// expression is reached from exactly one site, with a written position.
 fn check_tree(label: &str, spec: &Spec, failures: &mut Vec<String>) {
     let mut reached = vec![0usize; spec.exprs.len()];
     for site in spec.sites() {
@@ -166,13 +152,10 @@ fn lowering_is_total_on_every_benchmark_specification() {
                 identity: identity.clone(),
                 bytes: fs::read(&path).unwrap(),
             };
-            // A spec the schema or its composition refuses is not admitted.
             let Ok(document) = shipped_schema::prepare(source, identity, &mut Files) else {
                 continue;
             };
             admitted += 1;
-            // A specification is read in the lowering its front end prepared,
-            // with its positions.
             let spec = document.tree();
             check_tree(&label, spec, &mut failures);
             // A composed root is no layer's node, so only the layers are known.

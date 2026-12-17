@@ -1,21 +1,18 @@
 //! The live benchmarks, in either language (#3030 D120).
 //!
 //! The corpus moves to 1.0 one prefix at a time (P2-5 to P2-8), so a test
-//! that reads a benchmark reads what the benchmark itself states, such as its
-//! `expected/error.yaml`, rather than a 0.5 spelling of it (#3422).
+//! that reads a benchmark reads what the benchmark itself states (#3422).
 use std::path::{Path, PathBuf};
 use yamaa_core::json::Value;
 use yamaa_core::schema::{Document, DocumentNode as N};
 
-/// The directory of the benchmark `name`.
 pub fn path(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../../benchmarks")
         .join(name)
 }
 
-/// Every benchmark, in name order: each directory of `benchmarks/` that
-/// holds a `benchmark.yaml`. The corpus tests narrow it to the cases they read.
+/// Every benchmark, in name order.
 pub fn all() -> Vec<PathBuf> {
     let mut cases: Vec<_> = std::fs::read_dir(path(""))
         .unwrap()
@@ -26,7 +23,6 @@ pub fn all() -> Vec<PathBuf> {
     cases
 }
 
-/// The value of the YAML file at `path`, as JSON.
 pub fn yaml(path: &Path) -> Value {
     fn value(d: &Document, id: usize) -> Value {
         match &d.nodes()[id] {
@@ -49,10 +45,8 @@ pub fn yaml(path: &Path) -> Value {
     value(&d, d.root())
 }
 
-/// The specification of the benchmark `name` as 1.0 writes it, from
-/// `tests/fixtures/converted/`, for a test that edits its text: the benchmark
-/// moves to 1.0 in its own pull request, and the copy keeps the test's edits
-/// in one language. Its inputs and expected files are the benchmark's own.
+/// The specification of the benchmark `name` as 1.0 writes it, for a test that
+/// edits its text. Its inputs and expected files are the benchmark's own.
 pub fn converted(name: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/converted")
@@ -61,17 +55,13 @@ pub fn converted(name: &str) -> String {
     std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
 }
 
-/// What the negative benchmark `name` states in its `expected/error.yaml`.
 pub fn error(name: &str) -> Value {
     yaml(&path(name).join("expected/error.yaml"))
 }
 
-/// Copy the files of the benchmark `name` into the directory `into`, each at
-/// its path in the benchmark, as a run of the case reads them: every file but
-/// the case's truth and its description, its `expected/` directory,
-/// `README.md` and `benchmark.yaml`. A symbolic link fails the call, since
-/// the copy does not keep one. Returns each copied file's path in `into`,
-/// with forward slashes.
+/// Copy every file of the benchmark `name` but its `expected/` directory,
+/// `README.md` and `benchmark.yaml` into `into`; a symbolic link fails the call.
+/// Returns each copied file's path in `into`, with forward slashes.
 #[track_caller]
 pub fn stage(name: &str, into: &Path) -> Vec<String> {
     fn copy(name: &str, from: &Path, to: &Path, at: &str, staged: &mut Vec<String>) {
@@ -116,32 +106,11 @@ pub fn stage(name: &str, into: &Path) -> Vec<String> {
 /// the run with what its `expected/` files state, as public conformance reads
 /// them (`tools/conformance/public_conformance.py`, #3691).
 ///
-/// The run reads a scratch copy of the case without its expected files,
-/// README and `benchmark.yaml`, and builds each entry `benchmark.yaml` lists
-/// for Python, in order: an entry that names no environment passes the case's
-/// `project.yaml` when it has one, and `null` passes none. A case without
-/// entries runs its one specification. These fail the call: a Define
-/// benchmark, whose expected failure belongs to its submission; a case
-/// conformance excludes; a project that supplies project functions, which
-/// this route's empty host-functions double cannot call and the command-line
-/// conformance excludes too; a symbolic link in the case; and an issue of
-/// phase `engine` or condition `unsupported_operation` from any entry, which
-/// conformance judges an error or unsupported whatever the benchmark states.
-///
-/// A positive benchmark's entries check clean and build without an issue.
-/// Each output an entry declares, the `output.report` and `output.path` of
-/// its composed layers, is saved at that path beside the entry and equals its
-/// expected file byte for byte; every expected file is a declared CSV output,
-/// and the entries save nothing else. This compares the saved bytes, not the
-/// typed host view of the table that conformance also compares, nor the order
-/// in which a save publishes its files.
-///
-/// A negative benchmark's `expected/error.yaml` is a partial assertion about
-/// the first issue the entries report: its phase, condition and spec paths,
-/// its rule when the file writes one, and each context field the file writes,
-/// recursively. A validation error's spec paths are each owned by a
-/// validation issue of its condition, whose spec paths lie at or below them,
-/// and no entry of a negative benchmark exposes or saves an output.
+/// These fail the call: a Define benchmark, a case conformance excludes, a
+/// project that supplies project functions, a symbolic link in the case, and an
+/// issue of phase `engine` or condition `unsupported_operation` from any entry.
+/// This compares the saved bytes, not the typed host view of the table that
+/// conformance also compares, nor the order in which a save publishes its files.
 #[track_caller]
 pub fn reproduce(name: &str) {
     let case = path(name);
@@ -170,7 +139,6 @@ pub fn reproduce(name: &str) {
     saved_outputs_are_expected(name, &case, &study, &entries, &staged);
 }
 
-/// Every file below `root`.
 fn files(name: &str, root: &Path) -> std::collections::BTreeSet<PathBuf> {
     let mut found = std::collections::BTreeSet::new();
     let entries = std::fs::read_dir(root)
@@ -188,9 +156,7 @@ fn files(name: &str, root: &Path) -> std::collections::BTreeSet<PathBuf> {
     found
 }
 
-/// The layers of the composition whose entry is `path`, in contribution
-/// order: its parent chain, then the fragments it includes, then the
-/// layer itself (LAYER-3).
+/// The layers of the composition whose entry is `path`, in contribution order (LAYER-3).
 fn layers(path: &Path) -> Vec<Value> {
     let layer = yaml(path);
     let directory = path.parent().unwrap_or(Path::new(""));
@@ -206,8 +172,7 @@ fn layers(path: &Path) -> Vec<Value> {
     layers
 }
 
-/// Whether the project file at `project` lists function files, read as
-/// conformance reads it: a file that cannot be read lists none.
+/// Read as conformance reads it: a file that cannot be read lists none.
 fn supplies_functions(project: &Path) -> bool {
     let Some(document) = std::fs::read(project)
         .ok()
@@ -226,9 +191,7 @@ fn supplies_functions(project: &Path) -> bool {
         })
 }
 
-/// The path below `at` of the first field `stated` writes that `reported`
-/// lacks or holds another value at: a mapping states the fields it writes,
-/// recursively, and any other value is compared whole.
+/// A mapping states the fields it writes, recursively, and any other value is compared whole.
 fn differing(stated: &Value, reported: &Value, at: &str) -> Option<String> {
     let Some(fields) = stated.as_object() else {
         return (stated != reported).then(|| at.to_owned());
@@ -244,10 +207,6 @@ fn differing(stated: &Value, reported: &Value, at: &str) -> Option<String> {
         })
 }
 
-/// The entries the benchmark at `case` lists for Python, each its
-/// specification and its environment, once the case is one this route runs:
-/// not a Define benchmark, not excluded from conformance, and with no
-/// project that supplies project functions.
 #[track_caller]
 fn python_entries(name: &str, case: &Path) -> Vec<(String, Option<String>)> {
     let metadata = yaml(&case.join("benchmark.yaml"));
@@ -313,10 +272,6 @@ fn python_entries(name: &str, case: &Path) -> Vec<(String, Option<String>)> {
     entries
 }
 
-/// Run each of `entries` in the staged copy `study`, in order, and return
-/// the issue rows they report: a positive benchmark's entry checks clean
-/// and saves when it builds without an issue, and a negative benchmark's
-/// entry neither exposes nor saves an output.
 #[track_caller]
 fn run_entries(
     name: &str,
@@ -445,9 +400,7 @@ fn first_issue_is_stated(name: &str, issues: &[Value]) {
     }
 }
 
-/// Each entry's declared report, then its declared output, beside the
-/// entry in the staged copy `study`, as its composed layers declare them; a
-/// later layer's `clear` removes an earlier layer's output field (LAYER-9).
+/// A later layer's `clear` removes an earlier layer's output field (LAYER-9).
 fn declared_outputs(
     case: &Path,
     study: &super::Scratch,
@@ -476,10 +429,6 @@ fn declared_outputs(
     declared
 }
 
-/// Compare what a positive benchmark's `entries` saved in `study` with its
-/// `expected/` files: every expected file is a declared CSV output, each
-/// declared output equals its expected file byte for byte, and the entries
-/// wrote no file beside the `staged` copy that no entry declares.
 #[track_caller]
 fn saved_outputs_are_expected(
     name: &str,

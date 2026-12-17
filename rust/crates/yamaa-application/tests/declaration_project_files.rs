@@ -1,12 +1,6 @@
 #![cfg(feature = "yaml")]
 //! The 1.0 front end for project, function and codelist files (P1-8; D8,
 //! D16, P-TYPE-1).
-//!
-//! A 1.0 project lists its function files and holds each host language's
-//! lock; a function file names its function and the callable of each host it
-//! implements; a codelist file holds one codelist source. Each lowers into its
-//! root of `yamaa_core::ast::project`, and a project prepares through them, on
-//! every public route (#3030 D76).
 mod declaration {
     mod project_files {
         use std::fs;
@@ -35,8 +29,6 @@ mod declaration {
             }
         }
 
-        /// A 1.0 file admitted at the version it declares, as an engine that
-        /// reads 1.0 files admits it.
         fn admit(path: &Path, expected: FileType) -> AdmittedDocument {
             let closures = Closures::shipped().unwrap();
             document::decode(source(path), expected, Some(LANGUAGE_VERSION), &closures)
@@ -45,7 +37,6 @@ mod declaration {
                 .unwrap()
         }
 
-        /// The written position of each node of an admitted 1.0 file.
         fn positions(document: &AdmittedDocument) -> lowering::Positions {
             let locations = &document.raw().locations;
             lowering::Positions {
@@ -68,10 +59,6 @@ mod declaration {
             }
         }
 
-        /// The converter's output for two benchmarks, which its tests checked
-        /// it reproduced: one with a function both hosts implement and an R
-        /// lock only, and one with inline codelists, a study and a section.
-        /// Each lowers with the written position of every node.
         #[test]
         fn the_converted_project_files_lower_with_their_written_positions() {
             // Seam: the AST each converted file lowers into and the written position of its nodes,
@@ -90,7 +77,6 @@ mod declaration {
             let converted =
                 repository("rust/tests/declaration-examples/adam-adsl-bmi/project.yaml");
             let project = lower(&converted);
-            // The project lists its function file and holds the R lock alone.
             let files = project
                 .functions
                 .iter()
@@ -115,7 +101,6 @@ mod declaration {
                     .collect::<Vec<_>>(),
                 [Language::Python, Language::R]
             );
-            // Every node of a function file has a written position.
             for implementation in &function.implementations {
                 assert!(implementation.callable.meta.span.is_known());
                 assert_eq!(
@@ -133,7 +118,6 @@ mod declaration {
             assert!(!declarations.sections.is_empty());
         }
 
-        /// A temporary study directory.
         struct Study(crate::support::Scratch);
         impl Study {
             fn new() -> Self {
@@ -153,16 +137,12 @@ mod declaration {
             }
         }
 
-        /// Reads each requested file beside the file that declares it, and
-        /// records what was read.
         #[derive(Default)]
         struct Files {
             read: Vec<(Kind, String)>,
-            /// The bytes of the file last located.
             held: Vec<u8>,
         }
         impl Files {
-            /// The held source the double serves for the file a project names.
             fn answer(
                 &mut self,
                 kind: Kind,
@@ -178,7 +158,6 @@ mod declaration {
                 Ok(source)
             }
         }
-        /// A file is served when it is located; its capture reads the bytes served.
         impl Resolver for Files {
             type Error = std::io::Error;
             fn inspect(&mut self, name: Name<'_>) -> Result<Located, Self::Error> {
@@ -224,8 +203,6 @@ mod declaration {
             )
         }
 
-        /// The converted `adam-adsl-bmi` project, its function file and the
-        /// R lock it keeps.
         fn converted_study() -> Study {
             let study = Study::new();
             let example = |name: &str| {
@@ -304,7 +281,6 @@ mod declaration {
                 "ct/sdtm.yaml",
                 format!("yamaa: \"1.0\"\ntype: codelists\n{CODELISTS}").as_bytes(),
             );
-            // A 1.0 project lists the file, relative to the project file.
             let project = fs::read_to_string(study.path("project.yaml")).unwrap();
             study.write(
                 "project.yaml",
@@ -328,13 +304,12 @@ mod declaration {
     }
 
     /// Public reads of a 1.0 project's dependencies: the route every public
-    /// call prepares a project through, whose shipped schemas read 1.x files
-    /// (#3030 D76). A listed file or
-    /// lock that cannot be read fails as any file a run reads, at the field
-    /// that names it (FUNC-2, FILE-11); a listed file whose header the engine
-    /// does not read fails at that field (SCHEMA-2); and a function file's
-    /// activation findings are reported in that file, its lock's in the
-    /// project file (FUNC-2, FUNC-3, FUNC-12).
+    /// call prepares a project through (#3030 D76). A listed file or lock that
+    /// cannot be read fails as any file a run reads, at the field that names it
+    /// (FUNC-2, FILE-11); a listed file whose header the engine does not read
+    /// fails at that field (SCHEMA-2); and a function file's activation
+    /// findings are reported in that file, its lock's in the project file
+    /// (FUNC-2, FUNC-3, FUNC-12).
     mod project_reads {
         use std::fs;
 
@@ -365,18 +340,12 @@ mod declaration {
         const PROJECT: &str = "yamaa: \"1.0\"\ntype: project\nfunctions: [functions/id.yaml]\nenvironments:\n  python: {lock: uv.lock}\n  r: {lock: renv.lock}\ncodelists: [ct.yaml]\n";
         const FUNCTION: &str = "yamaa: \"1.0\"\ntype: function\nname: id\ndescription: Integer identity.\nparams: [{name: x, type: int, accepts_missing: true}]\nreturns: int\nmay_return_missing: true\nimplementations: {python: program.id, r: program::id}\ntests:\n  - {id: normal, covers: [normal, boundary], args: {x: 7}, result: 7}\n  - {id: missing, covers: ['accepted-missing:x', nullable-output], args: {x: null}, result: null}\n";
         const CODELISTS: &str = "yamaa: \"1.0\"\ntype: codelists\ncodelists: [{id: SEX, name: Sex, items: [{value: F}, {value: M}]}]\n";
-        /// A 1.0 specification calling the project's function, which the 1.0
-        /// project supplies.
         const DOMAIN: &str = "yamaa: '1.0'\ntype: spec\ndomain: TEST\ninput: {SRC: {path: input.csv, types: {ID: int}}}\nkeys: [ID]\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n  - {name: VALUE, type: int, derivation: {function: {name: id, args: {x: SRC.ID}}}}\noutput: {path: output.csv, columns: [ID, VALUE]}\n";
 
-        /// The shipped 1.0 closures, which public calls read files with.
         fn reading() -> Closures {
             Closures::shipped().unwrap()
         }
 
-        /// A 1.0 project with one function file, a lock for each host and a
-        /// codelist file, and a 1.0 specification in `entry/` that calls the
-        /// function.
         struct Study(crate::support::Scratch);
         impl Study {
             fn new() -> Self {
@@ -399,16 +368,12 @@ mod declaration {
                 fs::create_dir_all(path.parent().unwrap()).unwrap();
                 fs::write(path, text).unwrap();
             }
-            /// The resource identity of `name`, written with portable
-            /// separators.
             fn identity(&self, name: &str) -> String {
                 let path = self.0.join(name).to_str().unwrap().to_owned();
                 #[cfg(windows)]
                 let path = path.replace('\\', "/");
                 path
             }
-            /// Prepare the specification in `entry/` with the project file
-            /// for `host`, on the route every host prepares a request.
             fn prepare(&self, host: Language) -> Result<FileSpecification, SelectionError> {
                 file_application::select(
                     Some(host),
@@ -429,7 +394,6 @@ mod declaration {
             }
         }
 
-        /// Condition, rule, spec paths and context of each issue.
         fn rows(
             issues: &[Diagnostic],
         ) -> Vec<(&'static str, Option<&'static str>, Vec<String>, Value)> {
@@ -598,8 +562,7 @@ mod declaration {
         #[test]
         fn activation_records_name_the_function_file_of_each_binding_and_case() {
             // Seam: the activation observations of a refused build, which the
-            // replay does not return. The issues each refusal reports are
-            // project_activation.json's binding and case cases.
+            // replay does not return.
             let study = Study::new();
             let function = study.identity("functions/id.yaml");
             let identity = || Identity {

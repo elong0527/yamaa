@@ -803,7 +803,6 @@ mod execution {
                     .map(|(key, value)| (key.clone(), value.as_str().unwrap().to_owned()))
                     .collect();
                 let expected: yamaa_core::json::Value = row["expected"].clone();
-                // Each input is served at its written path, its lowercase name.
                 let paths: Vec<(String, &str)> = inputs
                     .iter()
                     .map(|(name, bytes)| (format!("{}.csv", name.to_lowercase()), bytes.as_str()))
@@ -882,7 +881,6 @@ mod execution {
                     .map(|(key, value)| (key.clone(), value.as_str().unwrap().to_owned()))
                     .collect();
                 let expected: yamaa_core::json::Value = row["expected"].clone();
-                // Each input is served at its written path, its lowercase name.
                 let paths: Vec<(String, &str)> = inputs
                     .iter()
                     .map(|(name, bytes)| (format!("{}.csv", name.to_lowercase()), bytes.as_str()))

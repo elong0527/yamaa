@@ -1,12 +1,7 @@
 #![cfg(feature = "yaml")]
 //! One prepared value runs many times, each run in its own scope (#2821 step 1).
-//!
-//! Every kind of prepared value -- a specification alone, with a project, and
-//! alone with an input typed through a `schema` link -- runs twice on
-//! different studies, fails and then succeeds, and never sees a snapshot an
-//! earlier run captured. Expected artifacts are written here from the authored
-//! inputs: the output declares exactly the input's columns, so each study's
-//! saved CSV is its input text.
+//! The output declares exactly the input's columns, so each study's saved CSV
+//! is its input text.
 //!
 //! The seam is one `FileSpecification` run through several `RunScope`s, each
 //! with its own `MemoryResolver`, and the sources a scope retains: a case makes
@@ -45,7 +40,6 @@ fn identity() -> Identity<'static> {
     }
 }
 
-/// Specifications hold no study; each study resolver holds only its input.
 #[derive(Clone, Copy, PartialEq)]
 enum Route {
     Plain,
@@ -56,7 +50,6 @@ enum Route {
 }
 
 impl Route {
-    /// The one study input: its dataset name and authored path.
     fn input(self) -> (&'static str, &'static str) {
         if self == Route::Linked {
             ("P", "produced.csv")
@@ -64,7 +57,6 @@ impl Route {
             ("RAW", "raw.csv")
         }
     }
-    /// The saved artifacts a successful run publishes, in Save order.
     fn targets(self) -> &'static [&'static str] {
         match self {
             Route::Linked => &["memory:/final.csv"],
@@ -109,10 +101,8 @@ impl Route {
     }
 }
 
-/// One prepared value. It is only ever borrowed by its runs.
 struct Compiled(Box<FileSpecification>);
 
-/// One run's public result, whichever route produced it.
 enum Outcome {
     Domain(Box<Domain>),
     Refused(Vec<Diagnostic>),
@@ -143,7 +133,6 @@ impl Compiled {
     fn run_scope(&self, resolver: Option<Arc<dyn Resolver>>) -> RunScope {
         self.0.run_scope(resolver)
     }
-    /// Run once in `run`, borrowing this prepared value.
     fn run(&self, run: &mut RunScope) -> Outcome {
         let (_, result) = file_application::run(
             &self.0,
@@ -162,7 +151,6 @@ impl Compiled {
 
 const ROUTES: [Route; 3] = [Route::Plain, Route::Project, Route::Linked];
 
-/// A run that saved returns exactly its study's text at every target.
 fn assert_saved(route: Route, resolver: &MemoryResolver, study: &[u8]) {
     for target in route.targets() {
         assert_eq!(
@@ -186,8 +174,6 @@ fn each_route_runs_two_studies_from_one_prepared_value_with_their_own_results() 
             assert!(outcome.save());
             // Save targets resolve from this run's resolver alone.
             assert_saved(route, &resolver, bytes);
-            // The run's retained evidence lists the compile metadata, then
-            // this study's input: never another study's bytes.
             let retained = run.retained_sources();
             assert!(retained.iter().any(|(_, held)| &held[..] == bytes));
             let other = if bytes == STUDY_A { STUDY_B } else { STUDY_A };
@@ -238,7 +224,6 @@ fn a_second_run_through_the_compile_authority_holds_no_snapshot_of_the_first() {
         assert!(outcome.issues().is_empty(), "{:?}", outcome.issues());
         assert!(outcome.save());
         assert_saved(route, &resolver, STUDY_A);
-        // A new object version replaces the study input behind the same path.
         resolver.insert("/spec.yaml", route.input().1, "data:2", Arc::from(STUDY_B));
         // The first run's scope still holds its snapshot, so building in it
         // again refuses the replacement instead of reading it (FILE-10).

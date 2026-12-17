@@ -1,14 +1,9 @@
-//! Private fixture observation of a typed table the engine kept; no
-//! installed probe.
 use yamaa_adapters::json;
 use yamaa_core::{
     json::Value,
     table::{TableAccess, ValueRef},
 };
 
-/// Each row of `table`, each cell a one-key object that names its type: an
-/// integer's decimal text, a float's bits, and a date or datetime with its
-/// collected precision.
 pub fn rows<T: TableAccess>(table: &T) -> Value
 where
     T::Error: std::fmt::Debug,

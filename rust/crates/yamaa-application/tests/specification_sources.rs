@@ -3,8 +3,7 @@
 mod execution {
     mod specification_run {
         // A specification run whose findings a case can state through the public
-        // build is a case of `fixtures/diagnostics/specification_runs.json`. These
-        // tests keep the seams no case states and replay authored fixtures.
+        // build is a case of `fixtures/diagnostics/specification_runs.json`.
         use crate::support::ports::NoFunctions;
         use crate::support::specification_run::*;
         use crate::support::Edit as _;
@@ -276,8 +275,8 @@ output: {{path: output.csv, columns: [I, S]}}
                     context["maximum"] = json!(i64::MAX);
                     context["value"] = json!("9223372036854776832");
                 }
-                // The portable diagnostic now carries the geometry the core
-                // recorded for the failing expression instead of discarding it.
+                // The portable diagnostic carries the geometry the core
+                // recorded for the failing expression.
                 let (span, route): ((usize, usize), Vec<String>) = match condition {
                     "division_by_zero" => ((0, 26), Vec::new()),
                     _ => ((0, 16), Vec::new()),
@@ -415,8 +414,7 @@ output: {{path: output.csv, columns: [I, S]}}
         }
 
         /// Already data: the authored reports of the adapters'
-        /// `fixtures/csv_profile_diagnostics.json`, whose codec projections
-        /// their own suite compares.
+        /// `fixtures/csv_profile_diagnostics.json`.
         #[test]
         fn core_csv_profile_matches_independent_complete_failed_reports() {
             independent_failed_reports(
@@ -450,8 +448,7 @@ output: {{path: output.csv, columns: [I, S]}}
         }
 
         /// Already data: the authored reports of the adapters'
-        /// `fixtures/source_typing.json`, whose codec projections their own
-        /// suite compares.
+        /// `fixtures/source_typing.json`.
         #[test]
         fn core_source_typing_matches_independent_complete_failed_reports() {
             independent_failed_reports(
@@ -663,8 +660,6 @@ output: {{path: output.csv, columns: [I, S]}}
                 };
                 let attempt = run.execute_with_ports(&mut NoFunctions, &mut port, Scope::default());
                 assert_eq!(port.reads, 1);
-                // Independently authored complete failure truth; benchmark source and
-                // diagnostic declarations also receive a separate reference comparison.
                 let mut expected: yamaa_core::json::Value =
                     yamaa_adapters::json_wire::decode_slice(
                         &std::fs::read(

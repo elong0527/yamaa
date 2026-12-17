@@ -1,10 +1,8 @@
 #![cfg(feature = "yaml")]
 //! Text extract: the capacity of `str_extract`'s pattern findings (TEXT-6).
-//! The test declares sixty malformed patterns of 601 characters, built by
-//! code, and reads `PreparedRun::prepare`'s findings, a seam no case
-//! operation reaches, before the file route reports each one in full. The
-//! family's other cases are data in `tests/fixtures/diagnostics/text_extract.json`
-//! (#3798).
+//! The test reads `PreparedRun::prepare`'s findings, a seam no case operation
+//! reaches. The family's other cases are data in
+//! `tests/fixtures/diagnostics/text_extract.json` (#3798).
 #[test]
 fn all_invalid_patterns_keep_complete_findings_before_zero_row_execution() {
     let mut columns = vec![
@@ -12,14 +10,12 @@ fn all_invalid_patterns_keep_complete_findings_before_zero_row_execution() {
         yamaa_adapters::json!({"name":"TEXT","type":"str","derivation":"SRC.TEXT"}),
     ];
     let mut names = vec!["ID".to_owned(), "TEXT".to_owned()];
-    // Each declared pattern remains a separate finding within fixed width limits.
     for index in 0..60 {
         let name = format!("V{index}");
         names.push(name.clone());
         columns.push(yamaa_adapters::json!({"name":name,"type":"str","derivation":{"str_extract":{"source":"TEXT","pattern":format!("[{}","a".repeat(600)),"group":0}}}));
     }
     let spec = yamaa_adapters::json!({"yamaa":"1.0","type":"spec","domain":"TEST","keys":["ID"],"input":{"SRC":"input.csv"},"output":{"path":"output.csv","columns":names},"columns":columns});
-    // Prepared in the language it is written in.
     let document = crate::support::specification_run::prepare(
         yamaa_adapters::json_wire::encode(&spec).as_bytes(),
     );

@@ -3,42 +3,9 @@
 //! functions a double of the port answers as the case scripts them, standing
 //! in for the host behind the facade's project functions.
 //!
-//! `host_build` prepares and runs the request as `build` does, through the
-//! double, and classifies each failure the run retains as its script says, as
-//! a host classifies its own (`file_application::run`); it returns the issues
-//! of the result or of its refusal, with the output table and the run report
-//! a result holds. `host_save` builds as `host_build` does, then saves the
-//! result, as `save` does, and returns its issues afterwards and each file of
-//! the study directory it created, changed or removed. Each takes the study a
-//! case stages ([`super::study`]), the `specification` and the optional
-//! `project` a request names, the `host` it runs for, `python` unless
-//! written, and the double's script (`functions`).
-//!
-//! The script answers the port's three calls:
-//! - `lock`, the failure the lock verification raises; without it, the lock
-//!   verifies;
-//! - `bind`, each function whose binding raises, with its failure; every
-//!   other binding succeeds;
-//! - `calls`, the reply to each invocation, found by its `function` and its
-//!   `args`, each argument's name and value written as a table cell: the
-//!   value it `returns`, the failure it `raises`, a result the host could not
-//!   represent, with its failure (`rejects`), or a panic (`"unwinds":
-//!   true`). An invocation the script gives no reply refuses the input.
-//!
-//! A failure is a host exception (`class` and `message`), a value the host
-//! rejected (`reason` and `returned`), lock findings (`lock`, each with its
-//! `package`, `reason`, `expected` and `actual`), each a fact the host
-//! classifies it with; `"opaque"`, a failure the host does not classify; or
-//! `"interrupt"`, the host's interrupt.
-//!
-//! The double logs what the port received and where the run starts reading
-//! its study input, in order ([`logged`]): `lock <language> <kind>
-//! <written>: <function>=<call>, ...` for the lock verification and the
-//! functions it names, `bind <function>: <call>(<parameter>, ...)` for a binding,
-//! `<function>(<name>=<value>, ...)` for an invocation, each value written as
-//! a table cell, and `input` for the study input. The case form holds no
-//! call log, so `fixtures/function_call_contracts.json` states each case's,
-//! which `case_api_contracts.rs` compares.
+//! An invocation the script gives no reply refuses the input. The case form
+//! holds no call log, so `fixtures/function_call_contracts.json` states each
+//! case's, which `case_api_contracts.rs` compares.
 use super::{contents, host, path, rows, study, File, Reported, STUDY};
 use crate::support::diagnostic::{
     form::{self, Outcome},
@@ -71,7 +38,6 @@ pub(super) fn run(operation: &str, input: &Value) -> Option<Reported> {
     logged(operation, input).map(|(reported, _)| reported)
 }
 
-/// What `operation` reports for `input`, with the calls its port received.
 pub(super) fn logged(operation: &str, input: &Value) -> Option<(Reported, Vec<String>)> {
     let saves = match operation {
         "host_build" => false,
@@ -153,8 +119,6 @@ pub(super) fn logged(operation: &str, input: &Value) -> Option<(Reported, Vec<St
     Some((reported, log.0.take()))
 }
 
-/// The calls the port received and the run's study input, in order; the
-/// run's observer, which logs where it starts reading its input.
 #[derive(Clone, Default)]
 struct Log(Rc<RefCell<Vec<String>>>);
 
@@ -175,8 +139,6 @@ impl Observer for Log {
     }
 }
 
-/// A failure the script has a call raise, with the facts the host classifies
-/// it with.
 #[derive(Clone, Debug)]
 enum Failure {
     Exception {
@@ -237,8 +199,6 @@ impl Failure {
     }
 }
 
-/// What the host classifies a retained failure as: its exception or rejected
-/// value, its lock findings, or nothing.
 fn classify(failure: &Failure) -> Classification {
     match failure {
         Failure::Exception { class, message } => Classification::Host(CallbackError::Exception {
@@ -264,7 +224,6 @@ fn classify(failure: &Failure) -> Classification {
     }
 }
 
-/// The reply to one invocation.
 enum Reply {
     Returns(Scalar),
     Raises(Failure),
@@ -272,12 +231,10 @@ enum Reply {
     Unwinds,
 }
 
-/// How the double answers each call.
 #[derive(Default)]
 struct Script {
     lock: Option<Failure>,
     bind: BTreeMap<String, Failure>,
-    /// Each invocation's function and arguments, by name, and its reply.
     calls: Vec<(String, Value, Reply)>,
 }
 
@@ -329,7 +286,6 @@ impl Script {
     }
 }
 
-/// The value a table cell writes.
 fn scalar(cell: &Value) -> Scalar {
     match cell {
         Value::Null => Scalar::Missing,
@@ -348,17 +304,13 @@ fn scalar(cell: &Value) -> Scalar {
     }
 }
 
-/// The double of the host-functions port: it answers each call as its script
-/// says and logs it.
 struct Port {
     script: Script,
     log: Log,
-    /// Each invocation the script gives no reply to.
     unscripted: Vec<String>,
 }
 
 impl HostFunctions for Port {
-    /// The bound function's name.
     type Handle = String;
     type Error = Failure;
 

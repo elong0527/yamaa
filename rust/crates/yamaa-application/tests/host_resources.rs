@@ -239,13 +239,12 @@ fn abort_removes_only_the_staging_token_not_the_target() {
     assert_eq!(backend.staged_count(), 0);
 }
 
-/// A declaring identity and a written path.
 #[cfg(feature = "yaml")]
 type Name = (String, String);
 
 /// Serves each name under the location a Windows walk would give it, so a
 /// test on any host can place an entry on a local drive and its parent on
-/// another drive or on a network share, and records every capture.
+/// another drive or on a network share.
 #[cfg(feature = "yaml")]
 #[derive(Default)]
 struct Located {
@@ -289,10 +288,9 @@ impl Resolver for Located {
     }
 }
 
-/// An entry at `entry` whose parent, written `P:/std/base.yaml`, lies at
-/// `parent`: the parent declares its input beside itself (FILE-1, LAYER-10).
-/// Folders named like the parent's share also hold that input beside the
-/// entry, where a parent step through the entry's root would lead.
+/// The parent declares its input beside itself (FILE-1, LAYER-10). Folders
+/// named like the parent's share also hold that input beside the entry,
+/// where a parent step through the entry's root would lead.
 #[cfg(feature = "yaml")]
 fn parent_elsewhere(entry: &str, parent: &str) -> Located {
     const ENTRY: &[u8] = b"yamaa: \"1.0\"\ntype: spec\nparent: P:/std/base.yaml\ndomain: CHILD\n";
@@ -353,15 +351,11 @@ fn a_parent_on_another_share_is_refused_rather_than_read_from_the_entry_root() {
     use yamaa_core::project_function::Language;
     const PARENT: &str = "//server/share/std/base.yaml";
     for (entry, entry_root) in [
-        // The entry on a local drive, the parent on a share it maps.
         ("C:/study/child.yaml", "C:"),
-        // The entry below `/`.
         ("/study/child.yaml", "/"),
-        // The entry on one share, the parent on another.
         ("//other/share/study/child.yaml", "//other/share"),
     ] {
-        // LAYER-10's finding, never the opaque engine refusal: the parent,
-        // the path it writes beside itself and both roots.
+        // LAYER-10's finding, never the opaque engine refusal.
         let refused = |issues: &[yamaa_core::diagnostic::Diagnostic], route: &str| {
             assert_eq!(issues.len(), 1, "{entry} {route}: {issues:?}");
             let issue = &issues[0];
@@ -409,7 +403,6 @@ fn a_parent_on_another_share_is_refused_rather_than_read_from_the_entry_root() {
             ["child.yaml", "P:/std/base.yaml"],
             "{entry}"
         );
-        // A check and a resolve report the same.
         refused(
             &yamaa_application::file_application::check_located(
                 Some(Language::Python),
@@ -431,7 +424,6 @@ fn a_parent_on_another_share_is_refused_rather_than_read_from_the_entry_root() {
     }
 }
 
-/// Records the written path of every request, then serves it from `files`.
 #[cfg(feature = "yaml")]
 struct Asked<R> {
     files: R,
@@ -446,15 +438,10 @@ impl<R: Resolver> Resolver for Asked<R> {
 }
 
 /// Seam: the routes no operation reads, the local resolved artifact and
-/// every route through a caller's resolver, with the names
-/// that resolver was asked for; the local file route's check and build are
-/// `fixtures/diagnostics/local_paths.json`'s `a_parent_..._is_refused_as_written`
-/// cases. FILE-5 and LAYER-2: a `parent` spelled with an empty segment, a
-/// trailing separator, a network share's root or a backslash fails validation
-/// with the written-form condition at `parent`, naming the path as written
-/// and the layer that writes it, never with the engine's own refusal. The
-/// spelling is judged before any resolver is asked for the parent: the local
-/// file resolver or a caller's, which here would serve the name.
+/// every route through a caller's resolver, with the names that resolver was
+/// asked for. FILE-5 and LAYER-2: the spelling is judged before any resolver
+/// is asked for the parent: the local file resolver or a caller's, which here
+/// would serve the name.
 #[cfg(feature = "yaml")]
 #[test]
 fn a_malformed_parent_spelling_is_refused_as_written_on_every_route() {
@@ -491,7 +478,6 @@ fn a_malformed_parent_spelling_is_refused_as_written_on_every_route() {
                 "{parent} {route}"
             );
         };
-        // Through the local file resolver.
         std::fs::write(child, &entry).unwrap();
         let Err(issues) = yamaa_application::resolved_artifact::resolve(
             child,
@@ -502,7 +488,6 @@ fn a_malformed_parent_spelling_is_refused_as_written_on_every_route() {
             panic!("{parent}: resolved a malformed parent");
         };
         refused(&issues, "resolve", &local);
-        // Through a caller's resolver that serves the parent under that name.
         let served = || {
             let files = MemoryResolver::default();
             files.insert(
@@ -569,10 +554,8 @@ fn a_malformed_parent_spelling_is_refused_as_written_on_every_route() {
 
 /// Seam: symbolic links made on a Unix host and the link kinds a caller's
 /// resolver reports, which no case can stage. FILE-8 and LAYER-2: a `parent`
-/// that reaches a symbolic link, as the layer's own name or as a directory on
-/// its way, fails validation with `resource_path_symlink` at `parent`, naming
-/// the path as written and the layer that writes it, as every other declared
-/// file a run reads does, never with the engine's own refusal (#3030 D73). A
+/// that reaches a symbolic link fails validation as every other declared file
+/// a run reads does, never with the engine's own refusal (#3030 D73). A
 /// caller's resolver that reports a link, a junction or another reparse point
 /// for the parent is refused from that report alone (FILE-7).
 #[cfg(feature = "yaml")]
@@ -601,12 +584,9 @@ fn a_linked_parent_is_refused_at_parent_on_every_route() {
                 "{parent} {route}"
             );
         };
-    // Through the local file resolver: a link in the layer's own name, in a
-    // directory on its way, and a link whose target does not exist.
     #[cfg(unix)]
     {
         const PARENT: &[u8] = b"yamaa: '1.0'\ntype: spec\ndomain: BASE\nkeys: [ID]\ninput: {SRC: {path: src.csv, types: {ID: int}}}\noutput: {path: out.csv, columns: [ID]}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n";
-        // Removed when the test ends, by a panic too.
         let scratch = crate::support::Scratch::new("linked-parent");
         std::fs::create_dir_all(scratch.join("std")).unwrap();
         std::fs::write(scratch.join("std/base.yaml"), PARENT).unwrap();
@@ -656,8 +636,6 @@ fn a_linked_parent_is_refused_at_parent_on_every_route() {
             }
         }
     }
-    // Through a caller's resolver that reports the kind of entry the parent
-    // reaches.
     for (surface, header) in HEADERS {
         for kind in [
             ResourceKind::SymbolicLink,

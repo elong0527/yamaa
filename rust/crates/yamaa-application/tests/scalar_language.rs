@@ -2,9 +2,6 @@
 //! Scalar contracts: scalar language, secondary scalar operands and run report.
 mod scalar {
     mod scalar_language {
-        // Every scalar operation a run saves, refuses or checks is a case of
-        // `fixtures/diagnostics/scalar_operations.json`. The test left here
-        // reads benchmark truth.
         use std::{fs, path::Path};
         use yamaa_application::file_application;
         use yamaa_core::domain_entry::Request;
@@ -76,9 +73,7 @@ mod scalar {
                 crate::support::study::identity("test", &specification),
             )
         }
-        /// Already data: four benchmarks' own `expected/error.yaml`, whose
-        /// context each issue holds as a subset, the mixed ones run with no
-        /// input directory.
+        /// Already data: four benchmarks' own `expected/error.yaml`.
         #[test]
         fn unchanged_scalar_benchmarks_and_negative_truth() {
             for name in [
@@ -119,9 +114,6 @@ mod scalar {
         }
     }
     mod secondary_scalar_operands {
-        //! Implicit joins bind completed keys, preserve laziness and keep source scopes.
-        //! Every case these tests do not keep is in
-        //! `fixtures/diagnostics/secondary_operands.json`.
         use crate::support::Edit as _;
         use std::{fs, path::Path};
         use yamaa_application::file_application;
@@ -368,10 +360,6 @@ rows:
         }
     }
     mod run_report {
-        // Every report a run builds or saves, and what a save publishes, is a
-        // case of `fixtures/diagnostics/run_report.json`. These tests keep
-        // the seams a case cannot state: what a save returns and records, and
-        // a save repeated on one held result.
         use crate::support::Edit as _;
         use std::{fs, path::PathBuf};
         use yamaa_application::file_application;

@@ -1,4 +1,3 @@
-//! Private typed predicate observations for independent differential fixtures.
 use super::syntax_spans as spans;
 use yamaa_adapters::json;
 use yamaa_core::expression::{Comparison, CompiledExpression, Context, NodeKind, TemporalKind};
@@ -15,12 +14,10 @@ pub fn observe(expression: &str) -> Value {
     json!({"outcome":outcome})
 }
 
-/// Temporal spelling is syntax metadata, not a conversion or precision policy.
 fn temporal_name(kind: TemporalKind) -> &'static str {
     kind.name()
 }
 
-/// Emit the existing portable AST vocabulary, retaining operand/call character sites.
 /// Parser-built children are unique occurrences, not a caller-controlled DAG.
 fn ast(compiled: &CompiledExpression, id: usize) -> Value {
     let syntax = compiled.syntax();

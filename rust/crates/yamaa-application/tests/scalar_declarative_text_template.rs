@@ -1,11 +1,10 @@
 #![cfg(feature = "yaml")]
 //! Text template: what no case of `tests/fixtures/diagnostics/` can state
 //! for `str_template` (TEXT-3, #3798). The first test proves the template
-//! parser (`yamaa_core::text_template`), whose parts and identifiers no run
-//! reports, against the parse cases of `yaml/grammar/string-template.yaml`;
-//! it is their only reader. The others are capacity tests: they build long
-//! templates and many columns by code and read `PreparedRun::prepare`, a
-//! seam no case operation reaches, before the file route.
+//! parser, whose parts and identifiers no run reports, against the parse cases
+//! of `yaml/grammar/string-template.yaml`; it is their only reader. The others
+//! are capacity tests that read `PreparedRun::prepare`, a seam no case
+//! operation reaches.
 use std::{fs, path::Path};
 
 fn reference() -> yamaa_core::json::Value {

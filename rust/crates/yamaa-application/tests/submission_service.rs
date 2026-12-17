@@ -4,8 +4,7 @@
 //! that records every request (DEFINE-3, DEFINE-28, PROJECT-14).
 //!
 //! The seam is that resolver's log of operations, written paths and held
-//! references, and the `PublicationState` before any save; a `define` case
-//! states only the issues and the files saved.
+//! references, and the `PublicationState` before any save.
 mod service {
     use std::sync::{Arc, Mutex};
     use yamaa_adapters::{
@@ -25,15 +24,10 @@ mod service {
     const STUDY: &str = "study:\n  id: STUDY01\n  name: Study\n  description: Independent service fixture\n  protocol_name: Protocol\n";
     const SDTM: &str = "sdtm:\n  standards:\n    - name: SDTMIG\n      version: \"3.4\"\n      status: Final\n  specs: []\n  define: define.xml\n  context: Other\n";
 
-    /// One request a composition made: its operation, the path as written,
-    /// and whether it held a reference (a freshness check or a held target).
     type Seen = (Operation, &'static str, bool);
 
-    /// The requests a resolver refuses, and the failure it answers them with.
     type Refusal = (fn(&Request<'_>) -> bool, Failure);
 
-    /// A caller's resolver over a memory store holding one project file. It
-    /// records every request, and refuses the requests `refused` selects.
     struct Recorder {
         store: MemoryResolver,
         seen: Mutex<Vec<(Operation, String, bool)>>,
@@ -81,7 +75,6 @@ mod service {
             .map(|&(operation, written, held)| (operation, written.to_owned(), held))
             .collect()
     }
-    /// Compose `section` of the recorder's project, created at `created`.
     fn compose(resolver: &Arc<Recorder>, section: Submission, created: Option<&str>) -> Define {
         Define::prepare(
             "project.yaml",
@@ -92,15 +85,13 @@ mod service {
             Some(Arc::clone(resolver) as Arc<dyn Resolver>),
         )
     }
-    /// The project file is located, then read once, and nothing else is
-    /// requested.
     const PROJECT_READ: &[Seen] = &[
         (Operation::Inspect, "project.yaml", false),
         (Operation::Capture, "project.yaml", false),
     ];
 
     /// An explicit creation time is admitted before anything is read
-    /// (DEFINE-3); the clock is never read for it.
+    /// (DEFINE-3).
     #[test]
     fn explicit_creation_admits_before_any_capture_or_clock() {
         for created in ["2026-10-11T00:00:00.5", "2026-02-30T00:00:00"] {
@@ -168,7 +159,6 @@ mod service {
             xml.contains(&format!("CreationDateTime=\"{CREATED}\"")),
             "{xml}"
         );
-        // A save writes the held file to the target the resolver named.
         let paths = define
             .plan()
             .unwrap()
@@ -186,11 +176,8 @@ mod service {
         }
     }
 
-    /// A captured file that changed before verification refuses the
-    /// composition with FILE-10's condition at the field that declared it, the
-    /// path as written, before any target is requested. A caller's resolver
-    /// names the file by a reference that is not its location, and the
-    /// verification still finds its declaration.
+    /// A caller's resolver names the file by a reference that is not its
+    /// location, and the verification still finds its declaration (FILE-10).
     #[test]
     fn a_file_changed_before_verification_fails_at_its_field_before_any_target() {
         let resolver = Arc::new(Recorder::new(&format!("{STUDY}{SDTM}")).refusing(
@@ -198,7 +185,6 @@ mod service {
             Failure::Changed,
         ));
         let define = compose(&resolver, Submission::Sdtm, Some(CREATED));
-        // The composition keeps the resolver's original change.
         assert!(
             matches!(
                 define.failure(),
@@ -341,10 +327,9 @@ mod service {
         assert_eq!(resolver.seen(), requests(PROJECT_READ));
     }
 
-    /// A project file that no longer declares the selected section when
-    /// composition reads it refuses the section as any undeclared section is
-    /// refused (PROJECT-14), before its declarations are checked or any
-    /// specification is read.
+    /// The section is refused as any undeclared section is refused
+    /// (PROJECT-14), before its declarations are checked or any specification
+    /// is read.
     #[test]
     fn a_project_that_no_longer_declares_the_selected_section_refuses_it() {
         let resolver = Arc::new(Recorder::new(&format!("{STUDY}{SDTM}")));

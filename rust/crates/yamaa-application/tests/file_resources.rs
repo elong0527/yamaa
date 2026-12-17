@@ -1,8 +1,6 @@
 //! File contracts: local paths and shared Define-XML. The cases that write
 //! files, make one call and compare what it reports are
-//! `fixtures/diagnostics/local_paths.json` and `shared_define.json`; each
-//! test here proves a seam the replay cannot reach, which its first comment
-//! names, or stays by design (#3778).
+//! `fixtures/diagnostics/local_paths.json` and `shared_define.json` (#3778).
 mod file {
     #[cfg(feature = "yaml")]
     mod local_paths {
@@ -158,12 +156,6 @@ mod file {
             use yamaa_application::specification_report::Identity;
             use yamaa_core::{domain_entry::Request, schema::DocumentNode};
 
-            /// What one composition makes observable: the composed output's
-            /// `path`, `report` and `relative_to`; the written origin of each
-            /// output path, as its declaring source, its base source and its
-            /// spelling; the conditions its build reports; whether its save
-            /// wrote; every file the save created or changed, by its path in
-            /// the study; and the bytes of the primary artifact among them.
             #[derive(Debug, PartialEq)]
             struct Observed {
                 resolved: [String; 3],
@@ -173,11 +165,6 @@ mod file {
                 written: Vec<String>,
                 artifact: Option<Vec<u8>>,
             }
-            /// One composition: what the base layer adds to its output, what
-            /// the shared replacement clears and what the entry writes; then
-            /// the resolved path, report and base, each path's origin as its
-            /// declaring layer, its base layer and its spelling, and the files
-            /// the save writes.
             struct Case {
                 label: &'static str,
                 inherited_base: &'static str,
@@ -326,8 +313,7 @@ mod file {
         /// Seam: a symbolic link in the study directory, which a case's
         /// staged files cannot hold. A link is found when the file is
         /// inspected, after the layers are composed, so its finding names no
-        /// layer; the URI source refused where its layer is read is
-        /// `local_paths.json::a_uri_input_source_keeps_its_normative_cause_and_authored_path`.
+        /// layer.
         #[test]
         fn public_symlink_sources_keep_their_normative_cause_and_authored_path() {
             use yamaa_application::specification_report::Identity;
@@ -617,12 +603,8 @@ mod file {
     #[cfg(feature = "yaml")]
     mod shared_define {
         //! Shared Define-XML generation over the DM, LB and AE benchmarks. The
-        //! compositions that compare what one call reports, its issues and the
-        //! files its save publishes, whole or by the parts of a generated
-        //! document they select, are the cases of
-        //! `fixtures/diagnostics/shared_define.json`; the tests here compare
-        //! what a composition holds and reads between its preparation and its
-        //! save, or stay by design (#3778).
+        //! tests here compare what a composition holds and reads between its
+        //! preparation and its save, or stay by design (#3778).
         use crate::support::Edit as _;
         use std::{
             fs,
@@ -662,7 +644,6 @@ mod file {
                 }
                 this
             }
-            /// Rewrite the copied project file; every replaced text must exist.
             fn edit_project(&self, changes: &[(&str, &str)]) {
                 let path = self.0.join("project.yaml");
                 let mut text = fs::read_to_string(&path).unwrap();
@@ -684,9 +665,7 @@ mod file {
             }
         }
         /// Seam: what the save writes after the composition's sources change
-        /// or go, and that it reads nothing again. The parts of the generated
-        /// Define-XML it compares first are the document the save then writes
-        /// from what the composition holds.
+        /// or go, and that it reads nothing again.
         #[test]
         fn lb_value_metadata_uses_original_published_bytes_and_family_valid_completion() {
             let temp = Temp::fixture("sdtm-lb-metadata", true);
@@ -760,9 +739,7 @@ mod file {
         }
         /// Stays beside the replay by design (#3778): it finds its issue by
         /// substrings of the context, the value-level codelist and the test
-        /// code it names. The original source the creatinine entry inherits
-        /// is refused in
-        /// `shared_define.json::an_lb_value_entry_inheriting_the_original_investigator_source_is_refused_with_zero_writes`.
+        /// code it names.
         #[test]
         fn a_published_unit_outside_its_value_level_codelist_is_refused_with_zero_writes() {
             let temp = Temp::fixture("sdtm-lb-metadata", true);
@@ -836,8 +813,6 @@ mod file {
                 fs::read(temp.0.join("dm.json")).unwrap(),
                 fs::read(expected.join("dm.json")).unwrap()
             );
-            // A repeated save rewrites the same held bytes without reading a
-            // source again, so a deleted document is restored unchanged.
             fs::remove_file(temp.0.join("define.xml")).unwrap();
             assert!(run.save().unwrap());
             assert_eq!(reads, run.capture_reads());
@@ -932,9 +907,7 @@ mod file {
         /// Seam: a target that becomes a directory between the composition
         /// and its save, which a case's staged files cannot change, since the
         /// composition admits its targets when it is prepared, and the
-        /// failure and publication states the save records. A semantic
-        /// failure's zero writes are
-        /// `shared_define.json::a_semantic_failure_writes_nothing`.
+        /// failure and publication states the save records.
         #[test]
         fn a_target_refused_at_save_stops_the_composition_with_zero_writes() {
             let temp = Temp::fixture("sdtm-dm-metadata", true);
@@ -1024,13 +997,7 @@ mod file {
             assert_eq!(after, names, "no publication residue");
         }
         /// Stays beside the replay by design (#3778): it reads one member of
-        /// the context's key values. The relocated dataset, the artifact
-        /// outside the document's directory and the stale published contract
-        /// are `shared_define.json`'s
-        /// `a_transport_file_is_published_beside_the_document_wherever_its_dataset_is`,
-        /// `an_artifact_outside_the_documents_directory_is_refused_without_a_transport`,
-        /// `a_published_dataset_with_reordered_columns_fails_its_producer_contract`
-        /// and `a_published_dataset_missing_a_declared_column_fails_its_producer_contract`.
+        /// the context's key values.
         #[test]
         fn a_published_value_outside_its_codelist_keeps_the_verification_phase_and_row_key() {
             // REQ0957 preserves the verification phase, offending value and row key.
@@ -1056,10 +1023,7 @@ mod file {
         }
         /// Stays beside the replay by design (#3778): it finds its issue by a
         /// substring of its first spec path, and asserts that a plain lookup
-        /// raises no such issue. The DM refutations are `shared_define.json`'s
-        /// `an_allowed_values_check_beside_its_codelist_is_redundant`,
-        /// `an_assembled_identifier_refutes_a_protocol_origin` and
-        /// `a_label_in_the_metadata_mapping_is_a_reserved_key`.
+        /// raises no such issue.
         #[test]
         fn a_plain_dictionary_lookup_refutes_no_collected_origin_and_a_deriving_lookup_does() {
             // The coded terms come from a lookup that derives its upper-case

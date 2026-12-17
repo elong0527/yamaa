@@ -5,18 +5,11 @@
 //! and predicate suggestions. The family's other cases are in
 //! `tests/fixtures/diagnostics/`: `declarative_self.json`,
 //! `inheritance.json`, `integer_literals.json`, `windows.json`,
-//! `verification.json`, `missing_order.json` and `empty_child.json` (#3798);
-//! `api_contracts` holds the build and save seams the replay cannot express.
+//! `verification.json`, `missing_order.json` and `empty_child.json` (#3798).
 
 mod execution {
     mod declarative_source_selection {
         //! Independently authored typed public results and ordered source-selection findings.
-        //!
-        //! These stay beside the replay (#3798): each reads a fixture that
-        //! `tools/staging/stage_specification_inputs.py` also stages for both
-        //! installed hosts, so its truth keeps that one form, and each checks
-        //! what a replay case cannot state, a save repeated after the input
-        //! changes and every run made twice.
         use std::fs;
         use yamaa_adapters::public_table::PublicTable;
         use yamaa_application::specification_report::Identity;
@@ -192,9 +185,6 @@ mod execution {
         /// A seam the replay cannot reach: the Rust reader of
         /// `source_selection.json`, which both installed hosts' suites stage
         /// too, run twice, with each save repeated after its input changes.
-        /// Each case is an authored complete result, its typed table, issues,
-        /// handler ledger, capture order and retained save, which no benchmark
-        /// states.
         #[test]
         fn every_source_selection_case_keeps_exact_types_diagnostics_counts_and_saved_bytes() {
             verify_truth(include_str!("fixtures/source_selection.json"));
@@ -202,9 +192,7 @@ mod execution {
         /// A seam the replay cannot reach: the Rust reader of
         /// `source_filter_scope.json`, which both installed hosts' suites
         /// stage too, run twice, with each save repeated after its input
-        /// changes. Each case is an authored complete result, its typed table,
-        /// issues, handler ledger, capture order and retained save, which no
-        /// benchmark states.
+        /// changes.
         #[test]
         fn group_key_filters_have_complete_normative_findings_and_record_controls() {
             verify_truth(include_str!("fixtures/source_filter_scope.json"));
@@ -213,9 +201,7 @@ mod execution {
         /// A seam the replay cannot reach: the Rust reader of
         /// `source_filter_mixed.json`, which both installed hosts' suites
         /// stage too, run twice, with each save repeated after its input
-        /// changes. Each case is an authored complete result, its typed table,
-        /// issues, handler ledger, capture order and retained save, which no
-        /// benchmark states.
+        /// changes.
         #[test]
         fn mixed_grouped_and_record_templates_preserve_only_shared_group_key_scalars() {
             verify_truth(include_str!("fixtures/source_filter_mixed.json"));
@@ -223,11 +209,6 @@ mod execution {
     }
     mod diagnostic_sites {
         //! Original public unknown-reference findings retain the authored diagnostic site.
-        //!
-        //! This stays beside the replay (#3798): its truth is a host-fixture
-        //! family both installed hosts read, and it checks each specification
-        //! before and after its inputs exist, where a replay case writes one
-        //! set of files.
         use std::fs;
 
         use yamaa_core::diagnostic::Diagnostic;
@@ -308,11 +289,6 @@ mod execution {
     }
     mod intermediate_dependencies {
         //! Original cyclic donor reads and valid dependency order through public routes.
-        //!
-        //! This stays beside the replay (#3798): its truth is a host-fixture
-        //! family both installed hosts read, and it checks each specification
-        //! before and after its inputs exist, where a replay case writes one
-        //! set of files.
         use std::fs;
 
         use yamaa_core::diagnostic::Diagnostic;
@@ -425,9 +401,6 @@ mod execution {
     }
     mod intermediate_row_drivers {
         //! Named row drivers traverse filtered donor records without lookup keys.
-        //!
-        //! This stays beside the replay (#3798): its truth is a host-fixture
-        //! family both installed hosts read.
         use std::fs;
         use yamaa_application::file_application;
         use yamaa_core::domain_entry::Request;
@@ -512,11 +485,6 @@ mod execution {
     }
     mod key_expressions {
         //! Independent current-row key operands through complete file check/build/save routes.
-        //!
-        //! These stay beside the replay (#3798): each reads the host-fixture
-        //! family both installed hosts read, the first checking each
-        //! specification before and after its inputs are captured, and the
-        //! second running one of its specifications with inputs missing.
         use crate::support::Edit as _;
         use std::fs;
 
@@ -674,10 +642,6 @@ mod execution {
         /// A seam the replay cannot reach: one case of the shared
         /// host-fixture family `key_expressions`, which both installed hosts
         /// read, run with its inputs missing.
-        /// `negative-path-missing` and `negative-path-directory` refuse one
-        /// missing input and a directory in an input's place; no benchmark
-        /// meets either beside an ill-typed filter or an output declaration
-        /// fault left for a later checkpoint, nor reports two inputs at once.
         #[test]
         fn missing_sources_keep_filter_types_but_other_resource_and_output_checkpoints_stay_separate(
         ) {
@@ -754,9 +718,6 @@ mod execution {
     }
     mod namespace_admission {
         //! The original namespace obligations through complete public check and build.
-        //!
-        //! This stays beside the replay (#3798): its truth is a host-fixture
-        //! family both installed hosts read.
         use std::fs;
 
         use yamaa_core::domain_entry::Request;
@@ -831,8 +792,7 @@ mod execution {
     mod nested_windows {
         //! The window defaults an output key reads transitively, through two
         //! benchmarks. This stays beside the replay (#3798): it reproduces
-        //! benchmarks, which a replay case cannot run. The family's other
-        //! cases are in `tests/fixtures/diagnostics/windows.json`.
+        //! benchmarks, which a replay case cannot run.
         /// `adam-adlb-bds` keys its rows by `ASEQ`, a column window over the
         /// rows of three filtered templates ordered by the `PARAMCD` each
         /// template derives, and `sdtm-dm-race-ethnicity` keys `SUPPDM` by
@@ -846,9 +806,6 @@ mod execution {
     }
     mod predicate_suggestions {
         //! Original qualified-name suggestions and their unknown/ambiguous neighbors.
-        //!
-        //! This stays beside the replay (#3798): its truth is a host-fixture
-        //! family both installed hosts read.
         use std::fs;
         use yamaa_application::file_application;
         use yamaa_core::domain_entry::Request;
@@ -922,8 +879,7 @@ mod execution {
     mod api_contracts {
         //! Seams the replay cannot express: required preparation routes,
         //! output presence, save return values, publication timing and a
-        //! second save after input changes. Expectations come from the
-        //! original tests, independently of the replay's issue/byte checks.
+        //! second save after input changes.
         use crate::support::diagnostic::{operations, replay};
         use std::{collections::BTreeSet, fs};
         use yamaa_application::file_application;

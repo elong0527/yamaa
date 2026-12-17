@@ -1,11 +1,8 @@
 #![cfg(feature = "yaml")]
 //! The staleness guard (PROJECT-15) through the shared Define service. A
 //! specification that declares `output.report` composes only with the
-//! artifact and the inputs its saved run report records. Each study here is
-//! built and saved by a real run first, so a report that matches is the one
-//! the engine wrote; each mismatch then changes one file after that save.
-//! The compositions of a study as its build saved it, or of files staged as a
-//! build leaves them, are define cases of
+//! artifact and the inputs its saved run report records. The compositions of
+//! a study as its build saved it are define cases of
 //! `tests/fixtures/diagnostics/shared_define.json` (#3798).
 mod staleness {
     use crate::support::Edit as _;
@@ -39,7 +36,6 @@ sdtm:
   context: Other
 "#;
 
-    /// DM over one raw input, saving its artifact and its run report.
     const SPEC: &str = r#"yamaa: "1.0"
 type: spec
 model: SDTM
@@ -97,7 +93,6 @@ submission:
 
     struct Study(crate::support::Scratch);
     impl Study {
-        /// A study whose project lists `spec` as `dm.yaml`, over [`RAW`].
         fn new(spec: &str) -> Self {
             let root = crate::support::Scratch::canonical("staleness");
             let study = Self(root);
@@ -106,8 +101,6 @@ submission:
             study.write("raw.csv", RAW);
             study
         }
-        /// [`Study::new`], built and saved: the artifact and the report the
-        /// engine writes.
         fn built(spec: &str) -> Self {
             let study = Self::new(spec);
             let mut result = study.run();
@@ -124,7 +117,6 @@ submission:
         fn path(&self, name: &str) -> String {
             self.0.join(name).to_str().unwrap().to_owned()
         }
-        /// One run of `dm.yaml` alone, which the composition reads back.
         fn run(&self) -> file_application::Domain {
             let path = self.path("dm.yaml");
             crate::support::study::domain(
@@ -160,7 +152,6 @@ submission:
         Value::String(value.into())
     }
 
-    /// The one issue a refused composition reports.
     fn issue(define: &Define) -> Diagnostic {
         assert!(
             define.plan().is_none(),
@@ -172,9 +163,6 @@ submission:
         issue.clone()
     }
 
-    /// The facts a stale artifact's finding compared, after asserting its
-    /// condition, its path at the listing's report and the dataset and report
-    /// every such finding names.
     fn stale(define: &Define, reason: &str) -> Vec<(String, Value)> {
         let issue = issue(define);
         assert_eq!(issue.code, ConditionCode::StaleArtifact, "{issue:?}");
@@ -195,14 +183,9 @@ submission:
         facts
     }
 
-    /// Seam: the bytes the build of a composed study saves. The define cases
-    /// `a_matching_report_composes` and
-    /// `an_inherited_output_report_compares_the_entry_relative_output_path`
-    /// of `shared_define.json` build `dm.yaml` first (`built`) and compose
-    /// what it saved, and a `save` case states every file its save writes,
-    /// but the run report saved beside the artifact is a CSV no authored file
-    /// holds, which `select` does not read. The inherited build's run row is
-    /// the case `an_inherited_output_s_run_report_names_its_entry_relative_path`.
+    /// Seam: the bytes the build of a composed study saves. The run report
+    /// saved beside the artifact is a CSV no authored file holds, which
+    /// `select` does not read.
     #[test]
     fn a_composed_study_s_build_saves_its_artifact() {
         let study = Study::built(SPEC);
@@ -217,10 +200,7 @@ submission:
         assert_eq!(study.read("base/dm.csv"), DM.as_bytes());
     }
 
-    /// Seam: a file changed after the build that saved its report. A define
-    /// case of `shared_define.json` builds its `built` specifications or
-    /// stages its files, and a report no authored file holds is only built,
-    /// so no case changes a file between that build and the composition.
+    /// Seam: a file changed after the build that saved its report.
     #[test]
     fn renaming_an_inherited_output_still_makes_its_report_stale() {
         let study = Study::new("yamaa: \"1.0\"\ntype: spec\nparent: base/parent.yaml\n");
@@ -244,14 +224,10 @@ submission:
         );
     }
 
-    /// Seam: a file changed after the build that saved its report. A define
-    /// case of `shared_define.json` builds its `built` specifications or
-    /// stages its files, and a report no authored file holds is only built,
-    /// so no case changes a file between that build and the composition.
+    /// Seam: a file changed after the build that saved its report.
     #[test]
     fn a_report_that_names_another_output_path_is_stale() {
         let study = Study::built(SPEC);
-        // The output is renamed after the run; its report records dm.csv.
         study.write("dm.yaml", SPEC.edit("path: dm.csv", "path: dm2.csv"));
         study.write("dm2.csv", DM);
         assert_eq!(
@@ -260,10 +236,7 @@ submission:
         );
     }
 
-    /// Seam: a file changed after the build that saved its report. A define
-    /// case of `shared_define.json` builds its `built` specifications or
-    /// stages its files, and a report no authored file holds is only built,
-    /// so no case changes a file between that build and the composition.
+    /// Seam: a file changed after the build that saved its report.
     #[test]
     fn a_report_of_a_failed_run_is_stale() {
         let study = Study::built(SPEC);
@@ -282,12 +255,10 @@ submission:
     }
 
     /// Seam: a specification changed after the build that saved its report.
-    /// A define case of `shared_define.json` builds its `built`
-    /// specifications or stages its files, so no case changes a file between
-    /// that build and the composition. The report records the artifact, its
-    /// rows and its input, none of which changed, so the guard admits the
-    /// artifact; the rows then repeat the keys the specification now declares,
-    /// which a transport rechecks (JSON-5).
+    /// The report records the artifact, its rows and its input, none of which
+    /// changed, so the guard admits the artifact; the rows then repeat the
+    /// keys the specification now declares, which a transport rechecks
+    /// (JSON-5).
     #[test]
     fn a_matching_report_does_not_admit_rows_that_repeat_the_keys_declared_after_its_run() {
         let study = Study::built(SPEC);
@@ -326,10 +297,7 @@ submission:
         );
     }
 
-    /// Seam: a file changed after the build that saved its report. A define
-    /// case of `shared_define.json` builds its `built` specifications or
-    /// stages its files, and a report no authored file holds is only built,
-    /// so no case changes a file between that build and the composition.
+    /// Seam: a file changed after the build that saved its report.
     #[test]
     fn an_artifact_with_other_rows_than_its_report_records_is_stale() {
         let study = Study::built(SPEC);
@@ -340,14 +308,10 @@ submission:
         );
     }
 
-    /// Seam: a file changed after the build that saved its report. A define
-    /// case of `shared_define.json` builds its `built` specifications or
-    /// stages its files, and a report no authored file holds is only built,
-    /// so no case changes a file between that build and the composition.
+    /// Seam: a file changed after the build that saved its report.
     #[test]
     fn an_input_the_report_does_not_record_is_stale() {
         let study = Study::built(SPEC);
-        // The input is renamed after the run: its report records RAW.
         study.write("dm.yaml", SPEC.replace("RAW", "SOURCE"));
         assert_eq!(
             stale(&study.compose(), "input_missing"),
@@ -355,10 +319,7 @@ submission:
         );
     }
 
-    /// Seam: a file changed after the build that saved its report. A define
-    /// case of `shared_define.json` builds its `built` specifications or
-    /// stages its files, and a report no authored file holds is only built,
-    /// so no case changes a file between that build and the composition.
+    /// Seam: a file changed after the build that saved its report.
     #[test]
     fn an_input_with_another_byte_length_is_stale() {
         let study = Study::built(SPEC);
@@ -373,10 +334,7 @@ submission:
         );
     }
 
-    /// Seam: a file changed after the build that saved its report. A define
-    /// case of `shared_define.json` builds its `built` specifications or
-    /// stages its files, and a report no authored file holds is only built,
-    /// so no case changes a file between that build and the composition.
+    /// Seam: a file changed after the build that saved its report.
     #[test]
     fn an_input_with_other_records_in_as_many_bytes_is_stale() {
         let study = Study::built(SPEC);
@@ -410,8 +368,7 @@ submission:
     }
 
     /// Seam: a Parquet report read back after the build that saved it, and an
-    /// artifact changed after that build; a Parquet report no authored file
-    /// holds is only built.
+    /// artifact changed after that build.
     #[cfg(feature = "parquet")]
     #[test]
     fn a_parquet_report_is_read_back_as_it_was_written() {
@@ -446,7 +403,6 @@ submission:
         assert!(result.save().unwrap());
         let define = study.compose();
         assert!(define.issues().is_empty(), "{:?}", define.issues());
-        // A later export of more bytes is not the one the run read.
         study.write("odm.xml", [xml.as_slice(), b"\n"].concat());
         let facts = stale(&study.compose(), "input_bytes");
         assert_eq!(facts[0], ("actual".to_owned(), Value::from(xml.len() + 1)));

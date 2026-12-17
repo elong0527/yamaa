@@ -1,4 +1,3 @@
-//! Finite factories and observers owned by the yamaa-application integration suite.
 use yamaa_core::schema as document_schema;
 use yamaa_core::{
     table::{Column, TableSchema},
@@ -32,7 +31,6 @@ pub mod syntax_spans;
 pub mod table_snapshot;
 pub mod tsv;
 
-/// Construct an ordered schema independently of plan compilation.
 pub fn table_schema(columns: &[(&str, ColumnType)]) -> TableSchema {
     TableSchema::new(
         columns
@@ -52,8 +50,6 @@ pub mod document;
 
 pub mod specification_run;
 
-/// Diagnostics as the run report renders them, for comparison with authored
-/// rows.
 pub fn rows(issues: &[yamaa_core::diagnostic::Diagnostic]) -> Vec<yamaa_core::json::Value> {
     issues
         .iter()
@@ -61,8 +57,7 @@ pub fn rows(issues: &[yamaa_core::diagnostic::Diagnostic]) -> Vec<yamaa_core::js
         .collect()
 }
 
-/// The report rows of a refusal's language findings, as authored fixtures
-/// record them; any other refusal fails the test.
+/// The report rows of a refusal's language findings; any other refusal fails the test.
 pub fn findings(
     rejection: yamaa_adapters::specification_diagnostics::Rejection,
 ) -> yamaa_core::json::Value {
@@ -74,7 +69,6 @@ pub fn findings(
     }
 }
 
-/// The host that each runtime name in these tests stands for.
 pub fn host(runtime: &str) -> yamaa_core::project_function::Language {
     match runtime {
         "python" => yamaa_core::project_function::Language::Python,
@@ -96,8 +90,7 @@ pub fn edit(document: &str, original: &str, replacement: &str) -> String {
     document.replacen(original, replacement, 1)
 }
 
-/// Exact-once edits on any text, as `edit` makes them: `body.edit(from, to)`
-/// fails the test when `from` occurs other than once.
+/// Exact-once edits on any text, as `edit` makes them.
 pub trait Edit {
     fn edit(&self, from: &str, to: &str) -> String;
 }

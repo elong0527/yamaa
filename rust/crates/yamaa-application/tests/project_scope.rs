@@ -3,9 +3,7 @@
 //! held producer artifacts, report-only saves and the preflight of one save
 //! across results. The tests that staged a project and compared what one
 //! question about its scope reports are cases of
-//! `tests/fixtures/diagnostics/project_scope.json` (#3798); the tests left
-//! compare the values of a listing, a plan or a save the replay does not
-//! state.
+//! `tests/fixtures/diagnostics/project_scope.json` (#3798).
 use crate::support::ports::NoFunctions;
 use crate::support::Edit as _;
 use std::{fs, sync::Arc};
@@ -53,7 +51,6 @@ fn spec(domain: &str, input: &str, output: &str) -> String {
 
 const RAW: &str = "{path: ../raw.csv, types: {ID: int}}";
 
-/// DM in SDTM; ADSL and ADAE in ADaM, both linked to DM, and ADAE to ADSL.
 /// The project declares ADaM before SDTM.
 fn study() -> Study {
     let study = Study::new();
@@ -96,9 +93,7 @@ fn names(project: &Project, steps: impl IntoIterator<Item = usize>) -> Vec<Strin
 
 /// Seam: a listing's record values (its name, listing path, section,
 /// identity and path), the sections and define sections a project reads, and
-/// the listing a name finds, which no reader returns: the replay states the
-/// issues of a question, and its `find_specification` and `duplicate_names`
-/// cases state the refusals.
+/// the listing a name finds, which no reader returns.
 #[test]
 fn listings_follow_section_run_order_and_names_are_their_domains() {
     let study = study();
@@ -117,15 +112,12 @@ fn listings_follow_section_run_order_and_names_are_their_domains() {
     let names = Names::read_located(&study.path("project.yaml"), Some(Language::Python), None)
         .unwrap_or_else(|(issues, _)| panic!("{issues:?}"));
     assert_eq!(names.find("ADSL").unwrap().name(), Some("ADSL"));
-    // An unknown name, and the same file listed twice, which shares its name
-    // with itself, are refused as `project_scope.json` records.
     assert!(names.find("AE").is_err());
     assert!(project.duplicates().is_empty());
 }
 
 /// Seam: the order of a plan's steps and the producers each step reads,
-/// which are values, not issues; the replay's `plan_refusal` and
-/// `refused_step` cases state what refuses a plan or a step.
+/// which are values, not issues.
 #[test]
 fn plans_order_their_scope_producer_first() {
     let study = study();
@@ -145,8 +137,7 @@ fn plans_order_their_scope_producer_first() {
     assert!(project.plan(Some(Submission::Send)).steps().is_empty());
 }
 
-/// Build ADSL alone, offering `held` artifacts for its DM link. A link
-/// supplies only the contract; the input is read from its own path.
+/// A link supplies only the contract; the input is read from its own path.
 fn saved_build(
     study: &Study,
     held: Option<HeldArtifacts>,
@@ -196,8 +187,7 @@ fn saved_build(
 
 /// Seam: a run scope holding in-memory artifacts (`HeldArtifacts`) and the
 /// origin of the source a link reads, generated or a resource, which no
-/// staged file states; the refusals without a saved artifact and with
-/// another header are cases of `project_scope.json`.
+/// staged file states.
 #[test]
 fn saved_links_read_held_or_saved_artifacts_under_the_producer_contract() {
     let study = study();
@@ -209,8 +199,6 @@ fn saved_links_read_held_or_saved_artifacts_under_the_producer_contract() {
     let (accepted, origin, issues) = saved_build(&study, Some(held));
     assert!(accepted, "{issues:?}");
     assert_eq!(origin, Some(Origin::Generated));
-    // Without one, the missing saved file is a clear failure
-    // (`project_scope.json`).
     let (accepted, _, _) = saved_build(&study, None);
     assert!(!accepted);
     // A held artifact built for another location is not this link's.
@@ -218,12 +206,11 @@ fn saved_links_read_held_or_saved_artifacts_under_the_producer_contract() {
     elsewhere.insert(dm, study.path("out/other.csv"), Arc::from(&b"ID\n1\n"[..]));
     let (accepted, _, _) = saved_build(&study, Some(elsewhere));
     assert!(!accepted);
-    // The saved file is read as a resource and checked against the contract.
     study.write("out/dm.csv", "ID\n1\n2\n");
     let (accepted, origin, issues) = saved_build(&study, None);
     assert!(accepted, "{issues:?}");
     assert_eq!(origin, Some(Origin::Resource));
-    // Another header mismatches the contract (`project_scope.json`).
+    // Another header mismatches the contract.
     study.write("out/dm.csv", "ID,EXTRA\n1,x\n");
     let (accepted, _, _) = saved_build(&study, None);
     assert!(!accepted);
@@ -276,8 +263,6 @@ fn report_only_saves_write_the_report_file_and_no_primary_artifact() {
 /// issues.
 #[test]
 fn the_preflight_refuses_two_results_that_write_one_file() {
-    // The files one save of `results` writes, each result's report alone
-    // when it is marked so, in order.
     fn files<'a>(results: &[(&'a Domain, bool)]) -> Vec<publication::File<'a>> {
         results
             .iter()
