@@ -1,14 +1,11 @@
 #![cfg(feature = "yaml")]
-//! YAML decoding: the reader of `fixtures/yaml_decode.json`, whose cases each
-//! state a source and the root mapping (as key and value pairs) or root
-//! sequence it decodes to, every scalar a text scalar. The decoder is the
+//! YAML decoding: the reader of `fixtures/yaml_decode.json`. The decoder is the
 //! seam: a specification run reaches it only behind schema admission, which
 //! would also judge the decoded values.
 use serde_json::Value as Json;
 use yamaa_adapters::yaml_decode::decode_yaml;
 use yamaa_core::schema::DocumentNode;
 
-/// A decoded root, in the shape a case states it.
 #[derive(Debug, PartialEq)]
 enum Root {
     Mapping(Vec<(String, String)>),

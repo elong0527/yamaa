@@ -1,9 +1,8 @@
 #![cfg(feature = "arrow")]
 //! Independently authored C Data/Stream values and ownership controls.
 //!
-//! The seam is the Arrow bridge itself: C streams built in the test, with
-//! counted drops, misaligned buffers and failing callbacks, imported and
-//! exported through `arrow_bridge`, which no fixture reader produces.
+//! The seam is the Arrow bridge itself: C streams built in the test, which no
+//! fixture reader produces.
 use arrow_array::{
     make_array, new_empty_array, types::Int32Type, Array, ArrayRef, Date32Array, Float64Array,
     Int32Array, Int64Array, LargeStringArray, ListArray, RecordBatch, RecordBatchOptions,
@@ -69,7 +68,6 @@ fn stream(
 fn truth() -> RecordBatch {
     truth_with_zero(-0.0)
 }
-/// The truth table with `zero` in its first float cell.
 fn truth_with_zero(zero: f64) -> RecordBatch {
     let arrays: Vec<ArrayRef> = vec![
         Arc::new(StringArray::from(vec![
@@ -111,7 +109,6 @@ fn truth_with_zero(zero: f64) -> RecordBatch {
     RecordBatch::try_new(Arc::new(Schema::new(fields)), arrays).unwrap()
 }
 
-/// A one-column frame of `array`, through a C stream.
 fn imported(name: &str, array: ArrayRef) -> Result<ColumnTable, TableError> {
     let schema = Arc::new(Schema::new(vec![Field::new(
         name,
@@ -261,11 +258,8 @@ fn reader_and_buffer_owners_release_once_on_early_drop_and_failures() {
     assert_eq!(dropped.load(Ordering::SeqCst), 1);
 }
 
-/// A refused frame column: its name, its Arrow type and a value's one-based
-/// record in the stream with its cause.
 type Refused = (String, String, Option<(usize, ValueCause)>);
 
-/// The column a frame import refused; any other failure is `None`.
 fn refused_column(error: Option<TableError>) -> Option<Refused> {
     match error {
         Some(TableError::FrameColumn {
@@ -277,7 +271,6 @@ fn refused_column(error: Option<TableError>) -> Option<Refused> {
     }
 }
 
-/// A finer-unit time or timestamp type as Arrow C++ spells it.
 fn finer_unit(kind: &DataType) -> &'static str {
     match kind {
         DataType::Time32(TimeUnit::Millisecond) => "time32[ms]",
@@ -336,8 +329,6 @@ fn a_column_of_the_null_type_is_text_missing_in_every_record() {
     );
 }
 
-/// The text column `kind` (`Utf8`, `LargeUtf8` or `Utf8View`) holding
-/// `values` as bytes, built without the UTF-8 check a producer may skip.
 fn unchecked_text(kind: &DataType, values: &[Option<&[u8]>]) -> ArrayRef {
     let binary = match kind {
         DataType::Utf8 => Arc::new(arrow_array::BinaryArray::from(values.to_vec())) as ArrayRef,
@@ -357,8 +348,7 @@ fn unchecked_text(kind: &DataType, values: &[Option<&[u8]>]) -> ArrayRef {
 
 /// A producer may export text whose bytes are not UTF-8 (pyarrow does not
 /// validate a Parquet file's text on read). The value is refused at its
-/// record in the stream, counted across batches, as text no table holds;
-/// a missing value's bytes are not read.
+/// record in the stream, counted across batches.
 #[test]
 fn text_that_is_not_utf8_is_refused_at_its_record_and_nulls_mask_payloads() {
     let latin1: &[u8] = b"caf\xe9";
@@ -408,11 +398,9 @@ fn text_that_is_not_utf8_is_refused_at_its_record_and_nulls_mask_payloads() {
 }
 
 /// The null type has no buffer, but Polars 2.0.0 exports one, which the
-/// Arrow import refuses: the column still holds no value, and the producer's
-/// release callback sees the child header's buffer count as it exported it.
-/// The C Data child here comes from an `Int8` array, whose header carries
-/// two buffers, under a stream schema of the null type; no fixture reader
-/// builds such a header.
+/// Arrow import refuses: the producer's release callback sees the child
+/// header's buffer count as it exported it. The C Data child here comes
+/// from an `Int8` array, whose header carries two buffers.
 #[test]
 fn a_null_type_column_exported_with_buffers_is_missing_in_every_record() {
     let fields = vec![
@@ -458,8 +446,6 @@ mod watched {
         },
     };
 
-    /// What the release saw of the child: its buffer count, and the address
-    /// of its second buffer, a text array's offsets; -1 and 0 until then.
     pub struct Seen {
         pub buffers: AtomicI64,
         pub second: AtomicUsize,
@@ -501,13 +487,11 @@ mod watched {
         unsafe { (watch.release)(array) };
     }
 
-    /// Make child `child` of `array` claim `length` records.
     pub fn set_child_length(array: &mut FFI_ArrowArray, child: usize, length: i64) {
         let header = unsafe { &mut *std::ptr::from_mut(array).cast::<Header>() };
         unsafe { (**header.children.add(child)).length = length };
     }
 
-    /// `array`, whose release records what it sees of child `child`.
     pub fn child_buffers(mut array: FFI_ArrowArray, child: usize) -> (FFI_ArrowArray, Arc<Seen>) {
         let seen = Arc::new(Seen {
             buffers: AtomicI64::new(-1),
@@ -528,15 +512,9 @@ mod watched {
 
 /// Arrow 55 validates a run-end encoded array against its own run ends,
 /// not its parent's length (RUSTSEC-2026-0442), so reading one's values can
-/// read past them. Both imports refuse the type before reading a value: an
-/// input frame by its schema, before any batch, and a result table by each
-/// column's type, at the top level or as a list's items.
-///
-/// The array is the advisory's shape, five rows over run ends that cover
-/// three, which Arrow 55's validating builder admits. A read of rows 3 or 4
-/// reaches `get_unchecked` past the two values, which a test build's
-/// precondition checks abort, so an import that read before refusing fails
-/// this test. A patched Arrow refuses the array at `build`.
+/// read past them. A read of rows 3 or 4 reaches `get_unchecked` past the
+/// two values, which a test build's precondition checks abort, so an import
+/// that read before refusing fails this test.
 #[test]
 fn run_end_encoded_columns_are_refused_before_any_value_is_read() {
     let covered = RunArray::<Int32Type>::try_new(
@@ -646,8 +624,6 @@ fn visible_temporal_values_outside_the_calendar_are_refused_and_nulls_mask_paylo
     assert_eq!(value.fields(), (1970, 1, 1));
 }
 
-/// A time or datetime count in milliseconds, microseconds or nanoseconds
-/// imports as the whole seconds it names, with nulls staying missing.
 #[test]
 fn sub_second_temporal_units_import_as_the_whole_seconds_they_name() {
     // 08:30:15 and 23:59:59, in each unit's counts from midnight.
@@ -896,9 +872,8 @@ fn nonfinite_missingness_empty_schema_and_the_row_limit_are_explicit() {
 
 /// A batch without columns claims its records without holding them, so the
 /// batches of one stream may claim more together than the platform counts
-/// (#4782). The import refuses that stream, where it once saturated the
-/// count; it keeps any count the batches do add up to, which nothing is
-/// reserved for until a run reads the table.
+/// (#4782). The import keeps any count the batches do add up to, which
+/// nothing is reserved for until a run reads the table.
 #[test]
 fn a_stream_without_columns_that_claims_more_records_than_are_counted_is_refused() {
     // The most records one batch of a C stream claims: a signed 64-bit
@@ -989,8 +964,7 @@ fn public_temporals_preserve_existing_epoch_view_without_mutating_collected_prec
 }
 
 /// A raw C stream producer for inputs that arrow-rs's own producer cannot
-/// emit: arrays with under-aligned buffers, a NULL error message, and a
-/// stream that drops its `get_next` callback after reporting its schema.
+/// emit.
 mod raw {
     use arrow_array::{
         ffi::{FFI_ArrowArray, FFI_ArrowSchema},
@@ -1078,7 +1052,6 @@ mod raw {
     }
 }
 
-/// Copy `bytes` to an address `offset` bytes past a 64-byte boundary.
 fn displaced(bytes: &[u8], offset: usize) -> arrow_buffer::Buffer {
     let mut buffer = arrow_buffer::MutableBuffer::from_len_zeroed(offset + bytes.len());
     assert_eq!(buffer.as_ptr().align_offset(64), 0);
@@ -1176,7 +1149,6 @@ fn a_stream_that_drops_its_next_callback_is_an_error_not_an_end() {
     assert!(text.contains("lost its get_next callback"), "{text}");
 }
 
-/// A one-column result table of `array`, restored through a C stream.
 fn restored(array: ArrayRef) -> Result<PublicTable, ResultError> {
     let schema = Arc::new(Schema::new(vec![Field::new(
         "S",
@@ -1228,9 +1200,7 @@ fn result_imports_refuse_text_that_is_not_utf8_and_nulls_mask_payloads() {
 }
 
 /// A result table restored from a foreign stream reads it as an input frame
-/// does: a stream without a callback, one that loses `get_next`, and a
-/// failure with no message or no `get_last_error` are refused, where Arrow
-/// 55's own reader unwrapped each callback.
+/// does, where Arrow 55's own reader unwrapped each callback.
 #[test]
 fn result_imports_refuse_streams_without_callbacks_or_error_messages() {
     type Change = fn(&mut FFI_ArrowArrayStream);
@@ -1268,8 +1238,7 @@ fn result_imports_refuse_streams_without_callbacks_or_error_messages() {
 }
 
 /// A batch's struct array is no record: Arrow 55's own reader panicked on
-/// its validity, and a restored result table takes its columns as they hold
-/// (`storage_api::StreamReader`, as for an input frame).
+/// its validity.
 #[test]
 fn result_imports_take_the_columns_of_a_batch_whose_struct_has_nulls() {
     let field = Arc::new(Field::new("I", DataType::Int64, true));
@@ -1295,8 +1264,6 @@ fn result_imports_take_the_columns_of_a_batch_whose_struct_has_nulls() {
     );
 }
 
-/// A raw stream of one batch of `columns`, the first buffer of each, its
-/// values or its offsets, moved `offset` bytes past a 64-byte boundary.
 fn displaced_stream(columns: &[(&str, &dyn Array)], offset: usize) -> FFI_ArrowArrayStream {
     let fields = columns
         .iter()
@@ -1329,11 +1296,9 @@ fn displaced_stream(columns: &[(&str, &dyn Array)], offset: usize) -> FFI_ArrowA
     )
 }
 
-/// The C Data interface only recommends alignment: Int64, Float64 and
-/// Date32 values and Utf8 offsets one, two or four bytes past a 64-byte
-/// boundary restore a result table with their values intact. Arrow 55's
-/// import reads the last offset to size the text, so an under-aligned
-/// offsets buffer is copied before the import reads it.
+/// The C Data interface only recommends alignment. Arrow 55's import reads
+/// the last offset to size the text, so an under-aligned offsets buffer is
+/// copied before the import reads it.
 #[test]
 fn under_aligned_result_buffers_restore_unchanged() {
     let integers = Int64Array::from(vec![Some(i64::MIN), None, Some(-1), Some(i64::MAX)]);
@@ -1358,9 +1323,8 @@ fn under_aligned_result_buffers_restore_unchanged() {
     }
 }
 
-/// An input frame's Utf8 and LargeUtf8 offsets one, two or four bytes past
-/// a 64-byte boundary import with their values intact: the import reads
-/// each array's last offset, which the reader gives it aligned.
+/// The import reads each array's last offset, which the reader gives it
+/// aligned.
 #[test]
 fn under_aligned_text_offsets_import_unchanged() {
     let text = StringArray::from(vec![Some("a"), None, Some("\u{03b2}eta")]);
@@ -1382,10 +1346,8 @@ fn under_aligned_text_offsets_import_unchanged() {
     }
 }
 
-/// A column nests types at most `NESTING_DEPTH` deep, each list's items one
-/// level below it: one deeper is refused before any batch is read, by a
-/// result table and an input frame alike, so no walk of a schema, Arrow's
-/// or the engine's, recurses past it.
+/// A column nests types at most `NESTING_DEPTH` deep, so no walk of a schema,
+/// Arrow's or the engine's, recurses past it.
 #[test]
 fn schemas_nested_past_the_documented_depth_are_refused() {
     let nested = |depth| {
@@ -1419,8 +1381,6 @@ fn schemas_nested_past_the_documented_depth_are_refused() {
     );
 }
 
-/// The message of a refusal the C stream reader authors; `None` for any
-/// other outcome.
 fn stream_refusal(error: Option<TableError>) -> Option<String> {
     match error {
         Some(TableError::Arrow(ArrowError::CDataInterface(message))) => Some(message),
@@ -1429,8 +1389,7 @@ fn stream_refusal(error: Option<TableError>) -> Option<String> {
 }
 
 /// A schema that counts a child but gives no pointer to it, which Arrow 55's
-/// schema import unwrapped, is refused by the walk that bounds nesting, by
-/// an input frame and a result table alike.
+/// schema import unwrapped, is refused by the walk that bounds nesting.
 #[test]
 fn schemas_that_count_a_child_they_do_not_hold_are_refused() {
     let lost = || {
@@ -1499,12 +1458,8 @@ fn a_copied_offsets_buffer_is_the_producers_own_again_at_release() {
     );
 }
 
-/// A batch refused part way through readying it releases with every change
-/// made before the refusal undone. Its second text column claims 2^61
-/// records, whose offsets no allocation can copy: the reader refuses the
-/// batch before reading them, and the producer's release sees the first
-/// column's offsets pointer, already replaced by a copy, as its own
-/// misaligned one again.
+/// The second text column claims 2^61 records, whose offsets no allocation
+/// can copy: the reader refuses the batch before reading them.
 #[test]
 fn a_batch_refused_while_copying_releases_with_earlier_copies_undone() {
     let text = StringArray::from(vec![Some("a"), None]);

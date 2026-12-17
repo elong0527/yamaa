@@ -21,7 +21,6 @@ use yamaa_core::language::{FileType, LANGUAGE_VERSION};
 use yamaa_core::resolver::{Captured, Failure, Name, Resolver};
 use yamaa_core::resource::ResourceFailure;
 
-/// A study directory of written files, removed when dropped.
 struct Study(crate::support::scratch::Scratch);
 impl Study {
     fn new(files: &[(&str, &str)]) -> Self {
@@ -37,7 +36,6 @@ impl Study {
     }
 }
 
-/// Parents resolve beside their declaring file; paths stay as written.
 struct Files;
 impl Resolver for Files {
     type Error = std::io::Error;
@@ -80,8 +78,6 @@ impl Resolver for Files {
     }
 }
 
-/// The 1.0 specification `entry` of `study`, prepared by an engine that
-/// reads 1.0.
 fn prepare(
     study: &Study,
     entry: &str,
@@ -124,7 +120,6 @@ fn spec(columns: &[&str]) -> String {
     )
 }
 
-/// The lowered tree of a one-layer specification.
 fn lowered(text: &str) -> Spec {
     let study = Study::new(&[("spec.yaml", text)]);
     prepare(&study, "spec.yaml")
@@ -133,7 +128,6 @@ fn lowered(text: &str) -> Spec {
         .into_spec()
 }
 
-/// The derivation of the column `name`: its expression's id.
 fn derived(spec: &Spec, name: &str) -> ExprId {
     let column = spec.columns.iter().find(|c| c.name.name == name).unwrap();
     column.derivation.as_ref().unwrap().expr
@@ -175,9 +169,7 @@ fn text_holding_one_literal_lowers_to_it_and_other_text_to_a_formula() {
     assert_eq!(path("FORGOT"), "columns.FORGOT.derivation.source");
 }
 
-/// Seam: the lowered call's arguments, each one leaf. The refusal of an
-/// operator, a call or a truth value written as text is
-/// `one_spelling.json`'s `a_function_argument_holding_*` cases.
+/// Seam: the lowered call's arguments, each one leaf.
 #[test]
 fn a_function_argument_is_one_leaf_and_any_other_text_fails() {
     let call = |weight: &str| {
@@ -251,18 +243,13 @@ fn model_keys_and_profiles_lower_as_declared() {
 ///
 /// An intermediate states its own `key` unless it drives a row template
 /// (LOOKUP-3, ROW-2): one without `key` is refused before any input is read,
-/// at its `key`, as the schema records a missing required field (D23, D63),
-/// even when nothing reads it: pruning keeps it for its refusal (D219). Those
-/// refusals are `one_spelling.json`'s
-/// `an_intermediate_read_as_a_lookup_without_key_is_refused_at_its_key` and
-/// `an_intermediate_nothing_reads_without_key_is_refused_at_its_key`.
+/// even when nothing reads it: pruning keeps it for its refusal (D219).
 #[test]
 fn an_intermediate_without_key_is_refused_unless_it_drives_rows() {
     let declaring = spec(&["{name: TERM, type: str, derivation: NAMES.TERM}"]).edit(
         "base: SRC\n",
         "base: SRC\nintermediates:\n  - {id: NAMES, dataset: EX, filter: \"EX.N > 0\"}\n",
     );
-    // A row template's driver declares none.
     let driver = declaring
         .edit(
             "  - {name: TERM, type: str, derivation: NAMES.TERM}\n",
@@ -309,11 +296,7 @@ fn each_node_is_located_in_the_layer_whose_value_took_effect() {
     assert_eq!((code.file.0, code.line), (1, 8));
 }
 
-/// Seam: the lowered window's order terms and their cited paths. The refusal
-/// of any other first term, at that term, naming the refused value, is
-/// `one_spelling.json`'s
-/// `a_baseline_order_starting_with_another_variable_is_refused_at_that_term`
-/// and `a_baseline_order_starting_with_the_date_descending_is_refused_at_that_term`.
+/// Seam: the lowered window's order terms and their cited paths.
 #[test]
 fn a_declared_baseline_order_starts_with_the_date_ascending() {
     let baseline = |order: &str| {
@@ -346,9 +329,7 @@ fn a_declared_baseline_order_starts_with_the_date_ascending() {
     );
 }
 
-/// Seam: the lowered check of a bare keyword and its cited path. The long
-/// form's admission is `one_spelling.json`'s
-/// `a_check_that_declares_no_field_written_as_a_mapping_means_its_bare_keyword`.
+/// Seam: the lowered check of a bare keyword and its cited path.
 #[test]
 fn a_check_that_declares_no_field_is_written_as_its_bare_keyword() {
     // `- not_missing` lowers as `- not_missing: {}` did, at the keyword's

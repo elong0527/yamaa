@@ -1,9 +1,5 @@
 //! SAS7BDAT files assembled at test time from the documented physical layout.
 //!
-//! The file header, page header, subheader pointers and the row-size,
-//! column-size, column-text, column-name and column-attributes subheaders are
-//! written from their published field offsets. Rows are written byte by byte,
-//! and compressed rows use plain RLE copy commands or RDC literals and runs.
 //! Nothing here reads a file with yamaa or ReadStat, so expected values stay
 //! independent of the reader.
 
@@ -19,13 +15,11 @@ pub const COLUMN_TEXT: u32 = 0xFFFF_FFFD;
 pub const COLUMN_NAME: u32 = 0xFFFF_FFFF;
 pub const COLUMN_ATTRS: u32 = 0xFFFF_FFFC;
 
-/// The documented SAS7BDAT magic number.
 pub const MAGIC: [u8; 32] = [
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc2, 0xea, 0x81, 0x60,
     0xb3, 0x14, 0x11, 0xcf, 0xbd, 0x92, 0x08, 0x00, 0x09, 0xc7, 0x31, 0x8c, 0x18, 0x1f, 0x10, 0x11,
 ];
 
-/// Word size and byte order of one file.
 #[derive(Clone, Copy, Debug)]
 pub struct Layout {
     pub wide: bool,
@@ -72,7 +66,6 @@ impl Layout {
         }
     }
 
-    /// `value` in `width` bytes of this file's byte order.
     pub fn bytes(self, value: u64, width: usize) -> Vec<u8> {
         let all = if self.little {
             value.to_le_bytes()
@@ -96,11 +89,11 @@ impl Layout {
         }
     }
 
-    /// The signature that opens a metadata subheader. A 64-bit little-endian
-    /// file stores the signature as one eight-byte integer. A 64-bit
-    /// big-endian file writes `0xFFFFFFFF` before the four-byte signatures
-    /// of that family, and leaves the four bytes after the row-size and
-    /// column-size signatures unspecified; these carry non-zero bytes here.
+    /// A 64-bit little-endian file stores the signature as one eight-byte
+    /// integer. A 64-bit big-endian file writes `0xFFFFFFFF` before the
+    /// four-byte signatures of that family, and leaves the four bytes after the
+    /// row-size and column-size signatures unspecified; these carry non-zero
+    /// bytes here.
     pub fn signature(self, value: u32) -> Vec<u8> {
         if !self.wide {
             return self.bytes(u64::from(value), 4);
@@ -142,7 +135,6 @@ impl Layout {
         bytes
     }
 
-    /// One reference to a range of a column-text subheader.
     pub fn text_ref(self, reference: TextRef) -> Vec<u8> {
         let mut bytes = self.bytes(u64::from(reference.index), 2);
         bytes.extend(self.bytes(u64::from(reference.offset), 2));
@@ -150,9 +142,7 @@ impl Layout {
         bytes
     }
 
-    /// The row-size subheader. The record counts, row length and mix-page
-    /// row count sit at fixed offsets; the compression literal is a text
-    /// reference 118 bytes before the end.
+    /// The compression literal is a text reference 118 bytes before the end.
     pub fn row_size(
         self,
         row_length: u64,
@@ -205,7 +195,6 @@ impl Layout {
         self.padded(COLUMN_NAME, &entries)
     }
 
-    /// One column-attributes entry per field: row offset, width and type.
     pub fn column_attrs(self, fields: &[Field]) -> Vec<u8> {
         let entries: Vec<_> = fields
             .iter()
@@ -220,7 +209,6 @@ impl Layout {
     }
 }
 
-/// A `(blob index, offset, length)` reference into column text.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct TextRef {
     pub index: u16,
@@ -234,7 +222,6 @@ pub enum Kind {
     Chr = 2,
 }
 
-/// One field's physical row slot.
 #[derive(Clone, Debug)]
 pub struct Field {
     pub name: String,
@@ -243,15 +230,12 @@ pub struct Field {
     pub width: u32,
 }
 
-/// One cell of a row, in the order of the fields.
 pub enum Cell<'a> {
     Num(f64),
     Text(&'a [u8]),
-    /// Exact stored bytes, for numbers given by their bit pattern.
     Bytes(&'a [u8]),
 }
 
-/// A subheader pointer and, for a stored subheader, its bytes.
 #[derive(Clone, Debug)]
 pub enum Pointer {
     Stored {
@@ -259,7 +243,6 @@ pub enum Pointer {
         compression: u8,
         data: bool,
     },
-    /// Offset and length written as given: references and truncated pointers.
     Raw {
         offset: u64,
         length: u64,
@@ -284,7 +267,6 @@ impl Pointer {
             data: true,
         }
     }
-    /// A row compressed with RLE copy commands.
     pub fn rle_row(row: &[u8]) -> Self {
         Self::Stored {
             bytes: rle(row),
@@ -292,7 +274,6 @@ impl Pointer {
             data: true,
         }
     }
-    /// Stored bytes with an explicit compression code.
     pub fn coded(bytes: Vec<u8>, compression: u8) -> Self {
         Self::Stored {
             bytes,
@@ -373,7 +354,6 @@ pub fn rdc(row: &[u8]) -> Vec<u8> {
     bytes
 }
 
-/// One page: its type, subheader pointers and data-area rows.
 #[derive(Clone, Debug, Default)]
 pub struct Page {
     pub kind: u16,
@@ -382,9 +362,7 @@ pub struct Page {
     /// One bit per data-area row, most significant bit first. `Some` adds
     /// the deleted-rows flag to the page type.
     pub deleted: Option<Vec<bool>>,
-    /// Overrides the page header's free-space field.
     pub free_space: Option<u64>,
-    /// Overrides the page header's block count.
     pub block_count: Option<u16>,
 }
 
@@ -399,7 +377,6 @@ impl Page {
     }
 }
 
-/// A dataset's fields, counts and file framing.
 #[derive(Clone, Debug)]
 pub struct Dataset {
     pub layout: Layout,
@@ -417,7 +394,6 @@ pub struct Dataset {
 }
 
 impl Dataset {
-    /// Fields packed in order, with a 4096-byte page.
     pub fn new(layout: Layout, fields: &[(&str, Kind, u32)]) -> Self {
         let mut offset = 0;
         let fields: Vec<_> = fields
@@ -450,8 +426,7 @@ impl Dataset {
     }
 
     /// The column-text blob: remainder, reserved bytes, the compression
-    /// literal when present, then each field name. Returns the blob, the
-    /// compression reference and one reference per name.
+    /// literal when present, then each field name.
     pub fn text(&self) -> (Vec<u8>, TextRef, Vec<TextRef>) {
         let mut blob = vec![0; 8];
         let mut add = |text: &[u8]| {
@@ -476,7 +451,6 @@ impl Dataset {
         (blob, compression, names)
     }
 
-    /// Row size, column size, column text, column names and column attributes.
     pub fn metadata(&self) -> Vec<Pointer> {
         let layout = self.layout;
         let (blob, compression, names) = self.text();
@@ -597,8 +571,6 @@ impl Dataset {
         bytes
     }
 
-    /// The file header: magic number, alignment, byte order, encoding,
-    /// header and page sizes, page count and release.
     pub fn header(&self, page_count: usize) -> Vec<u8> {
         let layout = self.layout;
         let mut bytes = vec![0; self.header_len];
@@ -628,7 +600,6 @@ impl Dataset {
         bytes
     }
 
-    /// Where the eight-byte release field starts in the file header.
     pub fn release_offset(&self) -> usize {
         let pad = if self.layout.wide { 4 } else { 0 };
         204 + pad + self.layout.word() + 8
@@ -643,7 +614,6 @@ impl Dataset {
     }
 }
 
-/// Independent UTF-8 fixture: ID 1, a concentration unit with a micro sign.
 /// The header records code 20; the character slot holds literal UTF-8 bytes.
 pub fn utf8_concentration() -> Vec<u8> {
     let mut dataset = Dataset::new(

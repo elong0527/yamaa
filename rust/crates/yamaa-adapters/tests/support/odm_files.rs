@@ -1,10 +1,8 @@
 //! ODM test inputs written at test time: TAR archives with ustar, GNU and
-//! PAX headers, gzip streams, and readers for the result table. No binary
-//! fixture is committed.
+//! PAX headers, gzip streams, and readers for the result table.
 use std::io::Write;
 use yamaa_adapters::public_table::{PublicColumn, PublicTable};
 
-/// Compress bytes as one gzip member.
 pub fn gzip(bytes: &[u8]) -> Vec<u8> {
     let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
     encoder.write_all(bytes).unwrap();
@@ -13,7 +11,6 @@ pub fn gzip(bytes: &[u8]) -> Vec<u8> {
 
 const BLOCK: usize = 512;
 
-/// One header block; `magic` selects POSIX ustar or GNU layout.
 #[derive(Clone)]
 pub struct Header {
     pub name: Vec<u8>,
@@ -82,7 +79,6 @@ fn padding(size: usize) -> usize {
     size.div_ceil(BLOCK) * BLOCK - size
 }
 
-/// TAR bytes built member by member.
 #[derive(Default)]
 pub struct Tar {
     bytes: Vec<u8>,
@@ -93,7 +89,6 @@ impl Tar {
         Self::default()
     }
 
-    /// Append one header and its data, padded to the block size.
     pub fn entry(mut self, header: &Header, data: &[u8]) -> Self {
         self.bytes.extend_from_slice(&header.encode());
         self.bytes.extend_from_slice(data);
@@ -102,26 +97,22 @@ impl Tar {
         self
     }
 
-    /// A regular POSIX ustar file.
     pub fn file(self, name: &str, data: &[u8]) -> Self {
         self.entry(&Header::new(name, b'0', data.len() as u64), data)
     }
 
-    /// A ustar file whose path is split into prefix and name fields.
     pub fn prefixed(self, prefix: &str, name: &str, data: &[u8]) -> Self {
         let mut header = Header::new(name, b'0', data.len() as u64);
         header.prefix = prefix.as_bytes().to_vec();
         self.entry(&header, data)
     }
 
-    /// A member with no data, such as a directory or link.
     pub fn special(self, name: &str, typeflag: u8, link: &str) -> Self {
         let mut header = Header::new(name, typeflag, 0);
         header.link = link.as_bytes().to_vec();
         self.entry(&header, &[])
     }
 
-    /// PAX extended records followed by a regular member.
     pub fn pax(self, records: &[(&str, &str)], name: &str, data: &[u8]) -> Self {
         let mut payload = Vec::new();
         for (key, value) in records {
@@ -136,7 +127,6 @@ impl Tar {
         self.entry(&header, &payload).file(name, data)
     }
 
-    /// A PAX global header, which applies to no single member.
     pub fn pax_global(self, records: &[(&str, &str)]) -> Self {
         let mut payload = Vec::new();
         for (key, value) in records {
@@ -151,7 +141,6 @@ impl Tar {
         self.entry(&header, &payload)
     }
 
-    /// A GNU long-name header followed by a GNU regular member.
     pub fn gnu_long_name(self, name: &str, data: &[u8]) -> Self {
         let mut payload = name.as_bytes().to_vec();
         payload.push(0);
@@ -162,7 +151,6 @@ impl Tar {
         self.entry(&long, &payload).entry(&member, data)
     }
 
-    /// Raw bytes, for damaged archives.
     pub fn raw(mut self, bytes: &[u8]) -> Self {
         self.bytes.extend_from_slice(bytes);
         self
@@ -174,18 +162,15 @@ impl Tar {
         self.bytes
     }
 
-    /// The archive without an end-of-archive marker.
     pub fn unterminated(self) -> Vec<u8> {
         self.bytes
     }
 }
 
-/// The column of `table` named `name`.
 fn named<'a>(table: &'a PublicTable, name: &str) -> &'a PublicColumn {
     table.column(table.names().position(|column| column == name).unwrap())
 }
 
-/// Every value of a text column.
 pub fn column(table: &PublicTable, name: &str) -> Vec<Option<String>> {
     let PublicColumn::Str(values) = named(table, name) else {
         panic!("{name} is a text column")
@@ -195,12 +180,10 @@ pub fn column(table: &PublicTable, name: &str) -> Vec<Option<String>> {
         .collect()
 }
 
-/// The one value of a text column in the given row.
 pub fn cell(table: &PublicTable, name: &str, row: usize) -> Option<String> {
     column(table, name).swap_remove(row)
 }
 
-/// Every `SourceOrdinal`.
 pub fn ordinals(table: &PublicTable) -> Vec<i64> {
     let PublicColumn::Int(values) = named(table, "SourceOrdinal") else {
         panic!("SourceOrdinal is an integer column")

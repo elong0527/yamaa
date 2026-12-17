@@ -1,8 +1,6 @@
 //! Table contracts: the engine's own table lends each column's typed storage
 //! whole (#4190), a range of its records copies each column in bulk, and
-//! ranges of several tables join into one (#4212). A layout, never a
-//! value: every row read through the lent column, and every record of a
-//! copied range or a joined table, is the cell the table's port reads.
+//! ranges of several tables join into one (#4212).
 //!
 //! The seam is `TableAccess::column`, `ColumnTable::rows` and
 //! `ColumnTable::concat`, which the
@@ -34,9 +32,6 @@ mod table {
             DateTime::new(date(row), (row % 24) as u8, 0, 0, Precision::Second).unwrap()
         }
 
-        /// The authored cell of `column` at `row`: every seventh row of the
-        /// text column, every fifth of the others, missing; column 4's
-        /// floats carry a signed zero.
         fn expected(column: usize, row: usize) -> ValueRef<'static> {
             const TEXT: [&str; 4] = ["", "é", "LBTEST", "mmol/L"];
             let missing = if column == 0 {
@@ -235,8 +230,6 @@ mod table {
                     );
                 }
             }
-            // A piece past its table's records, or a reversed one, is no
-            // range of its records.
             for (label, range) in [
                 ("past the end", 140..151),
                 ("reversed", std::ops::Range { start: 2, end: 1 }),

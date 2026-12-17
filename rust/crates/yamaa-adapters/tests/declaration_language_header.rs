@@ -1,16 +1,6 @@
 #![cfg(feature = "yaml")]
 //! The 1.x header's internal seams (SCHEMA-1, SCHEMA-2, LAYER-4, P-VER-1,
-//! FILE-2).
-//!
-//! A root that declares `yamaa` is a 1.x document, and one that declares
-//! `schema_version` is written in language 0.5. The engine reads language
-//! version 1.0 (#3030 D76). What a public call reports for each file's header
-//! is in the application suite's `fixtures/diagnostics/language_header.json`,
-//! which its replay reads.
-//! These tests prove what no public call returns: the 1.0 path reads the
-//! header before choosing a closure, admits each document at the version it
-//! declares and each specification layer at its own, under closures built
-//! here for an invented version 1.1, and prepares the layers it composes.
+//! FILE-2). The engine reads language version 1.0 (#3030 D76).
 mod declaration {
     mod language_header {
         use crate::support::Edit as _;
@@ -28,12 +18,8 @@ mod declaration {
         use yamaa_core::resource::ResourceFailure;
         use yamaa_core::schema::{NormalizationError, SchemaContext as C};
 
-        /// A complete specification as language 0.5 wrote it, under
-        /// `schema_version`, which no route reads (SCHEMA-2).
         const LEGACY: &str = "schema_version: '1.0'\ndomain: TEST\nkeys: [ID]\ninput: {SRC: input.csv}\noutput: {path: output.csv, columns: [ID]}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n";
-        /// A complete 1.0 specification of the same dataset.
         const SPEC: &str = "yamaa: \"1.0\"\ntype: spec\ndomain: TEST\nkeys: [ID]\ninput: {SRC: input.csv}\noutput: {path: output.csv, columns: [ID]}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n";
-        /// A complete 1.0 function file.
         const FUNCTION: &str = "yamaa: \"1.0\"\ntype: function\nname: bmi\ndescription: Body mass index.\nparams: [{name: weight, type: float}]\nreturns: float\nimplementations: {python: project.bmi}\ntests: [{id: normal, covers: [normal], args: {weight: 1.0}, result: 1.0}]\n";
 
         struct Study(crate::support::scratch::Scratch);
@@ -47,7 +33,6 @@ mod declaration {
                 fs::create_dir_all(path.parent().unwrap()).unwrap();
                 fs::write(path, text).unwrap();
             }
-            /// A file's identity as the engine reports it.
             fn path(&self, name: &str) -> String {
                 let path = self.0.join(name).to_str().unwrap().to_owned();
                 #[cfg(windows)]
@@ -56,9 +41,6 @@ mod declaration {
             }
         }
 
-        // -- The 1.0 path -------------------------------------------------------
-
-        /// Files resolved beside their declaring file.
         struct Files;
         impl Resolver for Files {
             type Error = std::io::Error;
@@ -99,7 +81,6 @@ mod declaration {
             }
         }
 
-        /// The text a resolved specification's root field holds.
         fn text<'a>(document: &'a yamaa_core::schema::Document, field: &str) -> Option<&'a str> {
             match &document.nodes()[document.field(document.root(), field)?] {
                 yamaa_core::schema::DocumentNode::Text(value) => Some(value),
@@ -131,8 +112,6 @@ mod declaration {
             }
         }
 
-        /// The findings a refused decode or admission reports.
-        /// One finding: its cause, path and context.
         type Finding = (ConditionCode, String, Vec<(&'static str, C)>);
 
         fn findings(error: &Error) -> Vec<Finding> {
@@ -193,7 +172,6 @@ mod declaration {
                     "{text}"
                 );
             }
-            // `yamaa` and `type` select the 1.0 closure of the declared type.
             for (text, file_type) in [
                 (SPEC, FileType::Spec),
                 ("yamaa: \"1.0\"\ntype: project\n", FileType::Project),
@@ -213,7 +191,6 @@ mod declaration {
                 );
                 document.admit().unwrap();
             }
-            // A decoder that reads no 1.x version refuses every one.
             let error =
                 document::decode(source("spec.yaml", SPEC), FileType::Spec, None, &closures)
                     .unwrap_err();
@@ -315,12 +292,10 @@ mod declaration {
             let closures = later_closures();
             let reads = LanguageVersion::new(1);
             let with_added = SPEC.edit("  - {name: ID, type: int, derivation: SRC.ID}\n", ADDED);
-            // 1.1 admits the field 1.1 introduced.
             let newer = with_added.edit("\"1.0\"", "\"1.1\"");
             versioned("spec.yaml", &newer, FileType::Spec, reads, &closures)
                 .admit()
                 .unwrap();
-            // A file declaring 1.0 that writes it fails, naming the version.
             let error = versioned("spec.yaml", &with_added, FileType::Spec, reads, &closures)
                 .admit()
                 .unwrap_err();
@@ -343,7 +318,6 @@ mod declaration {
                     .condition,
                 "unknown_field"
             );
-            // An engine that reads only 1.0 refuses the 1.1 file outright.
             let error = document::decode(
                 source("spec.yaml", &newer),
                 FileType::Spec,
@@ -352,7 +326,6 @@ mod declaration {
             )
             .unwrap_err();
             assert_eq!(findings(&error)[0].0, ConditionCode::HeaderLanguageVersion);
-            // A field no version declares keeps the plain cause.
             let error = versioned(
                 "spec.yaml",
                 &SPEC.edit("derivation: SRC.ID}", "derivation: SRC.ID, other: x}"),
@@ -365,7 +338,6 @@ mod declaration {
             assert_eq!(findings(&error)[0].0, ConditionCode::SchemaUnknownField);
         }
 
-        /// The specification at `entry`, prepared by an engine reading `reads`.
         fn prepare(
             study: &Study,
             entry: &str,
@@ -378,7 +350,6 @@ mod declaration {
                 .prepare_specification(identity.clone(), &mut Files)
         }
 
-        /// The layer findings of a refused chain, with the layer they are in.
         fn layer_findings(
             error: SpecificationError<std::io::Error>,
         ) -> (String, Vec<(ConditionCode, String)>) {
@@ -413,14 +384,11 @@ mod declaration {
             let prepared = prepare(&study, "spec.yaml", reads, &closures).unwrap();
             assert_eq!(prepared.layers().len(), 2);
             assert_eq!(prepared.version(), LanguageVersion::new(0));
-            // The layers compose into one specification without `parent`.
             assert_eq!(text(prepared.resolved(), "domain"), Some("TEST"));
             assert_eq!(text(prepared.resolved(), "yamaa"), Some("1.0"));
             let resolved = prepared.resolved();
             assert!(resolved.field(resolved.root(), "columns").is_some());
             assert!(resolved.field(resolved.root(), "parent").is_none());
-            // A parent written for 1.1 that uses the 1.1 field, under a 1.0
-            // child: each layer at its own version, the chain at the newest.
             study.write(
                 "base.yaml",
                 &BASE
@@ -441,9 +409,7 @@ mod declaration {
                 ]
             );
             assert_eq!(prepared.version(), LanguageVersion::new(1));
-            // The resolved specification records the newest version.
             assert_eq!(text(prepared.resolved(), "yamaa"), Some("1.1"));
-            // The same field written in the 1.0 child fails in that layer.
             study.write(
                 "spec.yaml",
                 &format!("{CHILD}columns:\n  - {{name: ID, added: late}}\n"),
@@ -464,12 +430,9 @@ mod declaration {
         fn a_single_layer_is_complete_at_its_version() {
             // Seam: the layers and the resolved document a prepared
             // specification holds, and the refusal of its entry
-            // (`SpecificationError::Entry`), which no public call returns. A
-            // layer of several, a fragment whose written fields are checked,
-            // is `language_header.json::a_layer_is_a_fragment_whose_written_fields_are_checked`.
+            // (`SpecificationError::Entry`), which no public call returns.
             let study = Study::new();
             let closures = closures();
-            // A specification of one layer is complete at its version.
             study.write("alone.yaml", SPEC);
             let prepared = prepare(&study, "alone.yaml", LANGUAGE_VERSION, &closures).unwrap();
             assert_eq!(prepared.layers().len(), 1);

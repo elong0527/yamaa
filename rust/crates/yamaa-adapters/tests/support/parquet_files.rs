@@ -1,22 +1,9 @@
 //! Parquet test inputs written at test time.
 //!
 //! Each named input holds the schema, the values and the stored types of the
-//! file that pyarrow wrote for that name, which the repository once held
-//! under `tests/fixtures/pq` (#3496): binary files live only under
-//! `benchmarks/`. The parquet crate's `ArrowWriter` writes most inputs, with
-//! the Arrow schema embedded and list and map fields named as pyarrow names
-//! them, in the codecs, page versions, encodings and row groups that pyarrow
-//! used. Its `SerializedFileWriter` writes a decimal in the fixed-length
-//! bytes that pyarrow stores it in, though without the dictionary that the
-//! parquet crate never writes for such bytes in V1 pages, and a row group of
-//! no rows. A few files are edited after writing: an annotation that the
-//! pinned parquet release cannot write (GEOMETRY, GEOGRAPHY, VARIANT), or a
-//! corrupt payload. Where the embedded schema names a type that the pinned
-//! Arrow release does not have, it is authored here. Column chunks carry
-//! statistics and no page index, as pyarrow's did; page headers carry no
-//! statistics. Nothing here reads a file with yamaa, so expected values stay
-//! independent of the reader. `tools/staging/build_parquet_source_inputs.py`
-//! writes the inputs that the installed host suites read.
+//! file that pyarrow wrote for that name (#3496): binary files live only under
+//! `benchmarks/`. Nothing here reads a file with yamaa, so expected values stay
+//! independent of the reader.
 use arrow_array::{
     builder::{Int64Builder, MapBuilder, MapFieldNames, StringBuilder},
     ArrayRef, BinaryArray, BooleanArray, Date32Array, Date64Array, FixedSizeListArray,
@@ -44,7 +31,6 @@ use parquet::{
 };
 use std::{collections::HashMap, sync::Arc};
 
-/// The bytes of the input named `name`.
 pub fn file(name: &str) -> Vec<u8> {
     if let Some(bytes) = ordinary(name) {
         return bytes;
@@ -56,8 +42,6 @@ pub fn file(name: &str) -> Vec<u8> {
     let zstd = || base().set_compression(Compression::ZSTD(ZstdLevel::default()));
     match name {
         "delta" => {
-            // Delta integers and strings and byte-stream-split doubles in
-            // one row group of V2 pages.
             let mut properties = zstd()
                 .set_writer_version(WriterVersion::PARQUET_2_0)
                 .set_dictionary_enabled(false);
@@ -193,9 +177,6 @@ pub fn file(name: &str) -> Vec<u8> {
             )]),
             none(),
         ),
-        // Single-precision values: each non-finite one, signed zero, the
-        // value nearest 0.1, the least subnormal and the greatest finite
-        // value, in plain pages (`F`) and in dictionary-encoded ones (`D`).
         "float32-values" => {
             let values = Float32Array::from(vec![
                 Some(f32::NAN),
@@ -308,7 +289,7 @@ pub fn file(name: &str) -> Vec<u8> {
 }
 
 /// `{codec}-{page version}-{dictionary}`: the five ordinary columns in row
-/// groups of two rows, each column with one page per row group.
+/// groups of two rows.
 fn ordinary(name: &str) -> Option<Vec<u8>> {
     let mut parts = name.split('-');
     let compression = match parts.next()? {
@@ -570,8 +551,6 @@ fn write_with(
     bytes
 }
 
-/// One row group of no rows under `schema`, its column chunks closed with
-/// nothing written.
 fn no_rows(schema: &Schema, properties: WriterPropertiesBuilder) -> Vec<u8> {
     let parquet = ArrowSchemaConverter::new()
         .with_coerce_types(true)
@@ -723,7 +702,6 @@ fn annotate(bytes: Vec<u8>, element: &[u8], annotation: &[u8]) -> Vec<u8> {
     edited
 }
 
-/// `bytes` with the one occurrence of `from` replaced by `to`, as long.
 fn replace(mut bytes: Vec<u8>, from: &[u8], to: &[u8]) -> Vec<u8> {
     assert_eq!(from.len(), to.len());
     let found: Vec<usize> = bytes
@@ -754,7 +732,6 @@ fn map() -> ArrayRef {
     array(map.finish())
 }
 
-/// The eleven ODM fields, in their order.
 const ODM_FIELDS: [&str; 11] = [
     "StudyOID",
     "MetaDataVersionOID",
@@ -769,7 +746,6 @@ const ODM_FIELDS: [&str; 11] = [
     "Value",
 ];
 
-/// One item's values, the three repeat keys missing.
 const ODM_VALUES: [Option<&str>; 11] = [
     Some("S"),
     Some("M"),
@@ -796,8 +772,6 @@ fn odm_columns() -> Vec<(&'static str, ArrayRef)> {
         .collect()
 }
 
-/// The ODM fields under names of inverted case, then three vendor fields: a
-/// boolean, a list of integers and binary bytes that are not UTF-8.
 fn odm_vendor() -> RecordBatch {
     let names: Vec<String> = ODM_FIELDS
         .iter()
@@ -832,8 +806,6 @@ fn odm_vendor() -> RecordBatch {
     batch(columns)
 }
 
-/// Uncompressed V2 pages of PLAIN values, booleans RLE, with neither a
-/// dictionary nor statistics.
 fn odm_properties() -> WriterPropertiesBuilder {
     base()
         .set_compression(Compression::UNCOMPRESSED)

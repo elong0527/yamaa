@@ -4,12 +4,8 @@ use yamaa_core::resolver::{Captured, Failure, Located, Name, Resolver};
 use yamaa_core::resource::ResourceFailure;
 
 /// Metadata files resolve beside their declaring file, named as the file
-/// resolver names them: by their canonical path in the engine's spelling,
-/// with forward slashes and no removable Windows verbatim prefix
-/// (`canonical_path::canonicalize`, then `file_resolver::caller_path`);
-/// input paths stay as written. A located file is read at that identity,
-/// which Windows opens with either separator. A file that cannot be located
-/// is missing; a file that cannot be read keeps its error.
+/// resolver names them; input paths stay as written. A located file is read
+/// at that identity, which Windows opens with either separator.
 pub struct Files;
 impl Resolver for Files {
     type Error = io::Error;

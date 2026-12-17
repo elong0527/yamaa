@@ -1,16 +1,8 @@
 #![cfg(feature = "yaml")]
 //! The 1.0 schema files in `yaml/`, read with the engine's schema model.
 //!
-//! The package embeds the closure of each 1.0 file type, and the engine's
-//! bundle rules accept the notation the 1.0 files are written in, `kind`
-//! included (`yaml/README.md`). Each file type's closure is admitted
-//! with valid defaults, and every converted example of the 1.0 interface RFC
-//! passes the document decoder: its header selects its closure, and it is
-//! admitted at the version it declares, a specification layer by layer.
-//!
 //! The seam is the shipped schema model and the document decoder over the
-//! repository's own files, the closures' defaults and the RFC examples, which
-//! no fixture case names as its input.
+//! repository's own files, which no fixture case names as its input.
 mod declaration {
     mod v1_schema {
         use std::collections::BTreeSet;
@@ -173,8 +165,7 @@ mod declaration {
                 }
             };
             // `schema_version` beside `yamaa` declares language 0.5, which no
-            // route reads: the file is refused at its `schema_version`
-            // (SCHEMA-2).
+            // route reads (SCHEMA-2).
             let both = edit("type: spec\n", "type: spec\nschema_version: '1.0'\n");
             let Err(Error::Findings(captured)) =
                 document::decode(both, FileType::Spec, Some(LANGUAGE_VERSION), &closures)
@@ -189,7 +180,6 @@ mod declaration {
                     .collect::<Vec<_>>(),
                 [("schema_version", ConditionCode::HeaderLanguageVersion)]
             );
-            // A 0.5 spelling under the 1.x header fails 1.0 admission.
             for (old, new) in [
                 ("derivation: SOURCE.STUDYID", "derivation: {literal: X}"),
                 (

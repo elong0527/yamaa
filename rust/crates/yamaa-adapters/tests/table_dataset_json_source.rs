@@ -1,9 +1,7 @@
 //! Table contracts: the Dataset-JSON source profiles' seams that the file
-//! route's fixtures (the application suite's
-//! `fixtures/diagnostics/dataset_json_sources.json`) cannot
-//! reach: the writer's output read back as the table it wrote, the authored
-//! Dataset-JSON goldens read back as their published rows, and the
-//! narrowing table of DSJSON-2 whole.
+//! route's fixtures cannot reach: the writer's output read back as the table
+//! it wrote, the authored Dataset-JSON goldens read back as their published
+//! rows, and the narrowing table of DSJSON-2 whole.
 mod table {
     mod dataset_json_source {
         use std::path::Path;
@@ -33,7 +31,6 @@ mod table {
             }
         }
 
-        /// Every cell of a table, row by row, as owned values.
         fn cells<T: TableAccess>(table: &T) -> Vec<Vec<Value>> {
             (0..table.row_count())
                 .map(|row| {
@@ -59,11 +56,8 @@ mod table {
         type Written = (&'static str, &'static str, Option<&'static str>);
 
         /// The published table the round trip writes: one column per row of
-        /// JSON-10's table that a column type reaches, including an ADaM date
-        /// the document submits as an integer, with missing values, a present
-        /// empty string, the integer bounds, a negative zero and floats whose
-        /// shortest text has many digits. A datetime carries its seconds, as
-        /// an artifact read under INPUT-11 does.
+        /// JSON-10's table that a column type reaches. A datetime carries its
+        /// seconds, as an artifact read under INPUT-11 does.
         fn published() -> (ColumnTable, Vec<Written>) {
             // (name, type, dataType, targetDataType) as JSON-10 maps them.
             let fields: [(&str, ColumnType, &str, Option<&str>); 10] = [
@@ -173,8 +167,8 @@ mod table {
             (table, types)
         }
 
-        /// The writer's document for the published table: every member
-        /// JSON-7 and JSON-9 write, as a composition would fill them.
+        /// Every member JSON-7 and JSON-9 write, as a composition would fill
+        /// them.
         fn document(types: &[Written]) -> DatasetJsonDocument {
             DatasetJsonDocument {
                 path: "datasets.ADAE.transport".into(),
@@ -209,9 +203,8 @@ mod table {
 
         /// JSON-15, DSJSON-2 and DSJSON-3: a file the writer renders for a
         /// published table, in either representation, reads back as that
-        /// table, field for field, value for value and type for type. The
-        /// input declares `empty_string: present`, the convention under which
-        /// the present empty string the table holds stays one.
+        /// table. The input declares `empty_string: present`, the convention
+        /// under which the present empty string the table holds stays one.
         #[test]
         fn the_writers_output_for_a_published_table_reads_back_as_that_table() {
             let (table, types) = published();
@@ -246,8 +239,6 @@ mod table {
         #[test]
         fn a_written_empty_string_and_a_text_date_read_back_under_the_input_s_declarations() {
             let (table, mut types) = published();
-            // The partial-date column, submitted as `date`, holds only
-            // complete dates and missing values in rows the test keeps.
             types[8].1 = "date";
             let kept = table.rows(0..2).unwrap();
             let bytes = submission_json::render(&document(&types), &kept, Layout::Object).unwrap();
@@ -339,7 +330,6 @@ mod table {
         fn a_types_entry_narrows_exactly_as_the_narrowing_table_states() {
             use ColumnType::{Date, DateTime, Float, Int, Str, Time};
             let every = [Str, Int, Float, Date, DateTime, Time];
-            // Each dataType and the types a `types` entry may declare for it.
             let table: [(&str, &[ColumnType]); 9] = [
                 ("string", &[Str, Int, Float, Date, DateTime, Time]),
                 ("URI", &[Str, Int, Float, Date, DateTime, Time]),

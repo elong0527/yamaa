@@ -23,7 +23,6 @@ pub mod sas7bdat;
 pub mod scratch;
 pub mod xport;
 
-/// Construct an ordered schema independently of plan compilation.
 pub fn table_schema(columns: &[(&str, ColumnType)]) -> TableSchema {
     TableSchema::new(
         columns
@@ -37,8 +36,7 @@ pub fn table_schema(columns: &[(&str, ColumnType)]) -> TableSchema {
     .unwrap()
 }
 
-/// Diagnostics as the run report renders them, for comparison with authored
-/// rows.
+/// Diagnostics as the run report renders them.
 pub fn rows(issues: &[yamaa_core::diagnostic::Diagnostic]) -> Vec<yamaa_core::json::Value> {
     issues
         .iter()
@@ -46,8 +44,7 @@ pub fn rows(issues: &[yamaa_core::diagnostic::Diagnostic]) -> Vec<yamaa_core::js
         .collect()
 }
 
-/// The report rows of a refusal's language findings, as authored fixtures
-/// record them; any other refusal fails the test.
+/// The report rows of a refusal's language findings; any other refusal fails the test.
 pub fn findings(
     rejection: yamaa_adapters::specification_diagnostics::Rejection,
 ) -> yamaa_core::json::Value {
@@ -70,8 +67,7 @@ pub fn edit(document: &str, original: &str, replacement: &str) -> String {
     document.replacen(original, replacement, 1)
 }
 
-/// Exact-once edits on any text, as `edit` makes them: `body.edit(from, to)`
-/// fails the test when `from` occurs other than once.
+/// Exact-once edits on any text, as `edit` makes them.
 pub trait Edit {
     fn edit(&self, from: &str, to: &str) -> String;
 }

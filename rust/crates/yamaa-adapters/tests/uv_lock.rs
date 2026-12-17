@@ -1,6 +1,5 @@
 //! uv lock verification over a recorded Python installation (FUNC-3). The
-//! comparison moved from the Python host into the engine (#3030 D11); each
-//! case keeps one of the host's former `verify_versions` cases, and the
+//! comparison moved from the Python host into the engine (#3030 D11); the
 //! observation trace keeps the order in which the host is asked.
 //!
 //! The seam is `verify_uv` against a scripted `PythonInstallation`, whose
@@ -13,7 +12,6 @@ use yamaa_adapters::project_lock::{
 };
 use yamaa_core::project_environment::LockKind;
 
-/// An installation that records each observation it is asked for.
 struct Host {
     providers: BTreeMap<String, Vec<String>>,
     versions: BTreeMap<String, Installed>,
@@ -640,7 +638,6 @@ fn numbers() -> (String, String) {
     ("1".repeat(VERSION_DIGITS), "1".repeat(VERSION_DIGITS + 1))
 }
 
-/// The refusal of a number of 4,301 digits at `origin` under the default.
 fn refused(origin: &'static str) -> Result<Vec<Finding>, UvFailure<&'static str>> {
     Err(UvFailure::Digits {
         origin,

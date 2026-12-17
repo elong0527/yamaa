@@ -1,4 +1,3 @@
-//! Scratch directories for tests that write files.
 use std::{
     fs,
     ops::Deref,
@@ -32,21 +31,18 @@ impl Scratch {
         Self::new(label).resolved(yamaa_adapters::canonical_path::canonicalize)
     }
 
-    /// Take ownership of an existing directory, such as one inside another
-    /// scratch directory, and remove it on drop.
+    /// Take ownership of an existing directory and remove it on drop.
     pub fn adopt(path: PathBuf) -> Self {
         Self(path)
     }
 
-    /// The same directory, named through `resolve`, such as
-    /// `std::fs::canonicalize`.
     pub fn resolved(mut self, resolve: impl FnOnce(PathBuf) -> std::io::Result<PathBuf>) -> Self {
         self.0 = resolve(std::mem::take(&mut self.0)).unwrap();
         self
     }
 
     /// Write `bytes` to `name` inside the directory, creating its parent
-    /// directories, and return its path.
+    /// directories.
     pub fn write(&self, name: impl AsRef<Path>, bytes: impl AsRef<[u8]>) -> PathBuf {
         let path = self.0.join(name);
         if let Some(parent) = path.parent() {
@@ -61,11 +57,10 @@ impl Scratch {
     }
 
     /// The identity the engine gives the file `name` in the directory, as a
-    /// finding's `source` and `entry` name it: the directory canonical, with
-    /// forward slashes and no Windows verbatim prefix, derived by the engine's
-    /// own `directory_identity`. It differs from the path as created where the
-    /// temporary directory's spelling is not canonical: macOS's `/var` alias
-    /// of `/private/var`, or a Windows 8.3 short name such as `RUNNER~1`.
+    /// finding's `source` and `entry` name it. It differs from the path as
+    /// created where the temporary directory's spelling is not canonical:
+    /// macOS's `/var` alias of `/private/var`, or a Windows 8.3 short name
+    /// such as `RUNNER~1`.
     pub fn identity(&self, name: &str) -> String {
         let directory = yamaa_adapters::file_configuration::directory_identity(&self.0).unwrap();
         format!("{directory}{name}")

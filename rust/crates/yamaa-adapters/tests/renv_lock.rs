@@ -1,7 +1,5 @@
-//! renv lock admission: the reader of `fixtures/renv_lock.json`, whose cases
-//! each state a lock's text and the lock it decodes to or the refusal it
-//! meets, and the bounds every decoded document shares, built here at their
-//! size. `decode_renv` and `project_lock::kind` are the seam: an R host
+//! renv lock admission: the reader of `fixtures/renv_lock.json`.
+//! `decode_renv` and `project_lock::kind` are the seam: an R host
 //! reaches them only behind project activation and the R installation.
 use serde_json::{json, Value as Json};
 use yamaa_adapters::project_lock::{decode_renv, kind, Error};
@@ -13,7 +11,6 @@ fn limit(limit: &LimitExceeded) -> Json {
     json!({"resource": limit.resource, "limit": limit.limit, "actual": limit.actual})
 }
 
-/// What a case states: the decoded lock, or the refusal by its variant.
 fn outcome(bytes: &[u8]) -> Json {
     match decode_renv(bytes) {
         Ok(lock) => json!({
@@ -37,8 +34,6 @@ fn outcome(bytes: &[u8]) -> Json {
     }
 }
 
-/// `kind` classifies a lock that decodes as renv, and refuses one that does
-/// not as `decode_renv` does.
 fn assert_kind(bytes: &[u8], name: &str) {
     match (kind(bytes), decode_renv(bytes)) {
         (Ok(LockKind::Renv), Ok(_)) => {}
