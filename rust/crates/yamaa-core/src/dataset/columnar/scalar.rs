@@ -12,8 +12,6 @@ use crate::numeric_lifecycle::HandlerKind;
 use crate::table::ValueRef;
 use crate::value::Value;
 
-/// Convert each completed result to its column's type, recovering through
-/// the binding's declared replacement and counting it.
 pub(super) fn finish<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -25,7 +23,6 @@ pub(super) fn finish<E>(
     let bound = plan.binding(binding);
     let region = plan.region(cx.region);
     let local = cx.local(plan, bound.column);
-    // An untyped donor result keeps its raw value.
     if let crate::dataset::resolved::RegionKind::Donor { typed_columns, .. } = &region.kind {
         if !typed_columns.contains(&bound.column) {
             return Ok(raw);
@@ -33,7 +30,6 @@ pub(super) fn finish<E>(
     }
     let column = &region.output.columns()[local];
     let kind = column.kind;
-    // Values that already have the column's type convert to themselves.
     if raw.has_type(kind) {
         return Ok(raw);
     }
@@ -53,7 +49,6 @@ pub(super) fn finish<E>(
     Ok(values)
 }
 
-/// A value that already has the column's type converts to itself.
 fn fits(value: ValueRef<'_>, kind: crate::value::ColumnType) -> bool {
     use crate::value::ColumnType as K;
     matches!(
@@ -68,7 +63,6 @@ fn fits(value: ValueRef<'_>, kind: crate::value::ColumnType) -> bool {
     )
 }
 
-/// Recover one failed conversion through the declared replacement.
 fn recover<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -109,14 +103,12 @@ fn recover<E>(
     })
 }
 
-/// The node's operand of the value role at a position.
 fn value_operand<E>(run: &Run<'_, '_, E>, expr: ExprId, position: usize) -> ExprId {
     run.operand(expr, OperandRole::Value, position)
 }
 
-/// Native mapping/cut selection with reached handlers and retained failure
-/// identity. A missing source is counted under `missing` whether its handler
-/// is declared or its default substitution gives missing.
+/// A missing source is counted under `missing` whether its handler is
+/// declared or its default substitution gives missing.
 pub(super) fn mapping_cut<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -177,7 +169,6 @@ pub(super) fn mapping_cut<E>(
     Ok(values)
 }
 
-/// Declarative rounding over one operand.
 pub(super) fn round<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -198,7 +189,7 @@ pub(super) fn round<E>(
     Ok(values)
 }
 
-/// The larger or smaller of the present operands; every operand is read.
+/// Every operand is read.
 pub(super) fn extreme<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -446,7 +437,6 @@ pub(super) fn missing_counted_text<E>(
     Ok(values)
 }
 
-/// Padding: one read, shared canonical conversion and an admitted copy.
 pub(super) fn str_pad<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -466,7 +456,7 @@ pub(super) fn str_pad<E>(
     Ok(values)
 }
 
-/// Render one padded value; a value that cannot be text fails with the row's keys.
+/// A value that cannot be text fails with the row's keys.
 pub(super) fn pad<E>(
     run: &Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -759,8 +749,6 @@ pub(super) fn collect<E>(
     Ok(values)
 }
 
-/// The field a record read addresses: of the driver record, or of the
-/// donor record an aggregate derivation enriches.
 fn field_of(read: crate::dataset::resolved::Read) -> usize {
     match read {
         crate::dataset::resolved::Read::Field(field)

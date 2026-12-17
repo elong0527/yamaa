@@ -1232,9 +1232,8 @@ mod source {
         };
 
         /// Seam: the `TableSchema` and borrowed cells, values no reader returns.
-        ///
-        #[test]
         /// Preserve empty-table schema identity and reject ambiguous column names.
+        #[test]
         fn schema_retains_order_and_all_closed_column_types() {
             let kinds = [
                 ColumnType::DateTime,
@@ -1268,9 +1267,8 @@ mod source {
         }
 
         /// Seam: the `TableSchema` and borrowed cells, values no reader returns.
-        ///
-        #[test]
         /// Prove borrowed text ownership and exact scalar/temporal metadata.
+        #[test]
         fn borrowing_retains_text_backing_exact_values_and_temporal_precision() {
             let date = Date::new(2025, 1, 1, Precision::Year).unwrap();
             let datetime = DateTime::new(date, 0, 0, 0, Precision::Day).unwrap();

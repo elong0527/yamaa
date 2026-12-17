@@ -1,11 +1,9 @@
-//! One owned three-valued flag plan; output conversion remains its assignment's owner.
 use super::*;
 use crate::{
     expression::{CompiledExpression, Condition, ErrorKind, EvaluationError, Truth},
     table::ValueRef,
 };
 
-/// A lazy operand is a current/completed scalar or a distinct key-grain collection.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FlagRead {
     Read(Read),
@@ -31,13 +29,10 @@ pub struct Flag {
     true_value: Value,
     false_value: Option<Value>,
     missing: Option<Value>,
-    /// The flag operation's path, owning its `missing` count.
     path: String,
 }
 impl Flag {
-    /// Inspect the entire supplied map and literals before allocating an index.
-    /// `Some(Missing)` preserves an explicitly declared null branch. The
-    /// operation's path is its condition's path without `.condition`.
+    /// `Some(Missing)` preserves an explicitly declared null branch.
     pub fn new(
         condition: CompiledExpression,
         mut bindings: Vec<FlagBinding>,
@@ -93,7 +88,6 @@ impl Flag {
     pub fn bindings(&self) -> &[FlagBinding] {
         &self.bindings
     }
-    /// Borrow one raw literal without changing its logical type.
     pub fn value(&self, truth: Truth) -> ValueRef<'_> {
         match truth {
             Truth::True => ValueRef::from(&self.true_value),

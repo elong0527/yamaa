@@ -2,20 +2,9 @@
 //! intermediate's two sides, materialized once a run, before any row is
 //! built and before the intermediates' `unique` checks.
 //!
-//! Each side's records are an input's, or the records a row template
-//! driving on the side's intermediate reads: those its filter keeps, its
-//! derivations complete (ROW-2). Every left record, in stored order, pairs
-//! with each right record whose key fields equal its own, in the right
-//! side's stored order, under key equality (VALUE-19); a record missing a
-//! key field pairs with none. The filter asks each joined record before any
-//! derivation is evaluated, and the derivations complete the records it
-//! keeps. Readers read the relation's exposed fields through its port.
-//!
-//! A counted relation (LOOKUP-29) has no right side to match: every left
-//! record, in stored order, pairs with each whole number from 1 to the
-//! count it gives, in ascending order, the number standing where a right
-//! side's fields stand. Each count is read, and the rows it adds are
-//! admitted, before any record of its left record is built.
+//! Every left record, in stored order, pairs with each right record whose
+//! key fields equal its own, in the right side's stored order, under key
+//! equality (VALUE-19); a record missing a key field pairs with none.
 use super::donor::{self, Built};
 use super::frame::{Frame, Identity, NO_TEMPLATE};
 use super::index::{self, Index};
@@ -28,8 +17,6 @@ use crate::result_type::ResultType;
 use crate::table::{TableAccess, TableSchema, ValueRef};
 use crate::value::ValueType;
 
-/// The records of one side: the table they come from and those of its
-/// records the side keeps, in stored order.
 struct Side<'t, E> {
     table: SideTable<'t, E>,
     rows: Vec<usize>,
@@ -38,7 +25,6 @@ struct Side<'t, E> {
 enum SideTable<'t, E> {
     /// A source port, or an intermediate's input when it derives nothing.
     Port(Table<'t, E>),
-    /// An intermediate's donor records, its derivations complete.
     Built(Built),
 }
 
@@ -51,9 +37,8 @@ impl<E> Side<'_, E> {
     }
 }
 
-/// A side's records: every record of a port, or the records a row driver
-/// reads from the side's intermediate (ROW-2). None for a counted
-/// relation's generated side, which stores no record (LOOKUP-29).
+/// None for a counted relation's generated side, which stores no record
+/// (LOOKUP-29).
 fn side<'t, E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'t, E>,
@@ -107,9 +92,7 @@ fn driver_records<'t, E>(
 }
 
 /// The records of the record relation `relation`'s port (LOOKUP-3): the
-/// records a row template driving on it reads, each with the fields the
-/// port exposes, `columns` of its layout, in order.
-/// A failed cell read names the relation and the source row.
+/// records a row template driving on it reads.
 pub(super) fn record_port<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -121,8 +104,6 @@ pub(super) fn record_port<E>(
     copy_records(side.table(), &side.rows, columns, columns.len(), Some(path))
 }
 
-/// The pair relation `relation`'s records, built once a run: its joined
-/// records that the filter keeps, each with its derivations complete.
 pub(super) fn materialize<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -185,8 +166,7 @@ pub(super) fn materialize<E>(
     Ok(data)
 }
 
-/// Each left record's key values (LOOKUP-6): the expressions of the key's
-/// mapping evaluated over the left records, one row for each in the order
+/// Each left record's key values (LOOKUP-6), one row for each in the order
 /// of `left`'s records; none when every key pair reads a field. A counted
 /// relation's count, when an expression gives it, is evaluated the same way
 /// (LOOKUP-29).
@@ -244,10 +224,6 @@ fn values<E>(
     Ok(Some(frame))
 }
 
-/// What pairing a relation's left records reads: its join, its name and
-/// path, the left side's records, each the row of `table` that stores it,
-/// and the values its left records give; and the run's poll of its
-/// cancellation probe before each joined record (`Run::poll_rows`).
 struct Pairing<'p, E> {
     join: &'p PairJoin,
     name: &'p str,
@@ -259,8 +235,6 @@ struct Pairing<'p, E> {
 }
 
 impl<'p, E> Pairing<'p, E> {
-    /// The value the left record at `position` among the left side's
-    /// records, stored at `row`, gives for `value`.
     fn value(
         &self,
         value: PairValue,
@@ -277,8 +251,6 @@ impl<'p, E> Pairing<'p, E> {
                 .get(position, value)),
         }
     }
-    /// Append one joined record to `joined`: the fields of the left record
-    /// stored at `row`, the right side's left for the caller to complete.
     fn push(&self, joined: &mut Frame, row: usize) -> Result<usize, Fail<E>> {
         let record = self.record(joined)?;
         for (offset, &column) in self.join.left.columns.iter().enumerate() {
@@ -286,16 +258,13 @@ impl<'p, E> Pairing<'p, E> {
         }
         Ok(record)
     }
-    /// Append one joined record to `joined` of the left record whose joined
-    /// record `first` holds: its fields as `first` holds them, its text
-    /// shared rather than copied again (#5086).
+    /// The left record's fields as `first` holds them, its text shared
+    /// rather than copied again (#5086).
     fn repeat(&self, joined: &mut Frame, first: usize) -> Result<usize, Fail<E>> {
         let record = self.record(joined)?;
         joined.copy_cells(record, first, 0..self.join.left_width());
         Ok(record)
     }
-    /// Append one joined record with every field missing, once the run's
-    /// cancellation probe is polled.
     fn record(&self, joined: &mut Frame) -> Result<usize, Fail<E>> {
         let position = joined.rows();
         (self.poll)(position)?;
@@ -348,8 +317,6 @@ fn counted_records<E>(pairing: &Pairing<'_, E>, count: &PairCount) -> Result<Fra
                 ),
             ))
         })?;
-        // The left record's fields are read once; its further records
-        // share them.
         let mut first = None;
         for number in 1..=records {
             let record = match first {
@@ -363,9 +330,6 @@ fn counted_records<E>(pairing: &Pairing<'_, E>, count: &PairCount) -> Result<Fra
     Ok(joined)
 }
 
-/// Every matching pair of `left` and `right`, as joined records: the left
-/// side's fields, then the right side's, in left stored order and then
-/// right stored order.
 fn join_records<E>(pairing: &Pairing<'_, E>, right: &Side<'_, E>) -> Result<Frame, Fail<E>> {
     let &Pairing {
         join,
@@ -437,8 +401,6 @@ fn join_records<E>(pairing: &Pairing<'_, E>, right: &Side<'_, E>) -> Result<Fram
             continue;
         }
         reserved(joined.try_reserve(matches.len(), matches.len()))?;
-        // The left record's fields are read once; its further pairs share
-        // them.
         let mut first = None;
         for &right_row in matches {
             let row = match first {
@@ -458,9 +420,8 @@ fn join_records<E>(pairing: &Pairing<'_, E>, right: &Side<'_, E>) -> Result<Fram
     Ok(joined)
 }
 
-/// The finding of a scan that met a key value its right field cannot compare
-/// with: the pair relation's key fails at the pair, as a lookup's does
-/// (LOOKUP-6, LOOKUP-27).
+/// The pair relation's key fails at the pair, as a lookup's does (LOOKUP-6,
+/// LOOKUP-27).
 fn key_refusal<E>(refusal: relations::Refusal<E>, join: &PairJoin, name: &str) -> Fail<E> {
     match refusal {
         relations::Refusal::Failed(error) => error,
@@ -484,8 +445,6 @@ fn key_refusal<E>(refusal: relations::Refusal<E>, join: &PairJoin, name: &str) -
     }
 }
 
-/// The records readers read through a pair relation's port: each of its
-/// records' exposed fields, in the order the relation exposes them.
 pub(super) fn port_records<E>(
     built: &Built,
     columns: &[usize],
@@ -496,10 +455,9 @@ pub(super) fn port_records<E>(
     copy_records(table, &records, columns, fields.columns().len(), None)
 }
 
-/// A port's records, `width` fields wide: each of `records` of `table`, in
-/// order, with its `columns`, in order. A failed read names `path` and the
-/// source row when the records are read from a relation's source; a pair
-/// relation's completed frame has no source row to name.
+/// A failed read names `path` and the source row when the records are read
+/// from a relation's source; a pair relation's completed frame has no
+/// source row to name.
 fn copy_records<E>(
     table: Table<'_, E>,
     records: &[usize],
@@ -541,7 +499,6 @@ fn copy_records<E>(
     Ok(frame)
 }
 
-/// One cell of a side's records, a failed read named at the pair relation.
 fn read<'t, E>(
     table: Table<'t, E>,
     path: &str,

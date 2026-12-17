@@ -1633,10 +1633,6 @@ fn define_fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../benchmarks/sdtm-dm-metadata")
 }
 
-/// That benchmark's specification and project written as 1.0, which the
-/// command line reads (D122): the converted example the converter must
-/// reproduce (`tools/tests/test_migrate.py`). The benchmark itself is 0.5
-/// until the corpus moves to 1.0 (#3030 P2-5 to P2-8).
 fn define_example() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/declaration-examples/sdtm-dm-metadata")
 }

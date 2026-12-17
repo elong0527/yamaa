@@ -1,20 +1,14 @@
-//! The executor over the resolved plan (rewrite 1, #2841): the schedule runs
-//! column at a time over typed column buffers.
+//! The executor over the resolved plan (#2841): the schedule runs column at a
+//! time over typed column buffers. Lazy operands stay lazy per row: a `case`
+//! evaluates each condition over the rows still undecided and each branch over
+//! the rows that chose it.
 //!
-//! Every expression node evaluates over a selection of rows, in row order,
-//! and answers one buffer aligned with it. Lazy operands stay lazy per row:
-//! a `case` evaluates each condition over the rows still undecided and each
-//! branch over the rows that chose it.
-//!
-//! The executor runs in units: a template's row stage, one window-stage
-//! binding, a post-window filter, one column step, the key bindings of the
-//! key grain, one derivation of a donor. A unit first runs in batch: every
-//! node once over the whole selection. If any row fails, the unit's effects
-//! are rolled back and it replays in row mode, one row at a time, which
-//! reproduces the first failure in base-record order, its diagnostic
-//! identity and the handler counts before it. A unit whose effects include
-//! host callbacks runs in row mode from the start, so callbacks keep their
-//! logical row order (FUNC-8).
+//! A unit first runs in batch: every node once over the whole selection. If
+//! any row fails, the unit's effects are rolled back and it replays in row
+//! mode, one row at a time, which reproduces the first failure in base-record
+//! order, its diagnostic identity and the handler counts before it. A unit
+//! whose effects include host callbacks runs in row mode from the start, so
+//! callbacks keep their logical row order (FUNC-8).
 use super::execution::{
     CheckRecord, Dataset, Execution, ExecutionAttempt, ExecutionError, ExecutionEvent,
     ExecutionPhase, TemplateRows,
@@ -58,13 +52,10 @@ use frame::{Frame, Identity};
 use handlers::{HandlerMark, Handlers};
 
 type Fail<E> = Box<ExecutionError<E>>;
-/// The text date orders of one run (CHECK-27).
 type TextDates = std::cell::RefCell<crate::text_date_order::TextDateOrders>;
 
 /// A row binding's failure on a candidate row that its template's filter has
-/// yet to read names that filter, `rows.<id>.filter`, as `template_filter`
-/// (COLUMN-9). The schedule runs a pre-window filter after the pre-window
-/// bindings and a post-window filter after every binding, so a window
+/// yet to read names that filter as `template_filter` (COLUMN-9); a window
 /// binding fails after a pre-window filter and names none.
 fn before_filter<E>(plan: &ResolvedPlan, binding: BindingId, mut error: Fail<E>) -> Fail<E> {
     use super::resolved::FilterPlacement;
@@ -98,22 +89,17 @@ fn before_filter<E>(plan: &ResolvedPlan, binding: BindingId, mut error: Fail<E>)
     error
 }
 
-/// A refused reservation fails the run as `ExecutionError::Allocation`, as
-/// today's executor's reservations do, instead of aborting the process.
+/// A refused reservation fails the run instead of aborting the process.
 fn reserved<T, E>(reservation: Result<T, std::collections::TryReserveError>) -> Result<T, Fail<E>> {
     reservation.map_err(|_| allocation(Vec::new()))
 }
 
-/// The run's failure when memory refuses a reservation owned by `spec_paths`.
 fn allocation<E>(spec_paths: Vec<String>) -> Fail<E> {
     Box::new(ExecutionError::Allocation { spec_paths })
 }
 
-/// The rows a long loop builds between two polls of the cancellation probe
-/// (`Run::poll_rows`).
 const POLL_ROWS: usize = 4096;
 
-/// `len` copies of `value`, reserved before they are written.
 fn filled<T: Clone, E>(len: usize, value: T) -> Result<Vec<T>, Fail<E>> {
     let mut filled = Vec::new();
     reserved(filled.try_reserve_exact(len))?;
@@ -121,20 +107,15 @@ fn filled<T: Clone, E>(len: usize, value: T) -> Result<Vec<T>, Fail<E>> {
     Ok(filled)
 }
 
-/// The driver records each candidate row of a template reads.
 enum Members {
-    /// A record grain: one record a row, each row's record in order. One
-    /// reserved buffer holds them, so no row allocates.
+    /// One record a row, in one reserved buffer, so no row allocates.
     Records(Vec<usize>),
-    /// The records of each group, in the groups' order.
     Groups(Vec<Vec<usize>>),
 }
 
 impl Members {
-    /// The record grain's rows: `eligible`, or every one of `records`
-    /// records. Reserved before any is written: a table without columns
-    /// claims its records without holding them, so no memory bounds their
-    /// count (#4782).
+    /// Reserved before any is written: a table without columns claims its
+    /// records without holding them, so no memory bounds their count (#4782).
     fn records<E>(eligible: Option<&[usize]>, records: usize) -> Result<Self, Fail<E>> {
         let mut rows = Vec::new();
         reserved(rows.try_reserve_exact(eligible.map_or(records, <[usize]>::len)))?;
@@ -145,7 +126,6 @@ impl Members {
         Ok(Self::Records(rows))
     }
 
-    /// The candidate rows.
     fn len(&self) -> usize {
         match self {
             Self::Records(rows) => rows.len(),
@@ -153,7 +133,6 @@ impl Members {
         }
     }
 
-    /// The records every row reads, together.
     fn total(&self) -> usize {
         match self {
             Self::Records(rows) => rows.len(),
@@ -161,7 +140,6 @@ impl Members {
         }
     }
 
-    /// The records row `row` reads.
     fn of(&self, row: usize) -> &[usize] {
         match self {
             Self::Records(rows) => std::slice::from_ref(&rows[row]),
@@ -170,22 +148,14 @@ impl Members {
     }
 }
 
-/// A table one read addresses.
 enum Table<'a, E> {
-    /// A source port.
     Source(&'a dyn TableAccess<Error = E>),
-    /// Frame rows `start..start + rows`, as donor records: completed rows
-    /// of earlier templates (SELF), a materialized donor, or the output
-    /// rows an aggregate ranges over.
     Rows {
         frame: &'a Frame,
         schema: &'a TableSchema,
         start: usize,
         rows: usize,
     },
-    /// A donor's input while its derivations run: the donor frame's stored
-    /// and derived fields, then the current row's values: one set for every
-    /// record, or with a `stride`, one set per record.
     Input {
         frame: &'a Frame,
         current: &'a [Value],
@@ -225,8 +195,7 @@ impl<E> TableAccess for Table<'_, E> {
 }
 
 impl<'a, E> Table<'a, E> {
-    /// A source port's column, lent whole with the table's own lifetime
-    /// when the port holds it as typed storage (#4190).
+    /// Lent whole with the table's own lifetime (#4190).
     fn storage(self, column: usize) -> Option<ColumnRef<'a>> {
         match self {
             Self::Source(table) => table.column(column),
@@ -234,10 +203,9 @@ impl<'a, E> Table<'a, E> {
         }
     }
 
-    /// The values of `column` at `records`, records of the table, in that
-    /// order, gathered whole when the table holds them as a source port's
-    /// typed storage (#4208) or as frame rows (#5086), which no read of them
-    /// can fail; None when the table reads its cells.
+    /// Gathered whole when the table holds them as a source port's typed
+    /// storage (#4208) or as frame rows (#5086), which no read of them can
+    /// fail; None when the table reads its cells.
     fn gathered(
         self,
         column: usize,
@@ -264,17 +232,15 @@ impl<'a, E> Table<'a, E> {
         }
     }
 
-    /// A source port's column for a read of `rows` of its records, when
-    /// lending it repays the port's check of the whole column before it
-    /// lends it: a read of several rows, and of at least an eighth of the
-    /// records. A smaller read reads its cells.
+    /// Lent only when lending repays the port's check of the whole column
+    /// before it lends it: a read of several rows, and of at least an eighth of
+    /// the records.
     fn lent(self, column: usize, rows: usize) -> Option<ColumnRef<'a>> {
         (rows > 1 && rows.saturating_mul(8) >= self.row_count())
             .then(|| self.storage(column))
             .flatten()
     }
 
-    /// Borrow one cell with the table's own lifetime.
     fn get(self, row: usize, column: usize) -> Result<ValueRef<'a>, CellError<E>> {
         match self {
             Self::Source(table) => table.cell(row, column),
@@ -309,29 +275,17 @@ impl<'a, E> Table<'a, E> {
     }
 }
 
-/// What one evaluation reads besides its own operands.
 struct Cx<'a, E> {
     pub region: RegionId,
-    /// The region's output schema.
     pub schema: &'a TableSchema,
     pub frame: &'a Frame,
-    /// The table a driver field reads: the template's driver in the row
-    /// stage, the primary in the column phase, the input in a donor region.
     pub table: Table<'a, E>,
-    /// The region's primary source.
     pub primary: Table<'a, E>,
-    /// The region's secondary sources, in plan order.
     pub secondary: &'a [Table<'a, E>],
-    /// Frame rows visible as SELF donor records: rows `0..self_rows`.
     pub self_rows: usize,
-    /// The frame rows a window or an output aggregate ranges over.
     pub output: Range<usize>,
-    /// A match expression's operand values, read by its field reads.
     pub operands: Option<&'a [Value]>,
-    /// The donor record an aggregate derivation enriches, per selected row.
     pub record: Option<&'a relations::Record<'a, E>>,
-    /// Where the run keeps the text date orders its comparisons meet
-    /// (CHECK-27).
     pub dates: &'a TextDates,
 }
 
@@ -354,8 +308,6 @@ impl<E> Clone for Cx<'_, E> {
 }
 
 impl<'a, E> Cx<'a, E> {
-    /// The table and records a row's driver reads address: the row's own
-    /// records, or the one donor record an aggregate derivation enriches.
     fn records(&self, row: usize) -> (Table<'a, E>, &[usize]) {
         match self.record {
             Some(record) => (record.table(), std::slice::from_ref(&record.source_row)),
@@ -363,7 +315,6 @@ impl<'a, E> Cx<'a, E> {
         }
     }
 
-    /// The region-local position of a column slot.
     fn local(&self, plan: &ResolvedPlan, column: ColumnId) -> usize {
         column.index()
             - plan
@@ -373,70 +324,49 @@ impl<'a, E> Cx<'a, E> {
     }
 }
 
-/// Per-run state of one attempt.
 struct Run<'p, 'a, E> {
     pub plan: &'p ResolvedPlan,
     pub primary: &'a dyn TableAccess<Error = E>,
     pub secondary: &'a [&'a dyn TableAccess<Error = E>],
     pub functions: &'a mut dyn FunctionPort<Error = E>,
     pub handlers: Handlers,
-    /// Relation state of the region being evaluated; a donor
-    /// materialization swaps in its own.
     pub relations: relations::State,
-    /// Window runs of the unit being evaluated, by window slot.
     pub windows: windows::Runs,
     /// Whether the unit being evaluated may call the host, so nothing in it
     /// may be undone and evaluated again.
     pub calls: bool,
-    /// Key indexes and filter answers over source ports, for every region.
     pub ports: index::Ports,
-    /// The run's cancellation probe (#2822).
     pub cancelled: &'a dyn Fn() -> bool,
-    /// The least pair each site's text order decided between collected
-    /// date texts (CHECK-27), kept outside the run so that every context
-    /// of it records there. A unit that replays in row mode keeps what its
-    /// batch recorded, which the replay records again: a batch records
-    /// nothing a replay would not, because what is asked ahead of the rows
-    /// that read it records apart from the run (a lookup's filter over
-    /// every donor record, `predicates::record_truths_ahead`, and a
-    /// window's partitions).
+    /// Kept outside the run so that every context of it records there
+    /// (CHECK-27). A unit that replays in row mode keeps what its batch
+    /// recorded: a batch records nothing a replay would not, because what is
+    /// asked ahead of the rows that read it records apart from the run.
     pub dates: &'a TextDates,
-    /// Whether the probe has answered true: a run stays cancelled, even when
-    /// a probe of a lookup swallowed the poll's failure.
+    /// A run stays cancelled, even when a probe of a lookup swallowed the
+    /// poll's failure.
     pub stopped: std::cell::Cell<bool>,
-    /// The most rows one partition of the output holds, once admission has
-    /// passed, for a partitioned run (D264); none while the output is
-    /// encoded whole.
+    /// The most rows one partition of the output holds, for a partitioned run
+    /// (D264).
     pub output_partition: Option<std::num::NonZeroUsize>,
-    /// Where one partition's run of a partitioned run has reached (#3830);
-    /// none in a whole-table run.
     pub marks: Option<partitions::Marks>,
-    /// How a partitioned run whose partitions each check their own output
-    /// keys groups them, so that the run publishes each partition's rows as
-    /// they are (#4219); none when the run checks, keys and orders the
-    /// partitions' candidates merged into one frame, or runs whole.
     pub publish: Option<partitions::Units>,
-    /// The group of each frame row under the output keys, once the key
-    /// grain has built the frame's rows (#4188), or composed from the key
-    /// grain of each partition no key group spans (#4211), so the output
-    /// key check does not group the same keys again.
+    /// The group of each frame row under the output keys, from the key grain
+    /// (#4188) or composed from each partition's (#4211), so the output key
+    /// check does not group the same keys again.
     pub key_groups: Option<Vec<usize>>,
-    /// The frame rows of each template, or of each partition, of a
-    /// partitioned run, when no output key group spans two of them (#4211):
-    /// the output key check groups each one's rows on its own.
+    /// The frame rows of each template or partition when no output key group
+    /// spans two of them (#4211): the output key check groups each one's rows
+    /// on its own.
     pub key_partitions: Option<Vec<Vec<std::ops::Range<usize>>>>,
 }
 
-/// What a batch unit restores before it replays in row mode.
 struct Checkpoint {
     handlers: HandlerMark,
     relations: relations::Mark,
-    /// The marks a partition's run had entered, and its handler snapshots.
     marks: Option<(usize, usize)>,
 }
 
 impl<'p, 'a, E> Run<'p, 'a, E> {
-    /// A run of `plan` over its admitted inputs, with nothing counted yet.
     fn new(
         plan: &'p ResolvedPlan,
         (primary, secondary): (
@@ -486,21 +416,17 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         self.windows = windows::Runs::default();
     }
 
-    /// Undo the handler counts and relation entries since `checkpoint`,
-    /// keeping the window runs of the unit being evaluated.
     fn undo(&mut self, checkpoint: Checkpoint) {
         self.handlers.restore(checkpoint.handlers);
         self.relations.restore(checkpoint.relations);
     }
 
-    /// Count one firing of a handler site.
     fn fire(&mut self, site: super::resolved::HandlerSiteId) -> Result<(), Fail<E>> {
         self.handlers
             .fire(self.plan, site, 1)
             .map_err(|error| Box::new(ExecutionError::HandlerAccounting(error)))
     }
 
-    /// Count one firing at a path the resolved table may not list.
     fn fire_path(
         &mut self,
         path: &str,
@@ -511,8 +437,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
             .map_err(|error| Box::new(ExecutionError::HandlerAccounting(error)))
     }
 
-    /// Poll the cancellation probe before `step` when the dataset's schedule
-    /// marks it a checkpoint (#2822).
     fn poll(&self, step: super::resolved::Step) -> Result<(), Fail<E>> {
         let checkpoint = self
             .plan
@@ -525,10 +449,8 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         Ok(())
     }
 
-    /// Poll the cancellation probe before row `row` of a loop over many
-    /// rows, once every [`POLL_ROWS`] rows: a long loop stops soon after the
-    /// run is cancelled, and a short one polls only where the schedule
-    /// marks a checkpoint (#5086).
+    /// A long loop stops soon after the run is cancelled, and a short one
+    /// polls only where the schedule marks a checkpoint (#5086).
     fn poll_rows(&self, row: usize) -> Result<(), Fail<E>> {
         if row > 0 && row % POLL_ROWS == 0 {
             self.stop_if_cancelled()?;
@@ -536,8 +458,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         Ok(())
     }
 
-    /// Fail with `ExecutionError::Cancelled` once the probe answers true; the
-    /// probe is not asked again after that.
     fn stop_if_cancelled(&self) -> Result<(), Fail<E>> {
         if self.stopped.get() || (self.cancelled)() {
             self.stopped.set(true);
@@ -547,7 +467,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
     }
 }
 
-/// A sized view of a table port.
 struct Borrowed<'t, T: ?Sized>(&'t T);
 impl<T: TableAccess + ?Sized> TableAccess for Borrowed<'_, T> {
     type Error = T::Error;
@@ -565,29 +484,23 @@ impl<T: TableAccess + ?Sized> TableAccess for Borrowed<'_, T> {
     }
 }
 
-/// What one attempt found, before its events close: its result, and the
-/// evidence it keeps unless it was cancelled.
 struct Found<E> {
     result: Result<Execution, Fail<E>>,
     handler_counts: Vec<crate::numeric_lifecycle::HandlerCount>,
     records: Vec<CheckRecord>,
     templates: Vec<TemplateRows>,
-    /// Whether the probe answered true, so the attempt keeps nothing.
     cancelled: bool,
 }
 
 impl ResolvedPlan {
     /// Execute the admitted sources and the explicit function port once,
     /// retaining handler and verification evidence on success and failure.
-    /// Binding returned this plan already resolved, and a run writes nothing
-    /// into it.
     ///
     /// The run polls `cancelled` before every step the schedule marks a
     /// checkpoint and before each batch of project-function calls (#2822).
     /// Once it answers true the run stops, and its attempt fails with
     /// `ExecutionError::Cancelled`, keeping no output, handler counts,
-    /// verifications or template rows: the per-run state is dropped with
-    /// the run.
+    /// verifications or template rows.
     pub fn execute<T: TableAccess + ?Sized>(
         &self,
         table: &T,
@@ -613,9 +526,6 @@ impl ResolvedPlan {
         })
     }
 
-    /// One attempt, `attempt`, observed: its phases entered and left, its
-    /// limit refusal reported, and a cancelled attempt keeping nothing it
-    /// built.
     fn observed<E>(
         &self,
         observer: Option<&mut dyn FnMut(ExecutionEvent)>,
@@ -710,8 +620,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         self.execute_admitted(records, templates, observer)
     }
 
-    /// Admit the run before any record is read: its function bindings and
-    /// the schemas and number of its inputs.
     fn admit(&mut self) -> Result<(), Fail<E>> {
         self.poll(super::resolved::Step::Admit)?;
         functions::admit(self.plan, &*self.functions)?;
@@ -735,7 +643,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         Ok(())
     }
 
-    /// The secondary inputs, as the tables a read addresses.
     fn inputs(&self) -> Vec<Table<'a, E>> {
         self.secondary
             .iter()
@@ -768,9 +675,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         self.finish(frame, &secondary, records, observer)
     }
 
-    /// Build every candidate of the dataset: verify the intermediates over
-    /// the inputs, build the rows of each template or of the key grain, then
-    /// complete the column phase.
     fn derive<'s>(
         &mut self,
         frame: &mut Frame,
@@ -815,9 +719,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         self.complete_columns(frame, secondary, records)
     }
 
-    /// Keep the completed candidates the output filter holds for, check
-    /// their output keys and the dataset checks, then order them into the
-    /// dataset.
     fn finish<'s>(
         &mut self,
         mut frame: Frame,
@@ -853,11 +754,9 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         })
     }
 
-    /// The records of each relation port, in port order: each pair
-    /// relation materialized once over the complete inputs `inputs`, its
-    /// exposed fields copied (LOOKUP-27), and each record relation's records
-    /// as a row template driving on it reads them (LOOKUP-3). Each port is
-    /// filled with the ports before it readable, as its readers read them.
+    /// The records of each relation port, in port order (LOOKUP-27, LOOKUP-3).
+    /// Each port is filled with the ports before it readable, as its readers
+    /// read them.
     fn pair_ports(
         &mut self,
         frame: &Frame,
@@ -921,7 +820,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         Ok(ports)
     }
 
-    /// The steps of one template's row stage: its prewindow bindings and filter.
     fn row_stage_callbacks(&self, template: TemplateId) -> bool {
         let plan = self.plan;
         plan.region_schedule(plan.template(template).region)
@@ -944,15 +842,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
             .any(|info| info.step == wanted && info.effects == Effects::Callbacks)
     }
 
-    /// Build the candidates of one row template: evaluate its prewindow
-    /// bindings, apply its filter, complete its window stage and post-window
-    /// filter, then publish its SELF rows and verify the SELF intermediates,
-    /// a warning's record joining `records`.
-    ///
-    /// A partition's run (#3830) marks each part of the template whose
-    /// failures the whole-table run orders apart: its driver step, its row
-    /// stage, each window binding's preparation and evaluation, its
-    /// post-window filter and its SELF verification.
     fn process_template<'s>(
         &mut self,
         (index, template): (usize, TemplateId),
@@ -972,7 +861,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         let node = plan.template(template);
         let region = node.region;
         let first = frame.rows();
-        // The driver is the template's first step.
         self.mark(partitions::Coordinates::Frame)?;
         self.poll(super::resolved::Step::Driver(template))?;
         let driver = relations::driver(self, template, frame, secondary)?;
@@ -1015,7 +903,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
             .filter
             .filter(|filter| filter.placement == super::resolved::FilterPlacement::Prewindow);
         let callbacks = self.row_stage_callbacks(template);
-        // The candidates, one unit.
         self.mark(partitions::Coordinates::Frame)?;
         let start = frame.rows();
         let unit = |run: &mut Self, frame: &mut Frame, row_mode: bool| -> Result<(), Fail<E>> {
@@ -1066,7 +953,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
             Ok(())
         };
         self.run_unit(frame, Footprint::Rows(start), callbacks, unit)?;
-        // The window stage, one binding at a time over the template's rows.
         let windowed: Vec<BindingId> = plan
             .row_bindings(template)
             .filter(|&binding| plan.binding(binding).stage == Stage::Window)
@@ -1164,9 +1050,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         Ok(())
     }
 
-    /// Run one unit in batch, replaying it in row mode after a failure; a
-    /// unit with callbacks runs in row mode.
-    /// The footprint says which frame cells or rows the unit may change.
     fn run_unit(
         &mut self,
         frame: &mut Frame,
@@ -1202,7 +1085,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         unit(self, frame, true)
     }
 
-    /// The evaluation context of a template's rows.
     fn template_cx<'f>(
         &self,
         frame: &'f Frame,
@@ -1230,7 +1112,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         }
     }
 
-    /// The source table of a region's source slot.
     fn source_table<'s>(
         &self,
         region: RegionId,
@@ -1251,9 +1132,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         }
     }
 
-    /// Evaluate one binding over `rows` and complete its cells with the
-    /// converted results. Row-stage reads see the rows of earlier templates
-    /// as SELF donors; a window stage passes the rows its windows range over.
     fn complete_binding<'t>(
         &mut self,
         frame: &mut Frame,
@@ -1282,7 +1160,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         Ok(())
     }
 
-    /// One binding over `rows`, converted to its column's type.
     fn evaluate_binding(
         &mut self,
         cx: &Cx<'_, E>,
@@ -1299,7 +1176,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         scalar::finish(self, cx, binding, raw, rows)
     }
 
-    /// The truth of a template filter for each row.
     fn filter_truth(
         &mut self,
         cx: &Cx<'_, E>,
@@ -1309,14 +1185,10 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         predicates::filter(self, cx, expr, rows)
     }
 
-    /// Complete the column phase in the compiler's order, checking each
-    /// available declared prefix of column checks in order.
-    ///
     /// A partition's run (#3830) completes each binding over one template's
     /// rows after another, each a unit of its own, as the whole-table run's
     /// failures order them: by column, binding and template, then partition
-    /// and row. It marks where the column checks would run instead of running
-    /// them, and the run checks every partition's candidates there once.
+    /// and row.
     fn complete_columns<'s>(
         &mut self,
         frame: &mut Frame,
@@ -1450,10 +1322,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         Ok(())
     }
 
-    /// Check the available declared prefix of column checks
-    /// (`checks::check_columns`), `completed` the columns complete and the
-    /// column just completed, if any. A partition's run records where it
-    /// would check instead (#3830).
     fn check_columns(
         &mut self,
         frame: &Frame,
@@ -1473,10 +1341,8 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         }
     }
 
-    /// One column-phase binding over `rows`, through its driver's port: a
-    /// row's own template's driver, or the primary for a whole-dataset
-    /// binding. Its first call prepares a direct window over every candidate
-    /// before any row, even for no rows.
+    /// One column-phase binding over `rows`; its first call prepares a direct
+    /// window over every candidate before any row, even for no rows.
     fn complete_column<'s>(
         &mut self,
         frame: &mut Frame,
@@ -1509,7 +1375,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         Ok(())
     }
 
-    /// The region-local position of a column slot.
     fn local_column(&self, region: RegionId, column: ColumnId) -> usize {
         column.index()
             - self
@@ -1519,8 +1384,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
                 .map_or(0, |first| first.index())
     }
 
-    /// Intermediate `unique` verifications: input-backed ones before any row,
-    /// SELF ones after each completed template.
     fn verify_intermediates<'s>(
         &mut self,
         frame: &Frame,
@@ -1535,19 +1398,14 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
     }
 }
 
-/// The frame cells or rows a unit may change, restored before it replays.
 enum Footprint<'r> {
-    /// Rows appended from this row on.
     Rows(usize),
-    /// Some columns' cells on these rows, incomplete before the unit.
     Cells {
         columns: &'r [usize],
         rows: &'r [usize],
     },
 }
 
-/// The output columns every template completes in its row stage, by their
-/// place in the region: the columns the column phase finds complete.
 fn row_completed(plan: &ResolvedPlan) -> Vec<bool> {
     let region = RegionId::DATASET;
     let columns: Vec<ColumnId> = plan.region_columns(region).collect();

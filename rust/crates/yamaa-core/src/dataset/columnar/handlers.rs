@@ -9,11 +9,10 @@ use std::sync::Arc;
 #[derive(Clone, Debug)]
 pub(super) struct Handlers {
     counts: Vec<u64>,
-    /// Sites by path and kind, for firings whose node lists no site.
+    /// For firings whose node lists no site.
     index: HashMap<(Arc<str>, HandlerKind), HandlerSiteId>,
-    /// Sites the table lacks, registered when they first fire. The
-    /// registration walk is checked against the table on every bind, so
-    /// none is expected; one would join the report after the table.
+    /// Sites the table lacks, registered when they first fire; they join the
+    /// report after the table.
     dynamic: Vec<HandlerCount>,
 }
 
@@ -44,7 +43,6 @@ impl Handlers {
         }
     }
 
-    /// Count `firings` firings of a table site.
     pub(super) fn fire(
         &mut self,
         plan: &ResolvedPlan,
@@ -113,12 +111,10 @@ impl Handlers {
         self.dynamic = mark.dynamic;
     }
 
-    /// Whether the counts are those `mark` holds.
     pub(super) fn holds(&self, mark: &HandlerMark) -> bool {
         self.counts == mark.counts && self.dynamic == mark.dynamic
     }
 
-    /// The report: every table site in table order, then any site the table lacks.
     pub(super) fn snapshot(&self, plan: &ResolvedPlan) -> Vec<HandlerCount> {
         plan.handlers()
             .iter()
@@ -135,9 +131,8 @@ impl Handlers {
 
 impl HandlerMark {
     /// Add the firings `other` counts, one partition's run's to another's
-    /// (#3830): each table site's count, then each site the table lacks, in
-    /// the order the runs first fired it. A count saturates at the
-    /// integer's range, which no input that memory holds reaches.
+    /// (#3830). A count saturates at the integer's range, which no input that
+    /// memory holds reaches.
     pub(super) fn add(&mut self, other: &HandlerMark) {
         for (count, added) in self.counts.iter_mut().zip(&other.counts) {
             *count = count.saturating_add(*added);

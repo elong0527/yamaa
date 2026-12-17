@@ -26,9 +26,8 @@ pub(super) fn admit<E>(
     Ok(())
 }
 
-/// One callback node over rows, invoked row by row. The run polls its
-/// cancellation before each such batch of calls (#2822): a unit with
-/// callbacks runs in row mode, so between the calls of successive rows.
+/// The run polls its cancellation before each batch of calls (#2822): a unit
+/// with callbacks runs in row mode, so between the calls of successive rows.
 pub(super) fn evaluate<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -66,7 +65,6 @@ pub(super) fn evaluate<E>(
     Ok(values)
 }
 
-/// Resolve every supplied argument in authored order.
 fn supplied<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,

@@ -84,8 +84,7 @@ impl<E> ExecutionError<E> {
         })
     }
 
-    /// Project the five known dataset causes without consuming this failure.
-    /// Other semantic families and opaque host errors retain their existing APIs.
+    /// Project the known dataset causes without consuming this failure.
     pub fn diagnostic(&self) -> Result<Option<Diagnostic>, ProjectionError> {
         self.classified_finding().map(F::diagnostic).transpose()
     }

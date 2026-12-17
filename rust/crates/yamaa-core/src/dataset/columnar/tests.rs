@@ -23,11 +23,8 @@ fn a_refused_reservation_is_an_allocation_failure() {
         matches!(*refused.unwrap(), ExecutionError::Allocation { spec_paths } if spec_paths.is_empty())
     );
     assert!(super::group::partition(usize::MAX, 1, |_, _| ValueRef::Missing).is_err());
-    // A reservation that fits changes nothing a reader sees.
     super::reserved::<(), Infallible>(frame.try_reserve(4, 4)).unwrap();
     assert_eq!(frame.rows(), 0);
-    // A record grain's rows each read one record: every record in order, or
-    // the eligible ones in theirs.
     for (eligible, expected) in [(None, vec![0, 1, 2]), (Some(&[2, 0][..]), vec![2, 0])] {
         let rows = super::Members::records::<Infallible>(eligible, 3)
             .ok()
@@ -39,9 +36,7 @@ fn a_refused_reservation_is_an_allocation_failure() {
 }
 
 /// The accepted dataset lends each column of one type whole, and its view
-/// reads every row as the cell does (#4201); a column with no type of its
-/// own, every row missing or values of two types, lends none and is read a
-/// cell at a time.
+/// reads every row as the cell does (#4201).
 #[test]
 fn the_dataset_lends_each_typed_column_as_its_cells_read() {
     use crate::table::{Column, TableAccess, TableSchema};
@@ -121,11 +116,8 @@ fn the_dataset_lends_each_typed_column_as_its_cells_read() {
 }
 
 /// A pair relation's records are released once its port holds them when no
-/// reader reads the relation again, as a lookup over it and a row template
-/// driving on it read its port (LOOKUP-27), and kept when its `unique`
-/// checks read them (#5107); the output is the same either way. A plan with
-/// a pair port always takes the whole-table path: a partitioned run falls
-/// back to it or refuses at admission (`whole_table_step`).
+/// reader reads the relation again (LOOKUP-27), and kept when its `unique`
+/// checks read them (#5107).
 #[test]
 fn a_pair_relation_no_later_reader_reads_is_released_once_its_port_fills() {
     // Seam: the run's relation state after it fills the pair ports, which no
@@ -190,7 +182,6 @@ fn a_pair_relation_no_later_reader_reads_is_released_once_its_port_fills() {
         }
         Tree::map(fields)
     };
-    // The last pair of each row's key, read through the pair relation's port.
     let last = Tree::map(vec![
         ("id", Tree::text("LAST")),
         ("dataset", Tree::text("PAIRS")),

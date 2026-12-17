@@ -1,8 +1,6 @@
 //! Declarative completion, precision and imputation flags read collected
 //! ISO 8601 (SDTM `--DTC`) text up to its first unknown field and preserve
-//! each collected field. `date_text` reads text written in one of its
-//! declared date forms into such text; no other operation here reads any
-//! other form.
+//! each collected field.
 use crate::expression_table::{DayRule as DeclaredDayRule, Verb};
 pub use crate::expression_table::{FlagPart, TemporalType, TimeRule};
 use crate::json::Value as V;
@@ -14,8 +12,6 @@ use crate::{
     value::{ColumnType, Value},
 };
 
-/// The temporal type an operation declares with `type`, never inferred
-/// from text, holds values of its column type.
 impl TemporalType {
     pub fn column_type(self) -> ColumnType {
         match self {
@@ -44,8 +40,6 @@ pub enum DatePolicyError {
     Shape,
 }
 
-/// What `impute` may invent and how: the declared target type, the coarsest
-/// collected precision it completes, and the month, day and time rules.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Completion {
     pub target: TemporalType,
@@ -55,7 +49,6 @@ pub struct Completion {
     pub time: Option<TimeRule>,
 }
 
-/// Validate written completion policy without narrowing arbitrary-width integers.
 pub fn completion_policy(
     target: TemporalType,
     month: Option<&str>,
@@ -73,12 +66,10 @@ pub fn completion_policy(
     })
 }
 
-/// Retain independent written month and day findings in declaration order.
 /// The rules imply the coarsest collected precision `impute` completes
 /// (TIME-8): a year alone with `month` and `day`, a year and month with `day`
 /// alone, and a whole date with neither; `month` without `day` completes no
-/// date and is refused (TIME-10). The type-dependent `time` field is checked
-/// where the operation is read.
+/// date and is refused (TIME-10).
 pub(crate) fn completion_policy_findings(
     target: TemporalType,
     month: Option<&str>,
@@ -213,22 +204,16 @@ pub struct Imputation {
 #[derive(Clone, Debug, PartialEq)]
 pub enum ImputationStep {
     Value(Value),
-    /// A declared `invalid` answers text that is not collected date text,
-    /// such as an ISO 8601 interval or duration (TIME-13).
+    /// A declared `invalid` answers text that is not collected date text (TIME-13).
     Recovered {
         handler: &'static str,
     },
-    /// A missing source: `impute`'s fallback answers it, otherwise the result
-    /// is missing and counted as a default substitution.
     Missing,
     /// `to_date` read year or year-month text; the result is missing and counted.
     Partial,
-    /// A completed value whose declared bounds still apply.
     Bound(Pending),
 }
 
-/// A completion awaiting its bounds, with the interval the collected
-/// components admit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pending {
     Date {
@@ -252,7 +237,6 @@ impl Pending {
     }
 }
 
-/// The collected components of right-truncated `--DTC` text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Collected {
     year: u16,
@@ -262,7 +246,6 @@ struct Collected {
 }
 
 impl Collected {
-    /// A complete date's fields, its time of day not collected.
     fn of_date(date: Date) -> Self {
         let (year, month, day) = date.fields();
         Self {
@@ -285,7 +268,6 @@ impl Collected {
     fn date(self) -> Option<Date> {
         Date::new(self.year, self.month?, self.day?, Precision::Day).ok()
     }
-    /// Collected year or year-month text, the part a calendar diagnostic names.
     fn prefix(self) -> String {
         match self.month {
             Some(month) => format!("{:04}-{month:02}", self.year),
@@ -294,17 +276,12 @@ impl Collected {
     }
 }
 
-/// Why text is not collected date text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum NotCollected {
-    /// An ISO 8601 interval or duration, which names no single date.
     IntervalOrDuration,
     Invalid,
 }
 
-/// Read `YYYY[-MM[-DD[Thh[:mm[:ss]]]]]`, each field with the width and range
-/// of a complete temporal value or written `-` when unknown, and reduce it to
-/// its right-truncated prefix: the fields before the first unknown one.
 /// `Ok(None)` is text whose year is unknown, so its prefix carries nothing.
 fn collected(text: &str) -> Result<Option<Collected>, NotCollected> {
     let Some(fields) = crate::iso8601::collected(text) else {
@@ -329,8 +306,6 @@ fn dated(text: &str) -> Result<Option<Collected>, NotCollected> {
     }
 }
 
-/// The right-truncated prefix of read components: the fields before the
-/// first unknown one, or `None` when the year is unknown.
 fn prefix(fields: &[crate::iso8601::Field]) -> Option<Collected> {
     let prefix = crate::iso8601::known_prefix(fields);
     let field = |index: usize| prefix.get(index).map(|&value| value as u8);
@@ -351,7 +326,6 @@ impl Completion {
             DayRule::Number(day) => day,
         }
     }
-    /// Complete the date part from the declared rules, or the calendar diagnostic.
     fn complete_date(
         &self,
         collected: Collected,
@@ -380,7 +354,6 @@ impl Completion {
             )
         })
     }
-    /// The earliest or latest day the collected date components admit.
     fn edge_date(collected: Collected, last: bool) -> Date {
         let month = collected.month.unwrap_or(if last { 12 } else { 1 });
         let day = collected.day.unwrap_or(if last {
@@ -400,7 +373,6 @@ impl Completion {
 }
 
 impl Imputation {
-    /// Validate the declared policy and required source metadata.
     pub fn new(
         kind: ImputationKind,
         source: String,
@@ -461,7 +433,6 @@ impl Imputation {
     pub fn source(&self) -> &str {
         &self.source
     }
-    /// Declared bounds as `(field, source)`, `not_before` first.
     pub fn bounds(&self) -> impl Iterator<Item = (&'static str, &str)> + '_ {
         [
             ("not_before", self.not_before.as_deref()),
@@ -474,7 +445,7 @@ impl Imputation {
         self.fallback.as_deref()
     }
     /// Every operand as `(field, source)`: the source, then the declared
-    /// bounds, then the fallback. Bound operands follow the source in this order.
+    /// bounds, then the fallback.
     pub fn operands(&self) -> impl Iterator<Item = (&'static str, &str)> + '_ {
         std::iter::once(("source", self.source.as_str()))
             .chain(self.bounds())
@@ -501,7 +472,6 @@ impl Imputation {
             ImputationKind::Impute(_) | ImputationKind::Precision { .. }
         )
     }
-    /// Crossed bounds are counted only where both bounds are declared.
     pub fn counts_crossed_bounds(&self) -> bool {
         self.not_before.is_some() && self.not_after.is_some()
     }
@@ -570,7 +540,6 @@ impl Imputation {
             ImputationKind::DateText(_) => kind == T::Str,
         }
     }
-    /// A bound or fallback has the declared target type.
     pub fn accepts_operand(&self, kind: ColumnType) -> bool {
         self.target()
             .is_some_and(|target| kind == target.column_type())
@@ -599,7 +568,6 @@ impl Imputation {
             ],
         )
     }
-    /// A bound or fallback whose value is not of the declared target type.
     pub(crate) fn operand_input_diagnostic(
         &self,
         field: &str,
@@ -619,8 +587,6 @@ impl Imputation {
             ],
         )
     }
-    /// A declared `invalid` answers text that is not collected date text; an
-    /// interval or duration without it fails with its own condition.
     fn recover(&self, text: &str, reason: NotCollected) -> Result<ImputationStep, Diagnostic> {
         if self.invalid.is_some() {
             return Ok(ImputationStep::Recovered { handler: "invalid" });
@@ -639,8 +605,7 @@ impl Imputation {
         ))
     }
     /// Source completion is a separate step so unused bounds and an unused
-    /// fallback have no read effects. This pure service preserves semantic
-    /// findings and does not own runtime quotas.
+    /// fallback have no read effects.
     pub fn source_value(&self, value: ValueRef<'_>) -> Result<ImputationStep, Diagnostic> {
         use ImputationKind as K;
         if value == ValueRef::Missing {
@@ -740,7 +705,7 @@ impl Imputation {
                 },
                 Ok(None) => return Ok(ImputationStep::Partial),
                 // An interval or duration fails as `impute` and `precision`
-                // fail on one (TIME-13); other text keeps its 0.4.0 failure.
+                // fail on one (TIME-13).
                 Err(NotCollected::IntervalOrDuration) => {
                     return Err(diagnostic(
                         C::ToDateIntervalText,
@@ -786,8 +751,6 @@ impl Imputation {
         };
         Ok(ImputationStep::Value(result))
     }
-    /// Complete collected text under the declared rules. A source coarser than
-    /// the minimum precision gives missing, and a complete source stands.
     fn complete(
         &self,
         completion: Completion,
@@ -846,8 +809,6 @@ impl Imputation {
         };
         Ok(ImputationStep::Value(value))
     }
-    /// A fallback answers a missing source with its whole value, collected
-    /// precision `none`; a missing fallback gives missing.
     pub fn fallback_value(&self, value: ValueRef<'_>) -> Result<Value, Diagnostic> {
         match (self.target(), value) {
             (_, ValueRef::Missing) => Ok(Value::Missing),
@@ -866,8 +827,7 @@ impl Imputation {
     }
     /// Move only imputed components within the interval the collected
     /// components admit. A missing bound, or one outside that interval, is no
-    /// bound; crossed bounds resolve to `not_after`. Returns the bounded value
-    /// and whether the bounds crossed.
+    /// bound; crossed bounds resolve to `not_after`.
     pub fn apply_bounds(
         &self,
         pending: Pending,
@@ -931,8 +891,6 @@ impl Imputation {
         })
     }
 }
-/// `min(max(completed, lower), upper)` over the bounds that lie inside
-/// `[earliest, latest]`, and whether those bounds crossed.
 fn clamp<T: Ord + Copy>(
     completed: T,
     earliest: T,

@@ -1,7 +1,5 @@
-//! Pure dataset declarations. No study data or host effects.
 use super::*;
 use crate::conversion::LiteralHandler;
-/// Bind one assignment's literal replacement in the caller's resolved declaration order.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ConversionHandler {
     pub assignment_path: String,

@@ -9,7 +9,6 @@ use crate::value::Value;
 /// Key probes and candidates never share one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(super) enum Identity {
-    /// A destination-free context with no current row.
     Free,
     /// One driving record while the key grain derives its keys.
     Probe(usize),
@@ -60,7 +59,6 @@ impl std::hash::Hasher for IdentityHasher {
     }
 }
 
-/// A map keyed by identities.
 pub(super) type IdentityMap<K, V> =
     std::collections::HashMap<K, V, std::hash::BuildHasherDefault<IdentityHasher>>;
 
@@ -97,12 +95,10 @@ impl Frame {
         self.columns.len()
     }
 
-    /// The member records of every row.
     pub(super) fn member_count(&self) -> usize {
         self.records.len()
     }
 
-    /// Room for `rows` more rows holding `records` more member records.
     pub(super) fn try_reserve(
         &mut self,
         rows: usize,
@@ -120,7 +116,6 @@ impl Frame {
         self.records.try_reserve(records)
     }
 
-    /// Append one row with every column missing and incomplete.
     pub(super) fn push(&mut self, template: u32, identity: Identity, members: &[usize]) -> usize {
         let row = self.rows();
         for column in &mut self.columns {
@@ -136,10 +131,9 @@ impl Frame {
         row
     }
 
-    /// Append `count` rows with every column missing and incomplete, each
-    /// of `template`: `row(index, records)` appends the row's member records
-    /// to `records` and answers its identity. The columns grow once, not
-    /// once per row (#4190).
+    /// `row(index, records)` appends the row's member records to `records`
+    /// and answers its identity. The columns grow once, not once per row
+    /// (#4190).
     pub(super) fn extend(
         &mut self,
         template: u32,
@@ -161,7 +155,6 @@ impl Frame {
         }
     }
 
-    /// Drop every row from `rows` on.
     pub(super) fn truncate(&mut self, rows: usize) {
         if rows >= self.rows() {
             return;
@@ -178,7 +171,6 @@ impl Frame {
         self.records.truncate(self.offsets[rows]);
     }
 
-    /// Keep, from `first` on, only the rows `keep` marks, in order.
     pub(super) fn retain_from(
         &mut self,
         first: usize,
@@ -229,7 +221,6 @@ impl Frame {
         self.identities[row]
     }
 
-    /// The driver records a row was built from, in record order.
     pub(super) fn members(&self, row: usize) -> &[usize] {
         &self.records[self.offsets[row]..self.offsets[row + 1]]
     }
@@ -239,7 +230,6 @@ impl Frame {
         self.columns[column].get(row)
     }
 
-    /// Every row's value of one column.
     pub(super) fn column(&self, column: usize) -> &Values {
         &self.columns[column]
     }
@@ -252,15 +242,13 @@ impl Frame {
         self.completed[column].get(row)
     }
 
-    /// Complete one cell with its converted value.
     pub(super) fn complete(&mut self, row: usize, column: usize, value: ValueRef<'_>) {
         self.columns[column].set(row, value);
         self.completed[column].set(row, true);
     }
 
-    /// Complete the cells `columns` of row `to` as row `from` holds them,
-    /// both its values and its completion, a text cell sharing the other's
-    /// text (#5086): a repeated record's rows hold its text once.
+    /// A text cell shares the other's text (#5086): a repeated record's rows
+    /// hold its text once.
     pub(super) fn copy_cells(&mut self, to: usize, from: usize, columns: std::ops::Range<usize>) {
         for column in columns {
             self.columns[column].copy_row(to, from);
@@ -269,12 +257,10 @@ impl Frame {
         }
     }
 
-    /// Complete one column on `rows` with the values aligned with them.
     /// When the rows are one ascending run and none of them was complete,
     /// the values are written into that run in bulk (#4208): the buffer is
     /// taken whole when the run is every row, and is otherwise left as
-    /// completing each cell in order leaves it. Other rows complete one cell
-    /// at a time.
+    /// completing each cell in order leaves it.
     pub(super) fn complete_rows(&mut self, rows: &[usize], column: usize, values: Values) {
         debug_assert_eq!(rows.len(), values.len());
         let start = rows.first().copied().unwrap_or(0);
@@ -297,7 +283,6 @@ impl Frame {
         }
     }
 
-    /// Undo a cell's completion; its value reads missing again.
     pub(super) fn reset(&mut self, row: usize, column: usize) {
         self.columns[column].set(row, ValueRef::Missing);
         self.completed[column].set(row, false);
@@ -346,9 +331,8 @@ impl Frame {
             .collect()
     }
 
-    /// Every row's values, a buffer per column, in row order: the frame's
-    /// columns kept as they are, a text arena compacted once its rows lend
-    /// fewer than half of it (#5086), and the rest of it dropped (#4219).
+    /// A text arena compacted once its rows lend fewer than half of it
+    /// (#5086), and the rest of the frame dropped (#4219).
     pub(super) fn into_values(self) -> Vec<Values> {
         self.columns.into_iter().map(Values::compacted).collect()
     }
@@ -356,8 +340,8 @@ impl Frame {
     /// The rows `order` names, in that order, as columns, consuming the
     /// frame a column at a time (#3870): a column moves whole when `order`
     /// keeps every row in place, its text arena compacted once its rows lend
-    /// fewer than half of it, as after a filter dropped most rows (#5086),
-    /// and is otherwise gathered and dropped before the next one is.
+    /// fewer than half of it (#5086), and is otherwise gathered and dropped
+    /// before the next one is.
     pub(super) fn into_columns(
         self,
         order: &[usize],
@@ -414,7 +398,6 @@ mod tests {
         )
     }
 
-    /// A buffer of `values` pushed one row at a time.
     fn pushed(values: impl IntoIterator<Item = Value>) -> Values {
         let mut buffer = Values::missing(0);
         for value in values {
@@ -434,7 +417,6 @@ mod tests {
                 _ => Value::Int(row as i64),
             }))
         };
-        // Each case completes its steps in order on one frame of 140 rows.
         type Step = (Vec<usize>, Values);
         let cases: Vec<(&str, Vec<Step>)> = vec![
             (

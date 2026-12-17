@@ -1,8 +1,8 @@
 //! Lowering: a bound plan and its donor plans become regions of one arena.
 //!
-//! The dataset is region 0. A derived intermediate's donor plan is lowered
-//! once, as its own region, however many relations share it; regions are
-//! lowered one after another so that each owns contiguous table ranges.
+//! A derived intermediate's donor plan is lowered once, as its own region,
+//! however many relations share it; regions are lowered one after another so
+//! that each owns contiguous table ranges.
 use super::*;
 use crate::bound_expression::{BoundPredicate, Read as BoundRead};
 use crate::dataset::{
@@ -65,7 +65,6 @@ pub(super) fn resolve(plan: &DatasetPlan) -> Result<ResolvedPlan, ResolutionErro
     Ok(out)
 }
 
-/// A node before its operand, read and site lists join the arena.
 struct Node {
     kind: ExprKind,
     path: Arc<str>,
@@ -75,12 +74,9 @@ struct Node {
     sites: Vec<NodeSite>,
 }
 
-/// A node's nested value assignments, each with its operand role and its
-/// demand, lowered after the node's own facts.
 type Values<'p> = Vec<(&'p Assignment, OperandRole, Demand)>;
 
-/// Handler sites interned by (path, kind), numbered provisionally until the
-/// registration walk fixes the report order.
+/// Numbered provisionally until the registration walk fixes the report order.
 #[derive(Default)]
 pub(super) struct Sites {
     index: BTreeMap<(Arc<str>, HandlerKind), u32>,
@@ -101,7 +97,6 @@ impl Sites {
 struct Builder<'p> {
     out: ResolvedPlan,
     sites: Sites,
-    /// The bound plan of every region.
     plans: Vec<&'p DatasetPlan>,
     /// Donor plans already given a region, by identity.
     donors: Vec<(*const DatasetPlan, RegionId)>,
@@ -115,7 +110,6 @@ struct Builder<'p> {
 /// How a leaf `Source(c)` or `Column(c)` read is addressed in one context.
 #[derive(Clone, Copy)]
 enum Fields<'a> {
-    /// The driver record of the evaluating row.
     Driver,
     /// The record a relation considers. Columns at or past `output` are the
     /// derived fields that follow an aggregate donor's `donor` stored fields.
@@ -182,9 +176,8 @@ impl Cx<'_> {
             self.named + self::field(items.len() + before + field)?,
         ))
     }
-    /// A read of the column `column` of intermediate `index`: the relation
-    /// it reads and the column of that relation's records. A pivot field's
-    /// read is its field relation's read of the `value` column (LOOKUP-28).
+    /// A pivot field's read is its field relation's read of the `value`
+    /// column (LOOKUP-28).
     fn named_read(
         &self,
         index: usize,
@@ -246,8 +239,6 @@ fn relation(region: RegionId, kind: RelationKind, path: &str, donor: Donor) -> R
     }
 }
 
-/// A join's options: the range, filter and selection that narrow and choose
-/// its record.
 #[derive(Clone, Copy)]
 struct JoinOptions<'o> {
     range: Option<&'o RelationRange>,
@@ -255,9 +246,6 @@ struct JoinOptions<'o> {
     selection: Option<&'o SourceSelection>,
 }
 
-/// One check as lowering declares it: its path, what it checks and at which
-/// severity, its position among the checks of its scope, and what it
-/// evaluates.
 struct CheckDeclaration<'d> {
     path: &'d str,
     scope: CheckScope,
@@ -473,7 +461,6 @@ impl<'p> Builder<'p> {
     ) -> Result<(), ResolutionError> {
         let id = cx.template(index)?;
         let keyed = matches!(template.mode, RowMode::Keys);
-        // The executor splits the stages on every run; resolution does it once.
         let deferred = window_stages(&template.assignments, cx.width, cx.plan.intermediates());
         let driver = self.out.templates[id.index()].driver.clone();
         let start = self.out.bindings.len();
@@ -525,8 +512,8 @@ impl<'p> Builder<'p> {
         Ok(())
     }
 
-    /// The conversion handler of a completed result. Untyped donor results
-    /// skip conversion, so their declared handlers never fire.
+    /// Untyped donor results skip conversion, so their declared handlers never
+    /// fire.
     fn unconvertible(
         &mut self,
         cx: &Cx<'_>,
@@ -543,7 +530,6 @@ impl<'p> Builder<'p> {
         }))
     }
 
-    /// The declared replacement of a completed result, under the same rule.
     fn handler(
         &self,
         cx: &Cx<'_>,
@@ -557,10 +543,9 @@ impl<'p> Builder<'p> {
         Ok(cx.plan.conversion_handler(&assignment.path).cloned())
     }
 
-    /// One column binding of the bound plan, lowered once for the templates
-    /// it serves; templates with equal driver contexts share one resolved
-    /// binding (#2829). A binding in the template scope reads each row's own
-    /// driver; one in the whole-dataset scope reads through the primary port.
+    /// Templates with equal driver contexts share one resolved binding
+    /// (#2829). A binding in the template scope reads each row's own driver;
+    /// one in the whole-dataset scope reads through the primary port.
     fn lower_column(
         &mut self,
         cx: &Cx<'p>,
@@ -630,7 +615,6 @@ impl<'p> Builder<'p> {
         Ok(column)
     }
 
-    /// Point every (template, column) cell at its binding and classify columns.
     fn fill_cells(&mut self, cx: &Cx<'_>, first_binding: usize) -> Result<(), ResolutionError> {
         let count = cx.plan.templates().len();
         let base = self.out.cells.len();
@@ -688,8 +672,6 @@ impl<'p> Builder<'p> {
         Ok(id)
     }
 
-    /// A handler site the node fires when `declared`. A node lists its sites
-    /// in registration order.
     fn site(&mut self, node: &mut Node, declared: bool, path: String, kind: HandlerKind) {
         if declared {
             let site = self.sites.intern(&path, kind);
@@ -722,17 +704,13 @@ impl<'p> Builder<'p> {
         }
     }
 
-    /// Whether the node already fires the site at this path.
     fn has_site(&self, node: &Node, path: &str) -> bool {
         node.sites
             .iter()
             .any(|entry| &*self.sites.entries[entry.site.index()].0 == path)
     }
 
-    /// Lower one assignment and its nested assignments, children first.
-    ///
-    /// Each family of bound expression kinds lowers in a method of its own,
-    /// which gives the node its kind, operation, reads and handler sites;
+    /// Each family of bound expression kinds lowers in a method of its own;
     /// the nested value assignments it names in `values` are lowered after
     /// the node's own facts, and the node joins the arena after them.
     fn lower(
@@ -751,7 +729,6 @@ impl<'p> Builder<'p> {
             reads: Vec::new(),
             sites: Vec::new(),
         };
-        // Nested value assignments, lowered after the node's own facts.
         let mut values: Values<'p> = Vec::new();
         let mut call = None;
         match &assignment.expression {
@@ -832,8 +809,6 @@ impl<'p> Builder<'p> {
         Ok(expr)
     }
 
-    /// A read of the row: a source field, an output column, or a source
-    /// field's distinct readings across a key combination (`Collect`).
     fn lower_read(
         &mut self,
         cx: &Cx<'p>,
@@ -896,8 +871,6 @@ impl<'p> Builder<'p> {
         Ok(())
     }
 
-    /// A formula: compiled arithmetic, a flag, or a `case`, whose branches
-    /// are lowered in authored order, each after its condition.
     fn lower_formula(
         &mut self,
         cx: &Cx<'p>,
@@ -961,9 +934,6 @@ impl<'p> Builder<'p> {
         Ok(())
     }
 
-    /// A function of nested value assignments: a mapping cut, rounding, an
-    /// imputation, a temporal function or an extreme. It names its handler
-    /// sites and leaves its operands to `values`.
     fn lower_value_function(
         &mut self,
         cx: &Cx<'p>,
@@ -1052,8 +1022,6 @@ impl<'p> Builder<'p> {
         }
     }
 
-    /// A string function of nested value assignments. It names its handler
-    /// sites and leaves its operands to `values`.
     fn lower_string_function(
         &mut self,
         assignment: &'p Assignment,
@@ -1130,8 +1098,6 @@ impl<'p> Builder<'p> {
         }
     }
 
-    /// A selection: a source binding, which leaves its operand to `values`,
-    /// or the first available of authored operands.
     fn lower_selection(
         &mut self,
         cx: &Cx<'p>,
@@ -1185,8 +1151,6 @@ impl<'p> Builder<'p> {
         Ok(())
     }
 
-    /// A read through a relation: an implicit join on output keys, a join on
-    /// a declared port, or a named intermediate.
     fn lower_relation_read(
         &mut self,
         cx: &Cx<'p>,
@@ -1283,8 +1247,6 @@ impl<'p> Builder<'p> {
                 }
             }
             E::Intermediate { index, column } => {
-                // A pivot field reads its field relation's `value` column
-                // (LOOKUP-28).
                 let (relation, column) = cx.named_read(*index, *column)?;
                 node.kind = ExprKind::Intermediate(relation);
                 node.op = Op::Intermediate { column };
@@ -1469,8 +1431,7 @@ impl<'p> Builder<'p> {
         })
     }
 
-    /// A predicate's operands in binding order. Named reads in predicates
-    /// record no handler.
+    /// Named reads in predicates record no handler.
     fn predicate(
         &mut self,
         cx: &Cx<'p>,
@@ -1580,7 +1541,6 @@ impl<'p> Builder<'p> {
         self.join(cx, path, donor, keys, options)
     }
 
-    /// Match values in written order; expression keys become nodes.
     fn key_values(
         &mut self,
         cx: &Cx<'p>,
@@ -1713,8 +1673,6 @@ impl<'p> Builder<'p> {
         Ok(())
     }
 
-    /// A correlated filter: source reads address the donor record, column
-    /// reads the current fields in their declared positions.
     fn relation_predicate(
         &mut self,
         cx: &Cx<'p>,
@@ -1749,9 +1707,6 @@ impl<'p> Builder<'p> {
         })
     }
 
-    /// An aggregate and its relation: the current group, a matched donor or
-    /// the completed output. Key expressions and record derivations become
-    /// operands; derivations read the donor record they enrich.
     fn aggregate(
         &mut self,
         cx: &Cx<'p>,
@@ -1875,7 +1830,6 @@ impl<'p> Builder<'p> {
         Ok(())
     }
 
-    /// An ODM item read: its scope fields of the current row, or the keys.
     fn odm(
         &mut self,
         cx: &Cx<'p>,
@@ -1915,8 +1869,8 @@ impl<'p> Builder<'p> {
         Ok(())
     }
 
-    /// A window over completed columns; a context window appends collected
-    /// driver fields after the output columns.
+    /// A context window appends collected driver fields after the output
+    /// columns.
     fn window(
         &mut self,
         cx: &Cx<'p>,
@@ -2176,13 +2130,10 @@ impl<'p> Builder<'p> {
     }
 }
 
-/// The ODM item value field.
 const ODM_VALUE: u32 = 10;
 
 /// The order in which one operation registers its own handler sites
-/// (COLUMN-14): `missing` or `fallback`, `unmapped`, `invalid`, `not_after`,
-/// `partial`, then a lookup's `multiple_matches` before its `no_match` or
-/// `absent`.
+/// (COLUMN-14).
 fn registration_rank(kind: HandlerKind) -> u8 {
     match kind {
         HandlerKind::Missing => 0,
@@ -2318,8 +2269,6 @@ fn current_read(cx: &Cx<'_>, current: &CurrentField) -> Result<Read, ResolutionE
     })
 }
 
-/// The completed where columns a value-level check selects its rows by, each
-/// once, in clause order.
 fn where_columns(check: &Check) -> Vec<usize> {
     let mut columns = Vec::new();
     for column in check.clauses().iter().flat_map(|clause| clause.columns()) {
@@ -2359,7 +2308,6 @@ fn check_family(check: &Check) -> CheckFamily {
     }
 }
 
-/// The bound reads of a function's arguments, in argument order.
 fn argument_reads(arguments: &[FunctionArgument]) -> impl Iterator<Item = &BoundRead> {
     arguments
         .iter()

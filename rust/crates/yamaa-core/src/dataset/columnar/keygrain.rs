@@ -10,8 +10,7 @@ use crate::dataset::resolved::{BindingId, RegionId, Step};
 use crate::table::{ColumnRef, TableAccess, ValueRef};
 use crate::table_grouping::GroupingError;
 
-/// Build the candidates of the key-grain template into `frame`. A
-/// partition's run (#3830) marks the filter, the key bindings and the
+/// A partition's run (#3830) marks the filter, the key bindings and the
 /// grouping apart: the whole-table run finishes each over every record
 /// before the next.
 pub(super) fn construct<'a: 's, 's, E>(
@@ -71,8 +70,7 @@ pub(super) fn construct<'a: 's, 's, E>(
     // When every key copies a driver field unchanged and the port lends each
     // field's storage (#4202), the keys read that storage: their bindings
     // would convert nothing and count no handler, so the run neither
-    // completes nor gathers them again. Otherwise every key binding
-    // completes over the probes, where a binding may read another key.
+    // completes nor gathers them again.
     let stored: Option<Vec<ColumnRef<'s>>> = plan
         .keys()
         .iter()
@@ -86,8 +84,7 @@ pub(super) fn construct<'a: 's, 's, E>(
     } else {
         bindings
     };
-    // One probe row per source record, so a probe's position is its record,
-    // for the keys their bindings complete.
+    // One probe row per source record, so a probe's position is its record.
     let mut probes = Frame::new(frame.width());
     if !bindings.is_empty() {
         reserved(probes.try_reserve(rows, rows))?;
@@ -131,15 +128,11 @@ pub(super) fn construct<'a: 's, 's, E>(
     }
     run.mark(Coordinates::Frame)?;
     run.poll(Step::KeyGrain)?;
-    // Key `key` of record `record`.
     let at = |record: usize, key: usize| match &stored {
         Some(columns) => columns[key].get(record),
         None => probes.get(record, keys[key]),
     };
     let value = |position: usize, key: usize| at(retained[position], key);
-    // Partition the retained records by their keys, in first-occurrence
-    // order: without hashing while they arrive in key order, a column at a
-    // time when the keys read storage and every record is retained.
     let allocation = |_| Box::new(ExecutionError::Grouping(GroupingError::Allocation));
     let ordered = match &stored {
         Some(columns) if retained.len() == rows => {
@@ -176,12 +169,9 @@ pub(super) fn construct<'a: 's, 's, E>(
         candidates.sort_unstable_by_key(|&(first, _)| first);
     }
     reserved(frame.try_reserve(candidates.len(), retained.len()))?;
-    // The key group of each candidate, by frame row, for the output key
-    // check over the same keys and rows.
     let mut key_groups = Vec::new();
     reserved(key_groups.try_reserve_exact(candidates.len()))?;
     let start = frame.rows();
-    // The record each candidate takes its keys from.
     let mut firsts = Vec::new();
     reserved(firsts.try_reserve_exact(candidates.len()))?;
     frame.extend(NO_TEMPLATE, candidates.len(), |index, records| {
@@ -201,8 +191,7 @@ pub(super) fn construct<'a: 's, 's, E>(
         key_groups.push(group);
         Identity::Candidate(start + index)
     });
-    // Each key column is gathered in one pass (#4190), from the field's
-    // storage or from the probes.
+    // Each key column is gathered in one pass (#4190).
     let rows: Vec<usize> = (start..frame.rows()).collect();
     for (index, &key) in keys.iter().enumerate() {
         let values = match &stored {
@@ -216,7 +205,6 @@ pub(super) fn construct<'a: 's, 's, E>(
     Ok(())
 }
 
-/// One key binding over the probe rows of its records.
 fn complete<'a: 's, 's, E>(
     run: &mut Run<'_, 'a, E>,
     probes: &mut Frame,

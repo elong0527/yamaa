@@ -1,10 +1,5 @@
-//! The schedule: the evaluation order, built from the resolved graph.
-//!
-//! The compiler already fixes the order: row bindings in each template's
-//! dependency order, the prewindow/window split, the column phase in the
-//! compiler's column order, column checks once their declared prefix and
-//! where columns are complete, then output keys, dataset checks in
-//! declaration order and presentation order.
+//! The schedule: the evaluation order, built from the resolved graph. The
+//! compiler already fixes the order.
 use super::*;
 
 pub(super) fn build(plan: &mut ResolvedPlan) -> Result<(), ResolutionError> {
@@ -34,8 +29,6 @@ pub(super) fn build(plan: &mut ResolvedPlan) -> Result<(), ResolutionError> {
     ready(plan)
 }
 
-/// The step at which each check is ready: its own step, the output key
-/// step, or the first intermediate verification that covers it.
 fn ready(plan: &mut ResolvedPlan) -> Result<(), ResolutionError> {
     let dataset = range(&plan.region(RegionId::DATASET).schedule);
     let position = |wanted: &dyn Fn(&Step) -> bool| {
@@ -79,8 +72,6 @@ fn dataset(plan: &ResolvedPlan, region: RegionId) -> Result<Vec<Step>, Resolutio
         .first()
         .is_some_and(|&template| plan.template(template).driver.grain == Grain::Keys);
     if keyed {
-        // Key grain: the source filter over every record, the key bindings
-        // row by row, then one candidate per distinct key.
         let template = templates[0];
         if plan.template(template).filter.is_some() {
             steps.push(Step::Filter(template));
@@ -126,9 +117,9 @@ fn dataset(plan: &ResolvedPlan, region: RegionId) -> Result<Vec<Step>, Resolutio
     Ok(steps)
 }
 
-/// Column steps in the compiler's order. A column check group runs once
-/// every key, every column of its declared prefix and its where columns are
-/// complete; groups therefore run in declared column order.
+/// A column check group runs once every key, every column of its declared
+/// prefix and its where columns are complete; groups therefore run in
+/// declared column order.
 fn column_phase(
     plan: &ResolvedPlan,
     region: RegionId,
@@ -206,8 +197,6 @@ fn column_phase(
     Ok(())
 }
 
-/// A donor copies its stored fields row by row, then evaluates each
-/// derivation over every donor row in declaration order.
 fn donor(plan: &ResolvedPlan, region: RegionId) -> Vec<Step> {
     let mut steps = Vec::new();
     for template in plan.region_templates(region) {
@@ -287,7 +276,6 @@ pub(super) fn reread_pairs(plan: &mut ResolvedPlan) {
     }
 }
 
-/// Cancellation checkpoints, partition classes and effects of every step.
 pub(super) fn annotate(plan: &mut ResolvedPlan) {
     let key_fields = key_fields(plan);
     let every = plan
@@ -382,8 +370,7 @@ pub(super) fn annotate(plan: &mut ResolvedPlan) {
 
 /// The driver field each declared key copies (#3763): the field that every
 /// template reading the driver input binds the key to by a plain read whose
-/// value keeps its type. None for a key that some such template derives any
-/// other way, and for every key when no template reads the driver input.
+/// value keeps its type.
 fn key_fields(plan: &ResolvedPlan) -> Vec<Option<u32>> {
     let templates: Vec<TemplateId> = plan
         .region_templates(RegionId::DATASET)
@@ -402,8 +389,7 @@ fn key_fields(plan: &ResolvedPlan) -> Vec<Option<u32>> {
 }
 
 /// The driver field `template` copies into `key`: a plain read of the field,
-/// which converts nothing because the field's type is the column's, and for
-/// a grouped template one of its group fields.
+/// which converts nothing because the field's type is the column's.
 fn key_field(plan: &ResolvedPlan, template: TemplateId, key: ColumnId) -> Option<u32> {
     let binding = plan.binding(plan.cell(template, key)?);
     let node = plan.expr(binding.expr);
@@ -423,8 +409,7 @@ fn key_field(plan: &ResolvedPlan, template: TemplateId, key: ColumnId) -> Option
     }
 }
 
-/// Whose rows `step`'s windows and aggregates read ([`Scope`]). `every`
-/// says whether every template of the dataset reads the driver input.
+/// `every` says whether every template of the dataset reads the driver input.
 fn step_scope(plan: &ResolvedPlan, step: Step, every: bool) -> Scope<'_> {
     match step {
         Step::Row(binding) | Step::Window(binding) => {
@@ -460,38 +445,18 @@ fn step_scope(plan: &ResolvedPlan, step: Step, every: bool) -> Scope<'_> {
 }
 
 impl ResolvedPlan {
-    /// The first dataset step a partitioned run cannot divide (#3697): a
-    /// step the schedule marks [`PartitionClass::Global`], whose evaluation
-    /// reads a window, an aggregate, a named or joined relation that does not
-    /// read another input held whole (#4191), SELF rows or a
-    /// project function; or the driver step of a template driven by a
-    /// named intermediate whose materialization calls a project function or
-    /// is global itself, through its derivations, its filter or its keys.
-    /// The run's own reconciliation points, which the inventory also marks
+    /// The first dataset step a partitioned run cannot divide (#3697). The
+    /// run's own reconciliation points, which the inventory also marks
     /// global, are not such steps, because the run holds what they need:
     /// admission over the complete inputs, intermediate verification without
-    /// global pair materialization, SELF
-    /// publication, the final order over the complete accepted relation, and
-    /// the declaration checks, which read no data.
-    ///
-    /// Under key-bounded partitions over the leading `keys` declared keys
-    /// (#3763), a window or an aggregate that groups by every one of them
-    /// needs no more than its partition ([`StepInfo::class`]); zero `keys`
-    /// asks for partitions of consecutive records.
+    /// global pair materialization, SELF publication, the final order over
+    /// the complete accepted relation, and the declaration checks, which read
+    /// no data.
     ///
     /// A run that holds one partition of its driver input at a time (#3830)
     /// reads together only records one partition holds, so a plan whose
     /// records must meet needs the whole table unless its partitions keep
-    /// them together (the confinement gate):
-    /// - the driver step of a template driven by a named intermediate over
-    ///   the driver input, and the verification of such an intermediate's
-    ///   `unique` checks, whose records span every partition;
-    /// - under key-bounded partitions, a grouped template or an ODM read
-    ///   whose fields omit a partition key field, or any of them when the
-    ///   driver input does not hold every partition key;
-    /// - under consecutive partitions, the cross-record reads (grouped
-    ///   templates, the key grain and ODM reads) once they share no driver
-    ///   field to cut by ([`Self::cut_fields`]).
+    /// them together (the confinement gate).
     pub fn whole_table_step(&self, keys: usize) -> Option<Step> {
         let unconfined = self.unconfined_step(keys);
         self.region_schedule(RegionId::DATASET)
@@ -537,12 +502,8 @@ impl ResolvedPlan {
     }
 
     /// The driver fields a partitioned run cuts its driver input by, so that
-    /// no partition splits what a step reads together (#3830): under
-    /// key-bounded partitions, [`Self::partition_fields`]; under consecutive
-    /// ones, the fields every cross-record read shares (a grouped template's
-    /// group fields, the fields the key grain's keys copy, an ODM read's
-    /// scope fields), none when the plan has no cross-record read. The cut
-    /// keeps whole the runs of records whose fields are equal (`dataset::cut`).
+    /// no partition splits what a step reads together (#3830). The cut keeps
+    /// whole the runs of records whose fields are equal (`dataset::cut`).
     /// None when nothing keeps those records together: the input is then one
     /// partition, or, with a cross-record read, [`Self::whole_table_step`]
     /// names the step that refuses the run.
@@ -562,10 +523,7 @@ impl ResolvedPlan {
     }
 
     /// The first cross-record step whose records no partition of the run's
-    /// keeps together (#3830): under key-bounded partitions over `keys`, one
-    /// whose fields omit a partition field, or the first when the driver
-    /// input does not hold every partition key; under consecutive ones, the
-    /// one whose fields leave no field shared with every earlier one.
+    /// keeps together (#3830).
     fn unconfined_step(&self, keys: usize) -> Option<Step> {
         let reads = cross_record_reads(self);
         if keys > 0 {
@@ -605,14 +563,12 @@ impl ResolvedPlan {
     }
 
     /// Whether the dataset's relation `relation` reads an input other than
-    /// the driver input, held whole before any partition (#4191): an
-    /// implicit join into such an input (`input.<id>.key`, a qualified
-    /// source read), or a named intermediate over one that derives nothing.
-    /// No partition of the driver input produces or changes a record of it,
-    /// so every partition matches against the same records the whole-table
-    /// run does. A relation over the driver input or `SELF`, a pair
-    /// relation, and an intermediate whose donor plan derives values, which
-    /// each partition would build and count again, stay global.
+    /// the driver input, held whole before any partition (#4191). No
+    /// partition of the driver input produces or changes a record of it, so
+    /// every partition matches against the same records the whole-table run
+    /// does. A relation over the driver input or `SELF`, a pair relation, and
+    /// an intermediate whose donor plan derives values, which each partition
+    /// would build and count again, stay global.
     fn reads_other_input(&self, relation: RelationId) -> bool {
         let node = self.relation(relation);
         let Donor::Source(source) = node.donor else {
@@ -646,19 +602,16 @@ impl ResolvedPlan {
     }
 
     /// The driver field `template` copies into output column `key`
-    /// unchanged: a plain read of the field, whose type is the column's, so
-    /// its binding converts nothing and counts no handler. The key grain
-    /// takes such a key's values from the field's storage (#4211).
+    /// unchanged, so its binding converts nothing and counts no handler. The
+    /// key grain takes such a key's values from the field's storage (#4211).
     pub(crate) fn copied_field(&self, template: TemplateId, key: ColumnId) -> Option<usize> {
         key_field(self, template, key).map(|field| field as usize)
     }
 
     /// The driver fields that key-bounded partitions over the leading `keys`
-    /// declared keys cut the driver input by (#3763): for each of those keys,
-    /// the field that every template reading the driver input copies into it
-    /// unchanged. None when the specification declares no key, or when a
-    /// template derives one of those keys any other way: the partitions then
-    /// have nothing to keep whole.
+    /// declared keys cut the driver input by (#3763). None when the
+    /// specification declares no key, or when a template derives one of those
+    /// keys any other way: the partitions then have nothing to keep whole.
     pub fn partition_fields(&self, keys: usize) -> Option<Vec<usize>> {
         let fields = key_fields(self);
         let keys = keys.min(fields.len());
@@ -671,12 +624,8 @@ impl ResolvedPlan {
             .collect()
     }
 
-    /// The authored path a dataset step evaluates: its binding's, its
-    /// filter's, its column's first binding's, its check's, a named driver's
-    /// intermediate, a grouped template's `group_by`, the `keys` the key
-    /// grain groups by, or the pair relation or intermediate over the driver
-    /// input the first intermediate verification materializes; empty for a
-    /// step that evaluates nothing authored.
+    /// The authored path a dataset step evaluates; empty for a step that
+    /// evaluates nothing authored.
     pub fn step_path(&self, step: Step) -> std::borrow::Cow<'_, str> {
         let path: &str = match step {
             Step::Row(binding) | Step::Window(binding) => &self.binding(binding).path,
@@ -720,11 +669,9 @@ impl ResolvedPlan {
 }
 
 /// The cross-record reads of the dataset (#3830), in schedule order, each
-/// with the driver fields whose equal values keep its records together: a
-/// grouped template that reads the driver input, its group fields; the key
-/// grain, the fields its keys copy; an ODM read of the driver input, the
-/// fields of its scope. An ODM read scoped by the keys reads its own row's
-/// records, which the key grain or its template keeps together.
+/// with the driver fields whose equal values keep its records together. An
+/// ODM read scoped by the keys reads its own row's records, which the key
+/// grain or its template keeps together.
 fn cross_record_reads(plan: &ResolvedPlan) -> Vec<(Step, Vec<u32>)> {
     let primary = plan.region_sources(RegionId::DATASET).next();
     let reads_driver =
@@ -744,7 +691,6 @@ fn cross_record_reads(plan: &ResolvedPlan) -> Vec<(Step, Vec<u32>)> {
             }
             _ => (),
         }
-        // Whether a read of the step's own driver reads the driver input.
         let over_driver = match step {
             Step::Row(binding) | Step::Window(binding) => {
                 reads_driver(&plan.binding(binding).driver)
@@ -764,8 +710,7 @@ fn cross_record_reads(plan: &ResolvedPlan) -> Vec<(Step, Vec<u32>)> {
     reads
 }
 
-/// The scope fields of each ODM read of the driver input `step` evaluates;
-/// `own` says whether a read of the step's own driver reads it.
+/// `own` says whether a read of the step's own driver reads the driver input.
 fn odm_scopes(plan: &ResolvedPlan, step: Step, own: bool) -> Vec<Vec<u32>> {
     use crate::dataset::{AggregateSource, OdmScope};
     let mut scopes = Vec::new();
@@ -815,9 +760,6 @@ fn odm_scopes(plan: &ResolvedPlan, step: Step, own: bool) -> Vec<Vec<u32>> {
     scopes
 }
 
-/// The partition class of materializing a named relation: the strongest
-/// class of its donor plan's derivations, its filter and its key
-/// expressions.
 fn materialized_class(plan: &ResolvedPlan, relation: RelationId) -> PartitionClass {
     let key_fields = key_fields(plan);
     let mut classes = Classes {
@@ -857,7 +799,6 @@ fn step_template(plan: &ResolvedPlan, step: Step) -> Option<TemplateId> {
     }
 }
 
-/// The expression roots a step evaluates.
 pub(super) fn step_exprs(plan: &ResolvedPlan, step: Step) -> Vec<ExprId> {
     match step {
         Step::Row(binding) | Step::Window(binding) => vec![plan.binding(binding).expr],
@@ -906,7 +847,6 @@ struct Class {
 impl Class {
     const SAFE: Self = Self::of(PartitionClass::Safe);
 
-    /// The same class under both kinds of partitions.
     const fn of(class: PartitionClass) -> Self {
         Self {
             rows: class,
@@ -957,17 +897,15 @@ struct Scope<'p> {
     combined: bool,
 }
 
-/// Partition classes and effects of expressions. Each donor region's effects
-/// are computed once, however many reads materialize it.
+/// Each donor region's effects are computed once, however many reads
+/// materialize it.
 struct Classes<'a> {
     plan: &'a ResolvedPlan,
     donors: Vec<Option<Effects>>,
-    /// The driver field each declared key copies, if any ([`key_fields`]).
     key_fields: &'a [Option<u32>],
 }
 
 impl Classes<'_> {
-    /// Callbacks and reported conversions of a donor plan's derivations.
     fn donor(&mut self, region: RegionId) -> Effects {
         if let Some(effects) = self.donors[region.index()] {
             return effects;
@@ -989,9 +927,6 @@ impl Classes<'_> {
         effects
     }
 
-    /// Reading a relation: its class, and the effects of selecting from it
-    /// (key expressions and the nearest reference, filter, and a donor plan
-    /// it materializes). `scope` says whose rows the reading step reads.
     fn relation(
         &mut self,
         relation: RelationId,
@@ -1105,9 +1040,6 @@ impl Classes<'_> {
         }
     }
 
-    /// The strongest partition classes and effect of an expression and
-    /// everything it reaches: operands, relations and windows. `scope`
-    /// says whose rows the step the expression belongs to reads.
     fn expr(&mut self, root: ExprId, scope: Scope<'_>) -> (Class, Effects) {
         let plan = self.plan;
         let mut class = Class::SAFE;

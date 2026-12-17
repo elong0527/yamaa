@@ -25,7 +25,6 @@ fn cell<'t, E>(
     })
 }
 
-/// An ODM item read node over rows.
 pub(super) fn odm<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,

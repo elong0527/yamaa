@@ -1,8 +1,6 @@
-//! Destination-free scalar values for named matching, never output assignments.
 use super::*;
 use crate::{result_type::ResultType, value::ColumnType};
 
-/// The current candidate owns these reads, independently of the donor record.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MatchRead {
     Output {
@@ -13,7 +11,6 @@ pub enum MatchRead {
         column: usize,
         identifier: String,
     },
-    /// Retained authored source ownership, before entering a donor current scope.
     SecondaryRecord {
         source: usize,
         column: usize,
@@ -128,8 +125,7 @@ impl MatchValue {
             Self::Literal(_) | Self::Expression(_) => None,
         }
     }
-    /// The compiled match value's result type (EXPR-14): an expression's as
-    /// compiled, a read's declared type, a literal's, or `str_pad`'s text.
+    /// The compiled match value's result type (EXPR-14).
     pub fn result_type(&self, read_kind: Option<ColumnType>) -> ResultType {
         match self {
             Self::Expression(expression) => expression.result_type,
@@ -143,7 +139,6 @@ impl MatchValue {
     }
 }
 
-/// One authored donor field and its current scalar match value, in written order.
 #[derive(Clone, Debug, PartialEq)]
 pub struct IntermediateKey {
     pub source_column: usize,

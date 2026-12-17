@@ -1,30 +1,18 @@
 //! The resolved plan graph: every bound [`DatasetPlan`] compiled once into
 //! dense integer slots (rewrite 1, #2840).
 //!
-//! Resolution lowers a bound plan, its donor plans included, into one
-//! immutable arena. Donor plans become regions of that arena and nothing in
-//! it is an `Rc`, so a [`ResolvedPlan`] is `Send + Sync` and can be shared by
-//! concurrent runs. Every identifier, handler site and
-//! cache key is a slot: [`ColumnId`], [`SourceId`], [`TemplateId`],
-//! [`BindingId`], [`ExprId`], [`RelationId`], [`WindowId`],
-//! [`HandlerSiteId`], [`CheckId`] and [`StepId`]. Names and authored paths
-//! are kept only for diagnostics and reports.
+//! Donor plans become regions of one immutable arena and nothing in it is an
+//! `Rc`, so a [`ResolvedPlan`] is `Send + Sync` and can be shared by
+//! concurrent runs. Names and authored paths are kept only for diagnostics
+//! and reports.
 //!
-//! Bindings are keyed by (template, column). A column is row-only,
-//! column-only or mixed; each template that completes a column in the column
-//! phase is served by a binding with its own [`DriverContext`], and cells with
-//! equal contexts share one binding.
+//! Bindings are keyed by (template, column). Each template that completes a
+//! column in the column phase is served by a binding with its own
+//! [`DriverContext`], and cells with equal contexts share one binding.
 //!
-//! The [`ResolvedPlan::schedule`] orders every step of a run. Resolution
-//! checks on every bind, whatever the build profile, that each data edge
-//! reads a cell an earlier step of the reading cell's template completed, and
-//! refuses the plan as internal when one does not, naming the step.
-//!
-//! Every node carries its evaluation payload, copied from the bound plan: an
-//! expression node its [`Op`], a named relation its intermediate, a check its
-//! declaration, a region its output schema and inputs. The plan is therefore
-//! self-contained, which the executor over this graph and the compile-once
-//! plan handle (#2821) need.
+//! Every node carries its evaluation payload, copied from the bound plan. The
+//! plan is therefore self-contained, which the executor over this graph and
+//! the compile-once plan handle (#2821) need.
 use crate::{
     numeric_lifecycle::HandlerKind,
     table::TableSchema,
@@ -55,7 +43,6 @@ macro_rules! slot {
         #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
         pub struct $name(u32);
         impl $name {
-            /// Position of this slot in its table.
             pub fn index(self) -> usize {
                 self.0 as usize
             }
@@ -141,15 +128,13 @@ pub struct ResolvedPlan {
     schedule: Vec<StepInfo>,
     keys: Vec<ColumnId>,
     output_order: Vec<OrderKey>,
-    /// The predicate keeping completed rows (OUTPUT-13), over the dataset's
-    /// declared columns.
+    /// The predicate keeping completed rows (OUTPUT-13).
     output_filter: Option<crate::bound_expression::BoundPredicate>,
     /// Each selection among the base records of an implicit template's
     /// row, in the order the plan lowered them (LOOKUP-10).
     selections: Vec<crate::unchosen_selection::BaseSelection>,
 }
 
-/// The dataset (region 0) or the donor plan of a derived intermediate.
 /// Each region owns contiguous ranges of every table.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Region {
@@ -166,11 +151,9 @@ pub struct Region {
     /// Column-phase columns in the compiler's order.
     column_order: Vec<ColumnId>,
     recurrences: Vec<RecurrenceNode>,
-    /// The region's output schema, in declaration order.
     pub output: TableSchema,
     /// Inputs whose every implicit join must find a record (LOOKUP-24).
     pub required_matches: std::collections::BTreeSet<String>,
-    /// The region's secondary inputs, in plan order.
     pub secondary: Vec<super::SecondarySource>,
 }
 
@@ -198,8 +181,6 @@ pub struct ColumnNode {
     /// Untyped donor results have no declared type.
     pub kind: Option<ColumnType>,
     pub phase: ColumnPhase,
-    /// The column-phase bindings of this column: each column binding of the
-    /// bound plan in turn, its templates split by driver context.
     column_bindings: Range<u32>,
 }
 
@@ -223,12 +204,8 @@ pub struct TemplateNode {
     pub region: RegionId,
     pub driver: DriverContext,
     pub filter: Option<TemplateFilter>,
-    /// Authored row identity, when the bound plan retains it.
     pub row: Option<Arc<str>>,
-    /// The authored row identity and group fields of a grouped template,
-    /// for aggregate diagnostics.
     pub row_context: Option<AggregateRowContext>,
-    /// The template's row bindings, in resolved dependency order.
     row_bindings: Range<u32>,
 }
 
@@ -238,7 +215,6 @@ pub struct TemplateFilter {
     pub placement: FilterPlacement,
 }
 
-/// When a template filter runs relative to its bindings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FilterPlacement {
     /// Key grain: over every source record, before any key binding.
@@ -253,7 +229,6 @@ pub enum FilterPlacement {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DriverContext {
     pub source: SourceId,
-    /// The named intermediate that drives the template.
     pub named: Option<RelationId>,
     pub grain: Grain,
     /// This template's scope for deferred column-phase ODM reads only.
@@ -263,7 +238,6 @@ pub struct DriverContext {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Grain {
     Records,
-    /// Group key fields of the driver.
     Groups(Vec<u32>),
     Keys,
 }
@@ -271,16 +245,12 @@ pub enum Grain {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Binding {
     pub column: ColumnId,
-    /// The cells this binding serves.
     pub templates: Vec<TemplateId>,
     pub stage: Stage,
     pub driver: DriverContext,
     pub expr: ExprId,
-    /// Authored path, for diagnostics only.
     pub path: Arc<str>,
-    /// The conversion handler site of the completed result.
     pub unconvertible: Option<HandlerSiteId>,
-    /// The declared replacement for an unconvertible result.
     pub handler: Option<LiteralHandler>,
     pub origin: BindingOrigin,
 }
@@ -295,14 +265,10 @@ pub enum Stage {
 /// The bound plan's own coordinates of a binding.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BindingOrigin {
-    /// Assignment `assignment` of the region's template `template`.
     Template { template: u32, assignment: u32 },
-    /// Column binding `assignment` of the region's column phase.
     Column { assignment: u32 },
 }
 
-/// One expression node. Operands and reads are slots; the operation and its
-/// authored facts are the node's [`Op`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct ExprNode {
     pub kind: ExprKind,
@@ -313,10 +279,7 @@ pub struct ExprNode {
     sites: Range<u32>,
 }
 
-/// What an expression node computes, copied from the bound plan so that the
-/// resolved plan is self-contained. Operands and reads stay slots on the
-/// node; the payload keeps the operation and the authored facts its
-/// diagnostics need. Payload coordinates are local to the node's region.
+/// Payload coordinates are local to the node's region.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Op {
     Literal(Value),
@@ -341,9 +304,8 @@ pub enum Op {
     Case,
     /// Reads follow the bindings in order.
     Predicate(BoundPredicate),
-    /// A cut or mapping. A literal it selects through a handler is checked
-    /// against the column's type unless a conversion handler is declared at
-    /// the node's own path.
+    /// A literal it selects through a handler is checked against the column's
+    /// type unless a conversion handler is declared at the node's own path.
     MappingCut {
         operation: crate::mapping_cut::MappingCut,
         column: usize,
@@ -376,7 +338,6 @@ pub enum Op {
     },
     /// Reads follow the read and collected arguments in order.
     ProjectFunction(BoundProjectFunction),
-    /// A window and the column of the assignment that reads it.
     Window {
         window: Window,
         column: usize,
@@ -458,7 +419,6 @@ impl Op {
     }
 }
 
-/// The operation family of one expression node.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExprKind {
     Literal,
@@ -468,7 +428,6 @@ pub enum ExprKind {
     Compute,
     Flag,
     Case,
-    /// A bound predicate: a case condition, a filter or a check predicate.
     Predicate,
     MappingCut,
     Round,
@@ -494,7 +453,6 @@ pub enum ExprKind {
     SourceLookup(RelationId),
     Aggregate(RelationId),
     Odm(RelationId),
-    /// One aggregate derivation and its conversion handler.
     Derivation,
 }
 
@@ -507,19 +465,12 @@ pub struct Operand {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OperandRole {
-    /// A nested value assignment.
     Value,
-    /// A case condition.
     When,
-    /// A case branch assignment.
     Branch,
-    /// One `first_available` operand.
     Selection,
-    /// A filter over the records feeding a collection.
     Filter,
-    /// An aggregate key expression.
     Key,
-    /// An aggregate derivation.
     Derivation,
 }
 
@@ -541,7 +492,6 @@ pub enum Read {
     Window(WindowId),
 }
 
-/// One handler site an expression node can fire.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NodeSite {
     pub site: HandlerSiteId,
@@ -566,7 +516,6 @@ pub struct RelationNode {
     pub range: Option<RangeNode>,
     pub selection: Option<SelectionShape>,
     pub no_match: Option<Value>,
-    /// The region evaluating the donor derivations.
     pub derivations: Option<RegionId>,
     /// The region evaluating a pair relation's key values over its left
     /// records (LOOKUP-27, LOOKUP-6).
@@ -575,17 +524,14 @@ pub struct RelationNode {
     pub windowed: bool,
     /// Output columns read across every candidate (output aggregates).
     pub scan: Vec<ColumnId>,
-    /// The bound declaration of a named intermediate; its donor plan, if
-    /// any, is the `derivations` region.
     pub named: Option<Box<Intermediate>>,
     /// The relation whose records, match index, narrowing and donor this
     /// one shares: a pivot's field relation names the intermediate's own
     /// relation (LOOKUP-28).
     pub shares: Option<RelationId>,
     /// Whether a pair relation's records are read again after the run fills
-    /// its port: by a template driving on it, its `unique` checks, a side of
-    /// another pair relation or a read of its fields. The run releases the
-    /// records of every other pair relation once its port holds them (#5107).
+    /// its port. The run releases the records of every other pair relation
+    /// once its port holds them (#5107).
     pub reread: bool,
 }
 
@@ -606,13 +552,10 @@ pub enum RelationKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Donor {
     Source(SourceId),
-    /// The driver of the reading row.
     Driver,
     /// Completed rows of earlier templates.
     SelfRows,
-    /// Completed output candidates.
     Output,
-    /// The records feeding the current grouped row.
     Group,
     /// The matching pairs of a pair relation's two sides, each a joined
     /// record, materialized before any row is built (LOOKUP-27).
@@ -666,7 +609,6 @@ pub struct WindowNode {
     /// collected for a context window.
     pub group_by: Vec<Read>,
     pub order_by: Vec<ReadOrder>,
-    /// The value, date or reference-date operands of `function`.
     pub operands: Vec<Read>,
     pub filter: Option<ExprId>,
 }
@@ -704,7 +646,6 @@ pub struct CheckNode {
     pub scope: CheckScope,
     pub family: CheckFamily,
     pub severity: VerificationSeverity,
-    /// The step at which the check is ready and evaluated.
     pub ready_at: StepId,
     /// Columns the check reads across every candidate.
     reads: Range<u32>,
@@ -714,14 +655,11 @@ pub struct CheckNode {
     pub payload: CheckPayload,
 }
 
-/// What a check evaluates, copied from the bound plan.
 #[derive(Clone, Debug, PartialEq)]
 pub enum CheckPayload {
     /// An output key check; its reads are the keys.
     Keys,
-    /// An intermediate's `unique` verification.
     Unique(IntermediateUnique),
-    /// A declared column or dataset check.
     Declared(Check),
 }
 
@@ -765,8 +703,7 @@ pub enum CheckFamily {
     ScopedRowCount,
 }
 
-/// One reported handler site. Every site is registered at zero before any
-/// row is read, in table order.
+/// Every site is registered at zero before any row is read, in table order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HandlerSite {
     pub path: Arc<str>,
@@ -831,7 +768,6 @@ pub struct KeyedClass {
     pub class: PartitionClass,
 }
 
-/// One step of the schedule, in the order a run visits it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
     Admit,
@@ -870,10 +806,8 @@ pub enum Effects {
 pub enum ResolutionError {
     #[error("resolved plan capacity")]
     Capacity,
-    /// The bound plan has a shape resolution does not represent.
     #[error("resolved plan unsupported: {0}")]
     Unsupported(String),
-    /// A data edge reads a cell no earlier step completed.
     #[error("resolved plan reads before completion in region {region} at step {position} ({step:?}): {read}")]
     Topology {
         region: usize,
@@ -884,9 +818,6 @@ pub enum ResolutionError {
 }
 
 impl DatasetPlan {
-    /// Compile this bound plan into its resolved graph and check its
-    /// topology. Binding calls this once on every plan it binds and returns
-    /// the resolved plan in place of the bound one.
     pub(crate) fn resolve(&self) -> Result<ResolvedPlan, ResolutionError> {
         let resolved = build::resolve(self)?;
         verify::verify(&resolved)?;
@@ -967,7 +898,6 @@ impl ResolvedPlan {
     pub fn functions(&self) -> &[FunctionSlot] {
         &self.functions
     }
-    /// Every step of every region; [`Self::region_schedule`] selects one region's.
     pub fn schedule(&self) -> &[StepInfo] {
         &self.schedule
     }
@@ -985,7 +915,6 @@ impl ResolvedPlan {
     pub fn output_filter(&self) -> Option<&crate::bound_expression::BoundPredicate> {
         self.output_filter.as_ref()
     }
-    /// The binding that completes `column` for `template`.
     pub fn cell(&self, template: TemplateId, column: ColumnId) -> Option<BindingId> {
         let node = self.template(template);
         let region = self.region(node.region);
@@ -1054,7 +983,6 @@ impl ResolvedPlan {
         self.step_columns(column)
             .flat_map(|column| self.column_bindings(column))
     }
-    /// The conversion handler sites a region declares, in declared order.
     pub fn conversions(&self, id: RegionId) -> &[HandlerSiteId] {
         &self.region(id).conversions
     }
@@ -1071,9 +999,8 @@ impl ResolvedPlan {
             })
             .count()
     }
-    /// A region's named intermediate `index`: named intermediates keep their
-    /// plan positions as the region's first relation slots.
-    /// Returns `None` when the index does not name an intermediate in that region.
+    /// Named intermediates keep their plan positions as the region's first
+    /// relation slots.
     pub fn named(&self, region: RegionId, index: usize) -> Option<RelationId> {
         let relations = &self.region(region).relations;
         let id = relations.start.checked_add(u32::try_from(index).ok()?)?;
@@ -1084,7 +1011,6 @@ impl ResolvedPlan {
             ))
         .then_some(RelationId(id))
     }
-    /// A region's column-phase columns, in the compiler's order.
     pub fn column_order(&self, id: RegionId) -> &[ColumnId] {
         &self.region(id).column_order
     }

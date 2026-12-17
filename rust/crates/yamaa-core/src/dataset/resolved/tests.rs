@@ -71,7 +71,6 @@ fn position(plan: &ResolvedPlan, step: Step) -> usize {
         .unwrap()
 }
 
-/// One record template, a column-phase window, a column check and a dataset check.
 fn records_plan() -> DatasetPlan {
     DatasetPlan::new(
         ints(&["ID", "V"]),
@@ -131,7 +130,6 @@ fn a_record_template_resolves_cells_phases_and_the_schedule() {
     let column = resolved.cell(template, number).unwrap();
     assert_eq!(resolved.binding(column).stage, Stage::Column);
     assert_eq!(resolved.binding(column).templates, [template]);
-    // Checks: the column group, the two key checks, then the dataset check.
     let (group, missing_key, duplicate_keys, count) =
         (CheckId(0), CheckId(1), CheckId(2), CheckId(3));
     assert_eq!(resolved.check(missing_key).family, CheckFamily::KeyMissing);
@@ -157,12 +155,10 @@ fn a_record_template_resolves_cells_phases_and_the_schedule() {
             Step::Order,
         ]
     );
-    // Checks are ready at the step that evaluates them.
     let at = |step| StepId(position(&resolved, step) as u32);
     assert_eq!(resolved.check(group).ready_at, at(Step::Checks(group)));
     assert_eq!(resolved.check(missing_key).ready_at, at(Step::OutputKeys));
     assert_eq!(resolved.check(count).ready_at, at(Step::Checks(count)));
-    // Cancellation points, partition classes and effects.
     let info = |step| resolved.schedule()[position(&resolved, step)];
     assert!(info(Step::Driver(template)).checkpoint);
     assert!(!info(Step::Row(BindingId(0))).checkpoint);
@@ -238,9 +234,6 @@ fn a_grouped_filter_that_reads_a_window_runs_after_the_window_stage() {
 
 #[test]
 fn column_phase_cells_are_bound_per_driver_context() {
-    // The first template is driven by the primary input, the second by the
-    // secondary input. Both need Y in the column phase; only the second
-    // still needs X there.
     let plan = DatasetPlan::new_with_intermediates(
         SourceSchemas {
             primary: ints(&["ID", "V"]),
@@ -288,7 +281,6 @@ fn column_phase_cells_are_bound_per_driver_context() {
         resolved.cell(primary, x),
         resolved.row_bindings(primary).nth(1)
     );
-    // One declaration, one expression, one binding per driver context.
     let y_bindings: Vec<_> = resolved.column_bindings(y).collect();
     assert_eq!(y_bindings.len(), 2);
     let (first, second) = (
@@ -359,8 +351,6 @@ fn a_deferred_odm_read_is_bound_per_template_with_that_template_s_scope() {
     }
 }
 
-/// A key-grain template whose filter reads V, a column-phase collection and
-/// a check on each column and on the dataset.
 fn key_grain_plan() -> DatasetPlan {
     DatasetPlan::new(
         ints(&["ID", "V"]),
@@ -492,8 +482,6 @@ fn upper(column: usize, path: &str, operand: Expression) -> Expression {
     }
 }
 
-/// Sites at every depth: a conversion handler, an operation, one nested in a
-/// `first_available` operand, and a named read.
 fn handler_plan() -> DatasetPlan {
     let text = ColumnType::Str;
     DatasetPlan::new_with_intermediates(
@@ -677,9 +665,6 @@ fn a_named_read_has_an_absence_site_unless_it_requires_a_match() {
     );
 }
 
-/// A value-level `mandatory` or `data_type` check selects its rows by a where
-/// column. When the column phase completes that column after the checked one,
-/// the check waits for it in the schedule, so the plan resolves.
 #[test]
 fn a_scoped_check_waits_for_a_where_column_the_column_phase_completes() {
     use crate::dataset::{RowScope, WhereClause};
@@ -763,7 +748,6 @@ fn a_read_before_its_cell_is_complete_is_refused() {
     assert!(error.to_string().contains("reads before completion"));
 }
 
-/// Records the order in which the executor admits callback signatures.
 struct Recording {
     plan: crate::function_signature::ProjectInvocationPlan,
     admitted: std::cell::RefCell<Vec<usize>>,
@@ -897,14 +881,12 @@ fn every_node_carries_its_operation_and_every_relation_check_its_declaration() {
             assert_eq!(matches!(check.payload, CheckPayload::Keys), keys);
         }
     }
-    // The handler plan's named read carries the bound intermediate.
     let resolved = handler_plan().resolve().unwrap();
     let named = resolved.relations()[0].named.as_deref().unwrap();
     assert_eq!(named.identifier, "L");
     assert_eq!(resolved.region(RegionId::DATASET).secondary[0].name, "LKP");
 }
 
-/// Rows of int values, read through the executor's ports.
 struct Rows(TableSchema, Vec<Vec<i64>>);
 impl TableAccess for Rows {
     type Error = std::convert::Infallible;
@@ -923,9 +905,6 @@ impl TableAccess for Rows {
     }
 }
 
-/// Three templates, told apart by T: the first over the primary input derives
-/// V itself, the second over SEC and the third over the primary leave V to
-/// `columns`.
 fn driver_bindings_plan(columns: Vec<crate::dataset::ColumnBinding>) -> DatasetPlan {
     let template = |mode: RowMode, tag: i64| RowTemplate {
         mode,
@@ -977,8 +956,6 @@ fn binding(
 #[test]
 fn a_column_bound_per_driver_reads_each_rows_own_record() {
     use crate::dataset::ColumnScope::Template;
-    // V is bound once for SEC, reading its second field, and once for the
-    // primary, reading its second field: the same position in two inputs.
     let plan = driver_bindings_plan(vec![
         binding(Expression::Source(1), vec![1], Template),
         binding(Expression::Source(1), vec![2], Template),
@@ -993,20 +970,16 @@ fn a_column_bound_per_driver_reads_each_rows_own_record() {
     assert_eq!(secondary.driver.source, SourceId(1));
     assert_eq!(primary.templates, [TemplateId(2)]);
     assert_eq!(primary.driver.source, SourceId(0));
-    // Each binding of the bound plan is its own expression.
     assert_ne!(secondary.expr, primary.expr);
     assert_eq!(secondary.origin, BindingOrigin::Column { assignment: 0 });
     assert_eq!(primary.origin, BindingOrigin::Column { assignment: 1 });
     assert_eq!(resolved.cell(TemplateId(1), value), Some(bindings[0]));
     assert_eq!(resolved.cell(TemplateId(2), value), Some(bindings[1]));
-    // One column step runs both bindings.
     let columns: Vec<_> = steps(&resolved, RegionId::DATASET)
         .into_iter()
         .filter(|step| matches!(step, Step::Column(_)))
         .collect();
     assert_eq!(columns, [Step::Column(value)]);
-    // The primary rows build the first and third templates; SEC's build the
-    // second. Each row reads its own driver's record.
     let primary_rows = Rows(ints(&["ID", "A"]), vec![vec![1, 10], vec![2, 20]]);
     let secondary_rows = Rows(ints(&["ID", "B", "C"]), vec![vec![3, 30, 300]]);
     let attempt = resolved.execute(
@@ -1051,9 +1024,6 @@ fn a_whole_dataset_binding_reads_through_the_primary_port() {
 #[test]
 fn column_bindings_register_their_sites_one_binding_after_another() {
     use crate::dataset::ColumnScope::Template;
-    // The SEC binding answers an absent variable; the primary binding counts
-    // a missing `first_available`. Each binding's sites register in turn,
-    // whatever their kinds.
     let source = Expression::SourceBinding {
         source: Box::new(assign(1, Expression::Source(1))),
         absent: Some(Value::Int(0)),
@@ -1091,8 +1061,6 @@ fn column_bindings_register_their_sites_one_binding_after_another() {
     );
 }
 
-/// A cancellation probe that counts its polls and answers true from poll
-/// `from` on, or never.
 struct Probe {
     polls: std::cell::Cell<usize>,
     from: Option<usize>,
@@ -1156,9 +1124,6 @@ fn a_run_polls_its_probe_once_at_every_checkpoint_of_its_schedule() {
     }
 }
 
-/// A run cancelled at any checkpoint ends cancelled, asks its probe no more
-/// and keeps nothing it built: no output, handler counts, verifications or
-/// template rows.
 #[test]
 fn a_run_cancelled_at_any_checkpoint_ends_cancelled_and_keeps_nothing() {
     for (plan, rows) in [
@@ -1195,7 +1160,6 @@ fn a_run_cancelled_at_any_checkpoint_ends_cancelled_and_keeps_nothing() {
             assert!(attempt.handler_counts.is_empty());
             assert!(attempt.retained_verifications.is_empty());
             assert!(attempt.template_rows.is_empty());
-            // The phase it stopped in exits as failed, then the run finishes.
             assert!(matches!(
                 events[events.len() - 2],
                 ExecutionEvent::Exit {
@@ -1211,7 +1175,6 @@ fn a_run_cancelled_at_any_checkpoint_ends_cancelled_and_keeps_nothing() {
     }
 }
 
-/// A function port that counts its calls and answers 0.
 struct Counting {
     plan: crate::function_signature::ProjectInvocationPlan,
     calls: std::rc::Rc<std::cell::Cell<usize>>,
@@ -1302,13 +1265,10 @@ fn a_run_polls_before_each_batch_of_project_function_calls() {
         });
         (attempt, calls.get(), probe.polls.get())
     };
-    // Uncancelled: the checkpoints, then one poll before each of the three
-    // rows' calls.
     let (attempt, calls, polls) = run(None);
     assert!(attempt.result.is_ok(), "{:?}", attempt.result);
     assert_eq!(calls, 3);
     assert_eq!(polls, checkpoints(&resolved) + 3);
-    // The first call cancels: the second row's poll stops the run.
     let (attempt, calls, _) = run(Some(1));
     assert!(matches!(
         attempt.result.as_ref().map_err(|error| &**error),
@@ -1317,10 +1277,6 @@ fn a_run_polls_before_each_batch_of_project_function_calls() {
     assert_eq!(calls, 1);
 }
 
-/// A source of S, U and P (text) and V (integer), with SEC, a secondary
-/// input of S, U and V, and an output of S, U, P, V and R (integer) keyed
-/// [S, U, P]. The record template copies the four fields, except that
-/// `literal_u` derives U from a literal, and R derives `shape`.
 fn keyed_plan(templates: Vec<RowTemplate>, columns: Vec<Assignment>) -> DatasetPlan {
     let text = ColumnType::Str;
     let int = ColumnType::Int;
@@ -1380,8 +1336,6 @@ fn copies(mode: RowMode, literal_u: bool) -> RowTemplate {
         filter: None,
     }
 }
-/// A template driven by SEC, whose rows belong to no partition: it copies
-/// SEC's S, U and V, writes P as a literal, and derives R from `r`, if any.
 fn from_sec(r: Option<Expression>) -> RowTemplate {
     let mut assignments = vec![
         assign(0, Expression::Source(0)),
@@ -1399,20 +1353,17 @@ fn from_sec(r: Option<Expression>) -> RowTemplate {
         filter: None,
     }
 }
-/// R derives `shape` in the column phase.
 fn column_shape(shape: Expression) -> DatasetPlan {
     keyed_plan(
         vec![copies(RowMode::Records, false)],
         vec![assign(4, shape)],
     )
 }
-/// R derives `shape` in the template's row stage.
 fn row_shape(mode: RowMode, shape: Expression) -> DatasetPlan {
     let mut template = copies(mode, false);
     template.assignments.push(assign(4, shape));
     keyed_plan(vec![template], vec![])
 }
-/// A row number over V within the groups of the output columns `group_by`.
 fn numbered_by(group_by: Vec<usize>) -> Expression {
     Expression::Window(Window {
         kind: WindowKind::RowNumber,
@@ -1425,7 +1376,6 @@ fn numbered_by(group_by: Vec<usize>) -> Expression {
         filter: None,
     })
 }
-/// A count of the records of `relation`.
 fn counted(relation: crate::dataset::AggregateRelation, row: bool) -> Expression {
     let path = "columns.R.derivation.aggregate";
     Expression::Aggregate(Box::new(
@@ -1450,7 +1400,6 @@ fn counted(relation: crate::dataset::AggregateRelation, row: bool) -> Expression
         .unwrap(),
     ))
 }
-/// A key pairing the donor field `field` with the output column `column`.
 fn pair(field: usize, column: usize) -> IntermediateKey {
     IntermediateKey {
         source_column: field,
@@ -1461,7 +1410,6 @@ fn pair(field: usize, column: usize) -> IntermediateKey {
         }),
     }
 }
-/// A key pairing the donor field `field` with the driver field `record`.
 fn record_pair(field: usize, record: usize) -> IntermediateKey {
     IntermediateKey {
         source_column: field,
@@ -1472,7 +1420,6 @@ fn record_pair(field: usize, record: usize) -> IntermediateKey {
         }),
     }
 }
-/// A qualified aggregate over `source` whose key pairs `keys`.
 fn matched(source: crate::dataset::AggregateSource, keys: &[(usize, usize)]) -> Expression {
     counted(
         crate::dataset::AggregateRelation::Matched {
@@ -1731,14 +1678,9 @@ fn partition_fields_are_the_fields_every_driver_template_copies_into_the_keys() 
 /// the cut keeps whole the runs of the fields every such read shares
 /// (`ResolvedPlan::cut_fields`), none for a plan without one, and a plan
 /// whose reads share no field needs the whole table at the read that
-/// leaves none. Under key-bounded partitions
-/// the cut is by the partition fields, and a read whose fields omit one of
-/// them, or any read when the driver input does not hold every partition
-/// key, needs the whole table. Each expectation reads the keys [S, U, P]
-/// (an ODM plan's [STUDYID, USUBJID]), the group fields, the fields the
-/// keys copy and the ODM fields a read's scope names (`odm_source::FIELDS`);
-/// a grouped template names its `group_by` (`rows.<row>.group_by`), the key
-/// grain its `keys` and an ODM read its column's derivation.
+/// leaves none. Under key-bounded partitions the cut is by the partition
+/// fields, and a read whose fields omit one of them, or any read when the
+/// driver input does not hold every partition key, needs the whole table.
 #[test]
 fn a_cross_record_read_is_confined_to_its_partition_or_needs_the_whole_table() {
     let grouped = |fields: Vec<usize>| copies(RowMode::Groups(fields), false);
@@ -1761,11 +1703,7 @@ fn a_cross_record_read_is_confined_to_its_partition_or_needs_the_whole_table() {
         filter: None,
     };
     let sv = |fields: &[usize]| Some(fields.to_vec());
-    // R, which no template derives, completes in the column phase.
     let r = || vec![assign(4, Expression::Literal(Value::Int(0)))];
-    // An ODM input's record template copying StudyOID and SubjectKey into
-    // the keys STUDYID and USUBJID, and VAL an ODM read of the input scoped
-    // by `scope`.
     let odm = |scope: crate::dataset::OdmScope| {
         use crate::dataset::{AggregatePhase, AggregateSource, BoundOdm, OdmRead};
         let read = BoundOdm::new(OdmRead {

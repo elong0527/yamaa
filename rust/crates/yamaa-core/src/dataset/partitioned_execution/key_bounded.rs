@@ -6,8 +6,6 @@
 
 use super::*;
 
-/// An aggregate `expr` of `relation`, whose `V` reads its records' column
-/// `v`.
 fn aggregate(
     expr: &str,
     v: Option<usize>,
@@ -39,7 +37,6 @@ fn aggregate(
     ))
 }
 
-/// A window of `kind` over each subject's rows, S and U, in the order of D.
 fn by_subject(kind: WindowKind) -> Expression {
     Expression::Window(Window {
         kind,
@@ -53,8 +50,6 @@ fn by_subject(kind: WindowKind) -> Expression {
     })
 }
 
-/// Three subjects' visits: S and U name the subject, D the visit and V its
-/// value; the records of a, then of b, then of c.
 fn subjects() -> Rows {
     let integer = ColumnType::Int;
     Rows::new(
@@ -78,11 +73,6 @@ fn subjects() -> Rows {
     )
 }
 
-/// One row per visit, keyed [S, U, D]: RN numbers each subject's visits in
-/// the record template's window stage, PREV reads the value of the
-/// subject's previous visit and TOT sums the subject's values, both in the
-/// column phase. Each, a row window, a column window and an unqualified
-/// aggregate, groups by S and U.
 fn visits() -> (DatasetPlan, Rows) {
     let input = subjects();
     let integer = ColumnType::Int;
@@ -134,11 +124,6 @@ fn visits() -> (DatasetPlan, Rows) {
     (plan, input)
 }
 
-/// The whole-table attempt of [`visits`], derived by hand: within each
-/// subject, D orders the visits a1, a2, then b1, b2, b3, then c1; RN numbers
-/// them in that order, PREV is the value of the visit before (none for the
-/// first), and TOT is 10 + 20, 5 + 6 + 7 and 1. The rows keep their records'
-/// order.
 fn visits_attempt() -> ExecutionAttempt<Infallible> {
     let integer = ColumnType::Int;
     let row = |u: &str, d: i64, v: i64, rn: i64, prev: Option<i64>, tot: i64| {
@@ -187,14 +172,7 @@ fn visits_attempt() -> ExecutionAttempt<Infallible> {
     }
 }
 
-/// Over key-bounded partitions a row window, a column window and an
-/// unqualified aggregate grouped by S and U have their whole-table results.
-/// Under two keys no partition splits a subject's records: of at most one
-/// or three records, a, b and c are partitions of their own; of at most
-/// four, a, then b with c. Under one key, S, every record is one group and
-/// so one partition. Under three keys the windows, which do not group by D,
-/// need the whole table: the run is refused at RN, the first of them, before
-/// it reads a record, and with the fallback it runs over the whole input.
+/// Under three keys the windows, which do not group by D, need the whole table.
 #[test]
 fn subject_windows_and_aggregates_have_their_whole_table_results_over_key_bounded_partitions() {
     let (plan, input) = visits();
@@ -234,8 +212,6 @@ fn subject_windows_and_aggregates_have_their_whole_table_results_over_key_bounde
     );
 }
 
-/// A key pairing the driver field `field` with the output column `column`
-/// named `name`.
 fn pairing(field: usize, column: usize, name: &str) -> IntermediateKey {
     IntermediateKey {
         source_column: field,
@@ -247,11 +223,6 @@ fn pairing(field: usize, column: usize, name: &str) -> IntermediateKey {
     }
 }
 
-/// One row per subject of [`subjects`], keyed [S, U]: a template grouped by
-/// S and U counts the subject's visits (N) and takes its largest value
-/// (TOP), and TOT, in the column phase, sums the values of the driver
-/// records its key pairs with the row's S and U. Two aggregates of a
-/// grouped row template and a qualified aggregate of the driver input.
 fn subject_rows() -> (DatasetPlan, Rows) {
     let input = subjects();
     let current = |expr: &str, v: Option<usize>| {
@@ -301,10 +272,6 @@ fn subject_rows() -> (DatasetPlan, Rows) {
     (plan, input)
 }
 
-/// Grouped rows' aggregates and a qualified aggregate of the driver input
-/// keyed by S and U have their whole-table results over key-bounded
-/// partitions: a has 2 visits, largest 20, summing 30; b 3, 7 and 18; c 1, 1
-/// and 1, in the order of each subject's first record.
 #[test]
 fn grouped_and_qualified_subject_aggregates_have_their_whole_table_results_over_key_bounded_partitions(
 ) {
@@ -356,14 +323,7 @@ fn grouped_and_qualified_subject_aggregates_have_their_whole_table_results_over_
 
 /// A driver input whose records are not grouped by the partition keys runs
 /// as one partition (#3763, decided on the issue), and either way the run
-/// fails as the whole-table run does, in base-record order. In the order a,
-/// b, a the subject a recurs: the run divides nothing, so it polls only at
-/// the whole-table run's checkpoints. In the order a, a, b, the subjects
-/// are two partitions: Y's first partition fails, and the second partition,
-/// which runs only what comes before Y's binding, polls at each of its six
-/// derivation checkpoints up to Y's. Either way X's handler fires for 0.5
-/// and 1.5 before Y fails at the earliest record whose B is not integral,
-/// the second.
+/// fails as the whole-table run does, in base-record order.
 #[test]
 fn an_input_not_grouped_by_its_keys_is_one_partition_and_fails_in_base_record_order() {
     let failed = |b: f64, u: &str, seq: i64| ExecutionAttempt {
@@ -426,12 +386,8 @@ fn an_input_not_grouped_by_its_keys_is_one_partition_and_fails_in_base_record_or
 }
 
 /// Cancellation between key-bounded partitions keeps nothing any partition
-/// built (#3763), as between consecutive ones. [`visits`] over its three
-/// subjects polls its five derivation checkpoints in each, then its output
-/// keys and its order. Cancelled at any of those polls, the run keeps
-/// nothing, and its observer exits the phase it stopped in. The cut follows
-/// admission, so a run cancelled at its admission checkpoint has read no
-/// record.
+/// built (#3763), as between consecutive ones. The cut follows admission, so
+/// a run cancelled at its admission checkpoint has read no record.
 #[test]
 fn a_run_cancelled_between_key_bounded_partitions_keeps_nothing_and_names_its_phase() {
     let (plan, input) = visits();
@@ -469,14 +425,7 @@ fn a_run_cancelled_between_key_bounded_partitions_keeps_nothing_and_names_its_ph
 /// A partitioned run that divides every step records the most rows one
 /// partition of its output holds, as many as its largest driver partition
 /// holds and at least one (D264); the adapters encode, admit and publish the
-/// output in partitions of that many rows. Over [`graded`]'s five records,
-/// consecutive partitions of 5, of 1 each, of 0, 5 and 0, of 2, 0 and 3,
-/// and of 4 and 1 hold at most 5, 1, 5, 3 and 4. Over [`visits`]' subjects
-/// a, b and c, of 2, 3 and 1 records, key-bounded partitions by S and U of
-/// at most one record are a, b and c, so at most 3, and of at most four, a
-/// then b with c, so 4. A whole-table run, a run whose fallback runs the
-/// windows that need the whole table admit their output whole and record
-/// none.
+/// output in partitions of that many rows.
 #[test]
 fn the_output_divides_into_partitions_as_large_as_the_largest_driver_partition() {
     let rows = |attempt: ExecutionAttempt<Infallible>| {

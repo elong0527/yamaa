@@ -1,50 +1,11 @@
 //! Partitioned execution (#3697, #3830): one run over the partitions of its
 //! driver input, holding one decoded partition at a time.
 //!
-//! Admission runs before any record is read. A plan with a step that needs the whole table
-//! ([`ResolvedPlan::whole_table_step`]) is refused there; its whole-table
-//! fallback reads the input whole instead ([`ResolvedPlan::execute_divided`]).
-//! Every other plan reads together only records that one partition holds:
-//! the confinement gate refuses a plan whose groups, key grain or ODM reads
-//! no cut keeps whole, and the partitions are cut between runs of the
-//! fields those reads share ([`ResolvedPlan::cut_fields`]), as a reader cuts
-//! them (`dataset::cut`).
-//!
-//! Each partition is then decoded, run through every derivation step as a
-//! whole-table run over its own records, and dropped once its run ends: its
-//! row templates or its key grain, then its column phase. On one thread the
-//! run decodes each partition after the one before has run; on more, up to
-//! that many partitions run at once on threads of their own, and the
-//! calling thread takes their runs in partition order (`concurrent`,
-//! #4193). The run keeps each partition's candidate rows, and checks, keys
-//! and orders the candidates of every partition once, after the last
-//! partition.
-//!
-//! A run whose partitions no output key group spans, and whose plan
-//! declares no column or dataset check, publishes each partition as it is
-//! instead (#4219): each partition's run checks its own output keys as it
-//! ends, orders its own rows, and keeps only its columns, which the dataset
-//! reads partition by partition, in the whole-table run's order. The run
-//! adds up the partitions' key findings, moved to the whole output's
-//! positions; an order that the partitions' own orders do not give, one
-//! partition's rows after another's, is the whole output's, over their
-//! columns joined.
-//!
 //! The first failure, the handler counts, the check records and the template
-//! rows are the whole-table run's. A partition's run passes the same
-//! numbered marks in the same order whatever its records hold ([`Marks`]):
-//! one for each part of a step whose failures the whole-table run orders
-//! apart, which it finishes over every partition before the next. So the
+//! rows are the whole-table run's: a partition's run passes the same numbered
+//! marks in the same order whatever its records hold ([`Marks`]), so the
 //! whole-table run fails at the earliest mark any partition fails at, in the
-//! earliest such partition, and once a partition fails each later one runs
-//! only the marks before it. A partition's run records its handler counts at
-//! each mark, so the run adds up what the whole-table run had counted when it
-//! failed; it records where the column checks run, which the run evaluates
-//! over every partition's candidates in their order, up to the failure; and a
-//! failure's record and row positions, its partition's own, are moved to the
-//! whole input's and the whole output's.
-//!
-//! A cancelled run keeps nothing any partition built.
+//! earliest such partition. A cancelled run keeps nothing any partition built.
 use super::buffer::Values;
 use super::checks;
 use super::frame::Frame;
@@ -70,32 +31,24 @@ use std::sync::Arc;
 mod concurrent;
 
 /// The partitions of a driver input that a partitioned run decodes in
-/// order, on the calling thread (#3830), or on the threads that derive them
-/// through a [`SharedDecode`] the source gives with it (#4193).
+/// order (#3830, #4193).
 pub trait PartitionSource {
-    /// A decoded partition, which a run derives on another thread when it
-    /// moves there ([`TableAccess::into_shared`], #4193).
     type Table: TableAccess;
-    /// The schema every partition has.
     fn schema(&self) -> &TableSchema;
     /// The records of each partition, in order, as positions in the whole
     /// input. No partition splits what the plan reads together: the
     /// partitions are cut between runs of [`ResolvedPlan::cut_fields`].
     fn ranges(&self) -> &[Range<usize>];
-    /// Decode partition `index`: a table of its records, read by their
-    /// positions in it. None ends the run as a cancelled one; the source
-    /// holds why.
+    /// None ends the run as a cancelled one; the source holds why.
     fn decode(&mut self, index: usize) -> Option<Self::Table>;
 }
 
 /// A decode of a partition, by its index and its records, that the threads
-/// deriving the partitions of a run share (#4193): what
-/// [`PartitionSource::decode`] gives, or none when it does not decode. The
-/// calling thread then decodes that partition again through
+/// deriving the partitions of a run share (#4193). When it gives none, the
+/// calling thread decodes that partition again through
 /// [`PartitionSource::decode`], in the serial run's turn, to find why.
 pub type SharedDecode<'s, T> = dyn Fn(usize, Range<usize>) -> Option<T> + Sync + 's;
 
-/// Records `start..start + rows` of a table, as one partition of it.
 struct RowRange<'t, T: ?Sized> {
     table: &'t T,
     start: usize,
@@ -121,7 +74,6 @@ impl<T: TableAccess + ?Sized> TableAccess for RowRange<'_, T> {
             .column(column)?
             .slice(self.start..self.start + self.rows)
     }
-    /// The same records of the table as threads may share it, when they may.
     fn into_shared<'s>(
         self,
     ) -> Result<Box<dyn TableAccess<Error = T::Error> + Send + Sync + 's>, Self>
@@ -139,8 +91,6 @@ impl<T: TableAccess + ?Sized> TableAccess for RowRange<'_, T> {
     }
 }
 
-/// The driver input's schema with no record: what the run's own admission,
-/// checks and ordering see of it, outside every partition.
 struct Empty<'s, E> {
     schema: &'s TableSchema,
     error: std::marker::PhantomData<fn() -> E>,
@@ -169,26 +119,16 @@ pub(super) enum Coordinates {
     Window(usize),
 }
 
-/// Where one partition's run has reached (#3830): the numbered marks it
-/// entered, the mark it stops at, and what it recorded on the way.
 #[derive(Debug)]
 pub(super) struct Marks {
     entered: usize,
-    /// The mark an earlier partition failed at, which this one never enters.
     limit: usize,
-    /// Whether this is the first partition's run, which alone builds the
-    /// rows of a template that does not read the driver input and verifies
-    /// the intermediates over the other inputs.
     pub first: bool,
-    /// Whether the run stopped at its limit.
     limited: bool,
     coordinates: Coordinates,
     /// The handler counts as each mark was entered, where they changed.
     snapshots: Vec<(usize, HandlerMark)>,
-    /// Where the column checks run: after how many marks, and the column
-    /// just completed.
     checks: Vec<(usize, Option<usize>)>,
-    /// After how many marks each template completed.
     completed: Vec<usize>,
     /// Raised once the run enters its second mark, past the first, the only
     /// one at which a partition's run fails before it reads a record: the
@@ -211,27 +151,23 @@ impl Marks {
         }
     }
 
-    /// The marks entered and the handler counts recorded so far.
     pub(super) fn position(&self) -> (usize, usize) {
         (self.entered, self.snapshots.len())
     }
 
-    /// Return to `position`, before a unit that replays.
     pub(super) fn restore(&mut self, (entered, snapshots): (usize, usize)) {
         self.entered = entered;
         self.snapshots.truncate(snapshots);
     }
 
-    /// The column checks run here, `column` just completed.
     pub(super) fn check(&mut self, column: Option<usize>) {
         self.checks.push((self.entered, column));
     }
 }
 
 impl<E> Run<'_, '_, E> {
-    /// Enter the next mark of a partition's run (#3830), whose failures
-    /// `coordinates` count. The run stops at its limit, the mark an earlier
-    /// partition failed at; a whole-table run has no marks.
+    /// The run stops at its limit, the mark an earlier partition failed at; a
+    /// whole-table run has no marks.
     pub(super) fn mark(&mut self, coordinates: Coordinates) -> Result<(), Fail<E>> {
         let Some(marks) = self.marks.as_mut() else {
             return Ok(());
@@ -257,24 +193,22 @@ impl<E> Run<'_, '_, E> {
         Ok(())
     }
 
-    /// A template has completed: a partition's run records where.
     pub(super) fn completed_template(&mut self) {
         if let Some(marks) = self.marks.as_mut() {
             marks.completed.push(marks.entered);
         }
     }
 
-    /// Whether the run builds `template`'s rows. Those of a template that
-    /// does not read the driver input belong to no partition, so a
-    /// partitioned run builds them once, in its first partition's run.
+    /// The rows of a template that does not read the driver input belong to
+    /// no partition, so a partitioned run builds them once, in its first
+    /// partition's run.
     pub(super) fn builds(&self, template: TemplateId) -> bool {
         self.plan.reads_driver(template) || self.marks.as_ref().is_none_or(|marks| marks.first)
     }
 
     /// Pass the marks and checkpoints of a template whose rows the first
-    /// partition's run builds, building none (#3830): its driver step, row
-    /// stage, each window's preparation and evaluation, its post-window
-    /// filter, then its SELF verification, as `process_template` enters them.
+    /// partition's run builds, building none, as `process_template` enters
+    /// them (#3830).
     pub(super) fn pass_template(
         &mut self,
         template: TemplateId,
@@ -304,9 +238,6 @@ impl<E> Run<'_, '_, E> {
         self.poll(Step::VerifyIntermediates { self_rows: true })
     }
 
-    /// Run a partition through every derivation step (#3830): its
-    /// intermediates over the other inputs in the first partition's run, its
-    /// row templates or key grain, then its column phase.
     fn derive_partition(
         &mut self,
         frame: &mut Frame,
@@ -320,30 +251,21 @@ impl<E> Run<'_, '_, E> {
     }
 }
 
-/// How the partitions of a run that publishes them (#4219) group their own
-/// output keys: each template's rows apart, when no two templates' rows
-/// share a key ([`ResolvedPlan::templates_apart`]), or all of them at once.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Units {
     Templates,
     Partition,
 }
 
-/// How a published partition's rows are ordered (#4219).
 #[derive(Debug)]
 enum Ordered {
-    /// In construction order: the output has no order terms.
     Construction,
-    /// The partition's rows in the output's order, by their positions.
     Sorted(Vec<usize>),
     /// The order terms could not order its rows, which the whole output's
     /// order then refuses as well.
     Refused,
 }
 
-/// One partition's candidates as a run that publishes them keeps them
-/// (#4219): a buffer per output column, in construction order, what its
-/// output key check found, and its own order.
 #[derive(Debug)]
 struct Published {
     values: Vec<super::buffer::Values>,
@@ -351,36 +273,23 @@ struct Published {
     ordered: Ordered,
 }
 
-/// One partition's run (#3830).
 struct Part<E> {
     /// The position of the partition's first record in the whole input.
     records: usize,
-    /// The candidate rows it built, each template's after the one before;
-    /// empty once they are published.
     frame: Frame,
-    /// The rows of each template among its candidates, in template order.
     blocks: Vec<Range<usize>>,
-    /// Its candidates as the run publishes them, once it ended without a
-    /// failure in a run that publishes its partitions (#4219).
     published: Option<Published>,
     templates: Vec<TemplateRows>,
-    /// Its check records: the intermediates' over the other inputs, which
-    /// the first partition's run verifies.
     checked: Vec<CheckRecord>,
     marks: Marks,
-    /// Its handler counts where it ended.
     counts: HandlerMark,
     /// The text date orders its comparisons met (CHECK-27).
     dates: crate::text_date_order::TextDateOrders,
-    /// The key grain's group of each of its candidates (#4211).
     key_groups: Option<Vec<usize>>,
-    /// Its failure, at the last mark it entered, and what its positions
-    /// count.
     failure: Option<(Fail<E>, Coordinates)>,
 }
 
 impl<E> Part<E> {
-    /// A partition after a failure at the first mark, which runs nothing.
     fn passed(records: usize, (width, templates): (usize, usize), counts: HandlerMark) -> Self {
         Self {
             records,
@@ -397,7 +306,6 @@ impl<E> Part<E> {
         }
     }
 
-    /// The mark it failed at.
     fn failed_at(&self) -> Option<usize> {
         self.failure.as_ref().map(|_| self.marks.entered - 1)
     }
@@ -413,7 +321,6 @@ impl<E> Part<E> {
         }
     }
 
-    /// Its handler counts once every mark before `position` is done.
     fn counts_before(&self, position: usize) -> &HandlerMark {
         if position >= self.marks.entered {
             return &self.counts;
@@ -426,62 +333,43 @@ impl<E> Part<E> {
     }
 }
 
-/// What a partitioned run reads (#3830).
 struct Input<'d, T> {
     schema: &'d TableSchema,
-    /// The partitions admission checks, each on its own.
     admitted: Vec<Range<usize>>,
     /// The partitions the run executes, cut once admission has passed;
     /// none to execute those admitted.
     cut: &'d dyn Fn() -> Option<Vec<Range<usize>>>,
-    /// Decode a partition, its index and its records.
     decode: &'d mut dyn FnMut(usize, Range<usize>) -> Option<T>,
-    /// The leading declared keys no partition splits a group of.
     keys: usize,
-    /// How many partitions may derive at once (#4193).
     threads: NonZeroUsize,
-    /// The decode the threads that derive the partitions share, if any.
     shared: Option<&'d SharedDecode<'d, T>>,
 }
 
-/// Where one partition's run runs (#3830).
 #[derive(Clone, Copy)]
 struct Placement {
-    /// The position of its first record in the whole input.
     records: usize,
-    /// Whether it is the first partition.
     first: bool,
-    /// The mark it stops at.
     limit: usize,
     /// The most rows one partition of the output holds (D264).
     output_partition: Option<NonZeroUsize>,
-    /// How the partition groups its output keys, when the run publishes
-    /// its partitions (#4219).
     publish: Option<Units>,
 }
 
-/// Where a partition's failure is in the whole run: the partition and the
-/// mark.
+/// Where a partition's failure is in the whole run: the partition and the mark.
 type Failure = Option<(usize, usize)>;
 
-/// The partitions a run derives and how it decodes them (#4193).
 struct Work<'w, T> {
     ranges: &'w [Range<usize>],
     schema: &'w TableSchema,
     decode: &'w mut dyn FnMut(usize, Range<usize>) -> Option<T>,
-    /// The same decode, which the threads that derive the partitions run
-    /// when they may.
     shared: Option<&'w SharedDecode<'w, T>>,
 }
 
-/// Every partition's run and the first failure among them, or none when the
-/// run was cancelled or a partition did not decode.
+/// None when the run was cancelled or a partition did not decode.
 type Derived<E> = Option<(Vec<Part<E>>, Failure)>;
 
-/// The other inputs of a run as threads share them (#4193).
 type Shared<'s, E> = [&'s (dyn TableAccess<Error = E> + Sync)];
 
-/// The other inputs `shared` names, as a run reads them.
 fn plain<'s, E>(shared: &Shared<'s, E>) -> Vec<&'s dyn TableAccess<Error = E>> {
     shared
         .iter()
@@ -494,20 +382,8 @@ impl ResolvedPlan {
     /// partition of `source` is decoded when the run reaches it and dropped
     /// once its run ends, so the run holds as many decoded partitions of its
     /// driver input as derive at once, and one more decoded ahead (#4193).
-    /// Its records keep their positions in the whole input, which every
-    /// partition holds in order; `keys` names the leading declared keys no
-    /// partition splits a group of, zero for consecutive records (#3763),
-    /// and up to `threads` partitions derive at once. With `shared`, each
-    /// partition decodes on the thread that derives it; without it, the
-    /// calling thread decodes each in turn.
-    ///
-    /// Admission checks the partitions' schema and every other source's
-    /// before any record is read. A plan with a step that needs the whole
-    /// table ([`Self::whole_table_step`]) then fails with
-    /// `ExecutionError::PartitionGlobal`, naming that step's path; its
-    /// whole-table fallback reads the input whole ([`Self::execute_divided`]).
-    /// The output is encoded a partition at a time (D264), each holding at
-    /// most as many rows as the largest partition holds records.
+    /// `keys` names the leading declared keys no partition splits a group of,
+    /// zero for consecutive records (#3763).
     ///
     /// A successful or failed attempt equals the whole-table attempt on the
     /// same input: the same dataset, failure, handler counts, verifications
@@ -539,25 +415,13 @@ impl ResolvedPlan {
 
     /// Execute `table` whole, or divided as `partitioning` asks: into
     /// consecutive partitions of its `rows` records (#3697), or into
-    /// key-bounded partitions over its leading `keys` declared keys (#3763),
-    /// up to `partitioning.threads` partitions at once
-    /// ([`Self::execute_partitioned`]).
-    ///
-    /// Partitions are cut between runs of records whose [`Self::cut_fields`]
-    /// hold equal values, each holding as many whole runs as fit in `rows`
-    /// records, a longer run alone, once admission has passed, so a run
-    /// refused or cancelled at admission reads no record: key-bounded
-    /// partitions by the fields the partition keys copy, and consecutive
-    /// partitions of a plan with a cross-record read by the fields those
-    /// reads share. The input stays one partition when it is not grouped by
-    /// those fields, when a field cannot be read, or when the driver input
-    /// does not hold every partition key. A specification that declares no
-    /// key runs over consecutive partitions.
+    /// key-bounded partitions over its leading `keys` declared keys (#3763).
+    /// Partitions are cut once admission has passed, so a run refused or
+    /// cancelled at admission reads no record.
     ///
     /// With `partitioning.whole_table_fallback`, a plan with a step that
-    /// needs the whole table runs over the whole input, as [`Self::execute`]
-    /// runs it; without it, such a plan is refused at admission. The output
-    /// is encoded a partition at a time (D264).
+    /// needs the whole table runs over the whole input; without it, such a
+    /// plan is refused at admission.
     pub fn execute_divided<T: TableAccess + ?Sized>(
         &self,
         partitioning: Option<Partitioning>,
@@ -611,7 +475,6 @@ impl ResolvedPlan {
         self.run_divided(input, secondary, functions, observer, cancelled)
     }
 
-    /// One partitioned attempt over `input` (#3830).
     fn run_divided<T: TableAccess>(
         &self,
         input: Input<'_, T>,
@@ -640,7 +503,6 @@ impl ResolvedPlan {
         })
     }
 
-    /// Admit the run, then run each partition and combine them (#3830).
     fn divided<T: TableAccess>(
         &self,
         outer: &mut Run<'_, '_, T::Error>,
@@ -680,9 +542,8 @@ impl ResolvedPlan {
             shared: input.shared,
         };
         let threads = input.threads.get().min(ranges.len());
-        // A plan that calls the host runs on the calling thread (FUNC-8);
-        // none is partitioned today, since such a step needs the whole table.
-        // So does a run over another input that threads may not share.
+        // A plan that calls the host runs on the calling thread (FUNC-8), and
+        // so does a run over another input that threads may not share.
         let others = outer.secondary;
         let shared: Option<Vec<_>> = others.iter().map(|&table| table.shared()).collect();
         let derived = match shared {
@@ -700,8 +561,8 @@ impl ResolvedPlan {
         }
     }
 
-    /// Run each partition in turn on the calling thread (#3830): decoded
-    /// when the run reaches it and dropped before the next is decoded.
+    /// Each partition is decoded when the run reaches it and dropped before
+    /// the next is decoded.
     fn derive_serially<T: TableAccess>(
         &self,
         outer: &mut Run<'_, '_, T::Error>,
@@ -746,9 +607,6 @@ impl ResolvedPlan {
         Part::passed(records, (width, templates), outer.handlers.mark())
     }
 
-    /// Decode partition `index` and run it on the calling thread, stopping
-    /// at `limit`; none when the run was cancelled or the partition did not
-    /// decode.
     fn decode_and_run<T: TableAccess>(
         &self,
         outer: &mut Run<'_, '_, T::Error>,
@@ -766,9 +624,6 @@ impl ResolvedPlan {
         Ok(self.run_here(outer, &table, (range.start, index == 0, limit)))
     }
 
-    /// Run the decoded partition `table`, whose first record is at
-    /// `records`, on the calling thread, stopping at `limit`; none when the
-    /// run was cancelled.
     fn run_here<E>(
         &self,
         outer: &mut Run<'_, '_, E>,
@@ -790,9 +645,6 @@ impl ResolvedPlan {
         )
     }
 
-    /// Run one partition, `primary`, through every derivation step, placed
-    /// as `placement` says, raising `opened` once it enters its second mark
-    /// (#3830, #4193). None when the run was cancelled.
     fn run_partition<'b, E>(
         &self,
         (primary, secondary): (
@@ -859,10 +711,6 @@ impl ResolvedPlan {
         })
     }
 
-    /// The candidates `frame` of a partition whose run ended, as a run that
-    /// publishes its partitions keeps them (#4219): its output keys checked
-    /// in `units`, with the key grain's `key_groups` when it kept them, its
-    /// rows in the output's order, and its columns.
     fn publish(
         &self,
         frame: Frame,
@@ -890,10 +738,6 @@ impl ResolvedPlan {
         }
     }
 
-    /// The whole-table run's attempt, from every partition's run (#3830):
-    /// the column checks it reached, in order, over every partition's
-    /// candidates; then its failure, or else its output keys, dataset checks
-    /// and order over those candidates.
     fn combine<E>(
         &self,
         outer: &mut Run<'_, '_, E>,
@@ -1016,23 +860,15 @@ impl ResolvedPlan {
 }
 
 impl ResolvedPlan {
-    /// Whether no output key group of a run over `partitions` partitions,
-    /// key-bounded over the leading `keys` declared keys when there are
-    /// any, spans two partitions (#4211). One partition holds every group.
-    /// Key-bounded partitions are cut between runs of the fields the
-    /// leading keys copy unchanged in every template that reads the driver
-    /// input ([`ResolvedPlan::partition_fields`]), and the cut finds no cut
-    /// when a run of those fields recurs after it ended (`dataset::cut`),
-    /// so two records of different partitions differ in those fields. When
-    /// every template reads the driver input, each output row's leading
-    /// keys are its records' fields, so two rows of different partitions
-    /// differ in a key: no key group spans them. A template that does not
-    /// read the driver input builds its rows in the first partition's run
-    /// with keys of any value, and consecutive partitions keep nothing
-    /// whole, so their output keys group over every partition at once. A
-    /// plan whose leading keys copy no fields has no key-bounded cut: its
-    /// output keys group over every partition too, whatever ranges a
-    /// caller passed.
+    /// Whether no output key group of a run over `partitions` partitions spans
+    /// two partitions (#4211). Key-bounded partitions are cut between runs of
+    /// the fields the leading keys copy unchanged in every template that reads
+    /// the driver input ([`ResolvedPlan::partition_fields`]), and the cut finds
+    /// no cut when a run of those fields recurs after it ended (`dataset::cut`),
+    /// so when every template reads the driver input, two rows of different
+    /// partitions differ in a key. A template that does not read the driver
+    /// input builds its rows in the first partition's run with keys of any
+    /// value, and consecutive partitions keep nothing whole.
     fn keeps_key_groups(&self, keys: usize, partitions: usize) -> bool {
         partitions == 1
             || (keys > 0
@@ -1042,11 +878,10 @@ impl ResolvedPlan {
                     .all(|template| self.reads_driver(template)))
     }
 
-    /// Whether no two templates' rows share an output key (#4211): the
-    /// dataset has at most one template, or every template binds some key
-    /// to a present literal of the key's type, each template's distinct, so
-    /// rows of two templates differ in that key, as the templates of a BDS
-    /// specification bind PARAMCD.
+    /// Whether no two templates' rows share an output key (#4211): every
+    /// template binds some key to a present literal of the key's type, each
+    /// template's distinct, as the templates of a BDS specification bind
+    /// PARAMCD.
     fn templates_apart(&self) -> bool {
         use crate::value::{ColumnType, Value};
         let templates: Vec<TemplateId> = self.region_templates(RegionId::DATASET).collect();
@@ -1080,16 +915,11 @@ impl ResolvedPlan {
 }
 
 impl ResolvedPlan {
-    /// How the partitions of a run over `partitions` partitions,
-    /// key-bounded over the leading `keys` declared keys when there are
-    /// any, group their own output keys when the run publishes them
-    /// (#4219); none when the run merges their candidates into one frame.
-    /// A run publishes its partitions when no output key group spans two
-    /// of them ([`Self::keeps_key_groups`]), so that each partition's run
-    /// can check its own keys, and its plan declares no column or dataset
-    /// check, which read every partition's candidates as one frame, and no
-    /// output filter, which keeps candidates before the keys are checked
-    /// (OUTPUT-13).
+    /// A run publishes its partitions (#4219) when no output key group spans
+    /// two of them, so that each partition's run can check its own keys, and
+    /// its plan declares no column or dataset check, which read every
+    /// partition's candidates as one frame, and no output filter, which keeps
+    /// candidates before the keys are checked (OUTPUT-13).
     fn publishing(&self, keys: usize, partitions: usize) -> Option<Units> {
         let checked = self.output_filter().is_some()
             || self.checks().iter().any(|check| {
@@ -1110,12 +940,7 @@ impl ResolvedPlan {
 
     /// Check, key and order the candidates each partition's run published
     /// (#4219), as [`Run::finish`] checks, keys and orders them merged into
-    /// one frame. The output key check adds up what each partition's run
-    /// found, its rows moved to the whole output's, and the dataset reads
-    /// each partition's columns: in the whole-table run's order without
-    /// order terms; in each partition's own order, one partition after
-    /// another, when every partition's rows come before the next one's; or
-    /// else in the whole output's order over their columns joined.
+    /// one frame.
     fn finish_published<E>(
         &self,
         outer: &mut Run<'_, '_, E>,
@@ -1165,12 +990,10 @@ impl ResolvedPlan {
         })
     }
 
-    /// What the output key check finds over every partition's published
-    /// candidates (#4219): each partition's missing keys and repeated keys,
-    /// moved to the whole output's positions in order, and its groups added
-    /// up, since no key group spans two partitions. The grouping is
-    /// admitted over the whole output, as the check over one frame admits
-    /// it, before any partition's refusal of memory counts.
+    /// Each partition's groups are added up, since no key group spans two
+    /// partitions. The grouping is admitted over the whole output, as the
+    /// check over one frame admits it, before any partition's refusal of
+    /// memory counts.
     fn published_keys<E>(
         &self,
         published: &[&Published],
@@ -1216,13 +1039,6 @@ impl ResolvedPlan {
         })
     }
 
-    /// The dataset of every partition's published columns (#4219), in the
-    /// output's order: without order terms, the whole-table run's order,
-    /// read from each partition's columns as they are; in each partition's
-    /// own order, one partition after another, when that is the output's
-    /// order ([`Self::ordered_apart`]); or else the whole output's order
-    /// over their columns joined in the whole-table run's order, each
-    /// partition's column dropped once joined.
     fn published_dataset<E>(
         &self,
         parts: &mut [Part<E>],
@@ -1272,11 +1088,9 @@ impl ResolvedPlan {
 
     /// Whether every published partition's rows, each partition sorted in
     /// the output's order, come strictly before the next nonempty
-    /// partition's (#4219): the last of one precedes the first of the next
-    /// on the order terms. Then the whole output's order, which keeps the
+    /// partition's (#4219). Then the whole output's order, which keeps the
     /// construction order only of rows it ties (VALUE-23), is each
-    /// partition's own order, one partition after another, whatever their
-    /// templates. A partition whose rows did not sort orders nothing apart.
+    /// partition's own order, one partition after another.
     fn ordered_apart(&self, published: &[Published]) -> bool {
         let mut last: Option<(&[Values], usize)> = None;
         for part in published {
@@ -1302,9 +1116,7 @@ impl ResolvedPlan {
     }
 }
 
-/// `values`, each column's rows in `order`, a permutation of its rows:
-/// moved whole when `order` keeps every row in place, and otherwise gathered
-/// a column at a time, each column dropped once gathered (#3870).
+/// Gathered a column at a time, each column dropped once gathered (#3870).
 fn gathered<E>(values: Vec<Values>, order: &[usize]) -> Result<Vec<Values>, Fail<E>> {
     if order
         .iter()
@@ -1325,16 +1137,12 @@ fn gathered<E>(values: Vec<Values>, order: &[usize]) -> Result<Vec<Values>, Fail
 /// (#4219): each template's rows, partition after partition, before the
 /// next template's.
 struct Layout {
-    /// Each nonempty run of one partition's rows, in that order.
     runs: Vec<LayoutRun>,
-    /// For each partition, the rows of each template among its candidates.
     blocks: Vec<Vec<Range<usize>>>,
-    /// For each partition, the output row each template's rows start at.
     starts: Vec<Vec<usize>>,
     rows: usize,
 }
 
-/// Rows `rows` of partition `part`, the output's from row `at` on.
 struct LayoutRun {
     part: usize,
     rows: Range<usize>,
@@ -1342,8 +1150,6 @@ struct LayoutRun {
 }
 
 impl Layout {
-    /// The order of every partition's candidates, `blocks` holding each
-    /// partition's rows of each template.
     fn new(blocks: &[Vec<Range<usize>>]) -> Self {
         let templates = blocks.first().map_or(0, Vec::len);
         let mut runs = Vec::new();
@@ -1371,14 +1177,12 @@ impl Layout {
         }
     }
 
-    /// The output row of row `row` of partition `part`'s candidates.
     fn position(&self, part: usize, row: usize) -> usize {
         let blocks = &self.blocks[part];
         let template = blocks.partition_point(|block| block.end <= row);
         self.starts[part][template] + (row - blocks[template].start)
     }
 
-    /// The partition and row among its candidates of output row `position`.
     fn locate(&self, position: usize) -> (usize, usize) {
         let run = &self.runs[self
             .runs
@@ -1388,7 +1192,6 @@ impl Layout {
 }
 
 impl<E> Found<E> {
-    /// A cancelled attempt, which keeps nothing.
     fn cancelled() -> Self {
         Self {
             result: Err(Box::new(ExecutionError::Cancelled)),
@@ -1400,9 +1203,8 @@ impl<E> Found<E> {
     }
 }
 
-/// Every partition's candidates as the whole-table run builds them: each
-/// template's rows, partition after partition, before the next template's.
-/// With `consume`, each partition's candidates are dropped once its last
+/// Every partition's candidates as the whole-table run builds them. With
+/// `consume`, each partition's candidates are dropped once its last
 /// template's rows are merged, so the run never holds them twice (#3870).
 fn merged<E>(
     parts: &mut [Part<E>],
@@ -1426,11 +1228,8 @@ fn merged<E>(
     Ok(frame)
 }
 
-/// The output key group of each row of the merged frame, from the key
-/// grain's groups of every partition's candidates (#4211), when every
-/// partition kept them: each partition's groups numbered after every
-/// earlier partition's. Only for partitions that no key group spans
-/// ([`ResolvedPlan::keeps_key_groups`]).
+/// The output key group of each row of the merged frame (#4211), only for
+/// partitions that no key group spans ([`ResolvedPlan::keeps_key_groups`]).
 fn composed_key_groups<E>(parts: &[Part<E>], blocks: &[Vec<Range<usize>>]) -> Option<Vec<usize>> {
     let mut offsets = Vec::with_capacity(parts.len());
     let mut groups = 0usize;
@@ -1463,9 +1262,6 @@ fn composed_key_groups<E>(parts: &[Part<E>], blocks: &[Vec<Range<usize>>]) -> Op
     Some(composed)
 }
 
-/// The rows of each template in the merged frame ([`merged`]), every
-/// partition's in one range, with `by_template`; or else the rows of each
-/// partition, its templates' blocks in order.
 fn merged_rows(blocks: &[Vec<Range<usize>>], by_template: bool) -> Vec<Vec<Range<usize>>> {
     let templates = blocks.first().map_or(0, Vec::len);
     let mut rows: Vec<Vec<Range<usize>>> =
@@ -1488,8 +1284,6 @@ fn merged_rows(blocks: &[Vec<Range<usize>>], by_template: bool) -> Vec<Vec<Range
     rows
 }
 
-/// The handler counts of every partition's run, each at the point `at`
-/// gives for its index.
 fn compose<'p, E: 'p>(
     parts: &'p [Part<E>],
     at: impl Fn(usize, &'p Part<E>) -> &'p HandlerMark,
@@ -1503,15 +1297,12 @@ fn compose<'p, E: 'p>(
     counts
 }
 
-/// The handler counts `counts` as a run reports them.
 fn report(plan: &ResolvedPlan, counts: HandlerMark) -> Vec<crate::numeric_lifecycle::HandlerCount> {
     let mut handlers = Handlers::new(plan);
     handlers.restore(counts);
     handlers.snapshot(plan)
 }
 
-/// The rows of each template completed after at most `end` marks, every
-/// partition's added up, as the reference partition completed them.
 fn template_rows<E>(parts: &[Part<E>], reference: usize, end: usize) -> Vec<TemplateRows> {
     let completed = parts[reference]
         .marks
@@ -1538,12 +1329,6 @@ fn template_rows<E>(parts: &[Part<E>], reference: usize, end: usize) -> Vec<Temp
         .collect()
 }
 
-/// Move the positions of the failure of partition `index`, its own, to the
-/// whole run's (#3830): a record read to its position in the whole input; a
-/// candidate to its row among every partition's, each template's rows after
-/// the earlier templates'; a key-grain probe, which is a record, likewise;
-/// and a value a row window collects while it is prepared, to its position
-/// in the window's scope, its template's rows of every partition.
 fn rebase<E>(
     error: &mut ExecutionError<E>,
     parts: &[Part<E>],

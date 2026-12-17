@@ -11,13 +11,7 @@
 //! whole tables: these hand-built plans call `ResolvedPlan::execute_divided`
 //! and `ResolvedPlan::execute_partitioned` directly.
 //!
-//! Every expectation is written by hand from the plan and its input: the
-//! values, their order, the handler counts, the check records and the first
-//! failure a whole-table run produces. Each plan runs whole and over every
-//! listed division of its input, empty partitions included, and every run
-//! must equal the one authored attempt. Every divided run also runs with
-//! four partitions deriving at once (#4193), which must give the same
-//! attempt as one at a time.
+//! Every expectation is written by hand from the plan and its input.
 use super::execution::{
     CheckRecord, Dataset, Execution, ExecutionAttempt, ExecutionError, ExecutionEvent,
     ExecutionPhase, RowIdentity, TemplateRows,
@@ -106,14 +100,13 @@ fn identity(position: usize, key: i64) -> RowIdentity {
     }
 }
 
-/// A snapshot of typed rows that counts its cell reads, and that lends its
-/// integer columns as typed storage once [`Rows::lending`] holds them, as
-/// the adapters' column tables do (#4202).
+/// Lends its integer columns as typed storage once [`Rows::lending`] holds
+/// them, as the adapters' column tables do (#4202).
 struct Rows {
     schema: TableSchema,
     rows: Vec<Vec<Value>>,
     reads: AtomicUsize,
-    /// Each lent column's payloads and presence bits, by column.
+    /// Each lent column's payloads and presence bits.
     lent: Vec<Option<(Vec<i64>, Vec<u64>)>>,
 }
 impl Rows {
@@ -126,7 +119,6 @@ impl Rows {
         }
     }
 
-    /// The same rows, each integer column lent as storage.
     fn lending(mut self) -> Self {
         let rows = &self.rows;
         self.lent = (0..self.schema.columns().len())
@@ -177,8 +169,6 @@ impl TableAccess for Rows {
     }
 }
 
-/// The divisions every plan runs over: one partition, one record each,
-/// uneven, and with empty partitions first, between and last.
 fn divisions(rows: usize) -> Vec<Vec<usize>> {
     let mut divisions = vec![vec![rows], vec![1; rows], vec![0, rows, 0]];
     if rows >= 3 {
@@ -188,20 +178,16 @@ fn divisions(rows: usize) -> Vec<Vec<usize>> {
     divisions
 }
 
-/// The secondary inputs of a run, which no partitioning divides.
 type Secondary<'a> = [&'a dyn TableAccess<Error = Infallible>];
 
-/// The partitions deriving at once that every divided run is checked under,
-/// against one at a time (#4193).
+/// The partitions deriving at once that every divided run is checked under (#4193).
 const FOUR: NonZeroUsize = match NonZeroUsize::new(4) {
     Some(four) => four,
     None => unreachable!(),
 };
 
 /// `input` divided into consecutive partitions of `sizes` records, each
-/// decoded as a copy of its records when the run asks for it (#3830). It
-/// counts the partitions it decoded and the most that were alive at once;
-/// the partition `undecodable` names does not decode.
+/// decoded as a copy of its records when the run asks for it (#3830).
 struct Source<'i> {
     input: &'i Rows,
     ranges: Vec<std::ops::Range<usize>>,
@@ -231,8 +217,7 @@ impl<'i> Source<'i> {
         }
     }
 
-    /// The same decode as threads share it (#4193), except that none of the
-    /// partitions `undecodable` names decodes.
+    /// The same decode as threads share it (#4193).
     fn shared(
         &self,
         undecodable: &'static [usize],
@@ -254,16 +239,13 @@ impl<'i> Source<'i> {
 /// How a run decodes its partitions (#4193).
 #[derive(Clone, Copy, Debug)]
 enum Decoding {
-    /// On the calling thread, each in turn.
     Calling,
     /// On the threads that derive them.
     Shared,
 }
 
-/// Every way a run decodes its partitions.
 const DECODINGS: [Decoding; 2] = [Decoding::Calling, Decoding::Shared];
 
-/// Run `run` over `source`, decoding its partitions as `decoding` says.
 fn decoded_as<R>(
     source: &mut Source<'_>,
     decoding: Decoding,
@@ -298,7 +280,6 @@ impl super::PartitionSource for Source<'_> {
     }
 }
 
-/// One decoded partition, alive until the run drops it.
 struct Decoded {
     rows: Rows,
     live: Arc<AtomicUsize>,
@@ -332,9 +313,6 @@ impl TableAccess for Decoded {
     }
 }
 
-/// One partitioned attempt over `input` divided into `sizes`, the same with
-/// one partition deriving at a time and with four at once, decoded on the
-/// calling thread or on the threads that derive them.
 fn partitioned(
     plan: &super::ResolvedPlan,
     input: &Rows,
@@ -364,8 +342,7 @@ fn partitioned(
     attempt
 }
 
-/// Consecutive partitions of at most `rows` records (#3697), with or
-/// without the whole-table fallback.
+/// Consecutive partitions of at most `rows` records (#3697).
 fn consecutive(rows: usize, fallback: bool) -> Option<Partitioning> {
     Some(Partitioning {
         rows: std::num::NonZeroUsize::new(rows).unwrap(),
@@ -375,8 +352,8 @@ fn consecutive(rows: usize, fallback: bool) -> Option<Partitioning> {
     })
 }
 
-/// `attempt` as a whole-table run states it. A partitioned run also records
-/// the most rows one partition of its output holds (D264), which
+/// A partitioned run also records the most rows one partition of its output
+/// holds (D264), which
 /// [`the_output_divides_into_partitions_as_large_as_the_largest_driver_partition`]
 /// proves, so a comparison with the authored whole-table attempt sets it
 /// aside.
@@ -387,8 +364,6 @@ fn as_stated(mut attempt: ExecutionAttempt<Infallible>) -> ExecutionAttempt<Infa
     attempt
 }
 
-/// The plan runs whole and over every division of `input` with the one
-/// authored attempt.
 fn assert_every_division(
     plan: &DatasetPlan,
     input: &Rows,
@@ -404,10 +379,6 @@ fn assert_every_division(
     }
 }
 
-/// A partition-safe plan: a record template whose W converts V through an
-/// `unconvertible` handler and whose GRADE is a case over V, a column phase
-/// that copies GRADE and converts V again through its own handler, a
-/// warning range check on W, a row count, output keys and an output order.
 fn graded() -> (DatasetPlan, Rows) {
     let float = ColumnType::Float;
     let plan = DatasetPlan::new(
@@ -503,11 +474,8 @@ fn graded() -> (DatasetPlan, Rows) {
     (plan, input)
 }
 
-/// The whole-table attempt of [`graded`], derived by hand: 1.5, 0.5 and 2.5
-/// are not integral, so each conversion of V fires its handler three times
-/// and keeps missing; V > 1 grades every record but the third HIGH; the
-/// range check finds W = 3 on the fourth candidate; and the output order puts
-/// the HIGH rows first, each in construction order.
+/// Derived by hand: 1.5, 0.5 and 2.5 are not integral, so each conversion of
+/// V fires its handler three times and keeps missing.
 fn graded_attempt() -> ExecutionAttempt<Infallible> {
     let output = schema(&[
         ("ID", ColumnType::Int),
@@ -568,18 +536,14 @@ fn graded_attempt() -> ExecutionAttempt<Infallible> {
     }
 }
 
-/// Values, order, handler counts and check records of a partition-safe
-/// plan do not depend on how its input is divided.
 #[test]
 fn a_partition_safe_plan_has_its_whole_table_result_over_any_partitions() {
     let (plan, input) = graded();
     assert_every_division(&plan, &input, &[], &graded_attempt());
 }
 
-/// `plan` over `input` divided into consecutive partitions of at most each
-/// `rows`, cut between runs of the fields its cross-record reads share
-/// (#3830): every run has `expected`, the whole-table attempt, and its
-/// largest partition, which bounds its output's (D264), holds `largest`.
+/// Partitions are cut between runs of the fields its cross-record reads share
+/// (#3830); the largest partition bounds its output's (D264).
 fn assert_cut(
     plan: &DatasetPlan,
     input: &Rows,
@@ -606,15 +570,7 @@ fn assert_cut(
     }
 }
 
-/// A grouped template's records never meet across partitions (#3830): the
-/// partitions are cut between runs of its group field G, each holding as
-/// many whole runs as fit. Over A, A, B, C, C the runs are 0..2, 2..3 and
-/// 3..5, so partitions of at most one or two records are those runs, the
-/// largest two, of three are A with B, then C, and of five the whole input.
-/// Over A, B, A, C, B, A, where A recurs after its run, the input is not
-/// grouped by G and is one partition of six. Either way G groups A, B and C
-/// in that order, and each group's one distinct V is collected over all its
-/// records.
+/// A grouped template's records never meet across partitions (#3830).
 #[test]
 fn a_grouped_template_divides_between_runs_of_its_group_field() {
     let source = schema(&[("G", ColumnType::Str), ("V", ColumnType::Int)]);
@@ -688,13 +644,7 @@ fn a_grouped_template_divides_between_runs_of_its_group_field() {
     );
 }
 
-/// The key grain's keys never meet across partitions (#3830): the
-/// partitions are cut between runs of ID, the field its one key copies.
-/// The filter drops the record whose V is 0, and keys 1 and 2 remain. Over
-/// IDs 1, 1, 2, 3 the runs are 0..2, 2..3 and 3..4, so partitions of at
-/// most one record hold at most two, and of four the whole input; over
-/// 1, 2, 1, 3, 2 the input is not grouped by ID and is one partition of
-/// five.
+/// The key grain's keys never meet across partitions (#3830).
 #[test]
 fn the_key_grain_divides_between_runs_of_the_field_its_key_copies() {
     let source = schema(&[("ID", ColumnType::Int), ("V", ColumnType::Int)]);
@@ -776,9 +726,6 @@ fn the_key_grain_divides_between_runs_of_the_field_its_key_copies() {
     );
 }
 
-/// Output keys combine across partitions: the key 1 of the first and third
-/// candidates is one duplicate group however the input is divided, named by
-/// its first candidate.
 #[test]
 fn a_duplicate_key_split_across_partitions_fails_the_output_keys() {
     let source = schema(&[("ID", ColumnType::Int)]);
@@ -810,12 +757,7 @@ fn a_duplicate_key_split_across_partitions_fails_the_output_keys() {
 }
 
 /// An output filter keeps candidates before any check reads them
-/// (OUTPUT-13), however the input divides: of IDs 1 B, 9 A, missing A, 2 B,
-/// 1 A, the A rows repeat key 1, miss a key and hold the 9 the range check
-/// on ID refuses, yet only 1 B and 2 B are kept, so the keys hold, the range
-/// check judges two rows and the row count of at most two holds. A
-/// partitioned run merges its partitions before keeping them, whatever its
-/// cut.
+/// (OUTPUT-13), however the input divides.
 #[test]
 fn an_output_filter_keeps_rows_before_every_check_over_any_partitions() {
     let source = schema(&[("ID", ColumnType::Int), ("CAT", ColumnType::Str)]);
@@ -900,14 +842,8 @@ fn an_output_filter_keeps_rows_before_every_check_over_any_partitions() {
     assert_every_division(&plan, &input, &[], &expected);
 }
 
-/// The key grain's output keys are the groups it built (#4188): over IDs
-/// 1, 1, missing, 2, missing, the two 1s are one candidate and each missing
-/// record its own, so the candidates are 1, missing, 2, missing. Their two
-/// missing keys fail OUTPUT-2 and form the one repeated key of OUTPUT-3,
-/// named by its first candidate, of three key groups, whether the whole-table
-/// run reuses the key grain's groups or a run cut between runs of ID, into
-/// partitions of at most one record or of the whole input, groups the output
-/// again.
+/// The key grain's output keys are the groups it built (#4188). Their two
+/// missing keys fail OUTPUT-2 and form the one repeated key of OUTPUT-3.
 #[test]
 fn the_key_grain_output_keys_repeat_only_its_missing_keys() {
     let source = schema(&[("ID", ColumnType::Int)]);
@@ -967,14 +903,8 @@ fn the_key_grain_output_keys_repeat_only_its_missing_keys() {
 
 /// Key-bounded partitions keep every key group whole (#4211), so the output
 /// key check counts each partition's key-grain groups, numbered after the
-/// earlier partitions', instead of grouping the output again. Over IDs
-/// missing, missing, 1, 1, 2, grouped by ID, each missing record is its own
-/// candidate and the 1s are one, so the candidates are missing, missing, 1,
-/// 2: the two missing keys fail OUTPUT-2 and form the one repeated key of
-/// OUTPUT-3, named by its first candidate, of three key groups, whole and
-/// over key-bounded partitions of at most one record (the runs missing,
-/// missing / 1, 1 / 2) or of the whole input, read cell by cell and from
-/// lent storage.
+/// earlier partitions', instead of grouping the output again. The two
+/// missing keys fail OUTPUT-2 and form the one repeated key of OUTPUT-3.
 #[test]
 fn key_bounded_partitions_count_the_output_keys_from_each_key_grain() {
     let source = schema(&[("ID", ColumnType::Int)]);
@@ -1038,17 +968,8 @@ fn key_bounded_partitions_count_the_output_keys_from_each_key_grain() {
 }
 
 /// The output keys of two templates that bind P to literals (#4211): rows of
-/// templates whose literals differ never share a key, so each template's
-/// rows group on their own; rows of templates that bind the same literal
-/// group together, whole or within each key-bounded partition. Over IDs 1,
-/// 1, 2, each template builds (1, P), (1, P), (2, P), its rows after the
-/// first template's. With P bound to A and B the key groups are (1, A),
-/// (2, A), (1, B) and (2, B), and (1, A) and (1, B) repeat, named by rows 0
-/// and 3. With P bound to A in both, the groups are (1, A), of rows 0, 1, 3
-/// and 4, and (2, A), of rows 2 and 5: both repeat, named by rows 0 and 2.
-/// Each attempt holds whole and over every division of the input, and over
-/// key-bounded partitions of at most one record (the runs 1, 1 / 2) or of
-/// the whole input.
+/// templates that bind the same literal group together, whole or within each
+/// key-bounded partition.
 #[test]
 fn templates_binding_distinct_literals_group_their_output_keys_apart() {
     let source = schema(&[("ID", ColumnType::Int)]);
@@ -1111,9 +1032,7 @@ fn templates_binding_distinct_literals_group_their_output_keys_apart() {
     }
 }
 
-/// Two templates over (ID, V), each copying both and binding P to its own
-/// literal, A then B, with the output keys ID and P and the output order
-/// `order` (#4219).
+/// Two templates over (ID, V), each binding P to its own literal, A then B (#4219).
 fn ordered_templates(order: Vec<OrderTerm>) -> DatasetPlan {
     let template = |literal: &str| RowTemplate {
         mode: RowMode::Records,
@@ -1141,23 +1060,8 @@ fn ordered_templates(order: Vec<OrderTerm>) -> DatasetPlan {
 
 /// The output order of a run that publishes its key-bounded partitions
 /// (#4219) is the whole-table run's, whether each partition's rows, in its
-/// own order, come before the next partition's or not. Over the records
-/// (ID, V) (1, 30), (2, 10), (3, 40), (4, 20), each template builds a row
-/// per record, so the construction order is A1, A2, A3, A4, B1, B2, B3, B4.
-/// Derived by hand from OUTPUT-11 and VALUE-23, ties keeping that order:
-///
-/// - without order terms, that construction order, each template's rows of
-///   every partition before the next template's;
-/// - by ID, the cut field in its own direction: A1, B1, A2, B2, A3, B3, A4,
-///   B4, which is each partition's rows in order, one partition after
-///   another;
-/// - by ID descending: A4, B4, A3, B3, A2, B2, A1, B1, which puts later
-///   partitions first;
-/// - by V, another column: A2, B2 (10), A4, B4 (20), A1, B1 (30), A3, B3
-///   (40), which interleaves the partitions.
-///
-/// Each holds whole, over every division of the input, and over key-bounded
-/// partitions of at most one, two or four records.
+/// own order, come before the next partition's or not. Derived by hand from
+/// OUTPUT-11 and VALUE-23, ties keeping the construction order.
 #[test]
 fn a_published_output_is_ordered_as_the_whole_table_run_orders_it() {
     let input = Rows::new(
@@ -1272,14 +1176,8 @@ fn a_published_output_is_ordered_as_the_whole_table_run_orders_it() {
     }
 }
 
-/// Missing output keys of a run that publishes its key-bounded partitions
-/// (#4219) are named at their whole-output rows. Over the records with ID
-/// 1, missing and 2, the two templates of [`ordered_templates`] build A1,
-/// A-, A2, B1, B-, B2: by hand from OUTPUT-2, ID is missing at rows 1 and
-/// 4, of the six, the rows (missing, A) and (missing, B), which repeat no
-/// key, since P tells them apart. Over key-bounded partitions of one
-/// record, the missing ID is a partition of its own, whose rows are the
-/// second of each template's.
+/// Missing output keys (OUTPUT-2) of a run that publishes its key-bounded
+/// partitions (#4219) are named at their whole-output rows.
 #[test]
 fn missing_output_keys_of_a_published_partition_are_named_at_their_whole_output_rows() {
     let input = Rows::new(
@@ -1326,10 +1224,7 @@ fn missing_output_keys_of_a_published_partition_are_named_at_their_whole_output_
 
 /// A caller that passes leading keys with ranges no cut by them made
 /// (#4211): a plan whose leading key copies no driver field has no
-/// key-bounded cut, so its output keys group over every partition. Two
-/// templates bind ID to the literal 1 over three records, so the six rows
-/// are one key group, repeated, named by row 0, over ranges of one record
-/// each passed with one leading key, as over the whole table.
+/// key-bounded cut, so its output keys group over every partition.
 #[test]
 fn leading_keys_without_a_cut_group_the_output_keys_over_every_partition() {
     let source = schema(&[("V", ColumnType::Int)]);
@@ -1378,7 +1273,6 @@ fn leading_keys_without_a_cut_group_the_output_keys_over_every_partition() {
     );
 }
 
-/// A conversion of 1.5 to an integer, which `conversion::integral` refuses.
 fn not_integral() -> ConversionError {
     ConversionError {
         target: ColumnType::Int,
@@ -1389,11 +1283,7 @@ fn not_integral() -> ConversionError {
 }
 
 /// The first failure is the whole-table run's, with its handler counts and
-/// retained check records: X's handler fires for the first record's 0.5 and
-/// the warning range check on X finds the second record's 1, both before
-/// the column phase; then the column step Y, the earlier unit, fails at the
-/// second record's 1.5 before the column step Z reaches the first record's
-/// 2.5, whichever partition each record is in.
+/// retained check records, whichever partition each record is in.
 #[test]
 fn the_earliest_failing_step_fails_the_run_whichever_partition_holds_it() {
     let float = ColumnType::Float;
@@ -1490,10 +1380,7 @@ fn the_earliest_failing_step_fails_the_run_whichever_partition_holds_it() {
 
 /// A column bound per driver runs one binding after another, as the
 /// whole-table run does (#2829), however its rows interleave in frame
-/// order. Templates a (the primary input, filtered to ID < 2), b (SEC) and
-/// c (the primary input) build the candidates a1, b3, c1, c2; W's binding
-/// for a and c runs first and fails at c2's 2.5, before W's binding for b
-/// would fail at b3's 3.5.
+/// order.
 #[test]
 fn a_column_bound_per_driver_fails_at_its_first_binding_whatever_the_frame_order() {
     use super::{ColumnBinding, ColumnScope, SecondarySource, SourceSchemas};
@@ -1593,8 +1480,7 @@ fn a_column_bound_per_driver_fails_at_its_first_binding_whatever_the_frame_order
     assert_every_division(&plan, &input, &[&alternate], &expected);
 }
 
-/// One record template and a column-phase row number over V: a window,
-/// which needs the whole table.
+/// A column-phase row number over V: a window, which needs the whole table.
 fn numbered() -> (DatasetPlan, Rows) {
     let source = schema(&[("ID", ColumnType::Int), ("V", ColumnType::Int)]);
     let plan = DatasetPlan::new(
@@ -1638,12 +1524,6 @@ fn numbered() -> (DatasetPlan, Rows) {
     (plan, input)
 }
 
-/// Without the fallback, a partitioned run of a plan with a window fails at
-/// admission, naming the window's column binding, before any partition is
-/// decoded; it keeps nothing, and its observer exits admission as failed.
-/// With the fallback, the run reads the input whole and the window runs over
-/// every record, whatever the partitions' size: V orders the records 2, 1,
-/// 3, numbered 1 to 3.
 #[test]
 fn a_step_that_needs_the_whole_table_refuses_the_run_unless_it_falls_back() {
     let (plan, input) = numbered();
@@ -1721,7 +1601,7 @@ fn a_step_that_needs_the_whole_table_refuses_the_run_unless_it_falls_back() {
 
 /// A source whose partitions' schema is not the driver's fails admission as
 /// a schema mismatch, as a whole input would, before any partition is
-/// decoded: every handler site of the plan is reported at zero.
+/// decoded.
 #[test]
 fn a_source_with_another_schema_fails_admission() {
     let (plan, _) = graded();
@@ -1754,10 +1634,7 @@ fn a_source_with_another_schema_fails_admission() {
 }
 
 /// A partitioned run holds at most one decoded partition of its driver
-/// input at a time (#3830): each partition is decoded when the run reaches
-/// it and dropped before the next, so over every division of [`graded`]'s
-/// records into partitions, at most one is alive at once, each is decoded
-/// once, and the run has the whole-table attempt.
+/// input at a time (#3830).
 #[test]
 fn a_partitioned_run_holds_one_decoded_partition_at_a_time() {
     let (plan, input) = graded();
@@ -1780,8 +1657,6 @@ fn a_partitioned_run_holds_one_decoded_partition_at_a_time() {
     }
 }
 
-/// A cancellation probe that counts its polls and answers true from poll
-/// `from` on, or never.
 struct Probe {
     polls: Cell<usize>,
     from: Option<usize>,
@@ -1801,8 +1676,8 @@ impl Probe {
 }
 
 /// The checkpoints of `plan`'s schedule a partitioned run polls (#3830):
-/// those of each partition's derivation, between admission and the output
-/// keys, and those from the output keys on, which it polls once.
+/// those of each partition's derivation, and those from the output keys on,
+/// which it polls once.
 fn polled(plan: &super::ResolvedPlan) -> (usize, usize) {
     let schedule = plan.region_schedule(super::resolved::RegionId::DATASET);
     let keys = schedule
@@ -1814,14 +1689,11 @@ fn polled(plan: &super::ResolvedPlan) -> (usize, usize) {
     (count(&schedule[1..keys]), count(&schedule[keys..]))
 }
 
-/// A run polling `Probe` and reporting to an observer.
 type Probed<'r> =
     dyn Fn(&Probe, &mut dyn FnMut(ExecutionEvent)) -> ExecutionAttempt<Infallible> + 'r;
 
-/// Cancel `run`, whose `partitions` each poll `derivation` times, at each of
-/// its `total` polls in turn: it keeps nothing any partition built, and its
-/// observer exits the phase it stopped in, admission at the first poll, then
-/// derivation in every partition's run, then output keys and verification.
+/// Cancel `run` at each of its `total` polls in turn: it keeps nothing any
+/// partition built, and its observer exits the phase it stopped in.
 fn assert_cancelled_at_every_poll(
     run: &Probed<'_>,
     (partitions, derivation, total): (usize, usize, usize),
@@ -1859,7 +1731,6 @@ fn assert_cancelled_at_every_poll(
     }
 }
 
-/// A function port that counts its calls and answers each with 0.
 struct Counting {
     plan: crate::function_signature::ProjectInvocationPlan,
     calls: Cell<usize>,
@@ -1882,9 +1753,7 @@ impl crate::function_invocation::FunctionPort for Counting {
     }
 }
 
-/// A project function needs the whole table: without the fallback the run
-/// is refused before any call, and with it the callbacks run as the whole
-/// table runs them, once per record in record order.
+/// A project function needs the whole table.
 #[test]
 fn a_project_function_runs_only_under_the_fallback_and_then_once_per_record() {
     use super::{BoundProjectFunction, FunctionArgument, FunctionInput};
@@ -2012,8 +1881,6 @@ fn by_keys(keys: usize, rows: usize, fallback: bool) -> Option<Partitioning> {
     })
 }
 
-/// One run of `input` divided as `partitioning` asks, polling `cancelled`;
-/// unless it was cancelled, the same with four partitions deriving at once.
 fn divided_run(
     plan: &super::ResolvedPlan,
     input: &Rows,
@@ -2045,10 +1912,6 @@ fn divided_run(
     attempt
 }
 
-/// Records of subjects in S and U, numbered SEQ within each, keyed [S, U,
-/// SEQ]: N numbers each subject's records, then X converts A to an integer
-/// through its `unconvertible` handler and Y converts B with none, all in
-/// the column phase.
 fn conversions(records: &[(&str, i64, f64, f64)]) -> (DatasetPlan, Rows) {
     let float = ColumnType::Float;
     let source = schema(&[

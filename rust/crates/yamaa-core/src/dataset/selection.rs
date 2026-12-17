@@ -1,4 +1,3 @@
-//! Bound scalar selection retains operand provenance and converts only its result.
 use super::*;
 
 #[derive(Clone, Debug, PartialEq)]

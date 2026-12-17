@@ -1,4 +1,3 @@
-//! Typed ownership of named stored-input or completed-output donor relations.
 use super::*;
 use crate::value::ColumnType;
 
@@ -6,7 +5,6 @@ use crate::value::ColumnType;
 #[derive(Clone, Debug, PartialEq)]
 pub enum IntermediateSource {
     Input(usize),
-    /// The original driver relation shares its already captured table.
     Primary {
         schema: TableSchema,
         name: String,
@@ -15,8 +13,8 @@ pub enum IntermediateSource {
         schema: TableSchema,
         columns: Vec<usize>,
     },
-    /// The matching pairs of a pair relation's two sides, each a joined
-    /// record, materialized once before any row is built (LOOKUP-27).
+    /// The matching pairs of a pair relation's two sides, materialized
+    /// once before any row is built (LOOKUP-27).
     Pairs(Box<PairJoin>),
 }
 impl IntermediateSource {
@@ -46,7 +44,6 @@ impl IntermediateSource {
     }
 }
 impl Intermediate {
-    /// Schema slots describe layout; only admitted inference describes raw results.
     pub fn source_kind(&self, sources: &[SecondarySource], column: usize) -> Option<ColumnType> {
         // A pivot field is laid out as the `value` column is (LOOKUP-28).
         let column = match &self.pivot {

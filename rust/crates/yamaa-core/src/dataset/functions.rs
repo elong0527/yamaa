@@ -1,11 +1,9 @@
-//! Pure dataset declarations. No study data or host effects.
 use super::*;
 use crate::{
     bound_expression::Read,
     function_signature::{LogicalSignature, Presence, ProjectInvocationPlan},
 };
 use std::collections::BTreeSet;
-/// Already admitted literal or statically bound current-candidate value.
 #[derive(Clone, Debug, PartialEq)]
 pub enum FunctionInput {
     Literal(Value),
@@ -24,7 +22,6 @@ pub struct FunctionArgument {
     pub input: FunctionInput,
 }
 
-/// Immutable invocation plus source/output bindings; activation remains an outer gate.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BoundFunction<S> {
     slot: usize,
@@ -32,7 +29,6 @@ pub struct BoundFunction<S> {
     arguments: Vec<FunctionArgument>,
 }
 
-/// Versionless call to a package admitted from the explicit environment.
 pub type BoundProjectFunction = BoundFunction<ProjectInvocationPlan>;
 impl BoundProjectFunction {
     pub fn new_project(
@@ -75,17 +71,14 @@ fn validate_arguments(
 }
 
 impl<S> BoundFunction<S> {
-    /// Identify the caller-owned callback slot without resolving project code.
     pub fn slot(&self) -> usize {
         self.slot
     }
 
-    /// Match the entire immutable signature and identity against activated bindings.
     pub fn signature(&self) -> &S {
         &self.signature
     }
 
-    /// Borrow supplied arguments in authored order without changing the admitted call.
     pub fn arguments(&self) -> &[FunctionArgument] {
         &self.arguments
     }

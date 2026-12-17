@@ -1,39 +1,24 @@
 //! Partitions derived at once (#4193): the calling thread hands each
-//! partition in order to one of a bounded set of scoped threads, which
-//! decodes it, when the source shares a decode ([`SharedDecode`]), and runs
-//! it as the serial run does ([`ResolvedPlan::derive_serially`]); the
-//! calling thread then takes the runs back in partition order. For a
-//! source that shares no decode, the calling thread decodes each partition
-//! before it hands it out.
+//! partition in order to one of a bounded set of scoped threads, then takes
+//! the runs back in partition order.
 //!
 //! A partition's run depends on the partitions before it only through the
 //! mark it stops at: the earliest mark an earlier partition failed at. A
 //! thread runs each partition under the earliest failure known when the
 //! partition was handed out, which is never earlier than the serial run's
-//! limit. Taking the runs back in order, the calling thread knows that
-//! limit: it keeps a run that is the serial run's ([`Part::holds_under`]),
-//! and runs again on its own a partition whose run went past it. A run that
-//! failed comes back without its failure, which may hold a host's error
-//! that never leaves the thread that raised it, and the calling thread runs
-//! that partition again to find it. Only a run with a failure reruns
-//! anything. A partition a thread could not decode, or whose schema is not
-//! the driver input's, is decoded again on the calling thread when the
-//! serial run reaches it, which finds why as the serial run does; a decode
-//! from held bytes reads nothing else, so no thread's decode is seen.
+//! limit. Taking the runs back in order, the calling thread keeps a run that
+//! is the serial run's ([`Part::holds_under`]), and runs again on its own a
+//! partition whose run went past it. A run that failed comes back without its
+//! failure, which may hold a host's error that never leaves the thread that
+//! raised it, and the calling thread runs that partition again to find it.
 //!
 //! The calling thread alone reports progress and polls the cancellation
-//! probe, which a host answers only on its own thread. It reports each
-//! partition when it takes the partition's run back, in the serial run's
-//! order, and none the serial run would not have decoded; and once the
-//! probe answers true it stops every thread's run, which polls a flag at
-//! the checkpoints the serial run polls the probe at. Only the first
-//! partition's run can fail at its first mark, before it reads a record,
-//! after which the serial run decodes no other partition: so no other
-//! partition is decoded until that run has entered its second mark.
-//!
-//! A partition that cannot move to another thread
-//! ([`TableAccess::into_shared`]) runs on the calling thread when its turn
-//! comes.
+//! probe, which a host answers only on its own thread; once the probe answers
+//! true it stops every thread's run, which polls a flag at the checkpoints the
+//! serial run polls the probe at. Only the first partition's run can fail at
+//! its first mark, before it reads a record, after which the serial run
+//! decodes no other partition: so no other partition is decoded until that
+//! run has entered its second mark.
 
 use super::{
     plain, Derived, Fail, Failure, Part, Placement, ResolvedPlan, Run, Shared, SharedDecode, Work,
@@ -48,62 +33,43 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-/// How long the calling thread waits for a run before it polls the
-/// cancellation probe again.
 const POLL: Duration = Duration::from_millis(10);
 
-/// A decoded partition as a thread owns it.
 type Moved<'t, E> = Box<dyn TableAccess<Error = E> + Send + Sync + 't>;
 
-/// A partition as the calling thread hands it to a thread.
 enum Handed<'t, E> {
-    /// Decoded on the calling thread.
     Decoded(Moved<'t, E>),
-    /// Its records, which the thread decodes.
     Records(Range<usize>),
 }
 
-/// How a thread decodes the partitions handed out as records: the decode the
-/// source shares, if any, and the driver input's schema.
 type Decoding<'d, T> = (Option<&'d SharedDecode<'d, T>>, &'d TableSchema);
 
-/// A partition handed to a thread.
 struct Job<'t, E> {
     index: usize,
     handed: Handed<'t, E>,
     placement: Placement,
-    /// Raised once the first partition's run enters its second mark.
     opened: Option<Arc<AtomicBool>>,
 }
 
-/// A partition's run as a thread hands it back.
 enum Sent {
     /// The run, without its failure, and whether it failed.
     Ran(Box<Part<Infallible>>, bool),
-    /// The run was cancelled.
     Cancelled,
-    /// The partition did not decode on the thread, or its schema is not the
-    /// driver input's.
     Undecoded,
 }
 
-/// A partition's run handed back, with the mark it stopped at.
 struct Ran {
     index: usize,
     limit: usize,
     part: Sent,
 }
 
-/// A partition the calling thread holds until it takes it in turn.
 enum Slot<T> {
-    /// A thread's run of it, with the mark it stopped at.
     Ran(usize, Sent),
-    /// Decoded, but it cannot move to another thread.
     Held(T),
 }
 
 impl<E> Part<E> {
-    /// This run without its failure, and whether it failed.
     fn sent(self) -> (Box<Part<Infallible>>, bool) {
         let failed = self.failure.is_some();
         let part = Box::new(Part {
@@ -124,8 +90,6 @@ impl<E> Part<E> {
 }
 
 impl Part<Infallible> {
-    /// A run handed back that did not fail, as the run it is part of holds
-    /// it.
     fn received<E>(self: Box<Self>) -> Part<E> {
         Part {
             records: self.records,
@@ -143,29 +107,20 @@ impl Part<Infallible> {
     }
 }
 
-/// The partition at which the calling thread stopped handing out
-/// partitions, which the serial run reaches only after every one before it.
 #[derive(Clone, Copy)]
 enum Halt {
-    /// It did not decode, which ends the run as a cancelled one.
     Undecoded(usize),
-    /// Its schema is not the driver input's.
     Schema(usize),
 }
 
-/// The calling thread's side of a concurrent derivation.
 struct Coordinator<'c, 't, T, E> {
     work: Work<'c, T>,
     jobs: mpsc::Sender<Job<'t, E>>,
     ran: mpsc::Receiver<Ran>,
     threads: usize,
-    /// Each partition handed out and not yet taken in turn.
     slots: Vec<Option<Slot<T>>>,
-    /// The runs taken in turn, in partition order.
     parts: Vec<Part<E>>,
-    /// The first failure among them.
     failure: Failure,
-    /// The partitions handed out, and those a thread still runs.
     handed: usize,
     running: usize,
     opened: Arc<AtomicBool>,
@@ -173,14 +128,10 @@ struct Coordinator<'c, 't, T, E> {
 }
 
 impl<T, E> Coordinator<'_, '_, T, E> {
-    /// The mark the next partition's run stops at, as far as the runs taken
-    /// in turn tell.
     fn limit(&self) -> usize {
         self.failure.map_or(usize::MAX, |(_, mark)| mark)
     }
 
-    /// Whether a partition after the first may be decoded: once the first
-    /// partition's run can no longer fail at its first mark.
     fn open(&self) -> bool {
         self.handed != 1
             || self.opened.load(Ordering::Acquire)
@@ -188,7 +139,6 @@ impl<T, E> Coordinator<'_, '_, T, E> {
             || !self.parts.is_empty()
     }
 
-    /// Keep partition `index`'s run, the serial run's.
     fn keep(&mut self, index: usize, part: Part<E>) {
         if let Some(mark) = part.failed_at() {
             self.failure = Some((index, mark));
@@ -198,9 +148,6 @@ impl<T, E> Coordinator<'_, '_, T, E> {
 }
 
 impl ResolvedPlan {
-    /// Run the partitions of `work` on up to `threads` threads at once
-    /// (#4193), each reading the other inputs as `secondary` shares them,
-    /// with the serial run's parts, failure and events.
     pub(super) fn derive_concurrently<T: TableAccess>(
         &self,
         outer: &mut Run<'_, '_, T::Error>,
@@ -251,8 +198,6 @@ impl ResolvedPlan {
         })
     }
 
-    /// A thread's side: run each partition handed out until none is left,
-    /// decoding through `decode` those handed out as records.
     fn derive_handed_out<T: TableAccess>(
         &self,
         queue: &Mutex<mpsc::Receiver<Job<'_, T::Error>>>,
@@ -306,9 +251,8 @@ impl ResolvedPlan {
     }
 
     /// Hand out the partitions in order, at most one more than there are
-    /// threads at once, and take them in turn, until every partition's run
-    /// is the serial run's. `ended` answers whether a thread has ended,
-    /// which only a panic ends early.
+    /// threads at once. `ended` answers whether a thread has ended, which only
+    /// a panic ends early.
     fn coordinate<'t, T: TableAccess + 't>(
         &self,
         outer: &mut Run<'_, '_, T::Error>,
@@ -360,10 +304,6 @@ impl ResolvedPlan {
         }
     }
 
-    /// Take partition `index` in turn, as the serial run reaches it: report
-    /// it unless an earlier failure at the first mark passes it, and keep
-    /// its run when that is the serial run's, or else run it here. None
-    /// when the run was cancelled or the partition did not decode again.
     fn take<T: TableAccess>(
         &self,
         outer: &mut Run<'_, '_, T::Error>,
@@ -398,10 +338,6 @@ impl ResolvedPlan {
         }
     }
 
-    /// Hand the next partition to a thread, to run under the earliest
-    /// failure known: its records, which the thread decodes, when the
-    /// source shares a decode; else the partition decoded on the calling
-    /// thread, or held there when it cannot move.
     fn hand_out<'t, T: TableAccess + 't>(
         &self,
         outer: &Run<'_, '_, T::Error>,
@@ -442,10 +378,6 @@ impl ResolvedPlan {
         }
     }
 
-    /// Decode partition `index` on the calling thread to move it to a
-    /// thread; none when it did not decode or its schema is not the driver
-    /// input's, which halts the hand-outs, or when it cannot move, which
-    /// the calling thread then holds.
     fn decode_to_move<'t, T: TableAccess + 't>(
         c: &mut Coordinator<'_, 't, T, T::Error>,
         index: usize,

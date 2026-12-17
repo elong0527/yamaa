@@ -21,7 +21,6 @@ use crate::table_reduction::TableReductionError;
 use crate::value::{Selection, Value, ValueType};
 use std::collections::hash_map::Entry;
 
-/// Where an aggregate's donor records come from, for port failures.
 #[derive(Clone, Copy)]
 enum Coordinate {
     Primary,
@@ -44,7 +43,6 @@ impl<'a, E> Record<'a, E> {
         0
     }
 
-    /// A field of the record: stored, or derived earlier in declaration order.
     pub(super) fn field(
         &self,
         plan: &ResolvedPlan,
@@ -64,12 +62,10 @@ impl<'a, E> Record<'a, E> {
         })
     }
 
-    /// A derived field of the record.
     pub(super) fn derived(&self, _position: usize, field: usize) -> ValueRef<'a> {
         ValueRef::from(&self.derived[field - self.donor_width])
     }
 
-    /// The donor table the record belongs to.
     pub(super) fn table(&self) -> Table<'a, E> {
         self.donor
     }
@@ -85,8 +81,6 @@ pub(super) struct Outputs {
     answers: IdentityMap<(ExprId, usize, usize), Answers>,
 }
 
-/// One output aggregate's answers over one range: whether its filter keeps
-/// each row of the range, and the answer of each group reduced so far.
 struct Answers {
     kept: Option<Vec<Truth>>,
     groups: Vec<Option<Value>>,
@@ -99,16 +93,12 @@ struct Selected {
     members: Vec<usize>,
     representative: Option<usize>,
     deferred: Option<Option<Value>>,
-    /// What the reuse gave the row.
     reused: Reused,
 }
 
-/// What a matched aggregate's reuse gave a row: nothing, the answer an
-/// earlier row with the same combination reduced, or the combination the row
-/// sought and missed, to remember the row's own answer under. The
-/// combination travels with the row that missed, so no later row, such as
-/// one whose missing match or range value seeks no record, can store its
-/// answer under it (#4983).
+/// The combination a row sought and missed travels with that row, so no
+/// later row, such as one whose missing match or range value seeks no
+/// record, can store its answer under it (#4983).
 enum Reused {
     Not,
     Answer(Value),
@@ -128,8 +118,6 @@ struct Reuse {
 }
 
 impl Reuse {
-    /// A matched aggregate's reuse, when nothing but the match values and
-    /// range value decide its records.
     fn of(bound: &BoundAggregate) -> Option<Self> {
         (matches!(bound.relation(), AggregateRelation::Matched { .. })
             && bound.derived_schema().is_none())
@@ -139,8 +127,6 @@ impl Reuse {
         })
     }
 
-    /// The answer reduced for the combination of `values`, or the
-    /// combination, for the answer the row reduces to be remembered under.
     fn find<'v>(&mut self, values: impl Iterator<Item = ValueRef<'v>>) -> Reused {
         self.scratch.clear();
         for value in values {
@@ -152,7 +138,6 @@ impl Reuse {
         }
     }
 
-    /// Remember the answer of a combination a row sought and missed.
     fn remember<E>(&mut self, sought: Vec<u8>, answer: &Value) -> Result<(), Fail<E>> {
         super::reserved(self.answers.try_reserve(1))?;
         self.answers.insert(sought, answer.clone());
@@ -160,7 +145,6 @@ impl Reuse {
     }
 }
 
-/// An aggregate node over rows.
 pub(super) fn aggregate<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -185,15 +169,12 @@ pub(super) fn aggregate<E>(
     Ok(values)
 }
 
-/// The aggregate over a selection of several rows, reduced once per group
-/// of records: once per group of output rows for an output aggregate, once
-/// per row over the records of the current group. None when the selection
-/// evaluates row by row: one row, which is the reference every selection
-/// agrees with; a matched relation or an aggregate with derivations, which
-/// go through the lookup path; and any failure, which the row path then
-/// reports where it meets it, in row order. Nothing evaluated here counts a
-/// handler or enters a relation, so a selection that falls back to the row
-/// path leaves nothing behind.
+/// None when the selection evaluates row by row: one row, which is the
+/// reference every selection agrees with; a matched relation or an aggregate
+/// with derivations, which go through the lookup path; and any failure, which
+/// the row path then reports where it meets it, in row order. Nothing
+/// evaluated here counts a handler or enters a relation, so a selection that
+/// falls back to the row path leaves nothing behind.
 fn batch<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -235,9 +216,6 @@ fn only_value(bound: &BoundAggregate) -> Option<usize> {
     }
 }
 
-/// An aggregate over the current group for each of `rows`: the filter runs
-/// once over every row's records as a column program, and each row reduces
-/// its kept records.
 fn current_group<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -316,8 +294,7 @@ fn current_group<E>(
 /// `ONLY` over the column `lent` for each of `rows` when every row keeps
 /// exactly one record within it, as rows built one per record do: the kept
 /// records' values gathered from the storage at once, each the value the
-/// row path lends. None otherwise; `kept` holds the filter's truth of each
-/// row's records in turn, when there is a filter.
+/// row path lends.
 fn only_singles<E>(
     cx: &Cx<'_, E>,
     kept: Option<&[Truth]>,
@@ -345,11 +322,6 @@ fn only_singles<E>(
     }
 }
 
-/// An output aggregate for each of `rows`: the output rows it ranges over
-/// grouped once by their group values, the grouping the unit's windows over
-/// the same keys share; the filter run once over the range as a column
-/// program; and each group reduced once, its answer given to every row of
-/// the group.
 fn output<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -593,8 +565,6 @@ fn narrow<E>(
     Ok(members)
 }
 
-/// The records of the current group, of the output rows sharing the row's
-/// group values, or of the donor relation matched on the row's keys.
 fn select<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -622,9 +592,8 @@ fn select<E>(
         }
         AggregateRelation::Output { group_by } => {
             // The join operator (#2842): the output rows sharing the row's
-            // group values, under grouping equality, from an index over the
-            // rows the aggregate ranges over; the filter then runs on them
-            // in stored order, once per row.
+            // group values, from an index over the rows the aggregate ranges
+            // over; the filter then runs on them in stored order, once per row.
             let range = (expr, cx.output.start, cx.output.len());
             let index = match run.windows.outputs.groups.entry(range) {
                 Entry::Occupied(index) => index.into_mut(),
@@ -820,8 +789,8 @@ fn select<E>(
     }
 }
 
-/// Read a relation record's field; the arithmetic over reductions reads the
-/// group's first record, and nothing when the group is empty.
+/// The arithmetic over reductions reads the group's first record, and
+/// nothing when the group is empty.
 struct Fields<'r, T: TableAccess + ?Sized> {
     bound: &'r BoundAggregate,
     table: &'r T,
@@ -1099,7 +1068,6 @@ fn fold<E>(
     }
 }
 
-/// The donor records borrowed, with only the newly derived values retained.
 struct Enriched<'r, T: TableAccess> {
     donor: T,
     members: &'r [usize],
@@ -1129,8 +1097,7 @@ impl<T: TableAccess> TableAccess for Enriched<'_, T> {
     }
 }
 
-/// Enrich every selected record with the derivations in declaration order;
-/// a typed derivation converts its result before a later one reads it.
+/// A typed derivation converts its result before a later one reads it.
 fn derive_records<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,

@@ -1,4 +1,3 @@
-//! Lookup scalar expressions reuse the ordinary bound IR on resolved operands.
 use super::*;
 use crate::result_type::ResultType;
 

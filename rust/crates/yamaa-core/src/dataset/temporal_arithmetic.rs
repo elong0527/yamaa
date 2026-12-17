@@ -1,4 +1,3 @@
-//! Typed civil arithmetic and duration conversion share the existing temporal binder.
 use super::temporal::{month_shift, CalendarUnit, ElapsedUnit, Temporal, TemporalKind, DATE_PARTS};
 use crate::expression_table::Verb;
 use crate::json::Value as JsonValue;
@@ -94,8 +93,6 @@ impl Temporal {
             .collect(),
         )
     }
-    /// A result outside its type's range or a text that does not read, with
-    /// the facts its message names.
     fn failure(&self, code: C, context: &[(&str, JsonValue)]) -> Diagnostic {
         Diagnostic::new(
             code,
@@ -231,7 +228,6 @@ impl Temporal {
                     }
                 }
             }
-            // A float whose seconds leave the binary64 range has no text.
             TemporalKind::DurationText { unit, decimals } => {
                 super::duration::write(&values[0], unit, decimals)
                     .map(Value::Str)
@@ -267,13 +263,10 @@ impl Temporal {
 }
 
 impl Temporal {
-    /// Assemble collected date text from the declared parts in order, stopping
-    /// before the first missing part, or with placeholders after the last
-    /// present part, each missing part before it written `-`; a text that
-    /// would carry no part is missing. A `str` part is its field's digits at
-    /// the field's width and an `int` part is written zero-padded, each
-    /// within the field's range, and a day within its month as TIME-7 bounds
-    /// it. Parts after the last one written are never read.
+    /// A `str` part is its field's digits at the field's width and an `int`
+    /// part is written zero-padded, each within the field's range, and a day
+    /// within its month as TIME-7 bounds it. Parts after the last one written
+    /// are never read.
     fn date_text(&self, values: &[Value]) -> Result<TemporalStep, Diagnostic> {
         // (separator, width, lowest, highest) for each part of DATE_PARTS.
         const FIELDS: [(&str, usize, i64, i64); 6] = [
