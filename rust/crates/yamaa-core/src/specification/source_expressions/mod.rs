@@ -1,4 +1,3 @@
-//! Source eligibility is compiled in core and bound after actual source ingestion.
 use super::*;
 use crate::json::Value as JsonValue;
 use crate::{
@@ -15,7 +14,6 @@ pub(super) use row_sources::bind as bind_template;
 #[derive(Clone, Debug)]
 pub(super) struct Declaration {
     pub variable: String,
-    /// The range an implicit join matches besides its keys (LOOKUP-9).
     range: Option<lookup_range::Declaration>,
     filter: Option<Filter>,
     order: Vec<(String, bool, bool)>,
@@ -24,7 +22,6 @@ pub(super) struct Declaration {
     /// does not exist, which fails under NAME-3 (D67).
     absent: Option<Value>,
     require_match: bool,
-    /// Declaration defects, reported before any field is bound.
     declaration_findings: Vec<Diagnostic>,
 }
 #[derive(Clone, Debug)]
@@ -55,7 +52,6 @@ impl SourceFinding {
         ))
     }
 }
-/// The dataset a source binding's variable reads: its qualifier.
 pub(super) fn source_dataset(variable: &str) -> &str {
     variable
         .split_once('.')
@@ -64,7 +60,6 @@ pub(super) fn source_dataset(variable: &str) -> &str {
 
 impl Declaration {
     /// A declared grouped key is already one scalar in both row and column phase.
-    /// Group scope is declaration metadata and grants no study-source authority.
     pub fn reject_group_key_filter(
         &self,
         path: &str,
@@ -106,9 +101,6 @@ impl Declaration {
         }
     }
 
-    /// The source binding at `e`: a name, or a variable with its record
-    /// selection. `absent` answers a variable that does not exist only where
-    /// the spec's surface says it does (D67).
     pub(super) fn from_tree(spec: &ast::Spec, e: ExprId) -> Result<Self, PrepareError> {
         let path = checks::path(spec, e);
         let read = match &spec.expr(e).kind {
@@ -207,8 +199,7 @@ impl Declaration {
         };
         self.bind_filter(path, &fields, intermediates, origins, findings)
     }
-    /// A filtered current-driver source selects feeding records before copying
-    /// its scalar value. Predicate identifiers remain donor-only, even in a case.
+    /// Predicate identifiers remain donor-only, even in a case.
     pub fn bind_row_filter(
         &self,
         path: &str,
@@ -221,8 +212,7 @@ impl Declaration {
         let fields = DriverRows { driver, catalog };
         self.bind_filter(path, &fields, intermediates, origins, findings)
     }
-    /// Bind the filter's predicate against the fields one source offers: the
-    /// scope checks, the dataset each identifier must qualify, and the
+    /// The scope checks, the dataset each identifier must qualify, and the
     /// operand types are one judgement; only how a field resolves differs.
     fn bind_filter(
         &self,
@@ -337,7 +327,6 @@ impl Declaration {
         }
         Some(crate::dataset::SourceSelection { order_by, keep })
     }
-    /// Report every declaration defect; true when there was one.
     fn report_declaration(&self, findings: &mut Vec<BindFinding>) -> bool {
         findings.extend(
             self.declaration_findings
@@ -346,8 +335,7 @@ impl Declaration {
         );
         !self.declaration_findings.is_empty()
     }
-    /// A source binding's answer for a row its implicit join finds no record
-    /// for. The concise `DATASET.VARIABLE` is shorthand for the binding, so it
+    /// The concise `DATASET.VARIABLE` is shorthand for the binding, so it
     /// answers the same way, with the default (LOOKUP-24).
     fn absence(&self, path: &str) -> crate::dataset::JoinAbsence {
         crate::dataset::JoinAbsence {
@@ -356,9 +344,7 @@ impl Declaration {
             require_match: self.require_match,
         }
     }
-    /// `require_match` asserts what only an implicit join can miss; on a read
-    /// of the driver, an output column or a named intermediate it states
-    /// nothing and is refused (LOOKUP-24). True when refused.
+    /// `require_match` asserts what only an implicit join can miss (LOOKUP-24).
     fn refuse_require_match(
         &self,
         path: &str,
@@ -375,10 +361,8 @@ impl Declaration {
         }
         refused
     }
-    /// The context of a field the read's kind does not admit: the read and
-    /// the field, and, for a read of a named intermediate, which answers its
-    /// own absence and declares its own `require_match`, that intermediate,
-    /// where the field belongs instead (LOOKUP-24, #5201).
+    /// For a read of a named intermediate, the context names that
+    /// intermediate, where the field belongs instead (LOOKUP-24, #5201).
     fn scope_context<'a>(
         &'a self,
         construct: &'a str,
@@ -397,11 +381,7 @@ impl Declaration {
     }
     /// `absent` answers a read that finds no record: an implicit join's, or a
     /// filtered read of the driver's records, whose filter can keep none
-    /// (NAME-6). An unfiltered read of the row's own records, the base
-    /// records of an implicit template's row included, or an output column
-    /// always finds one, and a named intermediate answers its own absence,
-    /// so `absent` there would answer nothing, and it is refused (LOOKUP-24).
-    /// True when refused.
+    /// (NAME-6). Elsewhere it would answer nothing, and it is refused.
     fn refuse_absence(
         &self,
         path: &str,
@@ -422,10 +402,8 @@ impl Declaration {
         refused
     }
     /// `order_by` with `keep` chooses one of the several records a read
-    /// reaches: an implicit join's, or, with `records`, the base records of
-    /// an implicit template's row. The row's own record, an output column or
-    /// a named intermediate is one value, so the choice would change nothing,
-    /// and it is refused at both fields (LOOKUP-10). True when refused.
+    /// reaches; where a read reaches one value, the choice would change
+    /// nothing, and it is refused at both fields (LOOKUP-10).
     fn refuse_selection(
         &self,
         path: &str,
@@ -451,8 +429,7 @@ impl Declaration {
         }
         refused
     }
-    /// Every refusal of a field the read's kind does not admit; true when
-    /// one refused it. Each reports, so every refused field is named.
+    /// Each refusal reports, so every refused field is named.
     fn refuse_scope(
         &self,
         path: &str,
@@ -465,9 +442,8 @@ impl Declaration {
             | self.refuse_selection(path, expression, records, findings)
             | self.refuse_absence(path, expression, findings)
     }
-    /// `between` narrows what an implicit join matches; on a read of the
-    /// driver, an output column or a named intermediate there is nothing to
-    /// match, and it is refused (LOOKUP-9). True when refused.
+    /// `between` narrows what an implicit join matches; on any other read
+    /// there is nothing to match, and it is refused (LOOKUP-9).
     fn refuse_range(
         &self,
         path: &str,
@@ -490,11 +466,7 @@ impl Declaration {
     }
     /// Bind the range of this binding's implicit join over the joined
     /// relation (LOOKUP-9): `Some(None)` without a range, and `None` when a
-    /// finding refuses it. Whether a record read names the driver of every row
-    /// that reads the join is admitted per context ([`lookup_range::admit`]).
-    /// The scope `cx` names the row template of a row-phase read, and `driver`
-    /// the driver whose records build the rows the binding is read for. A bare
-    /// value that no column takes fails whatever the bounds bind.
+    /// finding refuses it.
     pub(super) fn bind_range(
         &self,
         cx: &mut BindContext<'_, '_>,
@@ -569,7 +541,6 @@ impl Declaration {
             }
         })
     }
-    /// The authored range value, when the binding declares a range.
     pub(super) fn range_value(&self) -> Option<&str> {
         self.range.as_ref().map(|range| range.value.as_str())
     }
@@ -598,8 +569,6 @@ pub(super) struct FirstAvailable {
     pub missing: Value,
 }
 impl FirstAvailable {
-    /// `first_available` from the tree: each source a binding, and the
-    /// value when none is present.
     pub(super) fn from_tree(
         spec: &ast::Spec,
         sources: &[ExprId],
@@ -615,8 +584,6 @@ impl FirstAvailable {
     }
 }
 
-/// Bind a structured source in this scope: the implicit template's rules,
-/// or a row template's ([`row_sources::bind`]).
 pub(super) fn bind(
     cx: &mut BindContext<'_, '_>,
     declaration: &Declaration,
@@ -629,13 +596,11 @@ pub(super) fn bind(
     }
 }
 
-/// What selects among a subject's records, where a source binding cannot.
 const SELECTION_HINT: &str =
     "a named intermediate over the input, or a window, selects among a subject's records";
 
-/// Push `finding` unless an equal one is already there: every row template
-/// binds a column it derives in its row phase, and a field refused the same
-/// way in each is one authored field, reported once.
+/// Every row template binds a column it derives in its row phase, and a field
+/// refused the same way in each is one authored field, reported once.
 fn push_once(findings: &mut Vec<BindFinding>, finding: SourceFinding) {
     let repeated = findings.iter().any(|reported| {
         matches!(reported, BindFinding::Source(SourceFinding(diagnostic)) if *diagnostic == finding.0)
@@ -645,8 +610,6 @@ fn push_once(findings: &mut Vec<BindFinding>, finding: SourceFinding) {
     }
 }
 
-/// Whether `expression` reads through an implicit join, the one read that
-/// can find no record or several (LOOKUP-1).
 fn implicit_join(expression: &Expression) -> bool {
     matches!(
         expression,
@@ -654,10 +617,6 @@ fn implicit_join(expression: &Expression) -> bool {
     )
 }
 
-/// The implicit template's structured source, on the captured schemas: a
-/// lookup read takes its selector's record; another input's field joins on
-/// its implicit join's key (LOOKUP-1); a driver field reads a key's one record
-/// and otherwise collects the distinct readings of the row's records.
 fn bind_implicit_source(
     cx: &mut BindContext<'_, '_>,
     implicit: binder::Implicit,
@@ -890,8 +849,7 @@ fn bind_implicit_source(
 }
 
 /// Scalar expression operands use the same implicit join as a bare
-/// stored-source derivation: on the input's declared key, `key_names`.
-/// Admission retains the donor and key types.
+/// stored-source derivation.
 pub(super) fn bind_implicit(
     name: &str,
     path: &str,
@@ -1003,7 +961,6 @@ pub(super) fn join_key_finding(
     Ok(BindFinding::Source(SourceFinding(diagnostic)))
 }
 
-/// Common scalar operand hook for every row driver and its declared donor ports.
 pub(super) fn bind_catalog_join(
     name: &str,
     path: &str,
@@ -1072,17 +1029,12 @@ pub(super) fn bind_catalog_join(
     }
 }
 
-/// The fields a source filter's predicate may read: how one identifier,
-/// already qualified by the filter's own dataset, resolves to a read, and
-/// the column type it declares.
 trait FilterFields {
-    /// The read of `name`, whose field is `field` of `dataset`; None for an
-    /// unknown reference.
+    /// None for an unknown reference.
     fn read(&self, dataset: &str, name: &str, field: &str) -> Result<Option<Read>, BindError>;
     fn kind(&self, name: &str) -> Option<ColumnType>;
 }
 
-/// The named immutable input schema a source's predicate is bound against.
 struct NamedInput<'a> {
     source: &'a str,
     schema: &'a TableSchema,
@@ -1111,7 +1063,6 @@ impl FilterFields for NamedInput<'_> {
     }
 }
 
-/// The current driver's records, read through the reference catalog.
 struct DriverRows<'a> {
     driver: &'a str,
     catalog: &'a Catalog,

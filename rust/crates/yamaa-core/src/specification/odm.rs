@@ -1,4 +1,3 @@
-//! Authored ODM declarations select fixed source admission before study capture.
 use super::*;
 use crate::{
     bound_expression::BoundPredicate,
@@ -14,15 +13,13 @@ pub(super) struct Declaration {
     item: String,
     item_oid: String,
     path: String,
-    /// Whether the read is a row template's own derivation.
     row: bool,
     selectors: [Option<Vec<String>>; 3],
     filter: Option<(String, Result<CompiledExpression, CompileError>)>,
 }
 
 /// `record_rows` makes each row of the implicit template one base record,
-/// whose item group the read takes its scope from, as an ungrouped row
-/// template does.
+/// whose item group the read takes its scope from.
 pub(super) fn bind(
     declaration: &Declaration,
     catalog: &Catalog,
@@ -173,8 +170,6 @@ pub(super) fn bind(
 }
 
 impl Declaration {
-    /// The `odm` read at `e`: its item, whether an input declares the item's
-    /// dataset, its selectors and filter.
     pub(super) fn from_tree(spec: &ast::Spec, e: ExprId) -> Result<Self, PrepareError> {
         let ExprKind::Odm(read) = &spec.expr(e).kind else {
             return Err(PrepareError::Internal);

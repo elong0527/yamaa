@@ -1,4 +1,3 @@
-//! Donor derivations share the scalar compiler and explicitly declared conversion.
 use super::*;
 use crate::dataset::{
     CurrentField, CurrentRead, Intermediate, IntermediateDerivations, IntermediateSource,
@@ -9,7 +8,6 @@ use crate::{result_type::ResultType, value::Value};
 #[derive(Clone, Debug)]
 pub(super) struct Derivation {
     pub name: String,
-    /// The derivation's expression and the path of its operation.
     pub expr: ExprId,
     operation_path: String,
     path: String,
@@ -17,7 +15,6 @@ pub(super) struct Derivation {
     handler: Option<crate::conversion::LiteralHandler>,
     pub(super) references: Vec<String>,
 }
-/// The operation path of the first derivation that reads `identifier`.
 pub(super) fn reading_path<'a>(derivations: &'a [Derivation], identifier: &str) -> Option<&'a str> {
     derivations
         .iter()
@@ -25,15 +22,12 @@ pub(super) fn reading_path<'a>(derivations: &'a [Derivation], identifier: &str) 
         .map(|derivation| derivation.operation_path.as_str())
 }
 impl Derivation {
-    /// The declared type of a typed entry.
     pub(super) fn typed(&self) -> Option<ColumnType> {
         self.typed
     }
-    /// The entry's path, at which a conversion of its result is named.
     pub(super) fn path(&self) -> &str {
         &self.path
     }
-    /// The literal answering a result its declared type cannot hold.
     pub(super) fn handler(&self) -> Option<&crate::conversion::LiteralHandler> {
         self.handler.as_ref()
     }
@@ -44,16 +38,10 @@ impl Derivation {
             &self.operation_path
         }
     }
-    /// The derived field's type: a typed entry's declared type, and otherwise
-    /// `result`, its expression's result type (EXPR-14).
     pub(super) fn field_type(&self, result: ResultType) -> ResultType {
         self.typed.map_or(result, ResultType::column)
     }
 }
-/// Each derivation of the intermediate `item`, admitted in written order:
-/// its expression as any derivation's, the named intermediates a project
-/// call's argument reads, the names it reads and its handler. `admission`
-/// holds the intermediates derived before this one.
 pub(super) fn prepare(
     spec: &ast::Spec,
     item: &ast::Intermediate,
@@ -106,28 +94,25 @@ pub(super) fn prepare(
 /// conversion check.
 type FieldKinds = (TableSchema, Vec<ResultType>, Vec<ResultType>);
 
-/// A lookup's derivations as they bind: the lookup's name, its derivations
-/// in written order, and the records they extend: the dataset's name (`SELF`
-/// for the output rows), its stored schema, and the columns of it a SELF
-/// lookup reads (`None`: every stored column).
+/// A lookup's derivations as they bind, and the records they extend: the
+/// dataset's name (`SELF` for the output rows), its stored schema, and the
+/// columns of it a SELF lookup reads (`None`: every stored column).
 #[derive(Clone, Copy)]
 pub(super) struct Lookup<'a> {
     pub reader: &'a str,
     pub declarations: &'a [Derivation],
     pub dataset: &'a str,
     pub stored: &'a TableSchema,
-    /// Each stored field's kind, where the schema source decides it.
     pub stored_kinds: &'a [Option<ColumnType>],
     pub stored_available: Option<&'a [usize]>,
 }
 
 /// The plan a lookup's derivations bind in: the input it reads (`None` for
-/// SELF) and that dataset's name, its ports (the stored fields with each
-/// current read after them, then every other input), and its output, the
-/// stored fields with each derived field.
+/// SELF), its ports (the stored fields with each current read after them,
+/// then every other input), and its output, the stored fields with each
+/// derived field.
 #[derive(Clone, Copy)]
 struct DonorPlan<'a> {
-    /// The lookup whose derivations read the donor's records.
     reader: &'a str,
     donor: Option<usize>,
     name: &'a str,
@@ -271,7 +256,6 @@ fn collect_current_fields(cx: intermediates::Context<'_>, lookup: Lookup<'_>) ->
         {
             continue;
         }
-        // A column of the current row, qualified by the output `domain`.
         if let Some(column) =
             relation_predicates::output_column(cx.tree.spec(), cx.output, reference)
         {
@@ -304,9 +288,8 @@ fn collect_current_fields(cx: intermediates::Context<'_>, lookup: Lookup<'_>) ->
     current
 }
 
-/// The donor plan's record and catalog. `layouts` holds the donor's
-/// output, its stored and derived fields, then the current row's output,
-/// whose columns a derivation reads qualified by the output `domain`.
+/// `layouts` holds the donor's output, its stored and derived fields, then
+/// the current row's output.
 fn build_catalog_context(
     inputs: binder::Inputs<'_>,
     lookup: Lookup<'_>,
@@ -335,8 +318,6 @@ fn build_catalog_context(
             schema: schemas[index].layout().clone(),
         })
         .collect::<Vec<_>>();
-    // The record's kinds: each stored field's, each derived field's one
-    // type, then each current read's.
     let mut source_kinds = record_types
         .iter()
         .map(|kind| kind.column_type())
@@ -555,9 +536,8 @@ fn select_earlier(
 }
 
 /// Bind a lookup's derivations over its donor's records, each in written
-/// order and reading those before it, into the donor plan the lookup reads
-/// (LOOKUP-16). `pending_schema` keeps the derived layout while a finding
-/// refuses the plan.
+/// order and reading those before it (LOOKUP-16). `pending_schema` keeps the
+/// derived layout while a finding refuses the plan.
 pub(super) fn bind(
     cx: intermediates::Context<'_>,
     lookup: Lookup<'_>,
@@ -585,8 +565,6 @@ pub(super) fn bind(
     let before = findings.len();
     let (output, field_types, operation_types) =
         resolve_field_kinds(cx, lookup, pending_schema, findings)?;
-    // Each field's result type: each stored field's kind, then each
-    // derived field's type.
     let record_types = lookup
         .stored_kinds
         .iter()
@@ -839,8 +817,6 @@ fn donor_scope_findings(
                 .filter(|_| named.reference(reference).is_none())
                 .filter(|(_, field)| named.derives(reader, field))
             {
-                // The entry that reads it is the derivation itself, or one
-                // declared before it.
                 let entry = format!(".derivations.{field}");
                 let own = path.ends_with(&entry) || path.contains(&format!("{entry}."));
                 let hint = if own {
@@ -858,8 +834,6 @@ fn donor_scope_findings(
         }
     }
 }
-/// The slot of `item` in a donor plan that never reads it: its identifier,
-/// path and absence handler, and no matching work.
 fn unused_slot_placeholder(
     item: &Intermediate,
     donor_name: &str,
@@ -895,8 +869,7 @@ fn unused_slot_placeholder(
 
 /// The first key value of `item`, a lookup that a range value reads for the
 /// donor record, or its nearest reference, that reads no field of that
-/// record (LOOKUP-16, LOOKUP-26): a field of another input's record, or an
-/// output column or contextual name the donor record does not store.
+/// record (LOOKUP-16, LOOKUP-26).
 fn chained_key(
     item: &Intermediate,
     donor: Option<usize>,
@@ -983,8 +956,6 @@ fn rebase_filter(
         .with_deferred_type_findings(deferred))
 }
 
-/// A deferred range gains the reading donor's known value type before it
-/// is admitted against its bounds, by the range's shared constructor.
 fn rebase_range(
     range: &crate::dataset::RelationRange,
     current: CurrentField,
@@ -1021,11 +992,6 @@ fn rebase_range(
     }
 }
 
-/// The lookups bound before this one, as its donor plan reads them: each
-/// one the derivations need keeps its slot, its reads rebased onto the
-/// donor plan's ports ([`rebase_keys`]); one they do not need keeps a
-/// placeholder; and one whose reads the donor record cannot answer is
-/// unavailable, with the name it cannot read.
 fn rebase(
     cx: intermediates::Context<'_>,
     plan: DonorPlan<'_>,
@@ -1051,8 +1017,6 @@ fn rebase(
     } = plan;
     let mut result = previous.to_vec();
     let original_secondary = cx.inputs.secondary();
-    // The authored input whose record a current read at record port `owner`
-    // reads in the outer plan.
     let authored = |owner: usize| -> Result<usize, BindError> {
         if owner == 0 {
             Ok(driver)
@@ -1069,8 +1033,6 @@ fn rebase(
             .or_else(|| (!name.contains('.')).then_some(name))?;
         output.columns().iter().position(|field| field.name == name)
     };
-    // Whether `identifier`, written bare or qualified by the donor, names a
-    // field of the donor's input that its schema leaves open.
     let open = |identifier: &str| {
         let field = identifier
             .strip_prefix(&format!("{donor_name}."))
@@ -1117,7 +1079,6 @@ fn rebase(
             CurrentRead::Intermediate { index, column } => {
                 CurrentRead::Intermediate { index, column }
             }
-            // A contextual name reads the donor record, bare or qualified.
             CurrentRead::Contextual => {
                 CurrentRead::Output(donor_field(&field.identifier).ok_or(BindError::Internal)?)
             }
@@ -1302,12 +1263,6 @@ fn rebase(
     Ok(result)
 }
 
-/// The key values and nearest reference of a lookup the donor plan reads,
-/// rebased onto the donor plan's ports: a value the outer plan binds as an
-/// expression binds again over the donor record, deferred; a contextual
-/// name reads the donor record's field of that name; and each other read
-/// moves to the port of its record in the donor plan, or stays contextual
-/// where the donor plan does not hold it.
 fn rebase_keys(
     cx: intermediates::Context<'_>,
     plan: DonorPlan<'_>,

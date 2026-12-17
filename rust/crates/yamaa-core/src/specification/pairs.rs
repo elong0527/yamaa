@@ -3,20 +3,9 @@
 //! `dataset` on the left and its `inner_join` on the right, matched on its
 //! `key`, and its fields are its derivations, which read both sides.
 //!
-//! Preparation reads the sides and the key as written. Binding gives each
-//! side the fields of its records, types the key pairs, binds the filter and
-//! the derivations over the joined record (the left side's fields, then the
-//! right side's), and gives the relation the fields every reader reads
-//! through its port, as it reads an input's. A side is an input or an
-//! intermediate a row template could drive on (ROW-2); preflight refuses
-//! every other.
-//!
 //! A counted relation (LOOKUP-29), a named intermediate that writes
 //! `repeat`, is a pair relation whose right side is generated: each left
-//! record pairs with each whole number from 1 to the count it gives. It
-//! declares no key; its count is read of the left record as a key mapping's
-//! value is, and its right side's one field, the number, is read by the
-//! bare name its `index` gives.
+//! record pairs with each whole number from 1 to the count it gives.
 use super::*;
 use crate::dataset::{
     Intermediate, IntermediateDerivations, IntermediateSource, IntermediateUnique, PairCount,
@@ -26,30 +15,22 @@ use crate::dataset::{
 use crate::diagnostic::lookup;
 use crate::result_type::ResultType;
 
-/// One side as written: the relation it names and the field that names it.
 #[derive(Debug)]
 pub(super) struct SideDeclaration {
     pub name: String,
     pub path: String,
 }
 
-/// The left value of one key pair, as written.
 #[derive(Debug)]
 pub(super) enum LeftValue {
-    /// A field of the left side: the same-named field of the list form, or
-    /// a mapping's value qualified by the left side.
     Field(String),
-    /// A mapping's value that names no field through the left side's
-    /// qualifier: a bare name or a name qualified by another relation,
-    /// written alone.
+    /// A mapping's value that names no field through the left side's qualifier.
     Name(String),
     /// Any other mapping value: an expression over the left record, whose
     /// value each left record gives before the pairing (LOOKUP-6).
     Expression(ExprId),
 }
 
-/// One key pair as written: the right side's field, the left value it must
-/// equal, and the path its refusals are reported at.
 #[derive(Debug)]
 pub(super) struct KeyDeclaration {
     pub right: String,
@@ -57,30 +38,21 @@ pub(super) struct KeyDeclaration {
     pub path: String,
 }
 
-/// A counted relation's `repeat` as written (LOOKUP-29).
 #[derive(Debug)]
 pub(super) struct CountDeclaration {
-    /// The count each left record gives, read as a key mapping's value is.
     pub count: LeftValue,
-    /// `intermediates.<id>.repeat.count`, at which the count's refusals are
-    /// reported.
     pub path: String,
-    /// The name the number of each record is read by.
     pub index: String,
 }
 
-/// The right side as written: the relation `inner_join` names, or the whole
-/// numbers `repeat` generates for each left record.
 #[derive(Debug)]
 pub(super) enum RightDeclaration {
     Relation(SideDeclaration),
     Counted(CountDeclaration),
 }
 
-/// A pair relation's sides and key as written, and its position among the
-/// pair relations the specification declares, which places its records
-/// after the inputs (LOOKUP-27). A counted relation declares no key
-/// (LOOKUP-29).
+/// Its `slot` among the pair relations places its records after the inputs
+/// (LOOKUP-27). A counted relation declares no key (LOOKUP-29).
 #[derive(Debug)]
 pub(super) struct PairDeclaration {
     pub left: SideDeclaration,
@@ -89,11 +61,6 @@ pub(super) struct PairDeclaration {
     pub slot: usize,
 }
 
-/// The left value written at `value` in the field at `field` (LOOKUP-6): a
-/// name written alone names a field of the left side `left` through its
-/// qualifier, or nothing; any other value is an expression over the left
-/// record, admitted as a lookup key's match value is, and what binding does
-/// not support of it is collected in `extra`.
 fn left_value(
     spec: &ast::Spec,
     field: ast::Meta,
@@ -115,11 +82,6 @@ fn left_value(
     })
 }
 
-/// The sides and key of the pair relation `item`, the `slot`-th the
-/// specification declares, as written. A mapping's expression value is
-/// admitted as a lookup key's match value is (LOOKUP-6); what binding does
-/// not support of it is collected in `extra`. A counted relation's count is
-/// read as such a value is (LOOKUP-29).
 pub(super) fn prepare(
     spec: &ast::Spec,
     item: &ast::Intermediate,
@@ -194,39 +156,32 @@ pub(super) fn prepare(
     })
 }
 
-/// A field of one side's records: its name, its position in the side's
-/// layout and its type, `None` where the input's schema does not decide it.
+/// `kind` is `None` where the input's schema does not decide it.
 pub(super) struct Field {
     pub name: String,
     pub column: usize,
     pub kind: Option<ColumnType>,
 }
 
-/// One side's records and their visible fields. A counted relation's
-/// generated side has no records until its count binds (LOOKUP-29).
+/// A counted relation's generated side has no records until its count binds.
 struct BoundSide {
     records: Option<PairRecords>,
     fields: Vec<Field>,
 }
 
-/// What binding reads besides the pair relation's own declaration.
 pub(super) struct Context<'a> {
     pub named: &'a intermediates::Declarations,
-    /// The inputs, then a pseudo-input for each pair relation, with their
-    /// captured schemas and the driver.
+    /// The inputs, then a pseudo-input for each pair relation.
     pub relations: binder::Inputs<'a>,
-    /// How many of the `relations` are inputs.
     pub inputs: usize,
     pub secondary: &'a [SecondarySource],
-    /// The intermediates bound before this one, in derivation order.
     pub result: &'a [Option<Intermediate>],
     pub project: Option<&'a crate::project_calls::ProjectCalls>,
     pub tree: &'a types::Tree,
 }
 
 /// The records of `declared`: an input's, or those of an intermediate a row
-/// template could drive on, with each field it exposes typed (ROW-2). None
-/// when the side is refused here or its intermediate failed to bind.
+/// template could drive on (ROW-2).
 fn side(
     declared: &SideDeclaration,
     cx: &Context<'_>,
@@ -289,32 +244,24 @@ fn side(
 
 /// The fields of the records a row template driving on an intermediate
 /// would read (ROW-2), as a pair relation's side or a record relation's
-/// reader reads them (LOOKUP-27, LOOKUP-3), or why there are none.
+/// reader reads them (LOOKUP-27, LOOKUP-3).
 pub(super) enum DriverFields {
-    /// Each visible field, stored then derived, in layout order.
     Fields(Vec<Field>),
-    /// The intermediate did not bind as declared; its own findings explain
-    /// why.
     Unbound,
-    /// The intermediate's `filter` or `derivations`, as listed, read a
-    /// current row, so its records are not its own: the fields, and the
-    /// names of the current row they read, in the order they read them.
+    /// The intermediate's `filter` or `derivations` read a current row: the
+    /// fields, and the names of the current row they read.
     Current(Vec<&'static str>, Vec<String>),
     /// The derived fields that have no one column type (EXPR-14).
     Untyped(Vec<String>),
 }
 
-/// The fields of the bound intermediate `item`'s records as a row driver
-/// reads them, whose relations and secondary ports are `relations` and
-/// `secondary` ([`DriverFields`]).
 pub(super) fn driver_fields(
     item: &Intermediate,
     relations: &binder::Inputs<'_>,
     secondary: &[SecondarySource],
 ) -> Result<DriverFields, BindError> {
-    // A rejected augmentation keeps only its declared schema. Its own
-    // findings explain the failure; its derived fields have no bound type
-    // for a reader to check (LOOKUP-16, LOOKUP-27).
+    // A rejected augmentation keeps only its declared schema; its derived
+    // fields have no bound type for a reader to check (LOOKUP-16, LOOKUP-27).
     if item.pending_schema.is_some() {
         return Ok(DriverFields::Unbound);
     }
@@ -351,10 +298,8 @@ pub(super) fn driver_fields(
     visible_fields(item, relations, secondary)
 }
 
-/// The fields of the bound intermediate `item`'s records as a row driver
-/// reads them, whether or not its filter or derivations read a current row
-/// ([`driver_fields`]): so the readers of a refused record relation bind
-/// against them and report only their own faults (LOOKUP-3).
+/// Whether or not its filter or derivations read a current row, so the
+/// readers of a refused record relation report only their own faults (LOOKUP-3).
 pub(super) fn visible_fields(
     item: &Intermediate,
     relations: &binder::Inputs<'_>,
@@ -398,11 +343,6 @@ pub(super) fn visible_fields(
     Ok(DriverFields::Fields(fields))
 }
 
-/// A field of the joined record by the name that reads it: `L.f` reads the
-/// left side's field and `R.g` the right side's, at their positions in the
-/// record. A counted relation's right side is generated and has no
-/// qualifier: its one field, the number, is read by its bare name
-/// (LOOKUP-29).
 struct Joined<'a> {
     left: &'a str,
     right: Option<&'a str>,
@@ -411,8 +351,6 @@ struct Joined<'a> {
 }
 
 impl<'a> Joined<'a> {
-    /// The sides a name qualifies, with their fields: a counted relation's
-    /// generated side has no name.
     fn named(&self) -> Vec<(&'a str, &'a [Field])> {
         let mut named = vec![(self.left, self.left_fields)];
         named.extend(self.right.map(|right| (right, self.right_fields)));
@@ -432,9 +370,8 @@ impl<'a> Joined<'a> {
             .position(|candidate| candidate.name == field)
             .map(|position| (offset + position, fields[position].kind))
     }
-    /// The joined record's stored fields: the left side's, then the right
-    /// side's. The generated side's field keeps the name that reads it, so
-    /// a derivation reads it as it reads a derivation declared before it.
+    /// The generated side's field keeps the name that reads it, so a
+    /// derivation reads it as it reads a derivation declared before it.
     fn schema(&self) -> Result<TableSchema, BindError> {
         let mut columns = Vec::new();
         for (offset, field) in self.left_fields.iter().enumerate() {
@@ -456,13 +393,9 @@ impl<'a> Joined<'a> {
     }
 }
 
-/// Bind the pair relation `declaration` (LOOKUP-27): its sides, its key
-/// pairs, its filter and its derivations over the joined record, its
-/// exposed fields and its `unique` checks. Gives the relation's
-/// intermediate, which materializes it, none when a finding refuses it, and
+/// Gives the relation's intermediate, none when a finding refuses it, and
 /// the fields its port exposes: those it bound, or else those its
-/// declaration names ([`declared_fields`]). A counted relation binds its
-/// count where a pair relation binds its key (LOOKUP-29).
+/// declaration names ([`declared_fields`]).
 pub(super) fn bind(
     declaration: &intermediates::Declaration,
     pair: &PairDeclaration,
@@ -473,7 +406,6 @@ pub(super) fn bind(
     let left = side(&pair.left, cx, findings)?;
     let right = match &pair.right {
         RightDeclaration::Relation(declared) => side(declared, cx, findings)?,
-        // The generated side holds one field, each record's number.
         RightDeclaration::Counted(count) => Some(BoundSide {
             records: None,
             fields: vec![Field {
@@ -538,8 +470,6 @@ pub(super) fn bind(
     let Some((derived, field_types)) = derivations else {
         return Ok((None, declared_fields(declaration)?));
     };
-    // The fields the relation exposes: its `columns`, each a derived name,
-    // or else every derivation, in declaration order.
     let stored = joined_schema.columns().len();
     let output = derived.plan.output();
     let derived_column = |field: &str| {
@@ -656,13 +586,9 @@ pub(super) fn bind(
     ))
 }
 
-/// Each key pair, its left value a field of the joined record from the left
-/// side or a value of the key-values plan, and the plan of each left
-/// record's key values when an expression gives one (LOOKUP-6). A right
-/// side's field the right side does not have, a left field the left side
-/// does not have, a name that reads no left field and a pair whose types
-/// cannot compare fail at the pair's path (LOOKUP-27, LOOKUP-9). Each of
-/// `sides` is a side's name and its records' fields, the left side first.
+/// A right side's field the right side does not have, a left field the left
+/// side does not have, a name that reads no left field and a pair whose
+/// types cannot compare fail at the pair's path (LOOKUP-27, LOOKUP-9).
 fn bind_keys(
     declared: &[KeyDeclaration],
     name: &str,
@@ -776,14 +702,9 @@ fn bind_keys(
     Ok((keys, values.map(|(plan, _)| plan)))
 }
 
-/// The count each left record gives a counted relation (LOOKUP-29): a field
-/// of the left side, or the value of the plan that evaluates an expression
-/// over each left record before any record is built, as it evaluates a
-/// key's (LOOKUP-6). A name written alone that reads no field of the left
-/// side, and a count whose result type is not `int` alone, fail at
-/// `repeat.count`. A count that reads a field whose type no source decides
-/// yet is compared with nothing: `run()`, whose captured schemas decide
-/// every stored type, refuses it.
+/// A count that reads a field whose type no source decides yet is compared
+/// with nothing: `run()`, whose captured schemas decide every stored type,
+/// refuses it.
 fn bind_count(
     count: &CountDeclaration,
     name: &str,
@@ -873,8 +794,6 @@ fn bind_count(
     Ok((Some(value), plan))
 }
 
-/// Each side's fields as a joined record's catalog reads them: `(field,
-/// position, type)`, the positions counted from `offset`.
 fn catalog_fields(fields: &[Field], offset: usize) -> Vec<(&str, usize, Option<ColumnType>)> {
     fields
         .iter()
@@ -883,9 +802,6 @@ fn catalog_fields(fields: &[Field], offset: usize) -> Vec<(&str, usize, Option<C
         .collect()
 }
 
-/// The catalog a donor plan over a joined record binds in: its fields as
-/// `output`, each of `record_types` its field's result type, and each side's
-/// name reading its own fields of the one record.
 fn joined_catalog(
     output: &TableSchema,
     record_types: &[ResultType],
@@ -905,29 +821,19 @@ fn joined_catalog(
         .with_record_types(record_types.to_vec()))
 }
 
-/// The finding of a name that binds nothing, from its path, the relation
-/// and the name: a pair relation's, or a counted relation's count's.
+/// The finding of a name that binds nothing, from its path, the relation and the name.
 type Reference = fn(&str, &str, &str) -> crate::diagnostic::Diagnostic;
 
-/// What the entries of one donor plan over a joined record bind in: the
-/// plan's catalog and fields, the side whose records drive it, the pair
-/// relation whose findings they are, and the finding of a name that binds
-/// nothing.
 struct Entries<'e> {
     catalog: &'e Catalog,
     output: &'e TableSchema,
     driver: &'e str,
     name: &'e str,
     reference: Reference,
-    /// The named sides and their fields, which a hint names.
     sides: &'e [(&'e str, &'e [Field])],
 }
 
 impl Entries<'_> {
-    /// One entry, bound at `column` as an intermediate's derivation binds
-    /// (`intermediate_derivations::bind`), the record's fields before it
-    /// `available`. A name nothing binds is the pair relation's finding at
-    /// the operand's path ([`reference_findings`]).
     fn bind(
         &self,
         expr: ExprId,
@@ -967,12 +873,8 @@ impl Entries<'_> {
     }
 }
 
-/// A bound donor plan and the result type of each value it derives.
 type Plan = (IntermediateDerivations, Vec<ResultType>);
 
-/// A donor plan over a joined record whose first `width` fields are stored:
-/// each copied, then `assignments` evaluated in declaration order, the
-/// `typed_columns` converting their results.
 fn donor_plan(
     width: usize,
     output: TableSchema,
@@ -1012,9 +914,6 @@ fn donor_plan(
     }
 }
 
-/// The left records a plan of values is evaluated over: the relation whose
-/// values they are, the left side's name and visible fields, and the
-/// finding of a name a value reads that binds nothing.
 #[derive(Clone, Copy)]
 struct LeftRecord<'a> {
     name: &'a str,
@@ -1023,11 +922,8 @@ struct LeftRecord<'a> {
     reference: Reference,
 }
 
-/// The plan of each left record's key values (LOOKUP-6): a donor plan over
-/// the left side's visible fields, one untyped value for each expression of
-/// the key's mapping, each reading the left side's fields by its qualifier,
-/// and each value's result type (EXPR-14). None when a finding refuses one.
-/// A counted relation's count is one such value (LOOKUP-29).
+/// The plan of each left record's key values (LOOKUP-6), and each value's
+/// result type (EXPR-14). None when a finding refuses one.
 fn bind_values(
     record: LeftRecord<'_>,
     expressions: &[(ExprId, &str)],
@@ -1113,8 +1009,7 @@ fn bind_values(
 }
 
 /// The pair filter over the joined record: each name it reads is a field of
-/// a side, qualified by the side (LOOKUP-27), typed by the side; a counted
-/// relation's reads the number by its bare name (LOOKUP-29).
+/// a side, qualified by the side (LOOKUP-27).
 fn bind_filter(
     plan: &CompiledExpression,
     name: &str,
@@ -1169,12 +1064,9 @@ fn bind_filter(
     ))
 }
 
-/// The derivations over the joined record, as a donor plan whose stored
-/// fields are the joined record's: each reads a side's field by its
-/// qualified name, or a derivation declared before it by its bare name, and
-/// a typed entry converts its result (LOOKUP-15). A counted relation's read
-/// the number by its bare name too (LOOKUP-29). Gives the plan and each
-/// derivation's field type, none when a finding refuses one.
+/// Each derivation reads a side's field by its qualified name, or a
+/// derivation declared before it by its bare name, and a typed entry
+/// converts its result (LOOKUP-15).
 fn bind_derivations(
     declaration: &intermediates::Declaration,
     joined: &Joined<'_>,
@@ -1186,7 +1078,6 @@ fn bind_derivations(
     let before = findings.len();
     let scope = cx.tree.donor(name)?;
     let width = stored.columns().len();
-    // Each derivation's field type, in declaration order.
     let mut field_types: Vec<ResultType> = Vec::new();
     let mut operation_types = Vec::new();
     let mut fields = stored.columns().to_vec();
@@ -1297,10 +1188,6 @@ fn bind_derivations(
     )))
 }
 
-/// A name a pair relation's key value or derivation reads that binds
-/// nothing: no field of a side by its qualifier and no derivation declared
-/// before it (LOOKUP-27). The shared binders report it at the operand's
-/// path; `reference` gives the finding of the relation that reads it.
 fn reference_findings(findings: &mut [BindFinding], intermediate: &str, reference: Reference) {
     for finding in findings {
         // The pair relation's own cause does not keep a withheld wording.
@@ -1330,10 +1217,9 @@ fn reference_findings(findings: &mut [BindFinding], intermediate: &str, referenc
     }
 }
 
-/// The hint of each name a relation's entry reads that binds nothing
-/// (LOOKUP-27, LOOKUP-29): a bare name that is a side's field is read
-/// qualified by the side, and a field of another input or lookup is read
-/// by the row template that drives on the relation, which reads both.
+/// A bare name that is a side's field is read qualified by the side, and a
+/// field of another input or lookup is read by the row template that drives
+/// on the relation, which reads both (LOOKUP-27, LOOKUP-29).
 fn reference_hints(findings: &mut [BindFinding], sides: &[(&str, &[Field])]) {
     for finding in findings {
         let BindFinding::Lookup(finding) = finding else {
@@ -1389,12 +1275,9 @@ pub(super) fn pseudo_input(name: &str) -> SourceDeclaration {
     }
 }
 
-/// The fields a pair relation's port exposes as its declaration names them:
-/// each exposed derivation, of its declared type or else of none the
-/// declaration decides. Its readers, a row template driving on it and an
-/// intermediate over it, bind against them when the relation does not
-/// bind, so that only the relation's own findings and theirs are reported
-/// (#4965).
+/// The fields a pair relation's port exposes as its declaration names them.
+/// Its readers bind against them when the relation does not bind, so that
+/// only the relation's own findings and theirs are reported (#4965).
 fn declared_fields(declaration: &intermediates::Declaration) -> Result<InputSchema, BindError> {
     let mut fields = Vec::new();
     let exposed = |name: &str| {

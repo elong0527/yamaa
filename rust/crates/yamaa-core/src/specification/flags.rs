@@ -1,4 +1,3 @@
-//! Original flag declaration and post-capture binding; no predicate text is invented.
 use super::*;
 use crate::json::Value as V;
 use crate::{
@@ -38,8 +37,6 @@ impl Declaration {
     }
 }
 impl Declaration {
-    /// The flag at `e`: its condition as compiled, or the grammar finding
-    /// that keeps it from binding, and its three values.
     pub(super) fn from_tree(spec: &ast::Spec, e: ExprId) -> Result<Self, PrepareError> {
         let ExprKind::Flag {
             condition,
@@ -56,8 +53,6 @@ impl Declaration {
         let condition_path = checks::render(spec, formula.text.meta);
         let condition = match &formula.compiled {
             Ok(plan) => Ok(plan.clone()),
-            // The flag's public context carries the original predicate and its
-            // character position, as every predicate field's does.
             Err(CompileError::Invalid {
                 position, failure, ..
             }) => Err(failure.diagnostic(
@@ -89,8 +84,6 @@ fn unknown(path: &str, name: &str) -> BindFinding {
         [("identifier".into(), value_text(name))].into(),
     ))
 }
-/// A bare name a flag reads in the scope of `cx`: a column of the output
-/// that the scope may read.
 fn output_binding(
     cx: &mut BindContext<'_, '_>,
     name: &str,
@@ -154,10 +147,6 @@ fn finish(
     .map(|flag| Some(Expression::Flag(flag)))
     .map_err(|_| BindError::Internal)
 }
-/// Each name of the condition binds once, in this scope. The implicit
-/// template's condition may read a lookup, and a driver field of its
-/// non-key column collects the distinct readings of the row's records
-/// unless record rows make the row one record.
 pub(super) fn bind(
     operation: &Declaration,
     cx: &mut BindContext<'_, '_>,
@@ -290,7 +279,6 @@ pub(super) fn bind(
         }
     }
     if implicit.is_some() {
-        // The implicit template types a lookup read by its donor's capture.
         let captured = cx.captured();
         if cx.findings.len() == start {
             captured.predicate(condition, cx.findings);

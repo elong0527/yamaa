@@ -1,4 +1,3 @@
-//! Original key expressions bind in current-row scope, without a target column.
 use super::*;
 use crate::{
     dataset::{MatchRead, MatchValue},
@@ -14,7 +13,6 @@ pub(super) struct Context<'a> {
     pub phase: crate::reference_scope::Phase<'a>,
     pub project: Option<&'a crate::project_calls::ProjectCalls>,
     pub tree: &'a types::Tree,
-    /// The lookups a value may read, and the inputs that type their fields.
     pub donors: binder::Donors<'a>,
 }
 /// The output column `name` spells as `SELF.<column>` or `<domain>.<column>`,
@@ -32,21 +30,15 @@ pub(super) fn bare_column<'s>(spec: &'s ast::Spec, name: &str) -> Option<&'s str
         .flatten()
 }
 
-/// The hint of a current-row column read by another spelling than its bare
-/// name ([`bare_column`]).
 pub(super) fn bare_column_hint(column: &str) -> String {
     format!("a current-row column is read here by its bare name, as {column}")
 }
 
-/// A key's current-row value. A written value other than a name keeps its
-/// node, which the tree types.
 #[derive(Clone, Debug)]
 pub(super) enum Declaration {
     Variable(String),
     Source(String),
     Literal(crate::value::Value, ExprId),
-    /// A verb that matches on one read of its source, transformed
-    /// ([`ast::ScalarOp::key_read`]).
     Read(Box<crate::scalar_verb::Operation>, ExprId),
     Expression {
         expr: ExprId,
@@ -61,7 +53,7 @@ fn operation(spec: &ast::Spec, pair: ast::Meta, value: ExprId) -> bool {
 }
 
 /// The operation a match value may not be: one whose records or branches
-/// need a demand-aware key owner. Its keyword names it.
+/// need a demand-aware key owner.
 fn deferred_owner(kind: &ExprKind) -> Option<&str> {
     Some(match kind {
         ExprKind::Case(_) => Verb::Case.name(),
@@ -75,11 +67,6 @@ fn deferred_owner(kind: &ExprKind) -> Option<&str> {
     })
 }
 
-/// Admit a key's match value written at `value` in the pair at `pair`,
-/// whose path is `path`. A scalar or window verb is admitted as any
-/// derivation is; a structured source, a conditional imputation operand,
-/// an operation outside the verbs and a read through a named intermediate
-/// are unsupported keys, collected in `extra`.
 pub(super) fn admit(
     spec: &ast::Spec,
     pair: ast::Meta,
@@ -101,10 +88,8 @@ pub(super) fn admit(
     Ok(())
 }
 
-/// Admit the match value written at `value` in the pair at `pair`, as
-/// [`admit`] does, except that it may read a named intermediate: a pair
-/// relation's key value reads its left side's record (LOOKUP-27). Gives
-/// the name its read operand reads, when it has one.
+/// As [`admit`] does, except that it may read a named intermediate: a pair
+/// relation's key value reads its left side's record (LOOKUP-27).
 pub(super) fn admit_value<'s>(
     spec: &'s ast::Spec,
     pair: ast::Meta,
@@ -171,8 +156,7 @@ pub(super) fn admit_value<'s>(
 }
 
 impl Declaration {
-    /// The match value written at `value` in the pair at `pair`. `calls`
-    /// says whether a project call's arguments are among the names an
+    /// `calls` says whether a project call's arguments are among the names an
     /// expression reads.
     pub(super) fn from_tree(
         spec: &ast::Spec,
@@ -238,9 +222,8 @@ impl Declaration {
             _ => format!("key[{field}]"),
         }
     }
-    /// The match value's result type (EXPR-14) over the names the current
-    /// row's catalog types: a read name's type, or the written value's.
-    /// LOOKUP-6 compares it with the key column's type.
+    /// The match value's result type (EXPR-14); LOOKUP-6 compares it with the
+    /// key column's type.
     pub(super) fn result_type(
         &self,
         tree: &types::Tree,

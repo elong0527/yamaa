@@ -1,4 +1,3 @@
-//! Typed canonical causes for named-selection binding and predicate findings.
 use super::*;
 use crate::json::Value as JsonValue;
 use crate::{
@@ -37,11 +36,9 @@ impl LookupFinding {
             crate::json::Map::new(),
         ))
     }
-    /// Add the further authored sites the finding names, in order.
     pub(super) fn extend_paths(&mut self, paths: impl IntoIterator<Item = String>) {
         self.0.spec_paths.extend(paths);
     }
-    /// The `identifier` of a finding of cause `code`.
     pub(super) fn identifier_of(&self, code: C) -> Option<String> {
         (self.0.code == code)
             .then(|| self.0.context.get("identifier"))
@@ -56,8 +53,6 @@ impl LookupFinding {
             .context
             .insert(key.into(), JsonValue::String(value.into()));
     }
-    /// A key the cause records on every path, null where the site has no
-    /// value for it.
     pub(super) fn null(&mut self, key: &str) {
         self.0.context.insert(key.into(), JsonValue::Null);
     }

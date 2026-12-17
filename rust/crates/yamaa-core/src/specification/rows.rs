@@ -1,13 +1,7 @@
-//! Closed row lowering with per-template defaults and shared group-scope validation.
-//!
-//! Preparation admits each column default once, keyed by its expression in
-//! the tree, and shares the immutable [`RowDeclaration`] across every row
-//! template that inherits it; authored row overrides keep their own
-//! declarations. Sharing covers only the immutable declaration: its handler,
-//! column, path and expression. Driver-specific admission still
-//! runs for each template, and binding still runs per template against its
-//! own driver, catalog, grouping phase and available outputs, so no bound
-//! assignment is ever cached by declaration identity alone.
+//! Preparation admits each column default once and shares the immutable
+//! [`RowDeclaration`] across every row template that inherits it; binding
+//! still runs per template, so no bound assignment is ever cached by
+//! declaration identity alone.
 use super::*;
 use crate::dataset::{ColumnBinding, ColumnScope, Verification};
 use crate::{
@@ -15,9 +9,6 @@ use crate::{
     reference_scope::Phase,
 };
 
-/// One derivation a row template or the column phase evaluates: the column
-/// it derives, its expression, the path of its operation and its answer for
-/// a value its column type cannot hold.
 #[derive(Debug)]
 struct RowDeclaration {
     handler: Option<crate::conversion::LiteralHandler>,
@@ -25,11 +16,6 @@ struct RowDeclaration {
     path: String,
     expr: ExprId,
 }
-/// One admitted derivation, shared immutably across templates by its
-/// expression: a column default every template that inherits it evaluates,
-/// or a template's own override. Everything template-specific (driver and
-/// catalog bindings, grouping phase, available outputs, row diagnostics and
-/// per-run state) lives outside it.
 type SharedDeclaration = std::sync::Arc<RowDeclaration>;
 #[derive(Debug)]
 struct Template {
@@ -64,43 +50,29 @@ fn deferred_odm_contexts(
         .collect::<Vec<_>>()
         .into()
 }
-/// How a spec's rows are built: the one implicit template of a spec without
-/// `rows`, or its row templates. Binding takes one route for both
-/// ([`Rows::bind`]), and every derivation binds through one
-/// [`BindContext`].
 #[derive(Debug)]
 pub(super) enum Rows {
     Implicit(Implicit),
     Templates(Templates),
 }
-/// A spec without `rows` builds one implicit template over its base driver
-/// (`yaml/schema_spec.yaml`'s root `filter` is that template's filter). Its
-/// rows are its keys' distinct combinations of the retained base records, or
-/// the records themselves when a window derives a key. Every column binds
-/// in declaration order; a key is computed from one base record and is the
-/// template's row-phase assignment, and every other column completes the
-/// rows in the column phase.
+/// Its rows are its keys' distinct combinations of the retained base
+/// records, or the records themselves when a window derives a key. A key is
+/// computed from one base record; every other column completes the rows in
+/// the column phase.
 #[derive(Debug)]
 pub(super) struct Implicit {
-    /// Each column's derivation, in declaration order.
     declarations: Vec<RowDeclaration>,
     /// The root filter, which reads only the base driver (ROW-9).
     filter: Option<ExprId>,
     /// Whether every row is one base record: a window derives a key.
     records: bool,
 }
-/// The row templates, and the derivations the column phase completes.
 #[derive(Debug)]
 pub(super) struct Templates {
     templates: Vec<Template>,
     columns: Vec<SharedDeclaration>,
 }
 
-/// What binding the row templates reads, built once where they bind
-/// ([`Templates::bind`]) and borrowed by each template, the column phase and
-/// the reads they admit: the prepared specification (its tree, output, keys
-/// and lookup declarations), the captured inputs, and the lookups bound over
-/// them.
 #[derive(Clone, Copy)]
 struct Context<'a> {
     prepared: &'a PreparedSpecification,
@@ -109,21 +81,15 @@ struct Context<'a> {
 }
 
 impl<'a> Context<'a> {
-    /// The base driver's layout.
     fn source(&self) -> &'a TableSchema {
         self.inputs.driver_schema().layout()
     }
-    /// The base driver's name.
     fn name(&self) -> &'a str {
         &self.inputs.sources[self.inputs.driver].name
     }
 }
 
 impl Rows {
-    /// Bind every derivation over the rows, after the intermediates: the
-    /// implicit template's columns in declaration order, or each row
-    /// template's derivations and then the column phase. The inputs follow
-    /// authored order.
     pub(super) fn bind(
         &self,
         prepared: &PreparedSpecification,
@@ -196,9 +162,6 @@ impl Rows {
 }
 
 impl Implicit {
-    /// The implicit template of `spec`: each column's derivation in
-    /// declaration order, admitted before any source is read, and the root
-    /// filter. A derivation binding does not support is collected in `extra`.
     pub(super) fn prepare(
         spec: &ast::Spec,
         keys: &[usize],
@@ -221,9 +184,6 @@ impl Implicit {
                 expr: derivation.expr,
             });
         }
-        // A window that derives a key gives each retained base record its own
-        // row: the key table is the records themselves, not their distinct
-        // key combinations.
         let records = keys.iter().any(|&key| {
             declarations.get(key).is_some_and(|declaration| {
                 matches!(spec.expr(declaration.expr).kind, ExprKind::Window(_))
@@ -235,15 +195,10 @@ impl Implicit {
             records,
         })
     }
-    /// Whether every row is one base record: a window derives a key, so the
-    /// key table is the records themselves, not their distinct key
-    /// combinations.
     pub(super) fn record_rows(&self) -> bool {
         self.records
     }
-    /// The scope the derivation of `column` binds in: the base driver's
-    /// rows, in the column phase without grouping; a key reads one base
-    /// record (COLUMN-7).
+    /// A key reads one base record (COLUMN-7).
     pub(super) fn scope<'a>(
         &self,
         keys: &'a [usize],
@@ -260,9 +215,7 @@ impl Implicit {
             available: None,
         }
     }
-    /// Bind each column in declaration order, then order the columns
-    /// (COLUMN-5, COLUMN-6, COLUMN-7), bind the root filter and the dataset
-    /// verifications, and admit what every row reads from its lookups.
+    /// Columns are ordered by COLUMN-5, COLUMN-6 and COLUMN-7.
     fn bind(
         &self,
         prepared: &PreparedSpecification,
@@ -372,8 +325,6 @@ impl Implicit {
             })
             .transpose()?
             .flatten();
-        // Every row is built from the base driver, the primary port. A dataset
-        // verification reads its intermediates for every row, as a column does.
         let verifications = prepared
             .verifications
             .bind(prepared, &secondary, &intermediates)?;
@@ -472,9 +423,6 @@ impl Implicit {
         ))
     }
 }
-/// Admit one row-phase or column-phase derivation of `column`: a project
-/// call reads its admitted call, a lone variable needs nothing more, and
-/// any other derivation is admitted as every derivation is.
 fn declaration(
     spec: &ast::Spec,
     derivation: &ast::Derivation,
@@ -505,11 +453,9 @@ fn declaration(
         expr,
     })
 }
-/// Admit a derivation at most once per preparation, keyed by its
-/// expression: one expression has one owning column and one path, so every
-/// template that reaches the same default shares one immutable declaration.
-/// Overrides are distinct expressions and keep their own declarations.
-/// Grouping, driver admission and binding remain per-template work.
+/// Keyed by expression: one expression has one owning column and one path,
+/// so every template that reaches the same default shares one immutable
+/// declaration.
 fn lower_shared(
     cache: &mut BTreeMap<ExprId, SharedDeclaration>,
     spec: &ast::Spec,
@@ -524,7 +470,6 @@ fn lower_shared(
     cache.insert(derivation.expr, shared.clone());
     Ok(shared)
 }
-/// Validate every row-phase use before projecting its authored context.
 fn validate_row_phases(
     spec: &ast::Spec,
     templates: &[Template],
@@ -635,9 +580,8 @@ fn validate_row_phases(
             .collect(),
     ))
 }
-/// Keep the first of the findings from `start` on that project to the same
-/// diagnostics: the bindings of one declaration for several drivers report a
-/// failure they share once.
+/// The bindings of one declaration for several drivers report a failure
+/// they share once.
 pub(super) fn distinct_findings(
     findings: &mut Vec<BindFinding>,
     start: usize,
@@ -678,10 +622,9 @@ fn resolve_reference(
     selected
 }
 
-/// Bind one row declaration in its context: a call, a read of a variable or
-/// an operation. A derivation that bound without a finding states its result
-/// type once per column (VALUE-24): a default shared by several templates
-/// states one derivation.
+/// A derivation that bound without a finding states its result type once
+/// per column (VALUE-24): a default shared by several templates states one
+/// derivation.
 fn bind_assignment(
     cx: &mut BindContext<'_, '_>,
     declaration: &RowDeclaration,
@@ -721,11 +664,7 @@ fn bind_assignment(
     }))
 }
 
-/// Bind a row template's filter in the template's row phase (`cx`, whose
-/// edges no column keeps): a read of a lookup, of another input through its
-/// row join, of the driver or of a column the template derives in the row
-/// phase; then whether a read waits for a window the row filter cannot
-/// (ROW-6).
+/// Checks whether a read waits for a window the row filter cannot (ROW-6).
 fn bind_template_filter(
     cx: &mut BindContext<'_, '_>,
     predicate: Option<&crate::expression::CompiledExpression>,
@@ -890,8 +829,6 @@ fn bind_template_filter(
     Ok(filter)
 }
 
-/// Bind one row template: its driver, its `group_by`, each derivation it
-/// evaluates in the row phase in dependency order, and its filter.
 fn bind_template(
     cx: &Context<'_>,
     template: &Template,
@@ -1129,10 +1066,7 @@ fn bind_template(
     }))
 }
 
-/// One row template as binding reads it: its id, driver, `group_by` and the
-/// columns it derives in the row phase, in construction order. Its
-/// [`scope`](Self::scope) is what those derivations bind in, decided by the
-/// declarations alone.
+/// Its [`scope`](Self::scope) is decided by the declarations alone.
 pub(super) struct TemplatePhase<'a> {
     pub id: &'a str,
     pub driver: &'a str,
@@ -1143,7 +1077,6 @@ pub(super) struct TemplatePhase<'a> {
 }
 
 impl TemplatePhase<'_> {
-    /// The scope the template's row-phase derivations bind in.
     pub(super) fn scope(&self) -> binder::Scope<'_> {
         binder::Scope {
             template: binder::Template::Row(self.id),
@@ -1156,9 +1089,6 @@ impl TemplatePhase<'_> {
     }
 }
 
-/// One binding of a column-phase derivation (#2829): whose records its
-/// driver reads address, that driver, and the row templates whose rows it
-/// completes, ascending.
 pub(super) struct ColumnPhaseBinding<'a> {
     pub scope: ColumnScope,
     pub driver: &'a str,
@@ -1166,7 +1096,6 @@ pub(super) struct ColumnPhaseBinding<'a> {
 }
 
 impl Templates {
-    /// Each row template and its row-phase derivations, in construction order.
     pub(super) fn phases(&self) -> Vec<TemplatePhase<'_>> {
         self.templates
             .iter()
@@ -1185,14 +1114,10 @@ impl Templates {
             })
             .collect()
     }
-    /// The bindings a column-phase derivation of `column` gets, from the
-    /// declarations alone: one over the whole dataset through `primary` when
-    /// it holds a qualified aggregate, which reduces a declared input through
-    /// the primary port (LOOKUP-18); otherwise one per distinct driver of the
-    /// row templates that leave the column to this phase, in construction
-    /// order. Its qualifier reads the record that built each row (LOOKUP-1),
-    /// another input joins on the output keys it carries, and a named lookup
-    /// matches through its key.
+    /// One over the whole dataset through `primary` when the column holds a
+    /// qualified aggregate, which reduces a declared input through the
+    /// primary port (LOOKUP-18); otherwise one per distinct driver. Its
+    /// qualifier reads the record that built each row (LOOKUP-1).
     pub(super) fn column_bindings<'a>(
         &'a self,
         column: usize,
@@ -1234,7 +1159,6 @@ impl Templates {
 }
 
 impl Templates {
-    /// Each row template's path and driver name, in construction order.
     pub(super) fn constructions(&self) -> impl Iterator<Item = (&str, &str)> {
         self.templates
             .iter()
@@ -1255,10 +1179,6 @@ impl Templates {
             })
             .collect()
     }
-    /// The row templates of `spec`, each with the derivations it evaluates
-    /// in the row phase, and the derivations the column phase completes,
-    /// admitted before any source is read. Every selected default is
-    /// admitted once and shared by every template that inherits it.
     pub(super) fn prepare(
         spec: &ast::Spec,
         output: &TableSchema,
@@ -1274,9 +1194,6 @@ impl Templates {
         let selected = super::phases::row_phases(spec, driver)?;
         let calls = admission.project.is_some();
         let mut templates = Vec::new();
-        // Admission lowers every selected default once and keeps it: the
-        // per-template pass below inherits these shared declarations
-        // instead of admitting the same default again per template.
         let mut lowered: BTreeMap<ExprId, SharedDeclaration> = BTreeMap::new();
         {
             let mut union: std::collections::BTreeSet<usize> = std::collections::BTreeSet::new();
@@ -1353,11 +1270,10 @@ impl Templates {
             return Err(PrepareError::Invalid(self_findings));
         }
         validate_row_phases(spec, &templates, admission.project, output)?;
-        // A column-level window spans the rows of every row template and
-        // reads a driver field at the record that built each row, so it may
-        // read only a driver they all share (WINDOW-11). The records that
-        // build rows belong to each distinct driver and, for a driver
-        // intermediate, to the input it reads.
+        // A column-level window spans the rows of every row template, so it
+        // may read only a driver they all share (WINDOW-11). For a driver
+        // intermediate, the records that build rows belong to the input it
+        // reads.
         let mut drivers: Vec<&str> = Vec::new();
         for template in &templates {
             if !drivers.contains(&template.driver.as_str()) {
@@ -1383,11 +1299,8 @@ impl Templates {
         let mut lowered_columns = Vec::new();
         let mut unaddressable = Vec::new();
         for (column, declared) in spec.columns.iter().enumerate() {
-            // Third state: a default that is row-phase for some templates
-            // stays column-phase for the rest. Columns selected in every
-            // template need no column assignment; columns missing from at
-            // least one template are completed column-phase for the rows
-            // that did not derive them up front.
+            // A default that is row-phase for some templates stays
+            // column-phase for the rest.
             if selected.iter().all(|template| template.contains(&column)) {
                 continue;
             }
@@ -1447,9 +1360,8 @@ impl Templates {
             columns: lowered_columns,
         })
     }
-    /// The root of each row declaration: once for each template that
-    /// evaluates it at the row phase, and once if the column phase
-    /// completes it.
+    /// Once for each template that evaluates it at the row phase, and once
+    /// if the column phase completes it.
     pub(super) fn declaration_roots(&self) -> impl Iterator<Item = ExprId> + '_ {
         self.templates
             .iter()
@@ -1458,9 +1370,6 @@ impl Templates {
             .map(|declaration| declaration.expr)
     }
 
-    /// Bind each row template's derivations and filter, then the column
-    /// phase ([`Self::bind_column_phase`]), admit what each template's rows
-    /// read of the lookups ([`admit_reads`]), and build the plan.
     pub(super) fn bind(
         &self,
         prepared: &PreparedSpecification,
@@ -1500,8 +1409,6 @@ impl Templates {
         // (NAME-4).
         let phases = self.phases();
         let mut templates = Vec::new();
-        // The declared template behind each bound one, by position, and the
-        // bound position of each declared template.
         let mut declared = Vec::new();
         let mut positions = Vec::new();
         for (index, template) in self.templates.iter().enumerate() {
@@ -1595,11 +1502,9 @@ impl Templates {
         Ok(plan.with_conversion_handlers(handlers))
     }
 
-    /// The column phase: each column the templates leave to it binds for
-    /// the rows of the bound templates that leave it, once for each of their
-    /// drivers, or once over the whole dataset (`catalog`) when it holds a
-    /// qualified aggregate (#2829, LOOKUP-18); then the columns' dependency
-    /// order (COLUMN-5, COLUMN-6).
+    /// Once for each driver of the templates that leave a column, or once over
+    /// the whole dataset (`catalog`) when it holds a qualified aggregate (#2829,
+    /// LOOKUP-18); then the columns' dependency order (COLUMN-5, COLUMN-6).
     fn bind_column_phase(
         &self,
         cx: &Context<'_>,
@@ -1643,10 +1548,8 @@ impl Templates {
                         .map(BindFinding::Scalar),
                 );
             }
-            // A column derivation evaluates only for the rows of the bound
-            // templates that leave the column to the column phase. A template
-            // whose driver intermediate failed to bind was skipped with its
-            // own findings, and so are its rows here.
+            // A template whose driver intermediate failed to bind was skipped
+            // with its own findings, and so are its rows here.
             let mut scopes = self
                 .column_bindings(
                     declaration.column,
@@ -1676,10 +1579,8 @@ impl Templates {
                 let (catalog_ref, column_driver, port) = match scope {
                     ColumnScope::Dataset => (catalog, name, 0),
                     ColumnScope::Template => {
-                        // Resolve the driver as its row template does: an
-                        // input's stored schema or the intermediate's visible
-                        // fields, without the row joins, so another input
-                        // still joins on its implicit join's key.
+                        // Without the row joins, so another input still
+                        // joins on its implicit join's key.
                         let (port, driver_source, named_driver) = row_drivers::select(
                             source,
                             name,
@@ -1794,8 +1695,7 @@ impl Templates {
     }
 }
 
-/// What each template's rows read of the lookups, admitted once the rows
-/// bind: a column binding evaluates only for the rows of the templates it
+/// A column binding evaluates only for the rows of the templates it
 /// completes, a dataset verification for the rows of every template, and a
 /// template's own derivations and row filter for its rows only (LOOKUP-8,
 /// LOOKUP-9).
@@ -1901,13 +1801,11 @@ fn admit_reads(
 
 /// Without row templates, each key is computed from one base record before
 /// any key combination exists (COLUMN-7). Unless record rows make every
-/// record its own row, an aggregate, which reduces the records of a key
-/// combination, and an `odm` read, which reads them, fail as
+/// record its own row, an aggregate and an `odm` read fail as
 /// `key_dependency` at the operation, also inside a `case` branch.
 ///
-/// With record rows, a key is derived as any column is, but during row
-/// construction: an unqualified aggregate, which reduces the constructed
-/// rows, is not supported there yet and fails as `unsupported_operation`.
+/// With record rows, an unqualified aggregate is not supported during row
+/// construction yet and fails as `unsupported_operation`.
 fn key_record(prepared: &PreparedSpecification, column: usize) -> Vec<BindFinding> {
     let spec = prepared.tree.spec();
     if matches!(prepared.rows, Rows::Templates(_)) || !prepared.keys.contains(&column) {
@@ -2172,8 +2070,6 @@ mod tests {
     fn admitted_defaults_are_shared_once_across_templates() {
         let (rows, spec) = shared_default_rows();
         assert_eq!(rows.templates.len(), 3);
-        // BIG (column 1): templates 0 and 2 inherit the authored default and
-        // hold the very same immutable declaration and literal payload.
         let a_big = declaration(&rows, 0, 1);
         let c_big = declaration(&rows, 2, 1);
         assert!(std::sync::Arc::ptr_eq(a_big, c_big));
@@ -2183,11 +2079,9 @@ mod tests {
             literal_payload(&spec, c_big)
         ));
         assert_eq!(literal_payload(&spec, a_big).len(), 6144);
-        // The conversion handler rides the shared declaration, not a copy.
         let handler = a_big.handler.as_ref().unwrap();
         assert_eq!(handler.spec_path, "columns.BIG.derivation.unconvertible");
         assert!(std::ptr::eq(handler, c_big.handler.as_ref().unwrap()));
-        // NOTE (column 2): templates 1 and 2 share the default.
         let b_note = declaration(&rows, 1, 2);
         let c_note = declaration(&rows, 2, 2);
         assert!(std::sync::Arc::ptr_eq(b_note, c_note));
@@ -2197,18 +2091,15 @@ mod tests {
     #[test]
     fn authored_overrides_retain_their_own_payloads() {
         let (rows, spec) = shared_default_rows();
-        // Template 1 overrides BIG: its own declaration, path and payload.
         let b_big = declaration(&rows, 1, 1);
         assert!(!std::sync::Arc::ptr_eq(b_big, declaration(&rows, 0, 1)));
         assert_eq!(b_big.path, "rows.records-b.derivations.BIG");
         assert_eq!(literal_payload(&spec, b_big), "big-override");
         assert!(b_big.handler.is_none());
-        // Template 0 overrides NOTE likewise.
         let a_note = declaration(&rows, 0, 2);
         assert!(!std::sync::Arc::ptr_eq(a_note, declaration(&rows, 1, 2)));
         assert_eq!(a_note.path, "rows.records-a.derivations.NOTE");
         assert_eq!(literal_payload(&spec, a_note), "note-a");
-        // Every template still carries every selected column exactly once.
         for template in &rows.templates {
             let mut columns = template
                 .declarations
@@ -2224,16 +2115,13 @@ mod tests {
     #[test]
     fn template_scope_stays_outside_the_shared_declaration() {
         let (rows, _) = shared_default_rows();
-        // Driver and grouping remain per-template state even where the
-        // declarations themselves are shared.
         assert_eq!(rows.templates[0].driver, "SRC");
         assert_eq!(rows.templates[1].driver, "ALT");
         assert_eq!(rows.templates[2].driver, "SRC");
         assert_eq!(rows.templates[0].groups, None);
         assert_eq!(rows.templates[2].groups, Some(vec!["ID".to_string()]));
-        // A repeated preparation of the same document admits the same
-        // per-template structure (sharing is per-preparation, never a
-        // cross-run cache of bound or prepared state).
+        // Sharing is per-preparation, never a cross-run cache of bound or
+        // prepared state.
         let (repeated, _) = shared_default_rows();
         for (template, again) in rows.templates.iter().zip(&repeated.templates) {
             assert_eq!(template.id, again.id);
@@ -2247,9 +2135,6 @@ mod tests {
         }
     }
 
-    /// Templates a (SRC, derives column 0), b (ALT, derives 0 and 1) and c
-    /// (SRC grouped by SRC.ID, derives 0). Column 2 is left to the column
-    /// phase by every template.
     fn scoped_templates() -> Templates {
         let template = |id: &str, driver: &str, groups: Option<&str>, columns: &[usize]| Template {
             id: id.into(),
@@ -2288,13 +2173,10 @@ mod tests {
                 .map(|binding| (binding.scope, binding.driver.to_string(), binding.templates))
                 .collect::<Vec<_>>()
         };
-        // Only a and c leave column 1; both are driven by SRC.
         assert_eq!(
             summary(rows.column_bindings(1, false, "SRC")),
             [(ColumnScope::Template, "SRC".to_string(), vec![0, 2])]
         );
-        // Every template leaves column 2: one binding per distinct driver, in
-        // construction order, each completing its own driver's templates.
         assert_eq!(
             summary(rows.column_bindings(2, false, "SRC")),
             [
@@ -2302,13 +2184,10 @@ mod tests {
                 (ColumnScope::Template, "ALT".to_string(), vec![1]),
             ]
         );
-        // A qualified aggregate keeps the whole-dataset scope through the
-        // primary port, for every template that leaves the column.
         assert_eq!(
             summary(rows.column_bindings(2, true, "PRIMARY")),
             [(ColumnScope::Dataset, "PRIMARY".to_string(), vec![0, 1, 2])]
         );
-        // No template leaves column 0.
         assert!(summary(rows.column_bindings(0, false, "SRC")).is_empty());
     }
 

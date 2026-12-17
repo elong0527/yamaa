@@ -1,4 +1,3 @@
-//! Resolve every column's `mandatory` without a study document and enforce it.
 //! Output-key validation enforces a key column; every other mandatory column
 //! receives one presence check at its completed checkpoint, scoped by the
 //! value-level where clauses wherever an entry changes the resolution.
@@ -33,8 +32,6 @@ fn finding(code: C, path: String, context: &[(&str, V)]) -> PreflightFinding {
     ))
 }
 
-/// An entry whose own `mandatory` or `core` resolves differently from its
-/// column: it decides the rows its where clause selects.
 struct ValueResolution {
     clause: WhereClause,
     path: String,
@@ -46,7 +43,6 @@ pub(super) fn admit(
     groups: &mut [verifications::Verifications],
     result: &mut Vec<PreflightFinding>,
 ) {
-    // The dataset's class decides whether `core` derives `mandatory`.
     let tabulation = spec
         .submission
         .as_ref()
@@ -69,8 +65,6 @@ pub(super) fn admit(
             ));
         }
         let mandatory = resolve_mandatory(key.is_some(), declared, declared_core, tabulation);
-        // An entry resolves over its merged metadata, taking `mandatory` and
-        // `core` from the column where it declares neither.
         let mut overrides = Vec::new();
         for entry in values::levels(column) {
             let entry_path = spec.cite(entry.meta);
@@ -121,8 +115,6 @@ pub(super) fn admit(
             None => format!("{path}.core"),
         };
         if mandatory && overrides.is_empty() {
-            // A key's presence belongs to output-key validation; any other
-            // column's to its resolved submission `mandatory`.
             let code = if key.is_some() {
                 C::VerificationNotMissingRedundant
             } else {
@@ -151,7 +143,6 @@ pub(super) fn admit(
             continue;
         }
         if mandatory {
-            // Every row but those the relaxing entries select.
             groups[index].append_metadata(Verification {
                 path: stated_by,
                 check: Check::Mandatory(Some(RowScope {

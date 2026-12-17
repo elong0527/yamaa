@@ -1,4 +1,3 @@
-//! Project retained source-dependent binding findings without rebinding or IO.
 use super::{BindFinding, SourceDeclaration};
 use crate::json::Value as V;
 use crate::{
@@ -17,7 +16,6 @@ fn context<const N: usize>(fields: [(&str, V); N]) -> Context {
     fields.into_iter().map(|(k, v)| (k.into(), v)).collect()
 }
 impl column_dependencies::Diagnostic {
-    /// One canonical cause mapping for the dependency service and original compiler.
     pub fn diagnostic_code(&self) -> C {
         match self {
             Self::Cycle { .. } => C::ColumnDependencyCycle,
@@ -26,7 +24,6 @@ impl column_dependencies::Diagnostic {
             Self::KeyDependency { .. } => C::ColumnKeyDependency,
         }
     }
-    /// Names and authored operation paths belong to the compiler's bound phase.
     /// Inconsistent caller-supplied metadata has no fabricated semantic projection.
     pub fn specification_diagnostic(
         &self,
@@ -76,9 +73,6 @@ impl column_dependencies::Diagnostic {
 }
 
 impl BindFinding {
-    /// The retained source identifies the already-selected driver. No source schema
-    /// is queried here, and resource/parser policy failures remain outside this type.
-    /// Every retained original-document binding family uses the common projection.
     pub fn diagnostics(&self, source: &SourceDeclaration) -> Option<Vec<Diagnostic>> {
         let (code, path, values) = match self {
             Self::Odm(diagnostic)
@@ -128,12 +122,8 @@ impl BindFinding {
             } => {
                 // Scope raises a grouping finding only for a read qualified
                 // by the driver whose groups lack the variable, so the
-                // qualifier names that driver: the grouped row template's
-                // own `dataset`. A column-level window reads only a driver
-                // every row template shares (WINDOW-11), so its grouped
-                // templates are over that driver too. The specification's
-                // driver is the input behind the first row template, which a
-                // later template need not share (ROW-5, NAME-4).
+                // qualifier names that driver (WINDOW-11); the specification's
+                // driver need not be it (ROW-5, NAME-4).
                 let driver = || name.split_once('.').map(|(driver, _)| text(driver));
                 let (code, values) = match finding {
                     reference_scope::Finding::UnknownField => (
@@ -284,7 +274,6 @@ impl BindFinding {
 }
 
 impl BindFinding {
-    /// Move this finding out, leaving one that holds nothing.
     pub(super) fn take(&mut self) -> Self {
         std::mem::replace(
             self,
@@ -294,8 +283,6 @@ impl BindFinding {
             },
         )
     }
-    /// A withheld finding that a rewrite no longer words by what an input
-    /// stores: the finding itself again, which the schemas decide.
     pub(super) fn release(&mut self) {
         if let Self::Withheld(inner) = self {
             let inner = inner.take();

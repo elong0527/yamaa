@@ -1,8 +1,5 @@
-//! Submission admission on the specification alone and completed-column
-//! length binding, read from the typed tree: every rule that needs no project
-//! file, including those that read the model a 1.0 specification declares
-//! (SUB-23). Standard, document and terminology composition remains the
-//! Define use case.
+//! Submission admission on the specification alone (SUB-23). Standard,
+//! document and terminology composition remains the Define use case.
 use super::*;
 use crate::json::Value as V;
 use crate::{
@@ -38,7 +35,6 @@ fn finding(code: C, path: &str, fields: &[(&str, V)]) -> PreflightFinding {
             .collect(),
     ))
 }
-/// The submission data type a column declares, or the one its type implies.
 fn data_type<'a>(kind: &'a str, declared: Option<&'a ast::Text>) -> &'a str {
     declared.map_or(
         match kind {
@@ -49,12 +45,9 @@ fn data_type<'a>(kind: &'a str, declared: Option<&'a ast::Text>) -> &'a str {
         |declared| declared.text.as_str(),
     )
 }
-/// A written length or significant-digit count: a non-negative integer, and
-/// a length is never zero.
 fn valid_count(field: &str, value: &Constant) -> bool {
     matches!(&value.value, Literal::Int(value) if !value.starts_with('-') && (field != "length" || value != "0"))
 }
-/// The `max` each of a `str` column's `max_length` verifications writes.
 fn maxima(column: &ast::Column) -> Vec<&Constant> {
     if column.kind != ColumnType::Str {
         return Vec::new();
@@ -96,23 +89,19 @@ fn reserved(
         }
     }
 }
-/// A declared origin's type and description.
 struct Declared<'a> {
     kind: &'a str,
     description: Option<&'a str>,
 }
 impl Declared<'_> {
-    /// The column a Predecessor origin names, when its description has the form.
     fn predecessor(&self) -> Option<origin::Predecessor<'_>> {
         (self.kind == OriginType::Predecessor.name())
             .then_some(self.description?)
             .and_then(origin::predecessor)
     }
 }
-/// The origins a column or a value-level entry declares at `path`, each
-/// checked on its own: at least one (SUB-14), each one's description
-/// (SUB-16), and a method beside a `Derived` origin anywhere (SUB-18). An
-/// origin's missing description is reported at its own `origins[<i>]`.
+/// Each origin is checked on its own: at least one (SUB-14), each one's
+/// description (SUB-16), and a method beside a `Derived` origin (SUB-18).
 fn origins<'a>(
     spec: &ast::Spec,
     metadata: &'a SubmissionMetadata,
@@ -172,8 +161,7 @@ fn origins<'a>(
     declared
 }
 
-/// A column's or a value-level entry's effective submission metadata: the
-/// entry's own field, or the column's where the entry declares none.
+/// The entry's own field, or the column's where the entry declares none.
 #[derive(Clone, Copy)]
 struct Effective<'a> {
     data_type: Option<&'a ast::Text>,
@@ -197,8 +185,6 @@ impl<'a> Effective<'a> {
     }
 }
 
-/// The type, count and length findings a column's or an entry's effective
-/// metadata raises at `path`.
 fn admit_counts(
     spec: &ast::Spec,
     column: &ast::Column,
@@ -252,9 +238,7 @@ fn admit_counts(
         return;
     }
     // SUB-7: a date or datetime never declares a length, whatever type it is
-    // submitted as. A text column may omit it: whether a published length
-    // replaces it depends on the sections that list the specification, so
-    // composition checks it (SUB-23).
+    // submitted as. A text column may omit it: composition checks it (SUB-23).
     let length_type = !["date", "datetime", "time"].contains(&kind)
         && ["text", "integer", "float"].contains(&resolved);
     if length_type && resolved != "text" && effective.length.is_none() && maxima.is_empty() {
@@ -295,10 +279,8 @@ fn admit_counts(
     }
 }
 
-/// The dataset rules that read the model a specification declares, checked
-/// on the specification alone (SUB-23): the class belongs to the model
-/// (SUB-10), and an ADaM dataset declares no `domain` and is never
-/// `non_standard` (SUB-5).
+/// The class belongs to the model (SUB-10), and an ADaM dataset declares no
+/// `domain` and is never `non_standard` (SUB-5).
 fn admit_dataset_model(
     spec: &ast::Spec,
     dataset: &ast::DatasetSubmission,
@@ -333,11 +315,8 @@ fn admit_dataset_model(
     }
 }
 
-/// One column's or value-level entry's declarations, as the rules of the
-/// model read them: its own metadata, the `core` and `mandatory` in effect
-/// for it (an entry's merged over its column's), the entry it is (`None`:
-/// the column itself), and the path its findings report at, the column's
-/// `submission` or the entry.
+/// The `core` and `mandatory` in effect (an entry's merged over its
+/// column's), and the entry it is (`None`: the column itself).
 #[derive(Clone, Copy)]
 struct ModelSite<'a> {
     own: &'a SubmissionMetadata,
@@ -347,14 +326,9 @@ struct ModelSite<'a> {
     path: &'a str,
 }
 
-/// The rules that read the model a specification declares, over one
-/// column's or value-level entry's declarations (`site`), checked on the
-/// specification alone (SUB-23): a core designation the model publishes
-/// (SUB-10), `Req` never relaxed by `mandatory: false` under SDTM or SEND, no
-/// `role` under ADaM (SUB-9), the one data type and display format the model
-/// submits a date as (SUB-6, SUB-25), and origin pairs the model admits
-/// (SUB-15). An entry reports only what it declares itself, since the column
-/// reports what it inherits.
+/// A core designation the model publishes (SUB-10), no `role` under ADaM
+/// (SUB-9), and origin pairs the model admits (SUB-15). An entry reports only
+/// what it declares itself, since the column reports what it inherits.
 fn admit_column_model(
     spec: &ast::Spec,
     column: &ast::Column,
@@ -480,8 +454,6 @@ fn admit_column_model(
     }
 }
 
-/// An authored length a `str` column without a `max_length` verification
-/// is bound by.
 fn authored_length<'a>(column: &ast::Column, length: Option<&'a Constant>) -> Option<&'a str> {
     match &length?.value {
         Literal::Int(value)
@@ -496,12 +468,10 @@ fn authored_length<'a>(column: &ast::Column, length: Option<&'a Constant>) -> Op
     }
 }
 
-/// The path of the `max_length` check a column's authored length implies.
 fn implied_max_length(spec: &ast::Spec, column: &ast::Column) -> String {
     format!("{}.verifications.max_length", spec.cite(column.meta))
 }
 
-/// One entry's authored length bound over the rows its where clause selects.
 struct ValueLength {
     column: usize,
     clause: WhereClause,
@@ -509,9 +479,6 @@ struct ValueLength {
     path: String,
 }
 
-/// Admit every entry's own metadata over its merged metadata, refute each
-/// entry's own origin against the derivations that can produce its rows
-/// (SUB-13), and collect the length bounds entries author.
 fn admit_entries(
     spec: &ast::Spec,
     output: &TableSchema,
@@ -566,8 +533,7 @@ fn admit_entries(
                 );
             }
             // An explicit verification binds the entire column once. Only
-            // authored entry lengths without such a verification introduce a
-            // scoped check.
+            // authored entry lengths without one introduce a scoped check.
             if let (Some(max), Some(clause)) = (
                 authored_length(column, own.length.as_ref()),
                 super::value_level::clause(entry, output, index),
@@ -628,7 +594,6 @@ fn apply_value_bounds_and_inventory(
     result: &mut Vec<PreflightFinding>,
     lengths: &[ValueLength],
 ) -> Result<(), PrepareError> {
-    // Apply the final effective bounds over the rows each entry selects.
     // Equal entry bounds share the column's existing check; differing ones
     // replace the column's bound only on the rows their entries select.
     for (column, group) in groups.iter_mut().enumerate() {
@@ -893,9 +858,7 @@ pub(super) fn admit(
 
 /// SUB-26: a `str` column whose submission data type is a date or time type
 /// has each present completed value checked against that type's ISO 8601
-/// form, after its length and before its terminology. A value-level entry
-/// declaring a data type other than the column's decides the rows its where
-/// clause selects, and the column's data type every other row.
+/// form, after its length and before its terminology.
 fn data_type_checks(
     spec: &ast::Spec,
     output: &TableSchema,
@@ -911,9 +874,6 @@ fn data_type_checks(
             .as_ref()
             .and_then(|submission| submission.metadata.data_type.as_ref());
         let effective = declared.map_or("text", |declared| declared.text.as_str());
-        // Entries declaring their own, different data type, each over the
-        // rows its where clause selects. Value-level admission reports a
-        // clause it cannot select by.
         let mut overrides = Vec::new();
         for entry in values::levels(column) {
             let Some(own) = &entry.metadata.data_type else {
@@ -930,7 +890,6 @@ fn data_type_checks(
         if let Some((declared, form)) =
             declared.and_then(|declared| Some((declared, Form::of(&declared.text)?)))
         {
-            // Every row but those the overriding entries select.
             let scope = (!overrides.is_empty()).then(|| RowScope {
                 clauses: overrides
                     .iter()
@@ -960,10 +919,6 @@ fn data_type_checks(
     }
 }
 
-/// The width one numeric declaration states (SUB-29), or none for a field it
-/// leaves out or writes in a form no width check reads: a `length` or
-/// `significant_digits` that validation refuses, one beyond any count, and a
-/// `display_format` other than a `w.d` format with an empty name.
 fn numeric_width(metadata: &SubmissionMetadata, field: &str) -> Option<(NumericWidth, ast::Meta)> {
     let count = |constant: &Constant| match &constant.value {
         Literal::Int(text) => text.parse::<usize>().ok(),
@@ -995,9 +950,7 @@ fn numeric_width(metadata: &SubmissionMetadata, field: &str) -> Option<(NumericW
 
 /// SUB-29: an `int` or `float` column's `length`, `significant_digits` and
 /// `w.d` `display_format` each describe its present completed values, checked
-/// where SUB-26 checks a data type, and a wider value is a warning. A value-level entry that declares its own
-/// different width decides the rows its where clause selects, and the
-/// column's width every other row.
+/// where SUB-26 checks a data type.
 fn numeric_width_checks(
     spec: &ast::Spec,
     output: &TableSchema,
@@ -1017,8 +970,6 @@ fn numeric_width_checks(
                 "significant_digits" => metadata.significant_digits.is_some(),
                 _ => metadata.display_format.is_some(),
             };
-            // Entries declaring their own, different width, each over the
-            // rows its where clause selects.
             let mut overrides = Vec::new();
             for entry in values::levels(column) {
                 if !own(&entry.metadata) {
@@ -1055,9 +1006,8 @@ fn numeric_width_checks(
     }
 }
 
-/// SUB-29: a width check is a `warning`. A value wider than its declaration
-/// is reported as a violated row of the run report; the run still publishes
-/// its output, and needs no `output.report` to do so.
+/// SUB-29: a width check is a `warning`; the run still publishes its output,
+/// and needs no `output.report` to do so.
 fn append_numeric_width(
     group: &mut verifications::Verifications,
     path: String,
@@ -1071,9 +1021,8 @@ fn append_numeric_width(
     });
 }
 
-/// SUB-27: a dataset whose class is a tabulation class, so of the `sdtm` or
-/// `send` family, writes no `datetime` column; its date and time text is a
-/// `str` column with a date or time data type.
+/// SUB-27: a dataset whose class is a tabulation class writes no `datetime`
+/// column; its date and time text is a `str` column with a date or time data type.
 fn reject_datetime_columns(
     spec: &ast::Spec,
     output: &BTreeSet<&str>,

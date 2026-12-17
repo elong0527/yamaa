@@ -1,4 +1,3 @@
-//! Compile original output-window declarations into the existing shared evaluator.
 use super::*;
 use crate::expression_table::Verb;
 use crate::result_type::ResultType;
@@ -37,10 +36,6 @@ pub(super) struct Declaration {
     groups: Vec<String>,
     order: Vec<(String, bool, bool)>,
     filter: Option<(String, Result<CompiledExpression, CompileError>)>,
-    /// The path of each read, in [`Declaration::operands`] order, as the tree
-    /// writes it: `baseline_flag` names its operands `source` and
-    /// `reference` and its tie-break terms in `window.order_by` (P-OP-2,
-    /// P-OP-3, P-ORD-1).
     reads: Vec<String>,
 }
 #[derive(Debug)]
@@ -61,9 +56,6 @@ impl WindowFinding {
     pub fn definition(&self) -> crate::diagnostic::Definition {
         self.diagnostic_code().definition()
     }
-    /// Retain the authored failure without consulting a host or source table.
-    /// A repeated group variable also names the form `group_by` takes
-    /// (WINDOW-3).
     pub fn diagnostic(&self) -> crate::diagnostic::Diagnostic {
         use crate::diagnostic::Diagnostic;
         use crate::json::Value as JsonValue;
@@ -100,11 +92,8 @@ impl Declaration {
             }
         }
     }
-    /// The window at `e`: its function and operands, partitions, order and
-    /// filter. A baseline's date and tie-break terms are the tree's order,
-    /// so the window has no order of its own; a written `window.order_by`
-    /// that does not start with the date is refused before binding
-    /// (WINDOW-5).
+    /// A written `window.order_by` that does not start with a baseline's date
+    /// is refused before binding (WINDOW-5).
     pub fn from_tree(spec: &ast::Spec, e: ExprId) -> Result<Self, PrepareError> {
         use ast::{RankMethod, Slot, WindowFunction};
         let ExprKind::Window(window) = &spec.expr(e).kind else {
@@ -204,9 +193,6 @@ impl Declaration {
             reads,
         })
     }
-    /// Each variable the window names, with the path of the operand that
-    /// names it, in authored order: the operation's own operands, then every
-    /// `window.group_by` and `window.order_by` entry, each at its read's path.
     fn operands(&self) -> Vec<(&str, String)> {
         let mut names = Vec::new();
         match &self.kind {
@@ -230,14 +216,9 @@ impl Declaration {
         debug_assert_eq!(names.len(), self.reads.len());
         names.into_iter().zip(self.reads.iter().cloned()).collect()
     }
-    /// WINDOW-11: a column-level window spans the rows of every row template
-    /// and reads a qualified field at the record that built each row. When
-    /// the row templates do not all share one driver, a field of a dataset
-    /// whose records build some of those rows (`records`: each driver, and
-    /// the input each driver intermediate reads) names no record of the
-    /// other templates' rows. Each such read is refused at its operand,
-    /// `window.filter` names included, naming the distinct `drivers` in
-    /// construction order. Nothing here depends on a source schema.
+    /// WINDOW-11: when the row templates do not all share one driver, a field
+    /// of a dataset whose records build some of those rows names no record of
+    /// the other templates' rows. Nothing here depends on a source schema.
     fn driver_findings(
         &self,
         drivers: &[&str],
@@ -272,16 +253,9 @@ impl Declaration {
             findings.push(finding.diagnostic());
         }
     }
-    /// A driver field the window reads is a scalar source of each row it
-    /// partitions or orders. Under grouped construction it must be a group key
-    /// (ROW-5 for a row template, NAME-4 at column level). A column-level
-    /// window spans every constructed row, and preparation has already refused
-    /// its read of a driver that some row template does not share
-    /// (`column_driver_findings`, WINDOW-11). So every grouped template a
-    /// column-level read reaches here is over the read's own driver, as
-    /// NAME-4 checks for any column-level read. Returns whether any such read
-    /// was refused. `check` reports the same refusals without a source schema,
-    /// from the tree.
+    /// Under grouped construction a driver field the window reads must be a
+    /// group key (ROW-5 for a row template, NAME-4 at column level). `check`
+    /// reports the same refusals without a source schema, from the tree.
     pub(super) fn group_findings(
         &self,
         catalog: &Catalog,
@@ -323,7 +297,6 @@ impl Declaration {
         }
         Ok(findings.len() != start)
     }
-    /// The compiled `window.filter`, when it compiled.
     pub(super) fn filter_plan(&self) -> Option<&CompiledExpression> {
         self.filter
             .as_ref()
@@ -416,9 +389,7 @@ impl Declaration {
             Ok(column)
         };
         // Each read binds at the path its tree writes, in the order of
-        // `operands`: a 1.0 tree names baseline_flag's operands `reference`
-        // and `source` and writes its tie-break terms in `window.order_by`
-        // (P-OP-2, P-OP-3, P-ORD-1).
+        // `operands` (P-OP-2, P-OP-3, P-ORD-1).
         let mut paths = self.operands().into_iter().map(|(_, path)| path);
         let mut path = || paths.next().ok_or(BindError::Internal);
         let kind = match &self.kind {
@@ -551,8 +522,7 @@ impl Declaration {
 
 /// WINDOW-11 for every window of one column-level derivation: the
 /// derivation itself or a `case` result, the only places a window nests
-/// (EXPR-3). `drivers` are the row templates' distinct drivers in
-/// construction order, and `records` each dataset whose records build rows.
+/// (EXPR-3).
 pub(super) fn column_driver_findings(
     spec: &ast::Spec,
     root: ExprId,
@@ -568,8 +538,6 @@ pub(super) fn column_driver_findings(
     Ok(())
 }
 
-/// Admit the window at `e`: its partitions within the key limit, and its
-/// filter within the expression compiler's.
 pub(super) fn admit(spec: &ast::Spec, e: ExprId) -> Result<(), PrepareError> {
     use crate::limits::Limits;
     let ExprKind::Window(window) = &spec.expr(e).kind else {
@@ -588,9 +556,6 @@ pub(super) fn admit(spec: &ast::Spec, e: ExprId) -> Result<(), PrepareError> {
 }
 
 impl Declaration {
-    /// Each order term the window reads, with its read's path, in order: a
-    /// baseline's date and tie-break terms, its own operands
-    /// ([`Self::operands`]), or each `window.order_by` term.
     fn order_terms(&self) -> Vec<(&str, String)> {
         let mut operands = self.operands();
         let order = operands.split_off(operands.len() - self.order.len());
@@ -606,10 +571,8 @@ impl Declaration {
         }
     }
     /// A baseline's date has one type, `date` or `datetime`, and its
-    /// reference that type (VALUE-2). A date whose types do not all compare,
-    /// such as `date` beside `datetime`, is refused as an order term
-    /// instead (VALUE-22); a type no source decides, or a result that is
-    /// always missing, is not compared.
+    /// reference that type (VALUE-2). A date whose types do not all compare
+    /// is refused as an order term instead (VALUE-22).
     fn baseline_type_finding(
         &self,
         date_kind: ResultType,

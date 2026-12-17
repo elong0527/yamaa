@@ -1,13 +1,9 @@
-//! Output-declaration findings retain their validation vocabulary at the cause.
 use super::{OutputFinding, MAX_OUTPUT_DECIMALS};
 use crate::diagnostic::{ConditionCode as C, Diagnostic};
 use crate::json::Value as V;
 
-/// `unknown_artifact_profile` (OUTPUT-5) for `path`, whose extension the
-/// closed mapping does not hold, at `spec_paths`: `output.path` or
-/// `output.report` for a specification's file, none for a table saved to a
-/// path its caller names. Its context names the path as written and the
-/// extensions the mapping holds.
+/// `unknown_artifact_profile` (OUTPUT-5) for `path`, at `spec_paths`: none
+/// for a table saved to a path its caller names.
 pub fn unknown_artifact_profile(path: &str, spec_paths: Vec<String>) -> Diagnostic {
     Diagnostic::new(
         C::OutputUnknownProfile,
@@ -29,8 +25,6 @@ pub fn unknown_artifact_profile(path: &str, spec_paths: Vec<String>) -> Diagnost
 }
 
 impl OutputFinding {
-    /// This represents the existing finding. The caller still reaches output
-    /// declaration checks only after derivation, key checks and verification.
     pub fn diagnostic(&self) -> Diagnostic {
         let (code, path, fields) = match self {
             Self::UnknownProfile { path } => {

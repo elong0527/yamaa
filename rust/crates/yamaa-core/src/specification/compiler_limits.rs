@@ -1,4 +1,3 @@
-//! Classified compiler policy refusals retain the capacity that was exhausted.
 use super::*;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -33,8 +32,6 @@ pub(super) fn regex_resource(resource: crate::portable_regex::Resource) -> &'sta
     }
 }
 impl CompilerLimit {
-    /// A resource refusal of the expression compiler at `path`, the field
-    /// its text is written at; a language finding is no limit.
     pub fn expression(error: &crate::expression::CompileError, path: Option<&str>) -> Option<Self> {
         use crate::expression::{CompileError, Resource};
         let CompileError::Limit {
@@ -56,8 +53,8 @@ impl CompilerLimit {
     }
 }
 impl PrepareError {
-    /// A resource refusal of the expression compiler; a language finding is
-    /// retained for binding instead and never reaches this projection.
+    /// A language finding is retained for binding instead and never reaches
+    /// this projection.
     pub(super) fn expression(error: crate::expression::CompileError, path: Option<&str>) -> Self {
         CompilerLimit::expression(&error, path).map_or(Self::Internal, Self::Limit)
     }

@@ -1,6 +1,5 @@
-//! Verification admission and deferred declaration diagnostics, read from the
-//! typed tree. Every declaration's vocabulary is admitted before any payload
-//! compiles; the valid prefix executes only after derivation and output keys.
+//! Every declaration's vocabulary is admitted before any payload compiles;
+//! the valid prefix executes only after derivation and output keys.
 use super::*;
 mod lookups;
 use crate::json::Value as JsonValue;
@@ -14,7 +13,6 @@ use crate::{
     value::Value,
 };
 
-/// The operations a column's `verifications` admit.
 const COLUMN_OPERATIONS: [&str; 5] = [
     "not_missing",
     "allowed_values",
@@ -22,7 +20,6 @@ const COLUMN_OPERATIONS: [&str; 5] = [
     "max_length",
     "matches",
 ];
-/// The operations the root `verifications` admit.
 const DATASET_OPERATIONS: [&str; 4] = ["unique", "all_or_none", "assert", "row_count"];
 
 enum DeclarationFinding {
@@ -34,8 +31,6 @@ enum DeclarationFinding {
     Diagnostic(Diagnostic),
 }
 
-/// Why compiling a check ends the valid prefix: a declaration finding, after
-/// any predicate checkpoint that precedes it, or a refusal of the whole spec.
 enum Stop {
     Defer(Box<(DeclarationFinding, Option<Verification>)>),
     Refuse(PrepareError),
@@ -61,8 +56,7 @@ fn defer(path: impl Into<String>, code: ConditionCode, reason: impl Into<String>
 fn deferred(diagnostic: Diagnostic) -> Stop {
     DeclarationFinding::Diagnostic(diagnostic).into()
 }
-/// A deferred declaration finding that also names the identifier it is
-/// about, so its condition's message can name it (P-MSG-1).
+/// A deferred declaration finding that also names the identifier it is about (P-MSG-1).
 fn defer_named(
     path: impl Into<String>,
     code: ConditionCode,
@@ -80,17 +74,12 @@ fn defer_named(
     ))
 }
 
-/// What a verification predicate reads besides the output columns: a
-/// dataset check also reads the fields of named intermediates, and a
-/// `not_missing`'s `when` the completed columns alone (CHECK-5).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Reads {
     Lookups,
     Columns,
 }
 
-/// Compile one verification predicate: grammar text over the output columns
-/// and, as `reads` admits, the fields of named intermediates.
 fn predicate(
     spec: &ast::Spec,
     root: ExprId,
@@ -116,9 +105,8 @@ fn predicate(
     };
     let plan = match &formula.compiled {
         Ok(plan) => plan,
-        // Every grammar failure, including an invalid expression, reports the
-        // shared structured {position, predicate} context that `when` and
-        // `filter` report; verifications add no prose-only variant.
+        // Every grammar failure reports the shared structured {position,
+        // predicate} context; verifications add no prose-only variant.
         Err(CompileError::Invalid {
             position, failure, ..
         }) => {
@@ -149,9 +137,8 @@ fn predicate(
         )));
     }
     // An output column's declared type decides a comparison before any
-    // record is read (FORMULA-5, P9); a lookup's field is typed when its
-    // schema is captured. A predicate defers its first fault, as a run
-    // stops at it.
+    // record is read (FORMULA-5, P9). A predicate defers its first fault, as
+    // a run stops at it.
     let kind = |name: &str| column(name).map(|c| output.columns()[c].kind);
     if let Some(fault) = types::predicate_kinds(plan, |name| kind(name).map(Into::into), None)
         .into_iter()
@@ -179,9 +166,7 @@ fn predicate(
         .map_err(|_| PrepareError::Internal)
 }
 
-/// Compile `output.filter` over the completed declared columns alone
-/// (OUTPUT-13): the judgement a `not_missing`'s `when` makes, with a name
-/// outside the declared columns reported against the output filter.
+/// Compile `output.filter` over the completed declared columns alone (OUTPUT-13).
 pub(super) fn output_filter(
     spec: &ast::Spec,
     output: &TableSchema,
@@ -292,8 +277,6 @@ fn redundant_unique(spec: &ast::Spec, result: &mut Vec<PreflightFinding>) {
     }
 }
 
-/// The output column a check names; an unknown column ends the prefix at
-/// `{path}.{field}`.
 fn named_column(
     named: &ast::Named,
     output: &TableSchema,
@@ -317,7 +300,6 @@ fn named_column(
         })
 }
 
-/// A written row-count bound: canonical integer text of any width.
 fn count_bound(bound: Option<&ast::Constant>) -> Result<Option<RowCountBound>, PrepareError> {
     bound
         .map(|bound| {
@@ -331,7 +313,6 @@ fn count_bound(bound: Option<&ast::Constant>) -> Result<Option<RowCountBound>, P
         .transpose()
 }
 
-/// A written row-count fraction: an integer or a finite binary64 value.
 fn fraction(bound: Option<&ast::Constant>) -> Result<Option<f64>, PrepareError> {
     bound
         .map(|bound| match &bound.value {
@@ -342,8 +323,7 @@ fn fraction(bound: Option<&ast::Constant>) -> Result<Option<f64>, PrepareError> 
         .transpose()
 }
 
-/// A dataset check's predicates, compiled before any declaration finding
-/// defers: `[when, require]` for `assert`, `[filter, when]` for `row_count`.
+/// `[when, require]` for `assert`, `[filter, when]` for `row_count`.
 type Predicates = [Option<Result<BoundPredicate, Diagnostic>>; 2];
 
 fn compile_predicates(
@@ -382,7 +362,6 @@ fn compile_predicates(
     })
 }
 
-/// Compile one dataset check over the output columns and its predicates.
 fn dataset_check(
     check: &DatasetCheck,
     path: &str,
@@ -514,10 +493,8 @@ fn row_count(
     )
 }
 
-/// Compile one `not_missing`: a `max_fraction` lies from 0 through 1 or
-/// fails at the field, as a `row_count`'s does, and its `when`, compiled
-/// before any payload finding defers, reads completed columns (CHECK-5,
-/// CHECK-4).
+/// A `max_fraction` lies from 0 through 1 or fails at the field, and its
+/// `when` reads completed columns (CHECK-5, CHECK-4).
 fn not_missing(
     max_fraction: Option<&ast::Constant>,
     path: &str,
@@ -537,11 +514,8 @@ fn not_missing(
 
 /// Every column's verifications: its declared checks, then those its
 /// terminology, value-level entries, `mandatory` and submission metadata
-/// imply. Their findings join `findings` in that order, with the dataset
-/// `unique` that restates the keys between `mandatory` and submission, whose
-/// origins `reads` checks (SUB-19, SUB-20). A `projectless` 1.x
-/// specification's terminology is each codelist and inventory vocabulary it
-/// binds, which fails instead (CT-13).
+/// imply, whose origins `reads` checks (SUB-19, SUB-20). A `projectless`
+/// specification's terminology fails instead (CT-13).
 pub(super) fn prepare_columns(
     spec: &ast::Spec,
     output: &TableSchema,
@@ -602,9 +576,6 @@ impl Verifications {
         self.identities.push(None);
     }
 
-    /// Refuse every operation outside `admitted`, before any payload
-    /// compiles, and record each declared `warning`. Each check is its path
-    /// with its unsupported operation, if any, and its severity.
     fn vocabulary<'a>(
         checks: impl Iterator<Item = (&'a str, Option<&'a str>, Severity)>,
         admitted: &[&str],
@@ -624,9 +595,8 @@ impl Verifications {
         Ok(result)
     }
 
-    /// Compile checks in declaration order, each after its identifier, until
-    /// one defers a finding: that closes the valid prefix, and the finding is
-    /// reported at its checkpoint.
+    /// Compile checks in declaration order until one defers a finding: that
+    /// closes the valid prefix.
     fn compile_prefix<'a, C>(
         &mut self,
         checks: impl Iterator<Item = (&'a C, String, Option<&'a ast::Text>, Severity)>,
@@ -672,7 +642,6 @@ impl Verifications {
         Ok(())
     }
 
-    /// The root `verifications`, over the completed dataset.
     pub(super) fn prepare(spec: &ast::Spec, output: &TableSchema) -> Result<Self, PrepareError> {
         let paths = spec
             .checks
@@ -707,7 +676,6 @@ impl Verifications {
         Ok(result)
     }
 
-    /// One column's `verifications`, over its completed values.
     pub(super) fn prepare_column(
         spec: &ast::Spec,
         output: &TableSchema,
@@ -729,8 +697,7 @@ impl Verifications {
             }),
             &COLUMN_OPERATIONS,
         )?;
-        // Admit each `when` before any payload finding defers, as the dataset
-        // checks admit their predicates.
+        // Admit each `when` before any payload finding defers.
         let mut whens = checks
             .iter()
             .map(|check| match &check.kind {

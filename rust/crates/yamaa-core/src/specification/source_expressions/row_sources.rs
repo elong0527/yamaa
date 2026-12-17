@@ -1,10 +1,5 @@
-//! Structured source operands preserve options in every scalar row wrapper.
 use super::*;
 
-/// A structured source of a row template, the column phase or a lookup's
-/// own records: a lookup read through its selector, another input's field
-/// through its implicit join, a driver field or a column, each in this
-/// scope ([`BindContext::direct_read`]).
 pub(in crate::specification) fn bind(
     cx: &mut BindContext<'_, '_>,
     declaration: &Declaration,
@@ -37,7 +32,6 @@ pub(in crate::specification) fn bind(
     } else {
         let dataset = name.split_once('.').map(|(dataset, _)| dataset);
         let donor = dataset.and_then(|dataset| catalog.joined(dataset));
-        // The relation's layout, with each field's kind.
         let schema = if let Some(donor) = donor {
             Some((donor.schema.clone(), donor.kinds()))
         } else if let Some(dataset) = dataset {

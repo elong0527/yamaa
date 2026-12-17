@@ -1,4 +1,3 @@
-//! R013 declarations select one of the three admitted relation contexts.
 use super::*;
 use crate::{
     bound_expression::{Binding, BoundPredicate, Read},
@@ -11,52 +10,40 @@ use crate::{
 };
 use std::collections::BTreeSet;
 
-/// One aggregate as binding reads it from the tree.
 #[derive(Clone, Debug)]
 pub(super) struct Declaration {
     expression: String,
     expression_path: String,
     path: String,
-    /// The aggregate's node, which the tree types.
     expr: ExprId,
     compiled: Result<CompiledExpression, CompileError>,
     groups: Vec<String>,
     keys: Option<Vec<(String, match_values::Declaration)>>,
     /// A written `key` that names no pair (LOOKUP-5).
     empty_key: bool,
-    /// An aggregate without `key` of its own, which matches on its input's
-    /// declared `key` (LOOKUP-5, D63).
     from_input: bool,
     filter: Option<(String, Result<CompiledExpression, CompileError>)>,
     derive: Option<Vec<DeriveDeclaration>>,
     derive_relations: Vec<String>,
     derive_references: Vec<String>,
     between: Option<lookup_range::Declaration>,
-    /// The order `STR_JOIN` joins in: each term's name, whether it is
-    /// descending and whether missing sorts first (LOOKUP-10, VALUE-22).
+    /// Each term's name, whether it is descending and whether missing sorts
+    /// first (LOOKUP-10, VALUE-22).
     order: Vec<(String, bool, bool)>,
-    /// The text `STR_JOIN` writes between two values (FORMULA-18).
     separator: Option<String>,
-    /// Whether `STR_JOIN` and `COUNT(x)` take each value once (FORMULA-18).
     distinct: bool,
-    /// The probability at which `QUANTILE` reads its quantile, from 0 to 1
-    /// once admitted (FORMULA-18).
     quantile: Option<f64>,
 }
 #[derive(Clone, Debug)]
 struct DeriveDeclaration {
     name: String,
     kind: ColumnType,
-    /// The binding's derivation.
     expr: ExprId,
     handler: Option<crate::conversion::LiteralHandler>,
     path: String,
     intermediate_names: Vec<String>,
 }
 impl Declaration {
-    /// The result type of each derive binding's derivation over `names`, in
-    /// declaration order, typed within the aggregate, where every binding
-    /// names its declared type.
     fn derive_types(
         &self,
         tree: &types::Tree,
@@ -71,10 +58,8 @@ impl Declaration {
             .map(|binding| table.of(binding.expr))
             .collect())
     }
-    /// The column and type of the binding a bare `name` reads: the
-    /// binding's position after the relation's `stored` columns, and its
-    /// declared type. The reducer, the order, the filter and the range
-    /// bounds read a binding before a field of the same name (LOOKUP-22).
+    /// The reducer, the order, the filter and the range bounds read a binding
+    /// before a field of the same name (LOOKUP-22).
     fn binding(&self, name: &str, stored: usize) -> Option<(usize, Option<ColumnType>)> {
         self.derive
             .iter()
@@ -83,11 +68,8 @@ impl Declaration {
             .find(|(_, binding)| binding.name == name)
             .map(|(position, binding)| (stored + position, Some(binding.kind)))
     }
-    /// The aggregate at `e` as binding reads it. `named` holds the named
-    /// intermediates; a derive step inside an intermediate's own derivation
-    /// classifies the names it reads against the intermediates derived
-    /// before that one, as preparation did. `calls` says whether a project
-    /// call's arguments are among the names a binding reads.
+    /// `calls` says whether a project call's arguments are among the names a
+    /// binding reads.
     pub(super) fn from_tree(
         spec: &ast::Spec,
         e: ExprId,
@@ -164,7 +146,6 @@ impl Declaration {
         })
     }
 }
-/// A written probability: an integer or a binary64 value (FORMULA-18).
 fn probability(constant: &ast::Constant) -> Option<f64> {
     match &constant.value {
         ast::Literal::Int(text) => text.parse().ok(),
@@ -184,16 +165,12 @@ fn diagnostic(
     value.diagnostic()
 }
 
-/// A derive step's bindings, with the relations and the qualified names
-/// they read.
 struct Derive {
     bindings: Vec<DeriveDeclaration>,
     relations: Vec<String>,
     references: Vec<String>,
 }
 
-/// The relations a derive step's filter names besides the named
-/// intermediates.
 fn filter_relations<'a>(
     filter: &'a Option<(String, Result<CompiledExpression, CompileError>)>,
     contains: &'a dyn Fn(&str) -> bool,
@@ -209,10 +186,7 @@ fn filter_relations<'a>(
         .filter(move |relation| !contains(relation))
 }
 
-/// The derive step of the aggregate at `e` (LOOKUP-22): each binding with
-/// what it reads, or the refusal preparation reports for it, in the order
-/// it has always reported them. `contains` and `kept` say whether a name is
-/// a named intermediate and whether it declares `keep`. With `admission`,
+/// The derive step of the aggregate at `e` (LOOKUP-22). With `admission`,
 /// each binding's derivation is admitted too, after its scope checks and
 /// before its handler.
 fn derive(
@@ -287,7 +261,6 @@ fn derive(
                 );
                 finding.text("variable", &reference);
                 finding.text("binding", name);
-                // The binding's expression, when its value is one.
                 match &spec.expr(value).kind {
                     ExprKind::Formula(formula) => finding.text("expr", &formula.text.text),
                     _ => finding.null("expr"),
@@ -343,10 +316,6 @@ fn derive(
     }))
 }
 
-/// An aggregate's written `key`: donor columns, each paired once with its
-/// same-named value, or each donor column with its written value. With
-/// `admission`, each written value is admitted as a key's match value, an
-/// operation outside the scalar and window verbs being an unsupported key.
 fn keys(
     spec: &ast::Spec,
     aggregate: &ast::Aggregate,
@@ -396,9 +365,6 @@ fn keys(
     }
 }
 
-/// Admit the aggregate at `e`, `depth` operations deep: its expression
-/// within the compiler's limits, its derive step, its key, and the one
-/// relation a derive step names (LOOKUP-22).
 pub(super) fn admit(
     spec: &ast::Spec,
     e: ExprId,
@@ -500,15 +466,12 @@ fn quantile_range(spec: &ast::Spec, aggregate: &ast::Aggregate) -> Vec<Preflight
         ))],
     }
 }
-/// A reduction that reads fields of the aggregate, named as FORMULA-18's
-/// field table writes it: the reducer over an expression, never `D.*`.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Reader {
     reducer: crate::expression::Reducer,
 }
 
 impl Reader {
-    /// The reducer over an expression `x`, spelled as the grammar spells it.
     fn form(self) -> String {
         format!("{}(x)", self.reducer.name())
     }
@@ -562,8 +525,6 @@ const REDUCER_FIELDS: [ReducerField; 4] = [
     },
 ];
 
-/// The fields of the aggregate `reducer` reads besides its argument, in
-/// FORMULA-18's field table's order: what a further argument is written as.
 pub(crate) fn reducer_fields(reducer: crate::expression::Reducer) -> Vec<&'static str> {
     REDUCER_FIELDS
         .iter()
@@ -573,12 +534,9 @@ pub(crate) fn reducer_fields(reducer: crate::expression::Reducer) -> Vec<&'stati
 }
 
 /// Each field of the aggregate written beside a reduction that reads it, as
-/// FORMULA-18's field table pairs them (LOOKUP-10). A reduction without a
-/// field it needs is unpaired, `missing` holding every such field; a field
-/// beside no reduction that reads it is unpaired, `missing` holding each of
-/// its readers, any one of which would pair it; fields of the same readers
-/// share one finding. Each list follows the table's order, and an
-/// `order_by` that lists no term orders nothing.
+/// FORMULA-18's field table pairs them (LOOKUP-10). Fields of the same
+/// readers share one finding, and an `order_by` that lists no term orders
+/// nothing.
 fn unpaired(
     spec: &ast::Spec,
     e: ExprId,
@@ -850,9 +808,7 @@ type ResolveRef<'a> = &'a (dyn Fn(
 type GroupOperands = (Vec<usize>, Vec<AggregateBinding>);
 
 /// The relation an aggregate reduces, as its binding resolved it: the
-/// declaration and its compiled expression, the relation it names (`None`:
-/// the output rows) and that relation's port, the key its input declares
-/// when the aggregate writes none, and the schema its names bind to.
+/// relation it names (`None`: the output rows).
 #[derive(Clone, Copy)]
 struct Reduced<'a> {
     declaration: &'a Declaration,
@@ -861,7 +817,6 @@ struct Reduced<'a> {
     donor: AggregateSource,
     declared: Option<&'a [String]>,
     schema: &'a TableSchema,
-    /// Each field's kind in `schema`, where the schema source decides it.
     kinds: &'a [Option<ColumnType>],
 }
 
@@ -991,8 +946,6 @@ fn bind_groups_and_operands(
     Ok(Some((group_columns, bindings)))
 }
 
-/// The type of a name the aggregate expression binds: a relation field's
-/// type, `donor_kinds`'s, or a derive binding's declared type.
 fn binding_kind(
     name: &str,
     bindings: &[AggregateBinding],
@@ -1083,9 +1036,6 @@ fn bind_filter(
     })
 }
 
-/// The output columns and every input's record at its own port: the primary
-/// input, `driver` in a column-phase catalog, then each secondary input. None
-/// when the catalog holds no record of the primary input.
 fn record_catalog(
     catalog: &Catalog,
     driver: &str,
@@ -1176,8 +1126,6 @@ fn bound_relation(
                         plan.spec_path()
                     })
             };
-            // Without `key`: the input's declared key, each column paired with
-            // the current row's same-named value.
             let defaults = declared
                 .unwrap_or_default()
                 .iter()
@@ -1208,16 +1156,9 @@ fn bound_relation(
                 return Ok(None);
             }
             // A match value reads the current row: an output column, or the
-            // record of any input at that input's own port, as a named
-            // intermediate's key does (LOOKUP-5). Whether the rows that
-            // evaluate the aggregate have that record is admitted for each
-            // reading context (`admit_record_keys`). A written `key` owns
-            // its refusals, as a named intermediate's does (LOOKUP-5): a key
-            // column the relation lacks, or a pair whose types cannot
-            // compare, at `key`; a match value that reads no current-row
-            // value at its pair, `key.<column>`, where a row context that
-            // lacks its record refuses it too. The key an input declares
-            // reports at the read.
+            // record of any input at that input's own port (LOOKUP-5). A
+            // written `key` owns its refusals, as a named intermediate's does;
+            // the key an input declares reports at the read.
             let owned = declaration
                 .keys
                 .is_some()
@@ -1340,9 +1281,6 @@ fn bound_relation(
     }))
 }
 
-/// Bind an aggregate in the scope of `cx`: its header, the relation it
-/// reduces, its groups and operands, its filter, how it matches the current
-/// row, its range, its derive bindings and its order.
 pub(super) fn bind(
     declaration: &Declaration,
     cx: &mut BindContext<'_, '_>,
@@ -1595,9 +1533,7 @@ pub(super) fn bind(
 }
 
 /// The columns `STR_JOIN` orders a group's records by: a binding the
-/// aggregate declares, after the relation's own columns, or a field of the
-/// relation, which an unqualified aggregate reads from completed rows
-/// (LOOKUP-10, LOOKUP-22).
+/// aggregate declares, or a field of the relation (LOOKUP-10, LOOKUP-22).
 fn bind_order(
     declaration: &Declaration,
     donor_schema: &TableSchema,
@@ -1670,11 +1606,9 @@ fn visit(expression: &Expression, visitor: &mut impl FnMut(&crate::dataset::Boun
 }
 
 /// A matched aggregate's match value read from an input's record names the
-/// driver of every row that evaluates it (LOOKUP-5). Each context pairs the
-/// expressions a row evaluates with the record ports of the drivers of those
-/// rows, as for a range value (`lookup_range::admit`). A value read from
-/// another input's record names no value of those rows and fails as
-/// `unknown_field` at its key, once however many contexts read it.
+/// driver of every row that evaluates it (LOOKUP-5). A value read from
+/// another input's record fails as `unknown_field` at its key, once however
+/// many contexts read it.
 pub(super) fn admit_record_keys(
     contexts: &[(Vec<&Expression>, Vec<lookup_range::RowDriver>)],
     findings: &mut Vec<BindFinding>,
@@ -1716,10 +1650,8 @@ pub(super) fn admit_record_keys(
 /// the stage split moves a matched aggregate to the template's window pass only
 /// when a key, or a `case` condition around it, reads a window result. A range
 /// value or a derive binding that reads one, in an assignment the split leaves
-/// before the windows, would read it before the window completes it, as a key
-/// computed beside a window key can. Neither is supported yet. A deferred
-/// assignment reads completed results, and a keyed template evaluates every
-/// assignment before its windows, as resolution does.
+/// before the windows, would read it before the window completes it. Neither
+/// is supported yet.
 pub(super) fn late_reads(plan: &crate::dataset::DatasetPlan) -> Vec<BindFinding> {
     let width = plan.output().columns().len();
     let intermediates = plan.intermediates();
@@ -1789,9 +1721,7 @@ pub(super) fn late_reads(plan: &crate::dataset::DatasetPlan) -> Vec<BindFinding>
 }
 
 /// A qualified aggregate's range (LOOKUP-9): bounds are bindings or fields
-/// of its relation (LOOKUP-22) and the value a value of the current row,
-/// admitted for every row the column is derived for
-/// ([`lookup_range::admit`]). A bare value that no column takes fails
+/// of its relation (LOOKUP-22). A bare value that no column takes fails
 /// whatever the bounds bind.
 fn bind_range(
     declaration: &Declaration,
@@ -1848,9 +1778,6 @@ fn bind_range(
         }
     })
 }
-/// An aggregate's derive bindings, each bound over a record of the relation
-/// it reduces and converted to its declared type (VALUE-24), with the
-/// relation's schema that they extend.
 fn bind_derivations(
     cx: &mut BindContext<'_, '_>,
     reduced: &Reduced<'_>,

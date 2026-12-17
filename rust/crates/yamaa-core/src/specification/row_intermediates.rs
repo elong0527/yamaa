@@ -1,11 +1,5 @@
-//! Bridge named input selections into one completed record context.
-//! The matching language remains owned by the shared match-value compiler.
 use super::*;
 
-/// The value sites through which the intermediate at `index` matches on
-/// output column `column`: each `between` value followed into a further
-/// intermediate, then the value that reads the column, a key's match value
-/// or the reference of a nearest selection (LOOKUP-26).
 fn match_sites(
     index: usize,
     column: usize,
@@ -38,8 +32,7 @@ fn match_sites(
     }
 }
 
-/// Whether `findings` already holds this lookup finding: a template reads
-/// one intermediate through several identifiers of one site.
+/// A template reads one intermediate through several identifiers of one site.
 pub(super) fn reported(findings: &[BindFinding], finding: &BindFinding) -> bool {
     findings.iter().any(|prior| {
         matches!((prior, finding), (BindFinding::Lookup(prior), BindFinding::Lookup(finding))
@@ -47,11 +40,8 @@ pub(super) fn reported(findings: &[BindFinding], finding: &BindFinding) -> bool 
     })
 }
 
-/// Refuse each read of an intermediate that declares no `key` among
-/// `expressions`, the columns and verifications of a dataset built at its
-/// key grain, where no row template drives on it: a pair relation's side is
-/// then read only by its pair relation, so any other read takes it as a
-/// keyed lookup (LOOKUP-3, LOOKUP-27). Each intermediate is reported once.
+/// A pair relation's side is read only by its pair relation, so any other
+/// read takes it as a keyed lookup (LOOKUP-3, LOOKUP-27).
 pub(super) fn admit_keyless<'a>(
     expressions: impl IntoIterator<Item = &'a Expression>,
     intermediates: &[Option<crate::dataset::Intermediate>],
@@ -93,9 +83,7 @@ pub(super) fn dependencies(
 }
 
 /// A row template reads a lookup that matches on a column only the column
-/// phase completes (LOOKUP-2): a key match value, its `between` value, or a
-/// match value of another lookup a `between` value reads. The finding is at
-/// the template's read of the lookup.
+/// phase completes (LOOKUP-2).
 pub(super) fn match_phase_boundary(
     path: &str,
     column: &str,
@@ -114,9 +102,6 @@ pub(super) fn match_phase_boundary(
     BindFinding::Lookup(finding)
 }
 
-/// Bind one direct read using the same selector and actual completed outputs,
-/// in the scope of `cx`: its row template, when it has one, reads it during
-/// row construction.
 pub(super) fn bind(
     cx: &mut BindContext<'_, '_>,
     reference: &str,
@@ -190,9 +175,8 @@ pub(super) fn bind(
     // The reference of a nearest selection is read as a key's match value
     // is (LOOKUP-26).
     let reference = item.nearest.iter().map(|nearest| &nearest.reference);
-    // A key value the reading donor's record lacks, written bare or qualified
-    // by the donor's input, is a field that input may store where its schema
-    // leaves it open; the refusal is then withheld from `check()` (#3805).
+    // A key value the reading donor's record lacks may be a field its input
+    // stores where its schema leaves it open: withheld from `check()` (#3805).
     let unanswered = |identifier: &str, key_path: &str| {
         let finding = missing_dependency(identifier, key_path);
         let open = declarations
@@ -226,8 +210,6 @@ pub(super) fn bind(
         for read in key.value.reads() {
             if let crate::dataset::MatchRead::Output { column, identifier } = read {
                 if available.is_some_and(|available| !available.contains(column)) {
-                    // A row template's read of a lookup matching on a column
-                    // it leaves to the column phase (LOOKUP-2), once per site.
                     match row.filter(|_| declarations.reader().is_none()) {
                         Some(row) => {
                             let finding =
@@ -257,9 +239,7 @@ pub(super) fn bind(
     }
     let donor = item.source_schema(secondary).ok_or(BindError::Internal)?;
     // A row driver declares no key, so it is read only as the driver of its
-    // rows, never as a keyed lookup (LOOKUP-3, ROW-2). Each such read reports
-    // it: a read refused without a finding of its own would leave its
-    // formula, predicate or filter to bind without it.
+    // rows, never as a keyed lookup (LOOKUP-3, ROW-2). Each such read reports it.
     if let Some(finding) = declarations.keyless_read(index, item) {
         findings.push(finding);
         return Ok(None);
@@ -303,9 +283,7 @@ pub(super) fn bind(
             .map_err(BindError::Catalog)?
         {
             // A lookup's own dependency is a match value it reads, not a read
-            // by this row derivation: one the row template leaves to the
-            // column phase fails at the template's read (LOOKUP-2), naming
-            // each value followed when a `between` value leads to it.
+            // by this row derivation: it fails at the template's read (LOOKUP-2).
             if let (Some(row), crate::reference_binding::Diagnostic::PhaseBoundary { .. }) =
                 (row, &finding)
             {

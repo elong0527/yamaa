@@ -1,34 +1,19 @@
-//! The names a derivation's declaration names, as preparation has always
-//! scanned them for its dependency checks: each verb's operands as the verb
-//! asks ([`ast::ScalarOp::scan`]), formula and predicate names, `case`
-//! conditions and results, project call arguments, an aggregate's names,
-//! keys, groups, filter and range value, and, unless left out, a window's
-//! operands, partitions, order and filter, followed by every template
-//! placeholder.
-//!
-//! This is narrower than [`ast::Spec::reads`], which reads every name below
-//! a root: a structured source's filter, order and bounds, an aggregate's
-//! bounds and bindings, a verb's conditional operands (an `impute`'s bounds
-//! and fallback) and `odm` reads are not scanned here, and the operands of
-//! a verb scanned twice (`diff`, `study_day`) are scanned twice.
-//! Each of these decides a diagnostic in some spec, so the narrower scan
-//! keeps them unchanged.
+//! The dependency-check scan is narrower than [`ast::Spec::reads`], which
+//! reads every name below a root, and the operands of a verb scanned twice
+//! (`diff`, `study_day`) are scanned twice. Each of these decides a
+//! diagnostic in some spec, so the narrower scan keeps them unchanged.
 use super::*;
 use crate::ast::{JoinKey, Slot, WindowFunction};
 use crate::scalar_verb::OperandScan;
 
-/// Which names of an aggregate and of a window the scan includes.
 #[derive(Clone, Copy)]
 pub(super) struct Scan {
     /// An aggregate's qualified names and record relations, groups and
     /// filter names; without it only their bare names.
     pub relation: bool,
-    /// A window's operands, partitions, order and filter.
     pub windows: bool,
 }
 
-/// Every name a dependency check scans `root` for, in scan order; `calls`
-/// says whether project call arguments are among them.
 pub(super) fn names(
     spec: &ast::Spec,
     root: ExprId,
@@ -41,7 +26,6 @@ pub(super) fn names(
     Ok(names)
 }
 
-/// Each template placeholder at `root` or a `case` result below it.
 pub(super) fn placeholders(spec: &ast::Spec, root: ExprId) -> Vec<String> {
     checks::positions(spec, root)
         .into_iter()
@@ -69,7 +53,6 @@ impl Scanner<'_> {
             names.push(name.into());
         }
     }
-    /// A source operand's variable: a name, or a structured binding's.
     fn variable(&self, e: ExprId, names: &mut Vec<String>) {
         if let Some(name) = checks::variable(self.spec, e) {
             names.push(name.into());
@@ -108,7 +91,6 @@ impl Scanner<'_> {
         let spec = self.spec;
         let relation = self.scan.relation;
         match &spec.expr(e).kind {
-            // A `source` operation: its variable and its range value.
             ExprKind::Ref(name) => names.push(name.0.clone()),
             ExprKind::Source(read) => {
                 self.name(read.variable, names);
@@ -116,7 +98,6 @@ impl Scanner<'_> {
                     self.name(between.value, names);
                 }
             }
-            // A verb's operands, as the verb asks the scan to read them.
             ExprKind::Scalar { op, operands, .. } => {
                 let times = match op.scan() {
                     OperandScan::Operands => 1,
@@ -201,8 +182,6 @@ impl Scanner<'_> {
                 }
             }
             ExprKind::Window(window) if self.scan.windows => {
-                // The operands in field order: source, date, reference_date,
-                // value; then tie-break terms, partitions, order and filter.
                 let operand = |slot| {
                     window
                         .operands

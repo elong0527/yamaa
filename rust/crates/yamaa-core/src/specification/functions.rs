@@ -1,4 +1,3 @@
-//! Versionless call preparation and retained diagnostic projection.
 use super::*;
 use crate::json::Value as V;
 use crate::{
@@ -12,12 +11,7 @@ use crate::{
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Cause {
     UnknownFunction,
-    /// The called function's file names no callable for the host language
-    /// (FUNC-1).
     MissingImplementation(crate::project_function::Language),
-    /// A 1.x specification checked or run without a project file: no project
-    /// supplies the function, so the call fails as `project_binding_missing`
-    /// (CT-13).
     NoProject,
     UnknownReference(String),
     RowPhase {
@@ -31,10 +25,6 @@ pub enum Cause {
         expected: ValueType,
         actual: ValueType,
     },
-    /// A call or an argument of a shape no normalized call has, or a
-    /// written value the engine cannot run with: the decoder's kind and
-    /// the text an out-of-range integer, an invalid date or an invalid
-    /// datetime is written as.
     Scalar {
         kind: crate::project_function_document::Kind,
         value: Option<String>,
@@ -125,27 +115,18 @@ impl FunctionFinding {
 
 pub(super) struct Prepared {
     pub calls: ProjectCalls,
-    /// Each admitted call's index, by its call expression.
     pub indices: BTreeMap<ExprId, usize>,
-    /// The return type each call's definition declares, by its expression.
     pub returns: BTreeMap<ExprId, ColumnType>,
-    /// The calls each derivation evaluates, by the derivation's root.
     sites: BTreeMap<ExprId, Vec<usize>>,
-    /// The calls intermediate derivations evaluate.
     bindings: Vec<usize>,
 }
 impl Prepared {
-    /// The admitted call of the call expression `call`.
     pub(super) fn call(&self, call: ExprId) -> Option<usize> {
         self.indices.get(&call).copied()
     }
-    /// The calls of the derivation whose root is `root`.
     pub(super) fn site_calls(&self, root: ExprId) -> &[usize] {
         self.sites.get(&root).map_or(&[], Vec::as_slice)
     }
-    /// Each call's uses in a spec with row templates: one for each row
-    /// declaration (by its root) that evaluates it, and one for each
-    /// intermediate derivation.
     pub(super) fn row_uses(
         &self,
         declarations: impl Iterator<Item = ExprId>,
@@ -165,20 +146,16 @@ fn invalid(finding: FunctionFinding) -> PreflightFinding {
     PreflightFinding::ProjectFunction(finding)
 }
 
-/// One call a derivation evaluates: its expression, its path, the path of
-/// that derivation and whether its references read a record context (an
-/// aggregate binding or a donor).
+/// One call a derivation evaluates, and whether its references read a record
+/// context (an aggregate binding or a donor).
 struct Request {
     call: ExprId,
     path: String,
     derivation: String,
-    /// The call's position in authored order ([`LocatedCall::authored`]).
     authored: usize,
     contextual: bool,
 }
 
-/// The spec path of the derivation a call site evaluates: a column's, an
-/// intermediate's or a row template's.
 fn derivation_path(spec: &ast::Spec, site: &ast::Site) -> String {
     use crate::ast::Owner;
     let derivation = match site.owner {
@@ -198,8 +175,8 @@ fn derivation_path(spec: &ast::Spec, site: &ast::Site) -> String {
     )
 }
 
-/// Every call the derivations evaluate, in today's occurrence order:
-/// columns, then intermediate derivations, then row template overrides.
+/// Every call the derivations evaluate, in occurrence order: columns, then
+/// intermediate derivations, then row template overrides.
 fn requests(spec: &ast::Spec) -> (Vec<Request>, BTreeMap<ExprId, Vec<usize>>, Vec<usize>) {
     use crate::ast::{Owner, Scope, Step};
     let sites = spec.sites();
@@ -251,13 +228,10 @@ fn requests(spec: &ast::Spec) -> (Vec<Request>, BTreeMap<ExprId, Vec<usize>>, Ve
     (requests, by_site, bindings)
 }
 
-/// A call's decoding fault, and the argument it is a fault of: none for the
-/// shape of the call itself.
 type DecodeFault = (crate::project_function_document::Finding, Option<String>);
 
-/// A call as written: its function's name and each argument, a name read
-/// or a written value. Every value the engine cannot run with is refused
-/// at its argument, and no partial call is admitted.
+/// Every value the engine cannot run with is refused at its argument, and no
+/// partial call is admitted.
 fn decode(
     spec: &ast::Spec,
     call: ExprId,
@@ -602,9 +576,7 @@ pub(super) fn select_rows(
 
 /// A project function that an intermediate derivation calls is invoked once
 /// per donor record, so an argument reads a named intermediate only when it
-/// declares `keep`, as an aggregate's derive binding does (LOOKUP-22). The
-/// declarations decide it: `named` holds the intermediates declared before the
-/// reading one, which are the ones its derivations may read.
+/// declares `keep`, as an aggregate's derive binding does (LOOKUP-22).
 pub(super) fn donor_keep_findings(
     project: &Prepared,
     root: ExprId,

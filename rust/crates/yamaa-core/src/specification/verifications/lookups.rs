@@ -1,8 +1,6 @@
-//! Declared completed-row lookup names acquire coordinates only from captured schemas.
 use super::*;
 use crate::dataset::{Intermediate, SecondarySource};
 
-/// The named intermediate a qualified name reads through, by its position.
 pub(super) fn declared(spec: &crate::ast::Spec, name: &str) -> Option<usize> {
     let (relation, _) = name.split_once('.')?;
     // A pair relation or a record relation is read as an input is, never as

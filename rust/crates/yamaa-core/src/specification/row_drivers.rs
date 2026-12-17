@@ -1,8 +1,4 @@
-//! Build per-template stored-source metadata through the existing source-port ordering.
 use super::*;
-/// The catalog of a row whose driver is `name`, laid out as `source`: the
-/// output columns, and the driver's fields, those of the intermediate `item`
-/// when one drives the rows, each typed as `donors` types it.
 pub(super) fn catalog_visible(
     output: &TableSchema,
     source: &TableSchema,
@@ -52,9 +48,8 @@ pub(super) fn catalog_visible(
     )
     .map_err(BindError::Catalog)
 }
-/// What an implicit join to the input `relation`, or a qualified aggregate
-/// over it without `key`, matches on: the input's declared `key`, none when
-/// it declares none (LOOKUP-1, D23, D63).
+/// What an implicit join to the input `relation` matches on: the input's
+/// declared `key`, none when it declares none (LOOKUP-1, D23, D63).
 pub(super) fn declared_key<'a>(spec: &'a ast::Spec, relation: &str) -> Vec<&'a str> {
     spec.input_key(relation)
         .unwrap_or_default()
@@ -63,8 +58,6 @@ pub(super) fn declared_key<'a>(spec: &'a ast::Spec, relation: &str) -> Vec<&'a s
         .collect()
 }
 
-/// The whole-dataset catalog: the primary record is current, and every other
-/// stored source joins through its implicit join's key ([`declared_key`]).
 pub(super) fn joined_catalog(
     spec: &ast::Spec,
     output: &TableSchema,

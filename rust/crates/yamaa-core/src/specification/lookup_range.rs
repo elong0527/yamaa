@@ -1,8 +1,5 @@
-//! A lookup's `between` range (LOOKUP-9), for every kind of lookup: a named
-//! intermediate, a qualified aggregate and an implicit join's structured
-//! `source`. The bounds are fields of the lookup's relation; the value is a
-//! value of the current row: an output column, a field of the record of the
-//! row's driver, or a column a named intermediate selects for the row.
+//! A lookup's `between` range (LOOKUP-9). The bounds are fields of the
+//! lookup's relation; the value is a value of the current row.
 use super::*;
 use crate::{
     dataset::{
@@ -28,14 +25,11 @@ pub(super) struct Declaration {
     path: String,
 }
 
-/// The stated bounds, bound to fields of the lookup's relation.
 pub(super) type Bounds = (Option<RelationRangeBound>, Option<RelationRangeBound>);
 
-/// The column and type of the relation's field a bound names, if any.
 pub(super) type BoundField<'a> = &'a dyn Fn(&str) -> Option<(usize, Option<ColumnType>)>;
 
 impl Declaration {
-    /// A lookup's range from the tree.
     pub(super) fn from_tree(
         spec: &ast::Spec,
         between: &ast::Between,
@@ -56,13 +50,11 @@ impl Declaration {
     pub(super) fn path(&self) -> &str {
         &self.path
     }
-    /// A range states at least one bound (LOOKUP-9).
     pub(super) fn bounds_finding(&self, owner: Owner<'_>) -> Option<Diagnostic> {
         (self.lower.is_none() && self.upper.is_none())
             .then(|| lookup::range_declaration(&self.path, owner))
     }
-    /// Bind each stated bound to a field of the relation the lookup reads. A
-    /// bound naming no admitted field fails, after every bound is tried.
+    /// A bound naming no admitted field fails, after every bound is tried.
     pub(super) fn bind_bounds(
         &self,
         owner: Owner<'_>,
@@ -81,9 +73,6 @@ impl Declaration {
         };
         self.bind_bounds_by(owner, &field, findings)
     }
-    /// Bind each stated bound to the field `field` finds for its name: its
-    /// column and type. A bound naming no field fails, after every bound is
-    /// tried.
     pub(super) fn bind_bounds_by(
         &self,
         owner: Owner<'_>,
@@ -107,14 +96,10 @@ impl Declaration {
         let upper = bound(&self.upper);
         (findings.len() == before).then_some((lower, upper))
     }
-    /// The value as a read of the current row: an output column, a field of
-    /// an input's record at that input's record port, or a column a named
-    /// intermediate selects. A value qualified by `driver`, the named
-    /// intermediate whose records build the row, reads the record that built
-    /// the row at its input's record port, as the driver's qualifier always
-    /// does (LOOKUP-1, LOOKUP-2), never a selection of the intermediate.
-    /// Whether the input drives every row that reads the lookup is admitted
-    /// later, per context ([`admit`]).
+    /// A value qualified by `driver`, the named intermediate whose records
+    /// build the row, reads the record that built the row at its input's
+    /// record port, as the driver's qualifier always does (LOOKUP-1,
+    /// LOOKUP-2), never a selection of the intermediate.
     pub(super) fn current_value(
         &self,
         catalog: &Catalog,
@@ -202,8 +187,6 @@ impl Declaration {
             _ => None,
         })
     }
-    /// Admit the bound range, or report a value or bound whose types cannot
-    /// compare (LOOKUP-9), naming the lookup that declares the range.
     pub(super) fn finish(
         &self,
         read: CurrentRead,
@@ -231,7 +214,6 @@ impl Declaration {
             Err(_) => Err(BindError::Internal),
         }
     }
-    /// A value that names nothing the current row holds.
     pub(super) fn unknown_value(&self, owner: Owner<'_>) -> Diagnostic {
         let mut finding =
             lookup::range_reference(&format!("{}.value", self.path), owner, &self.value);
@@ -243,9 +225,8 @@ impl Declaration {
         }
         finding
     }
-    /// Whether the value is a bare name that no output column takes. In 1.0
-    /// a bare name is an output column alone (NAME-3), so such a value names
-    /// nothing a row holds, whatever field an input stores (LOOKUP-9).
+    /// In 1.0 a bare name is an output column alone (NAME-3), so such a value
+    /// names nothing a row holds, whatever field an input stores (LOOKUP-9).
     pub(super) fn names_no_column(&self, catalog: &Catalog) -> bool {
         !self.value.contains('.')
             && !matches!(
@@ -253,10 +234,9 @@ impl Declaration {
                 Some(reference_binding::Binding::Output { .. })
             )
     }
-    /// Whether the value names a field that `driver`, the named intermediate
-    /// whose records build the row, derives. That field is a value of the row
-    /// (ROW-2), but a range value reads only the stored record that built the
-    /// row, so the read is refused as unsupported.
+    /// A field `driver` derives is a value of the row (ROW-2), but a range
+    /// value reads only the stored record that built the row, so the read is
+    /// refused as unsupported.
     pub(super) fn names_derived_driver_field(
         &self,
         driver: &str,
@@ -278,8 +258,6 @@ impl Declaration {
     }
 }
 
-/// The record port at which a driver intermediate's field `column` is stored:
-/// the port of the input the intermediate reads. A field it derives has none.
 fn stored_record(item: &Intermediate, column: usize) -> Option<usize> {
     if item
         .derivations
@@ -295,21 +273,16 @@ fn stored_record(item: &Intermediate, column: usize) -> Option<usize> {
     }
 }
 
-/// The driver of a row: the record port of the input whose records build it,
-/// and the named intermediate that selects those records, when one does
-/// (ROW-2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct RowDriver {
     pub port: usize,
     pub intermediate: Option<usize>,
 }
 impl RowDriver {
-    /// Without row templates, the base builds every row.
     pub(super) const BASE: Self = Self {
         port: 0,
         intermediate: None,
     };
-    /// The driver of the rows a row template builds.
     pub(super) fn of(mode: &RowMode) -> Self {
         Self {
             port: mode.source_index(),
@@ -321,14 +294,9 @@ impl RowDriver {
     }
 }
 
-/// What refuses a range read for the rows of `drivers`: a value that reads
-/// the record of an input that does not drive every one of them, or a
-/// contextual bare name, names no value of those rows (LOOKUP-9). A value
-/// qualified by a named intermediate that builds one of the rows reads that
-/// row's record, which a range value cannot read there, so it is
-/// unsupported; and one qualified by a row driver that builds none of them
-/// would read it as a keyed lookup, which it is not, since it declares no key
-/// (LOOKUP-3, ROW-2).
+/// A value qualified by a row driver that builds none of the rows of
+/// `drivers` would read it as a keyed lookup, which it is not, since it
+/// declares no key (LOOKUP-3, ROW-2).
 fn refusal(
     range: &RelationRange,
     drivers: &[RowDriver],
@@ -368,11 +336,7 @@ fn refusal(
 }
 
 /// A range value that reads an input's record must name the driver of every
-/// row that reads the lookup (LOOKUP-9). Each context pairs the expressions a
-/// row evaluates with the drivers of those rows ([`RowDriver`]). A named
-/// intermediate's range is admitted wherever the intermediate is read, through
-/// a chain of range values too. Each refused range is reported once, and a
-/// refusal another read already reported is not repeated.
+/// row that reads the lookup (LOOKUP-9). Each refused range is reported once.
 pub(super) fn admit<'a>(
     contexts: impl IntoIterator<Item = (Vec<&'a Expression>, Vec<RowDriver>)>,
     intermediates: &[Option<Intermediate>],
