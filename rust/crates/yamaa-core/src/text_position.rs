@@ -1,7 +1,6 @@
-//! The positional text operations: a piece of a text by scalar position
-//! (TEXT-13) or between words (TEXT-16), and the number of scalars in a text
-//! (TEXT-14). A position counts Unicode scalar values from 1, never bytes, so
-//! a text splits the same way on every host.
+//! The positional text operations (TEXT-13, TEXT-14, TEXT-16). A position
+//! counts Unicode scalar values from 1, never bytes, so a text splits the same
+//! way on every host.
 use crate::json::Value as V;
 use crate::portable_regex::is_space;
 use crate::{
@@ -11,10 +10,6 @@ use crate::{
     value::Value,
 };
 
-/// A `str_substr` declaration the language refuses: a `start`, `piece` or
-/// `length` below one (TEXT-13, TEXT-16), a `start` beside `piece`, or
-/// neither of them, or a `piece` without `length` (TEXT-16). `Shape` is a
-/// declaration the tree's admission never builds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum DeclarationError {
     #[error("text substring shape")]
@@ -33,11 +28,9 @@ pub enum DeclarationError {
     LengthRequired,
 }
 
-/// `str_substr`: at most `length` scalars of a text, from the scalar at
-/// `start` or as the `piece`-th piece broken between words. A position
-/// beyond `usize` stays valid and is held as `None`: no text reaches such a
-/// `start` or `piece`, and such a `length` takes the rest, as an omitted one
-/// does.
+/// A position beyond `usize` stays valid and is held as `None`: no text
+/// reaches such a `start` or `piece`, and such a `length` takes the rest, as
+/// an omitted one does.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StringSubstr {
     source: String,
@@ -47,15 +40,12 @@ pub struct StringSubstr {
     missing: Option<Value>,
 }
 
-/// Where a `str_substr` piece begins: at a scalar position (TEXT-13), or
-/// after the pieces before it (TEXT-16).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Begin {
     Start(Option<usize>),
     Piece(Option<usize>),
 }
 
-/// The fields of a `str_substr` declaration as written.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Fields<'a> {
     pub start: Option<&'a str>,
@@ -63,7 +53,6 @@ pub struct Fields<'a> {
     pub piece: Option<&'a str>,
 }
 
-/// `str_length`: the number of scalars in a text.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StringLength {
     source: String,
@@ -72,9 +61,8 @@ pub struct StringLength {
 }
 
 impl StringSubstr {
-    /// The declaration with its fields as written. Which fields are
-    /// declared is judged before their values, and a `start` or `piece`
-    /// below one is refused before a `length` below one.
+    /// Which fields are declared is judged before their values, and a `start`
+    /// or `piece` below one is refused before a `length` below one.
     pub fn new(
         source: String,
         path: String,
@@ -109,9 +97,6 @@ impl StringSubstr {
     pub(crate) fn input_diagnostic(&self, actual: &'static str) -> Diagnostic {
         input_diagnostic(&self.source, &self.path, actual)
     }
-    /// The scalars of `text` from `start`, at most `length` of them, or
-    /// missing when `start` lies past its last scalar, as every `start` lies
-    /// past the end of the empty string.
     fn at_start(&self, text: &str, start: Option<usize>) -> Value {
         let Some(start) = start else {
             return Value::Missing;
@@ -129,9 +114,6 @@ impl StringSubstr {
             .unwrap_or(text.len());
         Value::Str(text[begin..end].to_owned())
     }
-    /// The `piece`-th piece of `text` broken between words, or missing past
-    /// its last piece, as every `piece` lies past the end of the empty
-    /// string (TEXT-16).
     fn piece(&self, text: &str, piece: Option<usize>) -> Value {
         let Some(piece) = piece else {
             return Value::Missing;
@@ -210,7 +192,6 @@ impl MissingCountedText for StringSubstr {
 }
 
 impl StringLength {
-    /// Validate required declaration ownership without executing it.
     pub fn new(source: String, path: String, missing: Option<Value>) -> Option<Self> {
         if source.is_empty() || path.is_empty() {
             return None;
@@ -245,15 +226,13 @@ impl MissingCountedText for StringLength {
     }
 }
 
-/// The number of scalars in `text`, the count SUB-8's `length` bounds. A
-/// text holds fewer scalars than bytes, so the count always fits.
+/// The count SUB-8's `length` bounds. A text holds fewer scalars than bytes,
+/// so the count always fits.
 fn length(text: &str) -> i64 {
     i64::try_from(text.chars().count()).unwrap_or(i64::MAX)
 }
 
 impl DeclarationError {
-    /// Every reached refusal but `Shape` has a normative projection, at the
-    /// field it names.
     pub fn diagnostic(self, path: &str) -> Option<Diagnostic> {
         let (code, field) = match self {
             Self::Start => (C::StrSubstrPosition, "start"),
@@ -289,8 +268,6 @@ impl DeclarationError {
     }
 }
 
-/// A position as written: its value, `None` beyond `usize`, or `below` for
-/// zero or a negative integer. Lowering writes only integers.
 fn position(text: &str, below: DeclarationError) -> Result<Option<usize>, DeclarationError> {
     let digits = |text: &str| {
         text.as_bytes()
@@ -307,14 +284,13 @@ fn position(text: &str, below: DeclarationError) -> Result<Option<usize>, Declar
     Ok(text.parse().ok())
 }
 
-/// The refusal of a source that is not text (TEXT-1), at its `source` field.
 pub(crate) fn input_diagnostic(source: &str, path: &str, actual: &'static str) -> Diagnostic {
     text_input(source, format!("{path}.source"), actual)
 }
 
-/// Every text verb's refusal of a source that is not text (TEXT-1), at
-/// `spec_path`. A type that converts to `str` (VALUE-3) records it as
-/// `convert_to`, the type to derive the source as before reading it.
+/// Every text verb's refusal of a source that is not text (TEXT-1). A type
+/// that converts to `str` (VALUE-3) records it as `convert_to`, the type to
+/// derive the source as before reading it.
 pub(crate) fn text_input(source: &str, spec_path: String, actual: &'static str) -> Diagnostic {
     let mut context: crate::diagnostic::Context =
         [("source", source), ("expected", "str"), ("actual", actual)]
@@ -327,7 +303,6 @@ pub(crate) fn text_input(source: &str, spec_path: String, actual: &'static str) 
     Diagnostic::new(C::StrCaseInput, vec![spec_path], context)
 }
 
-/// The type name of a present value that is not text.
 fn kind(value: ValueRef<'_>) -> &'static str {
     value
         .value_type()

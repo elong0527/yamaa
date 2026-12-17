@@ -1,10 +1,8 @@
-//! Classified resource failures; filesystem authority remains with the resolver port.
-
 use crate::diagnostic::{ConditionCode, Diagnostic};
 use crate::json::Value as JsonValue;
 
-/// A resource adapter reports an observed cause explicitly. An arbitrary host
-/// exception, panic or resource limit is never inferred to be one of these causes.
+/// An arbitrary host exception, panic or resource limit is never inferred to be
+/// one of these causes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ResourceFailure {
     #[error("resource boundary: {0}")]
@@ -38,8 +36,6 @@ impl ResourceFailure {
         }
     }
 
-    /// A planning resource belongs to an admitted declaring field, without a
-    /// fabricated dataset identity or a resolved host path in semantic context.
     pub fn field_diagnostic(self, field: &str, written_path: &str) -> Diagnostic {
         if let Self::Boundary(error) = self {
             let mut diagnostic = crate::application_issue::resource_rejected(
@@ -62,9 +58,8 @@ impl ResourceFailure {
         )
     }
 
-    /// A path the caller passes, which no file declares, that cannot be read:
-    /// the path as the caller gave it, at no field (FILE-1, FILE-11). A file
-    /// over its boundary is the preparation's resource limit.
+    /// A path the caller passes, which no file declares, at no field (FILE-1,
+    /// FILE-11).
     pub fn caller_diagnostic(self, given: &str) -> Diagnostic {
         if let Self::Boundary(limit) = self {
             return crate::application_issue::resource_rejected(
@@ -83,8 +78,7 @@ impl ResourceFailure {
         )
     }
 
-    /// Only authored dataset/path identities enter semantic context. Canonical
-    /// filesystem names and host exception messages are deliberately unavailable.
+    /// Canonical filesystem names and host exception messages are deliberately unavailable.
     pub fn diagnostic(self, dataset: &str, written_path: &str) -> Diagnostic {
         if matches!(self, Self::Boundary(_)) {
             let mut diagnostic =
@@ -105,13 +99,7 @@ impl ResourceFailure {
         )
     }
 
-    /// A save's refusal of a target whose walk stops here: a directory on its
-    /// way that is missing, is not a directory or is a link, or a target that
-    /// is a link or another entry that is not a regular file (FILE-7,
-    /// FILE-8). It is decided while publishing, so it reports under `output`,
-    /// at the field that declares the file, or at none for a path the caller
-    /// passes, naming the file as written or given (FILE-11). Any other
-    /// failure is no walk's, and has no such finding.
+    /// A save's refusal of a target whose walk stops here (FILE-7, FILE-8).
     pub fn target_diagnostic(self, field: Option<&str>, written_path: &str) -> Option<Diagnostic> {
         let code = match self {
             Self::Missing => ConditionCode::PublicationTargetMissing,
@@ -122,8 +110,7 @@ impl ResourceFailure {
         let mut context: crate::diagnostic::Context =
             [(String::from("path"), JsonValue::String(written_path.into()))].into();
         // A save creates its target, so a missing one means a directory on
-        // the way to it does not exist: the refusal names the directory the
-        // file is written into, as written (FILE-7).
+        // the way to it does not exist (FILE-7).
         if code == ConditionCode::PublicationTargetMissing {
             if let Some((directory, _)) = written_path.rsplit_once('/') {
                 if !directory.is_empty() {
@@ -139,9 +126,6 @@ impl ResourceFailure {
     }
 }
 
-/// One authored path beside the layer that wrote it and the base its
-/// `relative_to` selection resolves against. These grant no filesystem lookup
-/// or resource capability.
 #[derive(Clone, Copy, Debug)]
 pub struct WrittenPath<'a> {
     pub declaring_source: &'a str,
@@ -149,8 +133,7 @@ pub struct WrittenPath<'a> {
     pub written: &'a str,
 }
 
-/// Written-form admission precedes profiles and filesystem access. Root and
-/// drive prefixes are separators, while dot and parent segments remain valid.
+/// Root and drive prefixes are separators, while dot and parent segments remain valid.
 pub fn written_path_failure(path: &str) -> Option<ResourceFailure> {
     if has_uri_scheme(path) {
         return Some(ResourceFailure::UriScheme);
@@ -174,8 +157,7 @@ pub fn written_path_failure(path: &str) -> Option<ResourceFailure> {
         .then_some(ResourceFailure::EmptySegment)
 }
 
-/// URI spelling is a static declaration finding. Absolute Windows drive paths
-/// remain local paths; the resolver port keeps authority over actual file kinds.
+/// Absolute Windows drive paths remain local paths.
 pub fn has_uri_scheme(path: &str) -> bool {
     let Some((scheme, rest)) = path.split_once(':') else {
         return false;

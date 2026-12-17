@@ -8,11 +8,9 @@ use std::collections::hash_map::Entry;
 use std::collections::{HashMap, TryReserveError};
 use std::hash::{BuildHasher, BuildHasherDefault, Hash, Hasher};
 
-/// Hash order is internal: returned groups always follow first source occurrence.
 /// Finite float bits suffice for equality after canonicalizing signed zero. Under
 /// grouping equality (`From`) types remain distinct; normalized table columns
-/// have one declared logical type. Under key equality ([`Key::matching`]) an
-/// integral float is the integer it equals.
+/// have one declared logical type.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Key<'a> {
     Missing,
@@ -25,11 +23,9 @@ pub(crate) enum Key<'a> {
     Time(Time),
 }
 
-/// Hash consistent with key equality: temporal values hash their civil
-/// fields, as their equality compares only those. Always inlined: a
-/// grouping hashes every key of every row, and an out-of-line call writes
-/// each key to memory first, which once doubled the output key check's
-/// time when more groupings shared the hasher.
+/// Temporal values hash their civil fields, as their equality compares only
+/// those. Always inlined: a grouping hashes every key of every row, and an
+/// out-of-line call writes each key to memory first.
 impl std::hash::Hash for Key<'_> {
     #[inline(always)]
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
@@ -48,7 +44,6 @@ impl std::hash::Hash for Key<'_> {
 }
 
 impl<'a> From<ValueRef<'a>> for Key<'a> {
-    /// Borrow text and retain logical equality, ignoring temporal precision.
     fn from(value: ValueRef<'a>) -> Self {
         match value {
             ValueRef::Missing => Self::Missing,
@@ -68,18 +63,13 @@ impl<'a> From<ValueRef<'a>> for Key<'a> {
 }
 
 impl<'a> Key<'a> {
-    /// The row hash's state, for a map keyed by keys: aHash under the fixed
-    /// seeds, since no output depends on the hasher.
     pub(crate) fn hasher() -> ahash::RandomState {
         ahash::RandomState::with_seeds(SEEDS[0], SEEDS[1], SEEDS[2], SEEDS[3])
     }
 
-    /// `value` under key equality (VALUE-19, LOOKUP-9), as key matching and
-    /// an intermediate's `unique` check compare it: numbers by value, so an
-    /// integral float within the `int` range is the `Int` it equals, and
-    /// every other value as grouping equality has it, a missing value its
-    /// own key. Key matching never offers a missing key; `unique` counts two
-    /// missing values as one combination (LOOKUP-17).
+    /// `value` under key equality (VALUE-19, LOOKUP-9): an integral float
+    /// within the `int` range is the `Int` it equals, and every other value
+    /// as grouping equality has it.
     pub(crate) fn matching(value: ValueRef<'a>) -> Self {
         if let ValueRef::Float(number) = value {
             let number = number.get();
@@ -93,8 +83,6 @@ impl<'a> Key<'a> {
     }
 }
 
-/// A [`Key`] that owns its text, with the same equality and order: what a
-/// reader keeps of a key once the records it was read from are dropped.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum OwnedKey {
     Missing,
@@ -140,12 +128,8 @@ pub enum GroupingError<E> {
     },
 }
 
-/// Partition all rows by bound columns (ROW-4). Missing values
-/// compare equal; text is exact; temporal precision and float zero signs do not
-/// affect equality. Each member list is strictly increasing for ordered folds.
-/// Admission validates the complete column list and table geometry before any
-/// cell access. No source row is sorted and no host is called; the hash of
-/// [`partition_keys`] only finds a row's candidate groups.
+/// Partition all rows by bound columns (ROW-4). Each member list is strictly
+/// increasing for ordered folds.
 pub fn partition<T: TableAccess + ?Sized>(
     table: &T,
     columns: &[usize],
@@ -154,9 +138,7 @@ pub fn partition<T: TableAccess + ?Sized>(
 }
 
 /// Partition all rows as [`partition`] does, comparing each value under key
-/// equality ([`Key::matching`]): an intermediate's `unique` check groups the
-/// combinations key matching would meet, and missing values still compare
-/// equal (LOOKUP-17).
+/// equality ([`Key::matching`]); missing values still compare equal (LOOKUP-17).
 pub(crate) fn partition_matching<T: TableAccess + ?Sized>(
     table: &T,
     columns: &[usize],
@@ -164,8 +146,6 @@ pub(crate) fn partition_matching<T: TableAccess + ?Sized>(
     partition_by(table, columns, Key::matching)
 }
 
-/// The one partition both equalities share: each row's key is `key_of` of
-/// each of its cells.
 fn partition_by<'t, T: TableAccess + ?Sized>(
     table: &'t T,
     columns: &[usize],
@@ -183,8 +163,8 @@ fn partition_by<'t, T: TableAccess + ?Sized>(
         }
     }
     let rows = table.row_count();
-    // Each cell is read once, in row order, into one flat list of keys, so
-    // the first unreadable cell fails the partition before any grouping.
+    // Each cell is read in row order, so the first unreadable cell fails the
+    // partition before any grouping.
     let width = columns.len();
     let mut keys = Vec::new();
     keys.try_reserve_exact(rows.saturating_mul(width))
@@ -205,8 +185,6 @@ fn partition_by<'t, T: TableAccess + ?Sized>(
     Ok(groups.into_vecs())
 }
 
-/// The fixed seeds of the row hash: any constants serve, as no output
-/// depends on them.
 const SEEDS: [u64; 4] = [
     0x243f_6a88_85a3_08d3,
     0x1319_8a2e_0370_7344,
@@ -214,8 +192,7 @@ const SEEDS: [u64; 4] = [
     0x082e_fa98_ec4e_6c89,
 ];
 
-/// The hasher of the map from a row hash to its first group: the key is
-/// already a well-mixed hash, so it passes through.
+/// The map's key is already a well-mixed hash, so it passes through.
 #[derive(Default)]
 struct Prehashed(u64);
 
@@ -233,7 +210,6 @@ impl Hasher for Prehashed {
     }
 }
 
-/// Groups as offsets into one member list.
 pub(crate) struct Groups {
     offsets: Vec<usize>,
     members: Vec<usize>,
@@ -248,8 +224,6 @@ impl Groups {
         &self.members[self.offsets[group]..self.offsets[group + 1]]
     }
 
-    /// The groups of items `0..group_of.len()`, `group_of[item]` the group of
-    /// each item among `groups` groups: members in item order.
     pub(crate) fn from_assignment(
         group_of: &[usize],
         groups: usize,
@@ -257,8 +231,7 @@ impl Groups {
         let mut offsets = Vec::new();
         offsets.try_reserve_exact(groups + 1)?;
         // Groups that are runs of consecutive items, numbered in item order,
-        // as items in key order form them, hold the items in order: each
-        // group starts where the number moves on.
+        // hold the items in order.
         if group_of.first().is_none_or(|&group| group == 0)
             && group_of.last().map_or(0, |&group| group + 1) == groups
             && group_of
@@ -275,9 +248,6 @@ impl Groups {
             offsets.push(group_of.len());
             return Ok(Self { offsets, members });
         }
-        // Otherwise each group's items are counted, then placed in item
-        // order; a run of consecutive items of one group, as groups merged
-        // from runs hold them, is counted and placed at once.
         offsets.resize(groups + 1, 0usize);
         for (group, items) in group_runs(group_of) {
             offsets[group + 1] += items.len();
@@ -301,7 +271,6 @@ impl Groups {
         Ok(Self { offsets, members })
     }
 
-    /// One group of every item `0..count`, empty when there is no item.
     pub(crate) fn whole(count: usize) -> Self {
         Self {
             offsets: vec![0, count],
@@ -313,7 +282,6 @@ impl Groups {
         (0..self.len()).map(|group| self.group(group))
     }
 
-    /// The groups as owned member lists.
     pub(crate) fn into_vecs(self) -> Vec<Vec<usize>> {
         (0..self.len())
             .map(|group| self.group(group).to_vec())
@@ -321,8 +289,6 @@ impl Groups {
     }
 }
 
-/// Each run of consecutive items of one group, in item order: its group and
-/// its items.
 fn group_runs(group_of: &[usize]) -> impl Iterator<Item = (usize, std::ops::Range<usize>)> + '_ {
     let mut start = 0;
     std::iter::from_fn(move || {
@@ -339,12 +305,7 @@ fn group_runs(group_of: &[usize]) -> impl Iterator<Item = (usize, std::ops::Rang
 
 /// Partition items `0..count`; `key(item, position)` is the item's key at a
 /// key position, for `width` positions. Groups follow first occurrence and
-/// members item order. No key is copied. The buffers sized by the item count
-/// are reserved first.
-///
-/// Items whose keys never decrease, as records sorted by their keys arrive,
-/// group without hashing ([`assign_keys`]); any others hash. Either way the
-/// groups are the same, so no output depends on the path or on the hasher.
+/// members item order; no output depends on the path or on the hasher.
 pub(crate) fn partition_keys<'v>(
     count: usize,
     width: usize,
@@ -354,18 +315,10 @@ pub(crate) fn partition_keys<'v>(
     Groups::from_assignment(&group_of, groups)
 }
 
-/// The group of each item `0..count` that [`partition_keys`] forms, and how
-/// many groups there are.
-///
-/// Each item's key is first compared with the one before, position by
-/// position, in [`Key`]'s order, which agrees with its equality: two keys
-/// compare equal exactly when they are equal. While no key is less than the
-/// one before, a key greater than the one before is greater than every
-/// earlier key, so each run of equal keys is a group of its own, the runs
-/// follow first occurrence, and no hash table is built. At the first key
-/// less than the one before, the groups found so far, each at its first
-/// item, seed a hash table and the remaining items hash: the groups a hash
-/// of every item finds.
+/// [`Key`]'s order agrees with its equality, so while no key is less than the
+/// one before, each run of equal keys is a group of its own and no hash table
+/// is built. At the first key less than the one before, the groups found so
+/// far seed a hash table and the remaining items hash.
 pub(crate) fn assign_keys<'v>(
     count: usize,
     width: usize,
@@ -379,8 +332,7 @@ pub(crate) fn assign_keys<'v>(
         return Ok((group_of, runs));
     }
     let mut hashed = Hashed::new(count, width, &key)?;
-    // Each run takes its own number again, at its first item: no two runs
-    // are equal.
+    // Each run takes its own number again: no two runs are equal.
     for item in 0..start {
         if item == 0 || group_of[item] != group_of[item - 1] {
             hashed.group(item);
@@ -392,9 +344,6 @@ pub(crate) fn assign_keys<'v>(
     Ok((group_of, hashed.representative.len()))
 }
 
-/// Push onto `group_of` the run of equal keys of each item before the first
-/// whose key is less than the one before it, and answer how many runs there
-/// are.
 fn ascending<'v>(
     count: usize,
     width: usize,
@@ -429,13 +378,9 @@ fn ascending<'v>(
     Ok(runs)
 }
 
-/// The group of each of `rows` of `columns`, numbered from the first row,
-/// and how many groups there are, when the rows' keys never decrease: the
-/// groups [`assign_keys`] forms, read a column at a time, so each column's
-/// storage is read in one pass, each row compared with the one before in
-/// [`Key`]'s order only while the columns before were equal (#4211). None at
-/// the first row whose key is less than the one before it. Every row must
-/// lie within every column.
+/// The groups [`assign_keys`] forms, read a column at a time, so each column's
+/// storage is read in one pass (#4211). None at the first row whose key is
+/// less than the one before it. Every row must lie within every column.
 pub(crate) fn ascending_columns(
     columns: &[ColumnRef<'_>],
     rows: std::ops::Range<usize>,
@@ -444,8 +389,6 @@ pub(crate) fn ascending_columns(
     if count == 0 {
         return Ok(Some((Vec::new(), 0)));
     }
-    // Whether each row's key equals the one before it in the columns read
-    // so far; the first row begins a group.
     let mut equal = Vec::new();
     equal.try_reserve_exact(count)?;
     equal.resize(count, true);
@@ -474,21 +417,14 @@ pub(crate) fn ascending_columns(
     Ok(Some((group_of, groups)))
 }
 
-/// The hash grouping of items: each item is hashed once and compared with
-/// the first item of each group that shares its hash.
-///
-/// The hash only finds an item's candidate groups; equality decides, and
-/// the groups follow first occurrence, so no output depends on the hasher.
-/// It is aHash under fixed seeds rather than `std`'s SipHash: no key comes
-/// from an adversary the engine must resist, and grouping is on every
-/// run's path.
+/// The hash only finds an item's candidate groups; equality decides, so no
+/// output depends on the hasher. It is aHash under fixed seeds rather than
+/// `std`'s SipHash: no key comes from an adversary the engine must resist,
+/// and grouping is on every run's path.
 struct Hashed<'k, K> {
-    /// The first group of each hash, reserved for every item.
     first: HashMap<u64, usize, BuildHasherDefault<Prehashed>>,
     state: ahash::RandomState,
-    /// Groups sharing a hash, chained by group.
     chain: Vec<usize>,
-    /// The first item of each group.
     representative: Vec<usize>,
     width: usize,
     /// Borrowed, so a key is the closure's own call, which inlines.
@@ -509,7 +445,6 @@ impl<'k, 'v, K: Fn(usize, usize) -> Key<'v>> Hashed<'k, K> {
         })
     }
 
-    /// The group of `item`: a new one when no earlier item equals it.
     fn group(&mut self, item: usize) -> usize {
         let (key, width) = (self.key, self.width);
         let mut hasher = self.state.build_hasher();
@@ -552,16 +487,14 @@ impl<'k, 'v, K: Fn(usize, usize) -> Key<'v>> Hashed<'k, K> {
 mod tests {
     // The seam is the crate-private grouping core (#4211): items in key
     // order group as runs without hashing, items out of order hash, and
-    // either way the groups are ROW-4's, written here by hand: groups in
-    // first-occurrence order, members in item order (#4209: counted and
-    // placed a run at a time), a missing value a key of its own, the float
-    // zero signs and a date's precision ignored.
+    // either way the groups are ROW-4's, written here by hand: members in
+    // item order (#4209), a missing value a key of its own, the float zero
+    // signs and a date's precision ignored.
     use super::*;
     use crate::table::ColumnValues;
     use crate::temporal::Precision;
     use crate::value::FiniteFloat;
 
-    /// The groups of one key per item, by both paths of [`assign_keys`].
     fn groups(keys: &[ValueRef<'_>]) -> (Vec<usize>, usize) {
         assign_keys(keys.len(), 1, |item, _| Key::from(keys[item])).unwrap()
     }
@@ -613,7 +546,6 @@ mod tests {
 
     #[test]
     fn group_members_follow_item_order_whether_groups_are_runs_or_interleave() {
-        // A label, each item's group, how many groups, and their members.
         type Case = (&'static str, &'static [usize], usize, Vec<Vec<usize>>);
         let cases: [Case; 4] = [
             (

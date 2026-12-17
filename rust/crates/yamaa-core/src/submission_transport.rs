@@ -1,7 +1,6 @@
 //! Read-side admission of a published artifact shared by both transports, and
 //! the transport lengths and empty columns measured from it (JSON-3, JSON-5,
-//! SUB-24, SUB-28, XPT-7, XPT-8). Nothing here executes a specification or
-//! encodes a byte.
+//! SUB-24, SUB-28, XPT-7, XPT-8).
 use crate::json::Value as JsonValue;
 use crate::{
     ast::Transport,
@@ -23,9 +22,8 @@ pub const EXACT_INTEGER: i64 = 1 << 53;
 /// digits (XPT-4).
 pub const XPT_VARIABLES: usize = 9_999;
 
-/// Refuse a transport file at `path` of `variables` variables, more than
-/// the NAMESTR header counts (XPT-4). Admission asks before any cell is
-/// read, and the writer before any byte is written.
+/// Admission asks before any cell is read, and the writer before any byte is
+/// written.
 pub fn xpt_variables(path: &str, variables: usize) -> Result<(), Finding> {
     if variables > XPT_VARIABLES {
         return Err(Finding::fault(
@@ -72,7 +70,6 @@ pub fn admit_fields<'a>(
     Ok(())
 }
 
-/// The names of the key columns, in declaration order.
 fn key_columns(dataset: &Dataset) -> JsonValue {
     JsonValue::Array(
         dataset
@@ -84,7 +81,6 @@ fn key_columns(dataset: &Dataset) -> JsonValue {
     )
 }
 
-/// The row's values of the key columns, in declaration order.
 fn key_values<T: TableAccess>(
     dataset: &Dataset,
     table: &T,
@@ -101,7 +97,6 @@ fn key_values<T: TableAccess>(
     Ok(JsonValue::Array(values))
 }
 
-/// The key columns and the row's key values, reported with a row finding.
 fn keys<T: TableAccess>(
     dataset: &Dataset,
     table: &T,
@@ -117,7 +112,6 @@ fn keys<T: TableAccess>(
     Ok(())
 }
 
-/// What a refusal cause of XPT-7 or XPT-8 says of its value.
 fn cause_detail(cause: &str) -> &'static str {
     match cause {
         "empty_string" => "a present empty string reads back as missing",
@@ -130,7 +124,6 @@ fn cause_detail(cause: &str) -> &'static str {
     }
 }
 
-/// A value an XPT file cannot carry (XPT-8): the dataset, column, row and value.
 fn value_finding<T: TableAccess>(
     code: ConditionCode,
     dataset: &Dataset,
@@ -163,10 +156,6 @@ fn value_finding<T: TableAccess>(
     Ok(finding)
 }
 
-/// XPT-7's one finding for a dataset: every column holding text the
-/// transport cannot carry, in declaration order, each with its first such row
-/// as `(row, column, cause)`. The finding is at the first column; `values`
-/// gives each column's row, key values, value and cause.
 fn text_finding<T: TableAccess>(
     dataset: &Dataset,
     table: &T,
@@ -214,8 +203,8 @@ fn text_finding<T: TableAccess>(
     Ok(finding)
 }
 
-/// Why a text value cannot travel (XPT-7), or None. Under `xpt` a present
-/// empty string and a trailing blank are indistinguishable from padding.
+/// Under `xpt` a present empty string and a trailing blank are
+/// indistinguishable from padding.
 pub fn text_cause(value: &str, xpt: bool) -> Option<&'static str> {
     if xpt && value.is_empty() {
         Some("empty_string")
@@ -245,7 +234,6 @@ pub fn number_cause(value: ValueRef<'_>) -> Option<&'static str> {
         _ => None,
     }
 }
-/// The first day a SAS date counts: 1582-01-01 (XPT-8).
 fn before_sas_dates(value: ValueRef<'_>) -> bool {
     let first = (1582, 1, 1);
     match value {
@@ -258,9 +246,7 @@ fn before_sas_dates(value: ValueRef<'_>) -> bool {
     }
 }
 
-/// Every read-side admission before any transport length is measured: the
-/// variables an XPT file counts, the producer contract, bound codelists,
-/// the zero-row rule and the values the requested transport cannot carry.
+/// Every read-side admission before any transport length is measured.
 pub fn admit<T: TableAccess>(study: &Study, dataset: &Dataset, table: &T) -> Result<(), Finding> {
     let transport = study.transport();
     let xpt = transport == Some(Transport::Xpt);
@@ -310,8 +296,7 @@ pub fn admit<T: TableAccess>(study: &Study, dataset: &Dataset, table: &T) -> Res
     refused_values(study, dataset, table)
 }
 
-/// The values the transport cannot carry, column by column in declaration
-/// order, each column judged by its first refused row. A column whose first
+/// Each column is judged by its first refused row. A column whose first
 /// refusal is XPT-8's, before any text refusal, fails alone; otherwise every
 /// column holding refused text fails together in XPT-7's one finding.
 fn refused_values<T: TableAccess>(
@@ -369,8 +354,8 @@ fn refused_values<T: TableAccess>(
     }
 }
 
-/// Whether a column is a character variable in a transport file: every `str`
-/// column, and a date or datetime that keeps its canonical text (XPT-6).
+/// A date or datetime that keeps its canonical text is a character variable
+/// (XPT-6).
 pub fn character(study: &Study, column: &crate::submission_composition::Column) -> bool {
     let column_type = column.declaration.column_type.value;
     column_type == spec::ColumnType::String
@@ -379,8 +364,6 @@ pub fn character(study: &Study, column: &crate::submission_composition::Column) 
                 .numeric_date_format(study.section.family == Submission::Adam)
                 .is_none()
 }
-/// The bytes one value occupies as transport text: canonical temporal text
-/// has a fixed width, and missing occupies none.
 fn width(value: ValueRef<'_>) -> usize {
     match value {
         ValueRef::Str(text) => text.len(),
@@ -391,8 +374,7 @@ fn width(value: ValueRef<'_>) -> usize {
     }
 }
 
-/// Whether a value-level entry selects one held row: every where column's
-/// value meets its term (SUB-12).
+/// Every where column's value meets its term (SUB-12).
 fn selects<T: TableAccess>(
     dataset: &Dataset,
     table: &T,
@@ -406,8 +388,6 @@ fn selects<T: TableAccess>(
     })
 }
 
-/// What the held rows show of one column or value-level entry: its longest
-/// value in transport bytes, and whether any row holds a value.
 #[derive(Clone, Copy, Default)]
 struct Measured {
     longest: usize,
@@ -420,15 +400,11 @@ impl Measured {
     }
 }
 
-/// SUB-24 and SUB-28: measure every column of the selected section from the
-/// held tables. A character column's length is the longest value, in bytes
-/// and at least one, across the section's datasets carrying a column of that
-/// name; a SUPP-- dataset is measured on its own. A value-level definition is
-/// measured over the rows its where clause selects. A column, or an entry,
-/// of a dataset with rows has no data when none of the rows it describes
-/// holds a value. `tables` holds one entry per dataset, absent for a dataset
-/// declared to have no data: its columns add no length and carry no flag,
-/// since the dataset's own flag says so.
+/// SUB-24 and SUB-28: a character column's length is the longest value, in
+/// bytes and at least one, across the section's datasets carrying a column of
+/// that name; a SUPP-- dataset is measured on its own. A dataset declared to
+/// have no data adds no length and carries no flag, since the dataset's own
+/// flag says so.
 pub fn measure<T: TableAccess>(study: &mut Study, tables: &[Option<&T>]) -> Result<(), Finding> {
     let mut groups = BTreeMap::<(Option<usize>, String), usize>::new();
     let mut measured = Vec::new();
@@ -523,8 +499,6 @@ fn validate_artifact<T: TableAccess>(
         .map(|list| (list.declaration.id.name.as_str(), &list.declaration))
         .collect();
     for (index, base) in dataset.columns.iter().enumerate() {
-        // SUB-11: the first row missing a value its resolved `mandatory`
-        // requires, with the entry that resolved it, and how many rows do.
         // A key column is OUTPUT-3's, checked once every column is.
         let mut absent = None;
         let mut absent_rows = 0;
@@ -635,8 +609,7 @@ fn validate_artifact<T: TableAccess>(
 }
 
 /// SUB-11's refusal of a column whose held rows miss a value the document
-/// declares `Mandatory`: at the column's or the first such row's entry's
-/// `mandatory`, naming that row and counting every such row of the column.
+/// declares `Mandatory`.
 fn absent_finding<T: TableAccess>(
     dataset: &Dataset,
     table: &T,
@@ -668,11 +641,7 @@ fn absent_finding<T: TableAccess>(
     Ok(finding)
 }
 
-/// OUTPUT-3 over the held rows, as a run checks its output: each key column,
-/// in key order, holds a value in every row, then no two rows share their key
-/// values under grouping equality. A missing key fails at its `keys` member
-/// and a repeated one at `keys`, naming the first row that misses or repeats
-/// it and counting every such row, or every repeated combination.
+/// OUTPUT-3 over the held rows, as a run checks its output.
 fn held_keys<T: TableAccess>(dataset: &Dataset, table: &T) -> Result<(), Finding> {
     let mut key_order: Vec<_> = dataset
         .columns

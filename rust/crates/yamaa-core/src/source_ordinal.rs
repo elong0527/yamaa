@@ -17,10 +17,8 @@ impl Error {
         (self == Self::Collision).then_some(SourceFinding::OrdinalCollision { dataset, field })
     }
 }
-/// The generated field is admitted once, before any physical allocation.
 pub struct Ordinal {
     schema: TableSchema,
-    /// The records of the source before the first one admitted.
     start: usize,
     rows: usize,
 }

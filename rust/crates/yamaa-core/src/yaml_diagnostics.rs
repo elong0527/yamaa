@@ -1,12 +1,9 @@
-//! Diagnostic facts from the already bounded, retained YAML source admission.
-//! Parsing, physical capture and resource refusal remain on the source boundary.
 use crate::{
     diagnostic::ConditionCode,
     project_diagnostics::{Diagnostic, Fact},
 };
 use std::vec;
 
-/// Original path and first invalid scalar offset from the retained decoder.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UnicodeIssue {
     pub path: String,
@@ -14,8 +11,7 @@ pub struct UnicodeIssue {
     pub offset: usize,
 }
 /// What a file that holds a character it may not write literally should do
-/// instead (SPEC-8): an ASCII file may also declare UTF-8, or write its
-/// declared encoding so, a UTF-8 file may only escape it.
+/// instead (SPEC-8).
 const ASCII_HINT: &str = "write it as a \\uXXXX escape in a double-quoted scalar, or declare encoding: utf-8 in the header";
 const OTHER_HINT: &str = "write it as a \\uXXXX escape in a double-quoted scalar, or write the header's encoding as utf-8, in lower case, the one encoding that admits it";
 const UTF8_HINT: &str = "write it as a \\uXXXX escape in a double-quoted scalar, which a UTF-8 file also requires for this character";
@@ -33,7 +29,6 @@ pub enum Failure<'a> {
         /// `utf-8`, such as `UTF-8`, so it is read as ASCII.
         other: bool,
     },
-    /// Bytes that are not UTF-8 in a file that declares UTF-8.
     InvalidUtf8 {
         line: usize,
         column: usize,
@@ -45,11 +40,9 @@ pub enum Failure<'a> {
     },
     InvalidText(&'a [UnicodeIssue]),
 }
-/// Source admission already bounds the complete ordered decoder findings and
-/// authored paths. This projection adds no stricter quota or parser policy;
-/// the edge that renders a finding owns its serialization. `identity` is the
-/// file as the caller names it, which a finding about its text names as
-/// `path`.
+/// Source admission already bounds the decoder findings and authored paths.
+/// This projection adds no stricter quota or parser policy. `identity` is the
+/// file as the caller names it, which a finding about its text names as `path`.
 pub fn diagnostics<'a>(failure: Failure<'a>, identity: &'a str) -> Vec<Diagnostic<'a>> {
     match failure {
         Failure::NonAscii {

@@ -1,8 +1,4 @@
-//! Value-level entries keyed by a declared where clause (SUB-12, SUB-13): the
-//! entries a column declares, the static checks that need no data, and what
-//! each row construction proves about the rows an entry selects. Shared by the
-//! domain build, which reads the typed tree, and by composition, which still
-//! reads each specification's document; no study, host or data access. The
+//! Value-level entries keyed by a declared where clause (SUB-12, SUB-13). The
 //! same checks read the where clause of an analysis dataset (DEFINE-32).
 use crate::ast::{self, CodelistType, Comparator, ExprId, ExprKind, Literal, Order};
 use crate::dataset::WhereTerm;
@@ -13,8 +9,6 @@ use crate::value::{ColumnType, Value};
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 
-/// One where column as written: its name, its comparator and the values it
-/// lists (SUB-12).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Term<'a> {
     pub(crate) column: &'a str,
@@ -22,19 +16,15 @@ pub(crate) struct Term<'a> {
     pub(crate) values: Vec<&'a str>,
 }
 impl Term<'_> {
-    /// Whether a listed term selects a row whose column holds the text
-    /// `value`, `None` when it is missing: one of the values, or under `NE`
-    /// and `NOTIN` none of them, a missing value included.
+    /// `value` is `None` when it is missing; under `NE` and `NOTIN` a term
+    /// selects none of the values, a missing value included.
     pub(crate) fn selects(&self, value: Option<&str>) -> bool {
         value.is_some_and(|value| self.values.contains(&value)) != self.comparator.excludes()
     }
 }
 
-/// One where clause as written: each column, in written order.
 pub(crate) type Clause<'a> = Vec<Term<'a>>;
 
-/// One value-level entry as written: its identifier, its where clause in
-/// written order and its mapping node.
 #[derive(Clone, Debug)]
 pub(crate) struct Entry<'a> {
     pub(crate) id: &'a str,
@@ -59,8 +49,8 @@ fn items(d: &Document, node: Option<usize>) -> &[usize] {
     }
 }
 
-/// A column's value-level entries in declaration order. A shape schema
-/// admission refuses is skipped; it never reaches a compiled specification.
+/// A shape schema admission refuses is skipped; it never reaches a compiled
+/// specification.
 pub(crate) fn entries(d: &Document, column: usize) -> Vec<Entry<'_>> {
     let Some(submission) = present(d, column, "submission") else {
         return Vec::new();
@@ -103,9 +93,7 @@ pub(crate) fn entries(d: &Document, column: usize) -> Vec<Entry<'_>> {
         .collect()
 }
 
-/// The path of one entry, `columns.<column>.submission.value_level.<id>`, or
-/// `value_level['<id>']` for an id that joins segments with periods, as the
-/// spec path notation quotes any member outside its bare alphabet (P-CLR-1).
+/// The spec path notation quotes any member outside its bare alphabet (P-CLR-1).
 pub(crate) fn path(column: &str, id: &str) -> String {
     format!(
         "columns.{column}.submission.value_level{}",
@@ -113,43 +101,25 @@ pub(crate) fn path(column: &str, id: &str) -> String {
     )
 }
 
-/// Why a where clause cannot select rows (SUB-12).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum WhereFault<'a> {
-    /// The clause names no column.
     NoColumns,
-    /// The clause names the column whose entry it is.
     Itself,
-    /// The clause names no declared column.
     Undeclared,
-    /// The clause names a declared column `output.columns` does not carry.
     NotOutput,
-    /// The clause names a column the received document leaves out, which has
-    /// no `ItemDef` for a `RangeCheck` to name (DEFINE-30).
+    /// A column the received document leaves out has no `ItemDef` for a
+    /// `RangeCheck` to name (DEFINE-30).
     Omitted,
-    /// The clause lists values for a column whose declared type is not
-    /// `str`.
     NotText,
     /// The clause orders a column whose declared type is `str` (D314).
     OrderedText,
-    /// A clause column lists no value.
     NoValues,
-    /// A clause column lists the empty value, which only a reproduced
-    /// clause records (DEFINE-30).
     EmptyValue,
-    /// A clause column lists a number of values its comparator does not
-    /// take: `EQ` and `NE` take one, and `IN` and `NOTIN` two or more, or
-    /// one or more in a reproduced clause.
+    /// `EQ` and `NE` take one value, and `IN` and `NOTIN` two or more, or one
+    /// or more in a reproduced clause.
     ValueCount(Comparator),
-    /// A clause column lists one value twice: the same text, or, in an
-    /// analysis clause over a column that is not `str`, two texts that
-    /// convert to one value.
     DuplicateValue,
-    /// An ordered clause column's value does not convert to the column's
-    /// declared type (VALUE-3).
     ValueType,
-    /// A clause column lists values its codelists do not admit: those
-    /// values, in declared order.
     NotInCodelist(Vec<&'a str>),
 }
 impl<'a> WhereFault<'a> {
@@ -170,16 +140,12 @@ impl<'a> WhereFault<'a> {
             Self::NotInCodelist(_) => "not_in_codelist",
         }
     }
-    /// The listed values the fault refuses, which only `not_in_codelist`
-    /// reports.
     pub(crate) fn values(&self) -> Option<&[&'a str]> {
         match self {
             Self::NotInCodelist(values) => Some(values),
             _ => None,
         }
     }
-    /// The written comparator whose value count the fault refuses, which only
-    /// `value_count` reports.
     pub(crate) fn comparator(&self) -> Option<&'static str> {
         match self {
             Self::ValueCount(comparator) => comparator.written(),
@@ -188,25 +154,23 @@ impl<'a> WhereFault<'a> {
     }
 }
 
-/// One static finding over a column's entries.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Finding<'a> {
-    /// Two entries of one column share an identifier.
-    DuplicateId { id: &'a str },
-    /// A where clause, or one of its columns, cannot select rows.
+    DuplicateId {
+        id: &'a str,
+    },
     Where {
         id: &'a str,
         column: Option<&'a str>,
         fault: WhereFault<'a>,
     },
     /// The where clauses of `other`, declared first, and `id` can select one row.
-    Overlap { id: &'a str, other: &'a str },
+    Overlap {
+        id: &'a str,
+        other: &'a str,
+    },
 }
 
-/// A declared column a where clause may name: whether `output.columns`
-/// carries it, whether reproduced metadata omits it from the document, its
-/// declared type, and the values its codelists admit when they govern every
-/// one of its rows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Declared<'c> {
     pub(crate) output: bool,
@@ -216,11 +180,8 @@ pub(crate) struct Declared<'c> {
 }
 
 /// The values the rows of a where column can hold under its terminology
-/// (CT-7): the items of its own codelist and of the codelist each of its
-/// entries declares, sponsor-extended items included. `None` when a row may
-/// hold any value: the column declares no codelist of its own, or one of
-/// these codelists is external. An undeclared or non-text codelist, which its
-/// binding refuses on its own, checks nothing either.
+/// (CT-7). `None` when a row may hold any value: the column declares no
+/// codelist of its own, or one of these codelists is external.
 pub(crate) fn admitted<'c, 'n>(
     catalogue: &'c Catalogue,
     column: Option<&'n str>,
@@ -244,10 +205,6 @@ pub(crate) fn admitted<'c, 'n>(
     Some(values)
 }
 
-/// What a where clause is checked as (SUB-12): a value-level entry's in
-/// validated or in reproduced metadata, or an analysis dataset's
-/// (DEFINE-32), which describes no column of its own and selects no rows in
-/// a build.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Scope {
     Validated,
@@ -263,17 +220,13 @@ impl From<SubmissionMode> for Scope {
     }
 }
 
-/// The static checks of SUB-12 over one column's entries: identifiers unique
-/// within the column, where clauses over declared output columns other than
-/// the column itself in validated mode, listing nonempty distinct values
-/// their codelists admit for a `str` column or ordering a column of another
-/// type against one value that converts to it, and no two entries whose where clauses can select one
-/// row. Reproduced composition keeps structural/name checks and the type of
-/// an ordered term, without asserting current rows. An analysis clause is
-/// checked as a validated one is, except that it has no column to name as
-/// its own, overlaps nothing, and may list values for a column that is not
-/// `str`, each converting to the column's type and checked against no
-/// codelist (DEFINE-32).
+/// The static checks of SUB-12 over one column's entries. Reproduced
+/// composition keeps structural/name checks and the type of an ordered term,
+/// without asserting current rows. An analysis clause is checked as a
+/// validated one is, except that it has no column to name as its own,
+/// overlaps nothing, and may list values for a column that is not `str`, each
+/// converting to the column's type and checked against no codelist
+/// (DEFINE-32).
 pub(crate) fn admit<'a, 'b, 'c>(
     entries: impl IntoIterator<Item = (&'a str, &'b Clause<'a>)>,
     column: &str,
@@ -311,7 +264,6 @@ where
             let ordered = comparator.order().is_some();
             let mut codelist = None;
             let mut kind = None;
-            // The type each value an analysis clause lists converts to.
             let mut listed = None;
             // A reproduced value list may be keyed by its own column, as a
             // received document records it (DEFINE-30).
@@ -396,7 +348,6 @@ where
                         .then_some(WhereFault::DuplicateValue),
                 }
             });
-            // The ordered term's converted value, for the overlap check.
             bounds.push(
                 kind.zip(values.first())
                     .and_then(|(kind, value)| converted(value, kind)),
@@ -425,20 +376,14 @@ where
     findings
 }
 
-/// A where value as the where column's type `kind` holds it, when it
-/// converts under VALUE-3 to a present value: an ordered term's one value,
-/// or a value an analysis clause lists for a column that is not `str`.
 pub(crate) fn converted(value: &str, kind: ColumnType) -> Option<Value> {
     crate::conversion::convert(&Value::Str(value.to_owned()), kind)
         .ok()
         .filter(|value| *value != Value::Missing)
 }
 
-/// The executable form of one where column at `column` of the output row:
-/// its listed values, or, under an ordered comparator, its one value
-/// converted to `kind`, the where column's type. `None` when an ordered term
-/// orders a `str` column or its value does not convert, which admission
-/// refuses first.
+/// `None` when an ordered term orders a `str` column or its value does not
+/// convert, which admission refuses first.
 pub(crate) fn where_term(
     column: usize,
     comparator: Comparator,
@@ -465,13 +410,9 @@ pub(crate) fn where_term(
     })
 }
 
-/// Whether two where clauses can select one row, as validation decides it:
-/// one clause's columns are all columns of the other, and every column they
-/// share admits a common value. A clause with an empty ordered term cannot
-/// select a row. Each clause comes with the converted value of
-/// each of its ordered terms, in term order. Two clauses over columns neither
-/// of which contains the other are left to the build, which fails a row both
-/// select.
+/// Each clause comes with the converted value of each of its ordered terms, in
+/// term order. Two clauses over columns neither of which contains the other
+/// are left to the build, which fails a row both select.
 pub(crate) fn overlap(
     left: &[Term<'_>],
     left_bounds: &[Option<Value>],
@@ -506,11 +447,9 @@ pub(crate) fn overlap(
         })
 }
 
-/// Whether two terms over one column admit a common value: two lists that
-/// meet, a list holding a value an exclusion does not list, any two
-/// exclusions, which both select the missing value, and two ordered terms
-/// whose half-lines meet (SUB-12). A list and an ordered term never share a
-/// column that admission passes, and such a pair is taken to meet.
+/// Any two exclusions both select the missing value (SUB-12). A list and an
+/// ordered term never share a column that admission passes, and such a pair
+/// is taken to meet.
 fn share(
     (left, left_bound): (&Term<'_>, &Option<Value>),
     (right, right_bound): (&Term<'_>, &Option<Value>),
@@ -537,10 +476,7 @@ fn share(
     }
 }
 
-/// Whether two ordered terms over one column select a common value. Two
-/// nonempty bounds on one side always meet; an upper and a lower bound meet
-/// when the lower lies below the upper, or on it when both select it. Two
-/// exclusive bounds share no value when their endpoints are consecutive
+/// Two exclusive bounds share no value when their endpoints are consecutive
 /// values of the column's type, including finite binary64 floats.
 fn meet(left: (Order, &Value), right: (Order, &Value)) -> bool {
     if empty(left) || empty(right) {
@@ -598,8 +534,6 @@ fn calendar_endpoint(date: crate::temporal::Date, first: bool) -> bool {
         && crate::temporal::Date::new(beyond, 1, 1, crate::temporal::Precision::Day).is_err()
 }
 
-/// Whether `upper` is the value right after `lower` in a type with no value
-/// between consecutive ones: the next integer, binary64, day or whole second.
 fn adjacent(lower: &Value, upper: &Value) -> bool {
     match (lower, upper) {
         (Value::Int(lower), Value::Int(upper)) => lower.checked_add(1) == Some(*upper),
@@ -635,7 +569,6 @@ fn adjacent(lower: &Value, upper: &Value) -> bool {
     }
 }
 
-/// The calendar day after `(year, month, day)`.
 fn next_day((year, month, day): (u16, u8, u8)) -> (u16, u8, u8) {
     match crate::temporal::month_length(year, month) {
         Some(length) if day < length => (year, month, day + 1),
@@ -644,26 +577,17 @@ fn next_day((year, month, day): (u16, u8, u8)) -> (u16, u8, u8) {
     }
 }
 
-/// What one row construction proves about the rows an entry selects.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Reach {
-    /// The construction derives a where column as a literal outside the
-    /// entry's values, so none of its rows is selected.
     Never,
-    /// The construction derives every where column as a literal among the
-    /// entry's values, so every one of its rows is selected.
     Only,
-    /// Its rows may or may not be selected.
     Unknown,
 }
 
-/// One entry's where clause as written in the typed tree.
 pub(crate) fn clause(entry: &ast::ValueLevel) -> Clause<'_> {
     clause_of(&entry.conditions)
 }
 
-/// A where clause as the typed tree holds it, a value-level entry's or an
-/// analysis dataset's, each column in written order.
 pub(crate) fn clause_of(conditions: &[ast::WhereClause]) -> Clause<'_> {
     conditions
         .iter()
@@ -679,7 +603,6 @@ pub(crate) fn clause_of(conditions: &[ast::WhereClause]) -> Clause<'_> {
         .collect()
 }
 
-/// A column's value-level entries in the typed tree, in declaration order.
 pub(crate) fn levels(column: &ast::Column) -> &[ast::ValueLevel] {
     column
         .submission
@@ -687,8 +610,6 @@ pub(crate) fn levels(column: &ast::Column) -> &[ast::ValueLevel] {
         .map_or(&[], |submission| submission.value_level.as_slice())
 }
 
-/// The row constructions of a spec: each row template, or the one
-/// construction from column derivations when it declares none.
 fn templates(spec: &ast::Spec) -> Vec<Option<&ast::Template>> {
     if spec.rows.templates.is_empty() {
         vec![None]
@@ -697,8 +618,6 @@ fn templates(spec: &ast::Spec) -> Vec<Option<&ast::Template>> {
     }
 }
 
-/// The derivation one construction gives a column: the row template's own,
-/// or the column's when the template inherits it.
 fn derivation_of(construction: Option<&ast::Template>, column: &ast::Column) -> Option<ExprId> {
     construction
         .and_then(|template| {
@@ -711,7 +630,6 @@ fn derivation_of(construction: Option<&ast::Template>, column: &ast::Column) -> 
         .or_else(|| column.derivation.as_ref().map(|derivation| derivation.expr))
 }
 
-/// What a construction proves about the rows a where clause selects.
 fn reach_of(spec: &ast::Spec, construction: Option<&ast::Template>, clause: &[Term<'_>]) -> Reach {
     let mut every = true;
     for term in clause {
@@ -758,9 +676,8 @@ fn reach_of(spec: &ast::Spec, construction: Option<&ast::Template>, clause: &[Te
     }
 }
 
-/// SUB-13: the derivations of a column that can produce a row the entry
-/// selects. A construction that derives a where column as a literal outside
-/// the entry's values cannot, and every other construction may.
+/// SUB-13: a construction that derives a where column as a literal outside
+/// the entry's values cannot produce a row the entry selects.
 pub(crate) fn entry_expressions(
     spec: &ast::Spec,
     column: &ast::Column,
@@ -774,9 +691,8 @@ pub(crate) fn entry_expressions(
         .collect()
 }
 
-/// SUB-19: the derivations the column-level origin answers for. A
-/// construction every row of which an entry declaring its own origin selects
-/// is answered for by that entry instead.
+/// SUB-19: a construction every row of which an entry declaring its own origin
+/// selects is answered for by that entry instead.
 pub(crate) fn column_expressions(spec: &ast::Spec, column: &ast::Column) -> Vec<ExprId> {
     let owned = levels(column)
         .iter()
@@ -809,7 +725,6 @@ mod tests {
             .collect()
     }
 
-    /// Whether two clauses without an ordered term can select one row.
     fn listed_overlap(left: &[Term<'_>], right: &[Term<'_>]) -> bool {
         overlap(
             left,
@@ -819,7 +734,6 @@ mod tests {
         )
     }
 
-    /// One term over `column` under `comparator`.
     fn compared<'a>(column: &'a str, comparator: Comparator, values: &[&'a str]) -> Clause<'a> {
         vec![Term {
             column,
@@ -832,19 +746,15 @@ mod tests {
     fn an_exclusion_shares_the_values_it_does_not_list_and_the_missing_value() {
         let average = clause(&[("DTYPE", &["AVERAGE"])]);
         let observed = compared("DTYPE", Comparator::Ne, &["AVERAGE"]);
-        // `NE [X]` and `[X]` on one column share no value.
         assert!(!listed_overlap(&observed, &average));
         assert!(!listed_overlap(&average, &observed));
-        // A list holding another value meets the exclusion.
         let both = clause(&[("DTYPE", &["AVERAGE", "LOCF"])]);
         assert!(listed_overlap(&observed, &both));
         assert!(listed_overlap(&both, &observed));
-        // Two exclusions on one column always share the missing value.
         let not_locf = compared("DTYPE", Comparator::Ne, &["LOCF"]);
         assert!(listed_overlap(&observed, &not_locf));
         let neither = compared("DTYPE", Comparator::NotIn, &["AVERAGE", "LOCF"]);
         assert!(listed_overlap(&neither, &observed));
-        // NOTIN [X, Y] and [X, Y] share no value.
         assert!(!listed_overlap(&neither, &both));
     }
 
@@ -901,10 +811,8 @@ mod tests {
     fn clauses_overlap_when_one_column_set_contains_the_other_and_shared_values_meet() {
         let paramcd = clause(&[("PARAMCD", &["ALT", "AST"])]);
         for (other, expected) in [
-            // Same columns: the values must meet.
             (clause(&[("PARAMCD", &["AST", "BILI"])]), true),
             (clause(&[("PARAMCD", &["BILI"])]), false),
-            // A subset: every row the narrower clause selects the wider may.
             (
                 clause(&[("PARAMCD", &["ALT"]), ("AVISIT", &["WEEK 2"])]),
                 true,
@@ -913,7 +821,6 @@ mod tests {
                 clause(&[("PARAMCD", &["BILI"]), ("AVISIT", &["WEEK 2"])]),
                 false,
             ),
-            // Neither contains the other: the build decides.
             (clause(&[("AVISIT", &["WEEK 2"])]), false),
             (
                 clause(&[("PARCAT1", &["CHEM"]), ("AVISIT", &["WEEK 2"])]),
@@ -927,7 +834,6 @@ mod tests {
 
     #[test]
     fn static_findings_name_the_entry_column_and_fault() {
-        // PARAMCD's codelists admit X and Y; AVISIT binds none.
         let declared = |name: &str| match name {
             "PARAMCD" => Some(Declared {
                 output: true,
@@ -975,7 +881,6 @@ mod tests {
             // repeated value is reported first.
             entry("J", clause(&[("PARAMCD", &["Z", "Y", "W"])])),
             entry("K", clause(&[("PARAMCD", &["Z", "Z"])])),
-            // A where column without a codelist admits any value.
             entry("L", clause(&[("AVISIT", &["V2"])])),
         ];
         let fault = |id, column, fault| Finding::Where { id, column, fault };
@@ -1289,8 +1194,6 @@ mod tests {
             ],
             ["ordered_str", "value_type", "GE"]
         );
-        // Reproduced composition still refuses an ordered term it could not
-        // compare by, and asserts no overlap.
         assert_eq!(
             admit(
                 entries.iter().map(|(id, clause)| (*id, clause)),
@@ -1400,8 +1303,6 @@ mod tests {
             assert_eq!(rows.map(|row| term.selects(row)), expected, "{order:?}");
             assert_eq!(term.comparator(), order.name(), "{order:?}");
         }
-        // A value that does not convert, or an ordered str column, builds no
-        // term; admission has refused both.
         assert_eq!(
             where_term(
                 0,

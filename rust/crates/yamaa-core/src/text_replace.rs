@@ -1,4 +1,3 @@
-//! Replacement of every match through the shared portable pattern and matcher.
 //! The search declaration, its deferred pattern finding and its source
 //! diagnostics are the extraction declaration's; only the scan and the
 //! literal replacement text are owned here.
@@ -15,9 +14,6 @@ pub struct StringReplace {
     search: StringExtract,
     replacement: String,
 }
-/// Matched spans borrow the subject; `render` joins them with the replacement.
-/// `Recovered` is a missing source, answered by the declared `missing` or by
-/// the default missing value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Step<'a> {
     Matched {
@@ -40,7 +36,6 @@ pub enum RenderError {
     Allocation,
 }
 impl StringReplace {
-    /// Own the declaration while retaining an invalid pattern for precedence.
     pub fn new(
         source: String,
         path: String,
@@ -53,7 +48,6 @@ impl StringReplace {
             replacement,
         })
     }
-    /// The search declaration that binding and source diagnostics share.
     pub fn search(&self) -> &StringExtract {
         &self.search
     }
@@ -69,11 +63,9 @@ impl StringReplace {
     pub fn missing(&self) -> Option<&Value> {
         self.search.handler("missing")
     }
-    /// The declared `missing` literal, or missing when it is omitted.
     pub fn missing_substitute(&self) -> Value {
         self.search.substitute("missing")
     }
-    /// Scan the whole subject before anything is copied.
     pub fn apply<'a>(&self, value: ValueRef<'a>) -> Result<Step<'a>, Error> {
         if let Some(diagnostic) = self.search.declaration_diagnostic() {
             return Err(Error::Diagnostic(diagnostic.clone()));
@@ -99,9 +91,6 @@ impl StringReplace {
             .search_all(subject);
         Ok(Step::Matched { subject, spans })
     }
-    /// The unmatched text, in order, with each match replaced by the literal
-    /// text; a result longer than `Limits::TEXT_BYTES` is refused before it is
-    /// built.
     pub fn render(&self, subject: &str, spans: &[(usize, usize)]) -> Result<String, RenderError> {
         let total = output_bytes(subject.len(), spans, self.replacement.len());
         Limits::text_bytes(total).map_err(RenderError::Limit)?;
@@ -263,8 +252,8 @@ mod tests {
 
     #[test]
     fn a_long_scan_completes_without_a_step_budget() {
-        // A million and one empty matches, which the retired step guard
-        // refused, each replaced by nothing so the text stays within its limit.
+        // A million and one empty matches, each replaced by nothing so the text
+        // stays within its limit.
         let subject = "a".repeat(1_000_000);
         assert_eq!(replaced("x*", "", &subject), subject);
     }

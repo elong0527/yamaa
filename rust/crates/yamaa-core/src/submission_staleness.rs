@@ -1,12 +1,6 @@
-//! The staleness guard (PROJECT-15). A project submission composes a
-//! specification that declares `output.report` only with the artifact and the
-//! inputs its saved run report records. The guard compares declared
-//! identities only, the facts the report records today (CHECK-24): the `run`
-//! row's `ARTIFACT` and `COUNT` against the specification's `output.path` and
-//! the rows its artifact holds, `submission.has_no_data` against those rows,
-//! and each declared input's `input` row against the byte length and record
-//! count that input has now. Nothing is timed or hashed, and the report
-//! records nothing more (#3030 D151).
+//! The staleness guard (PROJECT-15). The guard compares declared identities
+//! only, the facts the report records today (CHECK-24). Nothing is timed or
+//! hashed, and the report records nothing more (#3030 D151).
 use crate::{
     ast,
     diagnostic::{ConditionCode, Context},
@@ -16,28 +10,18 @@ use crate::{
     submission_composition::Finding,
 };
 
-/// What a stale artifact disagrees with: its finding's `reason`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reason {
-    /// The declared report file is not a run report.
     ReportInvalid,
-    /// The `run` row names another `output.path`.
     ArtifactPath,
-    /// The `run` row records a failed run, which saved no artifact.
     RunFailed,
-    /// The artifact holds another number of rows than the `run` row records.
     RowCount,
-    /// `submission.has_no_data` disagrees with whether the artifact holds rows.
     HasNoData,
-    /// A declared input has no `input` row.
     InputMissing,
-    /// An input's byte length differs from its row's `DETAILS.bytes`.
     InputBytes,
-    /// An input's record count differs from its row's `COUNT`.
     InputRecords,
 }
 impl Reason {
-    /// Every reason, in the order the guard compares.
     pub const ALL: [Self; 8] = [
         Self::ReportInvalid,
         Self::ArtifactPath,
@@ -48,7 +32,6 @@ impl Reason {
         Self::InputBytes,
         Self::InputRecords,
     ];
-    /// The `reason` a finding records.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::ReportInvalid => "report_invalid",
@@ -67,20 +50,13 @@ fn text(value: &str) -> Json {
     Json::String(value.into())
 }
 
-/// The guard of one listed specification that declares a report.
 pub struct Guard<'a> {
-    /// The listing's `output.report`, such as `sdtm.specs[0].output.report`,
-    /// where every finding is reported.
+    /// The listing's `output.report`, where every finding is reported.
     pub path: String,
-    /// The specification's dataset: its `domain`.
     pub dataset: &'a str,
-    /// The report's path as declared.
     pub report: &'a str,
 }
 impl Guard<'_> {
-    /// One `stale_artifact` finding for `reason`, with the facts it compared:
-    /// `recorded`, as the report records it, and `actual`, as composition
-    /// reads it now.
     pub fn stale<const N: usize>(&self, reason: Reason, facts: [(&str, Json); N]) -> Finding {
         let mut context = Context::from([
             ("dataset".into(), text(self.dataset)),
@@ -94,8 +70,6 @@ impl Guard<'_> {
             context,
         }
     }
-    /// The `run` row records a successful run that wrote `output`, the
-    /// specification's `output.path` as declared; the rows it records.
     pub fn run(&self, recorded: &Recorded, output: &str) -> Result<usize, Finding> {
         if recorded.artifact != output {
             return Err(self.stale(
@@ -113,8 +87,6 @@ impl Guard<'_> {
             }
         }
     }
-    /// The artifact holds the `recorded` rows, and holds rows exactly when the
-    /// specification does not declare `submission.has_no_data`.
     pub fn artifact(&self, recorded: usize, rows: usize, has_no_data: bool) -> Result<(), Finding> {
         if rows != recorded {
             return Err(self.stale(
@@ -136,7 +108,6 @@ impl Guard<'_> {
         }
         Ok(())
     }
-    /// The `input` row of the declared input `name`.
     pub fn input<'r>(
         &self,
         recorded: &'r Recorded,
@@ -148,8 +119,7 @@ impl Guard<'_> {
             .find(|row| row.name == name)
             .ok_or_else(|| self.stale(Reason::InputMissing, [("input", text(name))]))
     }
-    /// The input holds the byte length its row records; a row that records
-    /// none, for a host table, matches no file.
+    /// A row that records no byte length, for a host table, matches no file.
     pub fn input_bytes(&self, row: &RecordedInput, bytes: usize) -> Result<(), Finding> {
         if row.bytes == Some(bytes) {
             return Ok(());
@@ -163,8 +133,7 @@ impl Guard<'_> {
             ],
         ))
     }
-    /// The input decodes to the records its row records; `records` is `None`
-    /// when its bytes no longer decode under its profile.
+    /// `records` is `None` when its bytes no longer decode under its profile.
     pub fn input_records(
         &self,
         row: &RecordedInput,
@@ -185,10 +154,8 @@ impl Guard<'_> {
 }
 
 /// The declaration that counts a declared input's records as a run decodes
-/// them (CHECK-24): its path, its profile, and the encoding, byte-order
-/// mark and positional reading its bytes need, without its declared field types, which never change
-/// how many records its profile decodes. `None` when the path selects no
-/// profile.
+/// them (CHECK-24), without its declared field types, which never change how
+/// many records its profile decodes.
 pub fn counted(input: &ast::Input) -> Option<SourceDeclaration> {
     let path = input.source.path.text.as_str();
     Some(SourceDeclaration {
@@ -226,8 +193,6 @@ mod tests {
             }],
         }
     }
-    /// The reason and compared facts of a finding, after asserting the
-    /// fields every finding records.
     fn facts(finding: Finding) -> (String, Context) {
         assert_eq!(finding.code, ConditionCode::StaleArtifact);
         assert_eq!(finding.path, "sdtm.specs[0].output.report");
@@ -256,7 +221,6 @@ mod tests {
     fn each_mismatch_names_its_reason_and_the_facts_it_compared() {
         let guard = guard();
         let succeeded = recorded(Run::Succeeded { rows: 2 });
-        // The condition a failed run records, from the registry.
         let condition = ConditionCode::OutputDuplicateKeyFailed
             .definition()
             .condition;

@@ -1,5 +1,3 @@
-//! Borrowed, normalized cells and ordered schema, independent of storage.
-
 use std::collections::BTreeSet;
 
 use crate::{
@@ -7,7 +5,6 @@ use crate::{
     value::{ColumnType, FiniteFloat, Value, ValueType},
 };
 
-/// A cell view borrows only text; primitive and temporal values retain exact data.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ValueRef<'a> {
     Missing,
@@ -21,7 +18,6 @@ pub enum ValueRef<'a> {
 }
 
 impl ValueRef<'_> {
-    /// Return the closed type without allocating or materializing borrowed text.
     pub fn value_type(self) -> Option<ValueType> {
         match self {
             Self::Missing => None,
@@ -37,7 +33,6 @@ impl ValueRef<'_> {
 }
 
 impl<'a> From<&'a Value> for ValueRef<'a> {
-    /// Borrow an owned runtime value while retaining exact scalar representation.
     fn from(value: &'a Value) -> Self {
         match value {
             Value::Missing => Self::Missing,
@@ -53,7 +48,6 @@ impl<'a> From<&'a Value> for ValueRef<'a> {
 }
 
 impl From<ValueRef<'_>> for Value {
-    /// Copy a lent value, keeping temporal precision.
     fn from(value: ValueRef<'_>) -> Self {
         match value {
             ValueRef::Missing => Self::Missing,
@@ -74,8 +68,6 @@ pub struct Column {
     pub kind: ColumnType,
 }
 
-/// Declaration order survives empty tables. Names are unique and nonempty;
-/// specification identifier grammar and binding belong to compilation.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TableSchema(Vec<Column>);
 
@@ -88,14 +80,11 @@ pub enum SchemaError {
 }
 
 impl TableSchema {
-    /// Validate names once, preserving the supplied column declaration order.
     pub fn new(columns: Vec<Column>) -> Result<Self, SchemaError> {
         Self::validate_names(columns.iter().map(|column| column.name.as_str()))?;
         Ok(Self(columns))
     }
 
-    /// Admit the column names shared by specification and public result
-    /// schemas, independently of either schema's column type vocabulary.
     pub fn validate_names<'a>(names: impl IntoIterator<Item = &'a str>) -> Result<(), SchemaError> {
         let mut seen = BTreeSet::new();
         for (column, name) in names.into_iter().enumerate() {
@@ -109,7 +98,6 @@ impl TableSchema {
         Ok(())
     }
 
-    /// Expose the immutable ordered schema, including when the table has no rows.
     pub fn columns(&self) -> &[Column] {
         &self.0
     }
@@ -124,23 +112,20 @@ pub enum CellError<E> {
     Access(E),
 }
 
-/// One column's typed storage, lent whole by a port that holds it (#4190):
-/// fixed-width payloads, or text in one arena, beside a validity bitmap. A
-/// layout, never a value: [`ColumnRef::get`] lends for each row the same
-/// `ValueRef` the port's [`TableAccess::cell`] does.
+/// One column's typed storage, lent whole by a port that holds it (#4190).
+/// [`ColumnRef::get`] lends for each row the same `ValueRef` the port's
+/// [`TableAccess::cell`] does.
 #[derive(Clone, Copy, Debug)]
 pub struct ColumnRef<'a> {
     values: ColumnValues<'a>,
     /// One bit per row of `values`, least significant first, set when the
     /// row holds a value; `None` while every row does.
     validity: Option<&'a [u64]>,
-    /// The view's first row in `values` and `validity`.
     start: usize,
     len: usize,
 }
 
-/// The payloads a [`ColumnRef`] lends, of one column type. A payload behind
-/// an unset validity bit is never read.
+/// A payload behind an unset validity bit is never read.
 #[derive(Clone, Copy, Debug)]
 pub enum ColumnValues<'a> {
     /// Row `i`'s text is `bytes[offsets[i]..offsets[i + 1]]`.
@@ -157,13 +142,10 @@ pub enum ColumnValues<'a> {
     Int(&'a [i64]),
     /// A nonfinite payload reads missing, as VALUE-4 admits it.
     Float(&'a [f64]),
-    /// Finite payloads, each present where the bitmap says (#4201).
     FiniteFloat(&'a [FiniteFloat]),
     /// Each row carries its own presence; the bitmap must agree with it.
     Date(&'a [Option<Date>]),
     DateTime(&'a [Option<DateTime>]),
-    /// Dates present where the bitmap says; the payload behind an unset bit
-    /// is a placeholder (#4201).
     MaskedDate(&'a [Date]),
     MaskedDateTime(&'a [DateTime]),
     Time(&'a [Option<Time>]),
@@ -171,7 +153,6 @@ pub enum ColumnValues<'a> {
 }
 
 impl ColumnValues<'_> {
-    /// The column type of every value the payloads hold.
     pub fn kind(&self) -> ColumnType {
         match self {
             Self::Str { .. } | Self::TextSpans { .. } => ColumnType::Str,
@@ -183,7 +164,7 @@ impl ColumnValues<'_> {
         }
     }
 
-    /// The rows the payloads hold, or `None` for text without an end offset.
+    /// `None` for text without an end offset.
     fn len(&self) -> Option<usize> {
         Some(match self {
             Self::Str { offsets, .. } => offsets.len().checked_sub(1)?,
@@ -202,9 +183,8 @@ impl ColumnValues<'_> {
 }
 
 impl<'a> ColumnRef<'a> {
-    /// A view of every row of `values`, or `None` when the payloads, the
-    /// text bounds or the bitmap do not cover the same rows, so that a port
-    /// lends only storage every read can address.
+    /// `None` when the payloads, the text bounds or the bitmap do not cover the
+    /// same rows, so that a port lends only storage every read can address.
     pub fn new(values: ColumnValues<'a>, validity: Option<&'a [u64]>) -> Option<Self> {
         let addressable = match values {
             ColumnValues::Str { offsets, bytes } => {
@@ -228,10 +208,8 @@ impl<'a> ColumnRef<'a> {
     }
 
     /// [`ColumnRef::new`] for storage whose text bounds always address its
-    /// arena, such as the executor's buffers, which record only the bounds
-    /// of text they appended (#4201): only the parts' lengths are checked,
-    /// in constant time. A bound that did not address the arena would panic
-    /// on read, never lend other bytes.
+    /// arena (#4201): only the parts' lengths are checked. A bound that did
+    /// not address the arena would panic on read, never lend other bytes.
     pub(crate) fn lend(values: ColumnValues<'a>, validity: Option<&'a [u64]>) -> Option<Self> {
         let len = values.len()?;
         if validity.is_some_and(|words| words.len() < len.div_ceil(64)) {
@@ -245,7 +223,6 @@ impl<'a> ColumnRef<'a> {
         })
     }
 
-    /// The number of rows.
     pub fn len(&self) -> usize {
         self.len
     }
@@ -254,7 +231,6 @@ impl<'a> ColumnRef<'a> {
         self.len == 0
     }
 
-    /// Rows `range` of the view, or `None` when the range leaves it.
     pub fn slice(self, range: std::ops::Range<usize>) -> Option<Self> {
         if range.start > range.end || range.end > self.len {
             return None;
@@ -271,19 +247,14 @@ impl<'a> ColumnRef<'a> {
         self.values
     }
 
-    /// The view's first row in [`ColumnRef::values`].
     pub fn start(&self) -> usize {
         self.start
     }
 
-    /// The bitmap over [`ColumnRef::values`], bit `i` set when payload `i`
-    /// holds a value, or `None` while every row does.
     pub(crate) fn validity(&self) -> Option<&'a [u64]> {
         self.validity
     }
 
-    /// Whether row `row`, which must be below [`ColumnRef::len`], holds a
-    /// value by the bitmap.
     #[inline]
     fn valid(&self, row: usize) -> bool {
         let index = self.start + row;
@@ -323,9 +294,8 @@ impl<'a> ColumnRef<'a> {
         }
     }
 
-    /// Visit rows `rows` of the view, which must lie within it, in order,
-    /// each with the value [`ColumnRef::get`] lends, until `visit` refuses
-    /// one: the payloads' layout is matched once, not once per row (#4201).
+    /// Visit rows `rows` of the view, which must lie within it: the payloads'
+    /// layout is matched once, not once per row (#4201).
     #[inline]
     pub fn try_for_each<R>(
         &self,
@@ -333,7 +303,6 @@ impl<'a> ColumnRef<'a> {
         mut visit: impl FnMut(ValueRef<'a>) -> Result<(), R>,
     ) -> Result<(), R> {
         debug_assert!(rows.end <= self.len);
-        // One loop per layout: `read` lends the payload at an index.
         #[inline]
         fn rows_of<'a, R>(
             view: &ColumnRef<'a>,
@@ -387,8 +356,7 @@ impl<'a> ColumnRef<'a> {
         }
     }
 
-    /// The bytes of row `row`'s present text; 0 for a missing row or a
-    /// column of another type. The row must be below [`ColumnRef::len`].
+    /// The row must be below [`ColumnRef::len`].
     #[inline]
     pub fn text_len(&self, row: usize) -> usize {
         debug_assert!(row < self.len);
@@ -404,17 +372,12 @@ impl<'a> ColumnRef<'a> {
     }
 }
 
-/// One run of consecutive rows of a column that a port holds in several
-/// stored parts (#4219): the rows, and their typed storage when the port
-/// holds them so, or `None` for rows read through [`TableAccess::cell`].
+/// The rows, and their typed storage, or `None` for rows read through
+/// [`TableAccess::cell`].
 pub type ColumnRun<'a> = (std::ops::Range<usize>, Option<ColumnRef<'a>>);
 
-/// One column of a table, read a row at a time: through the column view
-/// its port lends (#4190), so that a pass over a column makes no call per
-/// cell (#4201), through the views of the runs of rows a port holds in
-/// parts (#4219), or else through [`TableAccess::cell`]. Each read lends
-/// the value `cell` would, and refuses a row the table does not hold as
-/// `cell` does.
+/// Each read lends the value [`TableAccess::cell`] would, and refuses a row
+/// the table does not hold as `cell` does.
 pub enum ColumnReader<'a, T: TableAccess + ?Sized> {
     View {
         view: ColumnRef<'a>,
@@ -432,9 +395,6 @@ pub enum ColumnReader<'a, T: TableAccess + ?Sized> {
 }
 
 impl<'a, T: TableAccess + ?Sized> ColumnReader<'a, T> {
-    /// Column `column` of `table`; a view that does not cover every row of
-    /// the table, or runs that do not cover them in order, each view its
-    /// run's rows, are read through its cells instead.
     pub fn new(table: &'a T, column: usize) -> Self {
         let rows = table.row_count();
         if let Some(view) = table.column(column).filter(|view| view.len() == rows) {
@@ -450,7 +410,6 @@ impl<'a, T: TableAccess + ?Sized> ColumnReader<'a, T> {
         }
     }
 
-    /// The column view, when the port lends the whole column as one.
     pub fn view(&self) -> Option<ColumnRef<'a>> {
         match self {
             Self::View { view, .. } => Some(*view),
@@ -458,9 +417,7 @@ impl<'a, T: TableAccess + ?Sized> ColumnReader<'a, T> {
         }
     }
 
-    /// The bytes of the present text of rows `rows` that the column's
-    /// views lend; 0 for rows read through their cells, or for a column of
-    /// another type. A size to reserve, never a value.
+    /// A size to reserve, never a value.
     pub fn text_bytes(&self, rows: std::ops::Range<usize>) -> usize {
         match self {
             Self::View { view, .. } => rows
@@ -484,7 +441,6 @@ impl<'a, T: TableAccess + ?Sized> ColumnReader<'a, T> {
         }
     }
 
-    /// Row `row`'s value.
     #[inline]
     pub fn get(&self, row: usize) -> Result<ValueRef<'a>, CellError<T::Error>> {
         match self {
@@ -505,10 +461,8 @@ impl<'a, T: TableAccess + ?Sized> ColumnReader<'a, T> {
         }
     }
 
-    /// Visit rows `rows`, in order, each with the value [`Self::get`]
-    /// lends, until `visit` refuses one, or a row the table does not hold
-    /// is refused through `refused`: a view's rows in one loop per layout
-    /// ([`ColumnRef::try_for_each`]).
+    /// Each row is visited with the value [`Self::get`] lends; a row the table
+    /// does not hold is refused through `refused`.
     #[inline]
     pub fn try_for_each<R>(
         &self,
@@ -568,8 +522,6 @@ impl<'a, T: TableAccess + ?Sized> ColumnReader<'a, T> {
     }
 }
 
-/// Whether `runs` cover rows `0..rows` in order, each view lending exactly
-/// its run's rows.
 fn covers(runs: &[ColumnRun<'_>], rows: usize) -> bool {
     let mut next = 0;
     for (range, view) in runs {
@@ -584,50 +536,38 @@ fn covers(runs: &[ColumnRun<'_>], rows: usize) -> bool {
     next == rows
 }
 
-/// Immutable snapshot with normalized runtime values and stable schema/row order.
-/// Implementations must check both coordinates, including on empty tables, and
-/// retain backing storage for every borrowed cell. No host calls are implied.
-/// Declared column types describe storage; conversion belongs at ingestion, not
-/// inside consumers. A port must not mutate its snapshot through interior state.
+/// Immutable snapshot with stable schema/row order. Implementations must check
+/// both coordinates, including on empty tables, and retain backing storage for
+/// every borrowed cell. A port must not mutate its snapshot through interior
+/// state.
 pub trait TableAccess {
     type Error;
 
-    /// Return the snapshot schema in declared column order.
     fn schema(&self) -> &TableSchema;
-    /// Return the number of records, independent of column null counts.
     fn row_count(&self) -> usize;
-    /// Borrow one normalized cell or report coordinate/access failure.
     fn cell(&self, row: usize, column: usize) -> Result<ValueRef<'_>, CellError<Self::Error>>;
     /// Lend column `column` whole, every row of it, when the port holds it
-    /// as typed storage (#4190); `None` for a port that does not, or for a
-    /// column out of bounds, whose reads go through [`TableAccess::cell`].
+    /// as typed storage (#4190).
     fn column(&self, column: usize) -> Option<ColumnRef<'_>> {
         let _ = column;
         None
     }
     /// Lend column `column` as runs of consecutive rows that cover every
-    /// row in order, each with its typed storage where the port holds it so
-    /// (#4219): for a port that holds its rows in several stored parts, such
-    /// as an output a partitioned run keeps a partition at a time.
-    /// `None`, the default, for a port that holds each column whole, which
-    /// [`TableAccess::column`] lends when it can, or for a column out of
-    /// bounds.
+    /// row in order (#4219), for a port that holds its rows in several stored
+    /// parts.
     fn column_runs(&self, column: usize) -> Option<Vec<ColumnRun<'_>>> {
         let _ = column;
         None
     }
-    /// This snapshot as threads may share it (#4193), or `None`, the
-    /// default, for a port that stays on the thread that holds it. A
-    /// partitioned run derives its partitions on several threads only when
-    /// every input it reads besides its driver input lends one; the port
-    /// needs no `Send` or `Sync` otherwise, and neither do its errors.
+    /// A partitioned run derives its partitions on several threads only when
+    /// every input it reads besides its driver input lends one (#4193); the
+    /// port needs no `Send` or `Sync` otherwise, and neither do its errors.
     fn shared(&self) -> Option<&(dyn TableAccess<Error = Self::Error> + Sync)> {
         None
     }
-    /// This snapshot as a table another thread may own (#4193), or itself
-    /// back, the default, for a port that stays on the thread that holds
-    /// it: a partitioned run then derives that partition on the calling
-    /// thread.
+    /// This snapshot as a table another thread may own, or itself back for a
+    /// port that stays on the thread that holds it: a partitioned run then
+    /// derives that partition on the calling thread.
     #[allow(clippy::type_complexity)]
     fn into_shared<'t>(
         self,
@@ -722,8 +662,7 @@ mod tests {
     }
 
     // Reservations count the text that will be copied, not an obsolete
-    // payload masked missing. The middle slot retains six or eight bytes;
-    // its logical length is zero, including after the view is sliced.
+    // payload masked missing.
     #[test]
     fn text_lengths_exclude_missing_payloads_even_in_slices() {
         let bits = [0b101u64];
@@ -763,13 +702,11 @@ mod tests {
         let moment =
             DateTime::new(day(29), 23, 59, 58, crate::temporal::Precision::Second).unwrap();
         let float = |value| FiniteFloat::new(value).unwrap();
-        // The payloads the cases lend.
         let finite = [float(-0.0), float(1.0), float(2.5)];
         let dates = [Some(day(1)), Some(day(2)), None];
         let masked_dates = [day(1), day(2), day(3)];
         let datetimes = [None, Some(moment), Some(moment)];
         let masked_datetimes = [moment; 3];
-        // Rows 0 and 2 are present, row 1 is missing by the bitmap.
         let bits = [0b101u64];
         let cases = [
             (

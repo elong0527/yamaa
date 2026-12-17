@@ -1,4 +1,3 @@
-//! Closed closed specification submission metadata. No IO or execution grant.
 use crate::schema::{Document, DocumentNode as N};
 
 mod decode;
@@ -21,7 +20,6 @@ pub struct Error<'a> {
     pub cause: Cause,
 }
 
-/// Borrowed occurrence facts only. Null or malformed values are not accepted.
 #[derive(Debug)]
 pub struct Locations<'a> {
     input: &'a Document,

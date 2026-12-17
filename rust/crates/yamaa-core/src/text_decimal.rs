@@ -1,7 +1,6 @@
 //! A number written as text with a fixed count of decimals (TEXT-15). The
-//! one rounding and the exact decimal writing are CSV display precision's
-//! ([`fixed_point`], CSV-9), and the left padding is `str_pad`'s
-//! ([`StringPad`], TEXT-2), so each has one implementation.
+//! rounding is CSV display precision's ([`fixed_point`], CSV-9), and the left
+//! padding is `str_pad`'s ([`StringPad`], TEXT-2), so each has one implementation.
 use crate::json::Value as Json;
 use crate::{
     csv_precision::fixed_point,
@@ -13,32 +12,24 @@ use crate::{
     value::{FiniteFloat, Value},
 };
 
-/// Why a declaration has no operation.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Admission {
-    /// A shape the schema and the lowering never give.
     Shape,
-    /// `decimals` below zero or `width` below one, each at its own field, in
-    /// field order.
     Findings(Vec<Diagnostic>),
 }
 
-/// A declaration of `str_decimal`. A count too large for any text stays
-/// valid, as a `str_pad` width does: missing needs none, and a present value
-/// refuses the text it cannot hold.
+/// A count too large for any text stays valid, as a `str_pad` width does:
+/// missing needs none, and a present value refuses the text it cannot hold.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StringDecimal {
     source: String,
     path: String,
-    /// `decimals`, or none beyond the platform's lengths.
+    /// None beyond the platform's lengths.
     decimals: Option<usize>,
-    /// The padding to `width`.
     pad: Option<StringPad>,
     missing: Option<Value>,
 }
 
-/// The sign of a canonical integer as the decoder writes it: `0`, digits
-/// without a leading zero, or those digits after `-`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Sign {
     Negative,
@@ -58,7 +49,6 @@ fn sign(text: &str) -> Result<Sign, Admission> {
     }
 }
 
-/// The refusal of the integer `written` at `<path>.<field>` under `code`.
 fn declaration(code: C, path: &str, field: &str, expected: &str, written: &str) -> Diagnostic {
     let actual = written.parse().map_or(Json::Null, Json::Number);
     Diagnostic::new(
@@ -72,10 +62,8 @@ fn declaration(code: C, path: &str, field: &str, expected: &str, written: &str) 
     )
 }
 
-/// The refusal at `<path>.decimals`, under `code`, of a `decimals` count
-/// below zero, the one judgement of the verbs that write a number to that many
-/// places (TEXT-15, TIME-21); `Shape` for integer text the lowering never
-/// keeps.
+/// The one judgement of the verbs that write a number to that many places
+/// (TEXT-15, TIME-21).
 pub(crate) fn negative_decimals(
     code: C,
     path: &str,
@@ -86,8 +74,6 @@ pub(crate) fn negative_decimals(
 }
 
 impl StringDecimal {
-    /// Admit the canonical integers the lowering keeps as written: `decimals`
-    /// of zero or more and an optional `width` of one or more.
     pub fn new(
         source: String,
         path: String,
@@ -132,7 +118,6 @@ impl StringDecimal {
     pub fn source(&self) -> &str {
         &self.source
     }
-    /// The refusal of a source of type `actual` at `<path>.source`.
     pub fn input_diagnostic(source: &str, path: &str, actual: &str) -> Diagnostic {
         Diagnostic::new(
             C::StrDecimalInput,
@@ -159,11 +144,9 @@ impl MissingCountedText for StringDecimal {
     fn missing(&self) -> Option<&Value> {
         self.missing.as_ref()
     }
-    /// Missing precedes the source's type. An `int` widens to the nearest
-    /// binary64 (VALUE-8) before the one rounding, as a numeric operand of a
-    /// `float` result does. Text longer than `Limits::TEXT_BYTES` is refused
-    /// before it is built, whether its decimals or its width would make it
-    /// so; the writing of the decimals does not count a length it refuses.
+    /// An `int` widens to the nearest binary64 (VALUE-8) before the one
+    /// rounding. Text longer than `Limits::TEXT_BYTES` is refused before it is
+    /// built.
     fn apply(&self, value: ValueRef<'_>) -> Result<Step, Error> {
         let number = match value {
             ValueRef::Missing => return Ok(Step::Recovered),

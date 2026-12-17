@@ -1,6 +1,4 @@
-//! Refine invalid source profiles with metadata-only physical resource findings.
-//! Unknown regular or missing paths retain their static profile diagnostic. No
-//! byte capture or decoder is available at this boundary.
+//! Unknown regular or missing paths retain their static profile diagnostic.
 use crate::{
     resource::ResourceFailure,
     specification::{PreflightFinding, PrepareError},

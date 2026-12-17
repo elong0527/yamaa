@@ -1,4 +1,3 @@
-//! The five locale-independent ASCII case modes admitted by text declarations.
 use crate::json::Value as V;
 use crate::{
     diagnostic::{ConditionCode as C, Diagnostic},
@@ -13,25 +12,17 @@ pub enum Case {
     Lower,
     Sentence,
     Title,
-    /// SAS `PROPCASE`: the first scalar, and each scalar directly after one
-    /// of the delimiters, raised, and every other scalar lowered (TEXT-5).
+    /// SAS `PROPCASE` (TEXT-5).
     Proper(Delimiters),
 }
 
-/// The ASCII scalars after which `proper` raises a scalar: one bit for each
-/// of the 128 ASCII scalars, so a set is one value and a check is one test.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Delimiters(u128);
 
 impl Delimiters {
-    /// SAS `PROPCASE`'s six, which `proper` takes when it lists none: the
-    /// blank, `/`, `-`, `(`, `.` and the tab.
     pub const PROPCASE: Self =
         Self(bit(b' ') | bit(b'/') | bit(b'-') | bit(b'(') | bit(b'.') | bit(b'\t'));
 
-    /// The delimiters `list` names: at least one ASCII scalar, each listed
-    /// once; a list that names none, repeats one or holds a scalar outside
-    /// ASCII names no set.
     pub fn new(list: &str) -> Option<Self> {
         let mut set = 0;
         for scalar in list.chars() {
@@ -44,7 +35,6 @@ impl Delimiters {
         (set != 0).then_some(Self(set))
     }
 
-    /// Whether `scalar` is one of the delimiters, compared as the same scalar.
     fn contains(self, scalar: char) -> bool {
         u8::try_from(scalar)
             .ok()
@@ -57,9 +47,7 @@ const fn bit(byte: u8) -> u128 {
     1 << byte
 }
 
-/// `delimiters` written at `path`, the declaration's own path, beside `to`,
-/// a mode that takes no list: the field is not one that mode has, as a field
-/// a temporal operation's declared type does not take (TEXT-5, TIME-1).
+/// `delimiters` written beside `to`, a mode that takes no list (TEXT-5, TIME-1).
 pub(crate) fn delimiters_not_taken(path: &str, to: &str) -> Diagnostic {
     diagnostic(
         C::StrCaseDelimitersNotTaken,
@@ -72,9 +60,6 @@ pub(crate) fn delimiters_not_taken(path: &str, to: &str) -> Diagnostic {
     )
 }
 
-/// A `delimiters` list written at `path`, the declaration's own path, that
-/// names no ASCII scalar, repeats one or holds a scalar outside ASCII
-/// (TEXT-5).
 pub(crate) fn delimiters_invalid(path: &str) -> Diagnostic {
     diagnostic(
         C::StrCaseDelimiters,
@@ -85,7 +70,6 @@ pub(crate) fn delimiters_invalid(path: &str) -> Diagnostic {
         )],
     )
 }
-/// A closed case declaration owns metadata and preserves an omitted handler.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StringCase {
     source: String,
@@ -94,7 +78,6 @@ pub struct StringCase {
     missing: Option<Value>,
 }
 impl StringCase {
-    /// Validate required declaration ownership without executing it.
     pub fn new(source: String, path: String, mode: Case, missing: Option<Value>) -> Option<Self> {
         if source.is_empty() || path.is_empty() {
             return None;
@@ -150,8 +133,8 @@ fn diagnostic(code: C, path: &str, fields: &[(&str, Value)]) -> Diagnostic {
 pub fn transform(input: &str, mode: Case) -> String {
     let mut output = String::with_capacity(input.len());
     let mut in_word = false;
-    // The preceding scalar after downward substitution: `proper` identifies
-    // delimiter positions in the lowered text before raising any scalar.
+    // `proper` identifies delimiter positions in the lowered text before
+    // raising any scalar.
     let mut previous = None;
     for (index, character) in input.chars().enumerate() {
         let substituted = match mode {

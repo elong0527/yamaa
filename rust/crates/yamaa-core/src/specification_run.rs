@@ -1,6 +1,3 @@
-//! Capture, decode, bind and execute a prepared specification through the
-//! resolver port. Filesystem access, codecs and host exception containment
-//! belong to adapters.
 use crate::dataset::{self, ExecutionAttempt};
 use crate::{
     decoder::Decoder,
@@ -50,8 +47,7 @@ fn source_errors<E>(errors: Vec<(usize, SourceIssue<E>)>) -> RunError<E> {
     }
 }
 
-/// The record number of an ODM input's first data record: a CSV header is
-/// record 1.
+/// A CSV header is record 1.
 fn first_odm_record(declaration: &SourceDeclaration) -> usize {
     if declaration.profile == crate::specification::SourceProfile::Csv {
         2
@@ -70,7 +66,6 @@ fn odm_records<T: TableAccess>(
         .map_err(|error| odm_failure(error, declaration, index, driver))
 }
 
-/// The ingestion failure of an ODM input whose records could not be read.
 fn odm_failure<E>(
     error: crate::odm_source::RecordError<E>,
     declaration: &SourceDeclaration,
@@ -104,8 +99,7 @@ fn odm_failure<E>(
     })
 }
 
-/// How a partitioned run reads its driver input by partition (#3792): the
-/// leading declared keys its partitions keep whole, and the driver fields
+/// The leading declared keys its partitions keep whole, and the driver fields
 /// that hold them, none for consecutive records (#3830).
 struct ByPartition {
     partitioning: dataset::Partitioning,
@@ -115,19 +109,13 @@ struct ByPartition {
 
 type PartitionRead = (ByPartition, Vec<std::ops::Range<usize>>);
 
-/// What a scan of a driver input read by partition found (#3830): the
-/// records of each partition the run divides it into, cut as the scan read
-/// them, and the ODM findings of its records, the first record failure
-/// first, as a whole read's ODM check finds them.
 struct Scan<E> {
     partitions: Vec<std::ops::Range<usize>>,
     odm: Result<Vec<crate::odm_source::MissingValues>, crate::odm_source::RecordError<E>>,
 }
 
-/// Scan `declaration`'s held bytes by partition (#3830): every partition
-/// decoded once, up to the run's threads at once (#4220), and visited on
-/// the calling thread in order, cut as `read` asks, and its ODM records
-/// checked when the input is read as ODM. `None` when the decoder reads the
+/// Every partition decoded once, up to the run's threads at once (#4220), and
+/// visited on the calling thread in order. `None` when the decoder reads the
 /// input only whole.
 #[allow(clippy::type_complexity)]
 fn scan<D: Decoder>(
@@ -214,8 +202,8 @@ pub struct SourceRead {
     pub origin: Option<Origin>,
     pub captured: bool,
     pub failure: Option<ResourceFailure>,
-    /// The snapshots the capture created: none when it was never entered or
-    /// an unwound host boundary stopped it, and zero for a failed capture.
+    /// None when the capture was never entered or an unwound host boundary
+    /// stopped it, and zero for a failed capture.
     pub snapshots_created: Option<usize>,
 }
 
@@ -240,8 +228,7 @@ pub struct InspectionFailure<E> {
 }
 
 /// Missing inputs cannot establish current-key cardinality, but captured types
-/// can still refuse a donor filter. Keep other refusals and later declaration
-/// checkpoints separate, and preserve ordinary execution when inputs exist.
+/// can still refuse a donor filter.
 pub fn inspection_declaration_diagnostics<'a, E>(
     prepared: &'a PreparedSpecification,
     failures: &[InspectionFailure<E>],
@@ -256,12 +243,11 @@ pub fn inspection_declaration_diagnostics<'a, E>(
 }
 
 /// The exact captured bytes and decoded table remain available after failure.
-/// Runtime conditions live in ExecutionAttempt and retain their original payloads.
 pub struct CapturedSource<T> {
     pub read: SourceRead,
     pub snapshot: Option<Arc<[u8]>>,
     /// An imported immutable table is retained as typed ownership evidence,
-    /// independently of decoding/projection, rather than fake encoded bytes.
+    /// rather than fake encoded bytes.
     pub owned_snapshot: Option<Arc<dyn std::any::Any + Send + Sync>>,
     pub table: Option<T>,
 }
@@ -354,8 +340,6 @@ fn decode_and_execute<D: Decoder>(
     ))
 }
 
-/// Run from caller-held bytes without a resource request. Reuse repeats decoding,
-/// binding and execution; no mutable application state is stored in the model.
 pub fn execute_bytes<D: Decoder>(
     prepared: &PreparedSpecification,
     bytes: &[u8],
@@ -436,9 +420,8 @@ fn execute_inner_into<R: Resolver, D: Decoder>(
                 failure,
                 error,
             });
-            // Validation causes collect in declaration order. An observed
-            // content change is an ingest failure and retains fail-fast order,
-            // like opaque host errors and interruptions.
+            // An observed content change is an ingest failure and retains
+            // fail-fast order, like opaque host errors and interruptions.
             if failure.is_none() || failure == Some(ResourceFailure::ContentChanged) {
                 attempt.result = Err(PortError::Inspect(inspections));
                 return;
@@ -450,13 +433,9 @@ fn execute_inner_into<R: Resolver, D: Decoder>(
         return;
     }
     let mut errors = Vec::new();
-    // How the driver input was read by partition (#3792), and the records
-    // of each partition the run divides it into (#3830).
     let mut by_partition: Option<PartitionRead> = None;
     let partitioning = scope.partitioning();
     let driver = prepared.driver_index();
-    // Whether the driver input's decoding waits for the inputs declared
-    // after it (#4191), whose schemas decide whether it is read by partition.
     let mut deferred = false;
     let mut stopped = None;
     for index in 0..prepared.sources().len() {
@@ -488,11 +467,9 @@ fn execute_inner_into<R: Resolver, D: Decoder>(
         }
     }
     if deferred {
-        // The driver input decodes last, by partition when every other input
-        // decoded and the plan bound to their schemas admits partitions, and
-        // its findings keep their place among the inputs'. A failure that
-        // ends the attempt there ends it as reading in declaration order
-        // does: before any later input.
+        // The driver input's findings keep their place among the inputs'. A
+        // failure that ends the attempt there ends it as reading in
+        // declaration order does: before any later input.
         let later = errors.split_off(errors.partition_point(|(index, _)| *index < driver));
         let read = (driver, None);
         match decode_source(prepared, decoder, attempt, &mut errors, read, partitioning) {
@@ -528,16 +505,13 @@ fn execute_inner_into<R: Resolver, D: Decoder>(
     );
 }
 
-/// Why reading the inputs stopped before every input was read: a failure
-/// the attempt's result holds, or a decoding failure after which no input
-/// decodes, whose result is the findings so far.
+/// A failure the attempt's result holds, or a decoding failure after which no
+/// input decodes, whose result is the findings so far.
 enum Stop {
     Final,
     Sources,
 }
 
-/// Capture input `index`, recording its observation, and check its size: the
-/// table the resolver served in place of bytes, if any.
 fn capture_source<R: Resolver, D: Decoder>(
     prepared: &PreparedSpecification,
     resolver: &mut R,
@@ -550,8 +524,7 @@ fn capture_source<R: Resolver, D: Decoder>(
     attempt.sources.push(CapturedSource::new(declaration));
     let observed = attempt.sources.last_mut().expect("requested source");
     // A capture enters the resource unless it returns bytes the caller
-    // holds, which never fail: mark the entry first, so a failure or an
-    // unwound host boundary keeps a truthful observation.
+    // holds, which never fail: mark the entry first.
     observed.read.origin = Some(Origin::Resource);
     let captured = resolver.capture(Name::Input(declaration));
     observed.read.captured = captured.is_ok();
@@ -584,9 +557,7 @@ fn capture_source<R: Resolver, D: Decoder>(
 
 /// Whether a partitioned run decodes its driver input after the inputs
 /// declared after it (#4191): they decide, with the driver input's header or
-/// footer, whether it is read by partition. A driver input the resolver
-/// served as a table, or one its decoder reads only whole, decodes in its
-/// place, as does a driver input declared last.
+/// footer, whether it is read by partition.
 fn defers<C, D: Decoder>(
     prepared: &PreparedSpecification,
     decoder: &mut D,
@@ -610,12 +581,8 @@ fn defers<C, D: Decoder>(
         .is_some()
 }
 
-/// Decode and admit captured input `index`, whose resolver served `owned`,
-/// if any: read by partition when it is the driver input, `partitioning`
-/// asks for partitions and the plan admits them ([`reads_by_partition`]), and
-/// otherwise whole. A finding after which the remaining inputs still decode
-/// joins `errors`; any other failure stops the reading. Returns how the
-/// input was read by partition, if it was.
+/// A finding after which the remaining inputs still decode joins `errors`;
+/// any other failure stops the reading.
 fn decode_source<C, D: Decoder>(
     prepared: &PreparedSpecification,
     decoder: &mut D,
@@ -707,7 +674,6 @@ fn decode_source<C, D: Decoder>(
     }
 }
 
-/// Bind and execute inputs after every capture and admission succeeds.
 fn execute_captured_into<C, D: Decoder>(
     prepared: &PreparedSpecification,
     decoder: &mut D,
@@ -771,10 +737,8 @@ fn execute_captured_into<C, D: Decoder>(
     };
     let cancelled = || scope.cancelled();
     attempt.result = match by_partition {
-        // The partitions the scan cut the input into are the run's (#3792),
-        // each decoded again from the held bytes the scan read when the run
-        // reaches it (#3830), on the thread that derives it when the decoder
-        // shares its decode (#4193).
+        // Each partition decodes on the thread that derives it when the
+        // decoder shares its decode (#4193).
         Some((read, ranges)) => {
             let declaration = &prepared.sources()[driver];
             let bytes = attempt.sources[driver]
@@ -827,9 +791,8 @@ fn execute_captured_into<C, D: Decoder>(
     };
 }
 
-/// The partitions of a driver input read by partition (#3830), each decoded
-/// again from the held bytes the scan read when the run reaches it, and
-/// dropped by the run before it decodes the next.
+/// Each decoded again from the held bytes the scan read when the run reaches
+/// it, and dropped by the run before it decodes the next.
 struct Partitions<'r, D: Decoder> {
     decoder: &'r mut D,
     scanned: &'r D::Table,
@@ -864,17 +827,11 @@ impl<D: Decoder> dataset::PartitionSource for Partitions<'_, D> {
 }
 
 /// How a partitioned run reads its driver input by partition (#3792), if it
-/// does: every other input is decoded, the decoder reads the driver input's
-/// profile by partition, and the plan, bound to the schema the driver
-/// input's header or footer declares and to the other inputs' schemas, has
-/// no step that needs the whole table under the run's partitions. Every
-/// other input is read whole before any partition, and every partition
-/// reads it (#4191). Every other run reads each input whole, as an
-/// unpartitioned run does.
-///
-/// Key-bounded partitions (#3763) are cut as the scan reads the records, by
-/// the driver fields that hold the partition keys (#3830); a plan whose
-/// driver input does not hold them is read whole, as one partition.
+/// does. Every other input is read whole before any partition, and every
+/// partition reads it (#4191). Key-bounded partitions (#3763) are cut as the
+/// scan reads the records, by the driver fields that hold the partition keys
+/// (#3830); a plan whose driver input does not hold them is read whole, as
+/// one partition.
 fn reads_by_partition<D: Decoder>(
     prepared: &PreparedSpecification,
     decoder: &mut D,
@@ -884,7 +841,6 @@ fn reads_by_partition<D: Decoder>(
 ) -> Option<ByPartition> {
     let driver = prepared.driver_index();
     let interpretation = prepared.source_interpretation(driver)?;
-    // Every other input's schema, then the driver input's header or footer.
     let mut schemas = (0..prepared.sources().len())
         .filter(|&index| index != driver)
         .map(|index| sources.get(index)?.table.as_ref().map(TableAccess::schema))

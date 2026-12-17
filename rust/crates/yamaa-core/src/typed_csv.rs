@@ -1,4 +1,3 @@
-//! Declared source types over admitted CSV, independent of physical table storage.
 use crate::{
     conversion::convert,
     csv_source::CsvSource,
@@ -30,7 +29,6 @@ pub enum Error {
     },
 }
 impl Error {
-    /// Borrow the existing cause and complete source value; no conversion is retried.
     pub fn finding<'a>(&'a self, dataset: &'a str) -> Option<SourceFinding<'a>> {
         match self {
             Self::UnknownField { field } => Some(SourceFinding::UnknownField { dataset, field }),
@@ -49,8 +47,6 @@ impl Error {
             Self::InvalidDeclarations | Self::InvalidSource => None,
         }
     }
-    /// The finding of records converted after `before` others of the same
-    /// source, as a source read in partitions converts each one.
     pub fn after(self, before: usize) -> Self {
         match self {
             Self::FieldParse {
@@ -69,10 +65,8 @@ impl Error {
     }
 }
 
-/// The first of the `types` entries `declared`, in written order, naming a
-/// field the source does not store (INPUT-6): the one judgement of a decoded
-/// header and of a positional input, whose `fixed_width` names every field
-/// it stores (CSV-18) before any byte is read.
+/// The first `types` entry naming a field the source does not store (INPUT-6):
+/// the one judgement of a decoded header and of a positional input (CSV-18).
 pub fn unknown_field<'d>(
     declared: impl IntoIterator<Item = &'d str>,
     stores: impl Fn(&str) -> bool,
@@ -80,12 +74,9 @@ pub fn unknown_field<'d>(
     declared.into_iter().find(|name| !stores(name))
 }
 
-/// Admitted declarations borrow immutable compiler metadata for one
-/// conversion, or one for each partition of a source read by partition.
 #[derive(Clone, Copy)]
 pub struct PreparedTypes<'a>(&'a [(String, ColumnType)]);
 impl<'a> PreparedTypes<'a> {
-    /// Declaration policy/shape is checked before callers decode source bytes.
     pub fn new(declarations: &'a [(String, ColumnType)]) -> Result<Self, Error> {
         let mut names = BTreeSet::new();
         for (name, _) in declarations {
@@ -163,7 +154,6 @@ impl<'a> PreparedTypes<'a> {
     }
 }
 
-/// Owned normalized values remain valid after source and declarations are gone.
 #[derive(Debug)]
 pub struct TypedRows {
     schema: TableSchema,

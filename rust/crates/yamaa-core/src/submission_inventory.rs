@@ -1,4 +1,3 @@
-//! Study dataset-name vocabulary from original normalized metadata only.
 use crate::ast;
 use crate::schema::{Document, DocumentNode as N};
 use std::collections::BTreeSet;
@@ -12,8 +11,7 @@ pub enum MetadataError {
     Shape,
 }
 impl Inventory {
-    /// The caller's capture supplies admitted specification documents; no data table or
-    /// filename can stand in for the dataset's declared domain identity.
+    /// No data table or filename can stand in for the dataset's declared domain identity.
     pub fn from_specifications(documents: &[&Document]) -> Result<Self, MetadataError> {
         let mut selected = BTreeSet::new();
         for document in documents {
@@ -33,7 +31,6 @@ impl Inventory {
         &self.names
     }
 }
-/// Only governed column/value declarations can request this metadata closure.
 pub fn requested(document: &Document) -> bool {
     let enabled = |node| {
         document
@@ -54,7 +51,6 @@ pub fn requested(document: &Document) -> bool {
                 .any(|entry| enabled(entry.node))
     })
 }
-/// Select only the specifications each section lists, in written order.
 /// Full Define/family admission is deliberately left with its existing
 /// composition use case (SUB-23).
 pub fn references(project: &ast::Project) -> Result<Vec<&str>, MetadataError> {
@@ -80,9 +76,6 @@ pub struct Captured<S> {
     pub inventory: Inventory,
     pub specifications: Vec<S>,
 }
-/// Capture each specification the project's sections list, in written
-/// order, with `capture`, and read the study's dataset names from the
-/// document `document` shows of each.
 pub fn capture<S, E>(
     project: &ast::Project,
     mut capture: impl FnMut(&str) -> Result<S, E>,

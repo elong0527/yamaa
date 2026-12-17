@@ -1,4 +1,3 @@
-//! Complete borrowed verification reports from retained engine observations.
 //! Formatting never reads a table, rechecks a row, or narrows authored bounds.
 use crate::{
     dataset::{Check, CheckRecord, NumericWidth, RowIdentity, VerificationSeverity},
@@ -312,10 +311,8 @@ fn base_context<'a>(
     })
 }
 
-/// Preserve every check, its declaration identity, complete failure keys and
-/// report context. Ordinary issue display uses the existing first-five-key policy;
-/// codelist values retain every key. Existing report admission/byte limits remain
-/// at the caller, and no new approximation or bound carrier is introduced here.
+/// Ordinary issue display uses the existing first-five-key policy; codelist
+/// values retain every key. Report admission/byte limits remain at the caller.
 pub fn project<'a>(
     compiled: &'a PreparedSpecification,
     records: &'a [CheckRecord],
@@ -350,7 +347,6 @@ pub fn project<'a>(
                     .map(|&c| compiled.output().columns()[c].name.as_str())
                     .collect();
             }
-            // A repeated combination names the intermediate check's columns.
             if code == ConditionCode::IntermediateDuplicateRecords {
                 key_names = compiled
                     .intermediate_check(record.path.as_str())

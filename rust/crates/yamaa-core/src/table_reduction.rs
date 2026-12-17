@@ -1,5 +1,3 @@
-//! The failure of a count or numeric fold over a table's selected records.
-
 use crate::{reduction::ReductionError, table::CellError};
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]

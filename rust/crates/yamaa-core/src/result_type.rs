@@ -1,14 +1,5 @@
 //! The result type of an expression (EXPR-14): the runtime types its
 //! non-missing results can take, decided before any data is read.
-//!
-//! Each registered expression has one, fixed by the expression, set by a
-//! declared parameter or taken from the types of what it reads. The
-//! specification compiler computes it once per prepared operation, and every
-//! context reads that answer: matching, intermediate fields and drivers,
-//! derive bindings, range bounds, inferred keys, operand checks and column
-//! conversion. One type is the rule. A larger set is a type decided per value,
-//! which a consumer checks when a value is used, and the empty set a result
-//! that is always missing.
 
 use crate::value::{ColumnType, Value, ValueType};
 
@@ -24,12 +15,10 @@ const fn bit(kind: ValueType) -> u8 {
     }
 }
 
-/// The set of runtime types an expression's non-missing results can take.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ResultType(u8);
 
 impl ResultType {
-    /// Every result is missing, as `{literal: null}`'s is.
     pub const MISSING: Self = Self(0);
     /// A name no declaration types yet: any type.
     pub const UNKNOWN: Self = Self(127);
@@ -39,7 +28,6 @@ impl ResultType {
     pub const DATE: Self = Self::of(ValueType::Date);
     pub const DATETIME: Self = Self::of(ValueType::DateTime);
     pub const TIME: Self = Self::of(ValueType::Time);
-    /// `int` or `float`, decided per value.
     pub const NUMBER: Self = Self(bit(ValueType::Int) | bit(ValueType::Float));
 
     pub const fn of(kind: ValueType) -> Self {
@@ -48,19 +36,15 @@ impl ResultType {
     pub fn column(kind: ColumnType) -> Self {
         Self::of(kind.into())
     }
-    /// A literal's type; the missing value has none.
     pub fn of_value(value: &Value) -> Self {
         value.value_type().map_or(Self::MISSING, Self::of)
     }
-    /// A declared type, or unknown where no declaration states one.
     pub fn declared(kind: Option<ColumnType>) -> Self {
         kind.map_or(Self::UNKNOWN, Self::column)
     }
-    /// A runtime type, or unknown where none is known.
     pub fn known(kind: Option<ValueType>) -> Self {
         kind.map_or(Self::UNKNOWN, Self::of)
     }
-    /// A value of either type: a selection among inputs of both.
     pub fn or(self, other: Self) -> Self {
         Self(self.0 | other.0)
     }
@@ -76,27 +60,22 @@ impl ResultType {
             .into_iter()
             .filter(move |&kind| self.contains(kind))
     }
-    /// The one type every non-missing result has, if there is one.
     pub fn single(self) -> Option<ValueType> {
         let mut types = self.types();
         let first = types.next()?;
         types.next().is_none().then_some(first)
     }
-    /// The one column type every non-missing result has, if there is one.
     pub fn column_type(self) -> Option<ColumnType> {
         ColumnType::from_name(self.single()?.name())
     }
-    /// The numeric members alone.
     pub fn numeric(self) -> Self {
         Self(self.0 & Self::NUMBER.0)
     }
-    /// Whether every result is a number.
     pub fn is_numeric(self) -> bool {
         !self.is_missing() && self.numeric() == self
     }
-    /// The slot a field of this type occupies in a donor layout. A type
-    /// decided per value keeps its raw values; its slot is `float` for a
-    /// number and `str` otherwise, which no reader takes as a promise.
+    /// A type decided per value keeps its raw values; its slot in a donor
+    /// layout is one no reader takes as a promise.
     pub fn layout(self) -> ColumnType {
         self.column_type().unwrap_or(if self.is_numeric() {
             ColumnType::Float
@@ -104,17 +83,14 @@ impl ResultType {
             ColumnType::Str
         })
     }
-    /// Whether some non-missing result can convert to `target` under
-    /// VALUE-3; a result that is always missing converts to every type.
+    /// Whether some non-missing result can convert to `target` under VALUE-3.
     pub fn converts_to(self, target: ColumnType) -> bool {
         self.is_missing()
             || self
                 .types()
                 .any(|kind| crate::conversion::convertible(kind, target))
     }
-    /// Whether some pair of member types is mutually comparable under
-    /// VALUE-19: the same type, or `int` with `float`. A result that is
-    /// always missing has nothing to compare.
+    /// Whether some pair of member types is mutually comparable under VALUE-19.
     pub fn comparable(self, other: Self) -> bool {
         let comparable = |left: ValueType, right: ValueType| {
             left == right
@@ -133,12 +109,8 @@ impl ResultType {
                 .any(|left| other.types().any(|right| comparable(left, right)))
     }
     /// Whether an order term over values of this type is refused before any
-    /// record is read (VALUE-22): two of its member types, or one with
-    /// itself, do not compare under VALUE-19 (`value::comparable_types`), so
-    /// `int` beside `float` orders and `str` beside `int`, `date` beside
-    /// `datetime` or `bool` alone does not. A type no source decides yet is
-    /// compared with nothing, and a result that is always missing has
-    /// nothing to order.
+    /// record is read (VALUE-22). A type no source decides yet is compared
+    /// with nothing.
     pub fn unordered(self) -> bool {
         self != Self::UNKNOWN
             && self.types().any(|left| {
@@ -146,8 +118,6 @@ impl ResultType {
                     .any(|right| !crate::value::comparable_types(left, right))
             })
     }
-    /// The type's spelling in diagnostic context: one type's name, the
-    /// alternatives of a type decided per value, or `missing`.
     pub fn name(self) -> String {
         if self.is_missing() {
             return "missing".into();
