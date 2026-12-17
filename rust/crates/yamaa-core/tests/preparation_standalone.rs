@@ -7,8 +7,7 @@ mod preparation {
     mod schema_admission {
         //! A decoded closure's semantic admission (`SchemaStructure::admit`):
         //! its descriptors, defaults and origins, and its ordered bundle
-        //! issues. The adapters decode each module before it, in the order
-        //! supplied.
+        //! issues.
         use yamaa_core::schema::{
             BundleError, BundleIssue, BundleIssueKind, Document, DocumentNode as N,
             NormalizationError, SchemaModule, SchemaOrigin, SchemaSource, SchemaStructure,
@@ -110,7 +109,6 @@ mod preparation {
                 schema.modules()[0].document.nodes()[default],
                 N::Text("untitled".into())
             );
-            // A complete 1.x document, normalized once its header is read.
             let input = document(map(vec![("yamaa", text("1.0")), ("id", text("ID01"))]));
             let normalized = schema.normalize_root(&input).unwrap();
             let value = normalized

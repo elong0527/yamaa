@@ -11,7 +11,6 @@ use yamaa_core::{
 pub fn function(name: &str) -> Function {
     Function::admit(Language::Python, definition(name).root(Language::Python)).unwrap()
 }
-/// An integer identity named `name`, with the tests its contract needs.
 pub fn definition(name: &str) -> Definition {
     Definition {
         name: name.into(),
@@ -49,19 +48,14 @@ pub fn definition(name: &str) -> Definition {
         ],
     }
 }
-/// The root of the 1.0 function file defining [`definition`]'s integer
-/// identity `name`, implemented in Python (D8).
+/// The root of the 1.0 function file, implemented in Python (D8).
 pub fn file(name: &str) -> ast::Function {
     let callable = format!("project.{name}");
     definition(name).file(&[(Language::Python, &callable)])
 }
-/// The admitted metadata of a 1.0 project whose function files define the
-/// integer identities `names`, in that order.
 pub fn environment(names: &[&str]) -> ExecutionEnvironment {
     project(names.iter().map(|name| file(name)).collect())
 }
-/// The admitted metadata of a 1.0 project whose function files are
-/// `functions`, in that order, run by the Python host.
 pub fn project(functions: Vec<ast::Function>) -> ExecutionEnvironment {
     Environment::admit(
         Some(Language::Python),
@@ -82,16 +76,15 @@ pub fn call(name: &str, args: Vec<(&str, Tree)>) -> Tree {
     )])
 }
 /// A 1.0 specification (D4) whose `ID` column reads `SRC.ID` and whose
-/// other `columns` derive the expressions given, each written in 1.0.
+/// other `columns` derive the expressions given.
 pub fn specification(columns: Vec<(&str, &str, Tree)>) -> Document {
     specification_with_rows(columns, Vec::new())
 }
 pub fn specification_with_rows(columns: Vec<(&str, &str, Tree)>, rows: Vec<Tree>) -> Document {
     specification_with_verifications(columns, rows, Vec::new(), None)
 }
-/// [`specification`], whose input declares `ID` as `int`, as a decoder that
-/// captures it so does: before capture, an undeclared field of the
-/// delimited input is `str` (INPUT-5).
+/// [`specification`], whose input declares `ID` as `int`: before capture, an
+/// undeclared field of the delimited input is `str` (INPUT-5).
 pub fn typed_specification(columns: Vec<(&str, &str, Tree)>) -> Document {
     build(columns, Vec::new(), Vec::new(), None, true)
 }

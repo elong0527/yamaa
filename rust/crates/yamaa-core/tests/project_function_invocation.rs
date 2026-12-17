@@ -1,6 +1,5 @@
 //! Project contracts: function invocation and producer links. The seams
-//! here are scripted function ports and the values preparation returns;
-//! producer-link refusals are cases of `fixtures/diagnostics/producers.json`.
+//! here are scripted function ports and the values preparation returns.
 mod project {
     mod function_invocation {
         use std::collections::BTreeMap;
@@ -15,7 +14,6 @@ mod project {
             value::{ColumnType, Value, ValueType},
         };
 
-        /// Independently authored input spelling; expected bits are never generated here.
         fn value(token: &str) -> Value {
             if token == "missing" {
                 return Value::Missing;
@@ -32,7 +30,6 @@ mod project {
                 _ => panic!("invalid fixture type"),
             }
         }
-        /// Preserve exact type and float bits when observing invocation/return values.
         fn encode(v: ValueRef<'_>) -> String {
             match v {
                 ValueRef::Missing => "missing".into(),
@@ -45,7 +42,6 @@ mod project {
                 ValueRef::Time(t) => format!("time:{t}"),
             }
         }
-        /// Decode only the closed logical type vocabulary.
         fn kind(text: &str) -> ValueType {
             match text {
                 "int" => ValueType::Int,
@@ -70,7 +66,6 @@ mod project {
                 _ => panic!("invalid result type"),
             }
         }
-        /// Fixed resolved identity must accompany every failure without host rediscovery.
         fn identity() -> FunctionIdentity {
             FunctionIdentity {
                 name: "example".into(),
@@ -79,7 +74,6 @@ mod project {
                 call: "artifact.example".into(),
             }
         }
-        /// Build declarations in authored order, retaining the host mapping and defaults.
         fn parameters(text: &str) -> Vec<Parameter> {
             if text == "-" {
                 return vec![];
@@ -111,7 +105,6 @@ mod project {
         }
         impl FunctionPort for Port<'_> {
             type Error = Payload;
-            /// Record one effect before returning a normalized scalar or host failure.
             fn call(
                 &mut self,
                 _slot: usize,
@@ -146,7 +139,6 @@ mod project {
                 Ok(value(self.action))
             }
         }
-        /// Render portable failure facts and assert normative metadata before comparison.
         fn failure(f: InvocationFailure<Payload>) -> String {
             assert_eq!(f.identity, identity());
             assert_eq!(f.phase(), "derivation");
@@ -177,8 +169,7 @@ mod project {
                 }
             }
         }
-        /// Already data: `fixtures/function_invocation.tsv`, hand-written truth
-        /// that also runs through the real Python BoundFunction.
+        /// Already data: `fixtures/function_invocation.tsv`.
         #[test]
         fn shared_function_invocation_vectors() {
             for [id, parameter_list, arguments, callback, returns, may_missing, expected, trace] in
@@ -238,8 +229,7 @@ mod project {
             }
         }
 
-        /// Seam: a scripted `FunctionPort`'s calls and trace (core ports). Reuse
-        /// repeats effects, including after failures; returned text owns its memory.
+        /// Seam: a scripted `FunctionPort`'s calls and trace (core ports).
         #[test]
         fn synchronous_effects_are_never_retried_memoized_or_rolled_back() {
             let plan = InvocationPlan::new(
@@ -271,14 +261,12 @@ mod project {
         }
 
         /// Seam: the precision a scripted, non-`Send` `FunctionPort` observes
-        /// (core ports). Host-independent values retain precision until an
-        /// actual host encoder consumes them.
+        /// (core ports).
         #[test]
         fn typed_port_retains_temporal_precision_and_needs_no_send_bound() {
             struct Local(std::rc::Rc<std::cell::Cell<usize>>);
             impl FunctionPort for Local {
                 type Error = std::convert::Infallible;
-                /// Observe the borrowed precision and return the same owned civil value.
                 fn call(
                     &mut self,
                     _slot: usize,
@@ -425,16 +413,13 @@ mod project {
     }
     mod producer_links {
         //! A 1.0 consumer prepared with the output contracts its `schema` links
-        //! name. Its refusals are cases of `fixtures/diagnostics/producers.json`.
+        //! name.
         use crate::support::producer as support;
         use crate::support::specification::prepare_linked;
         use support::{consumer, document, link, links, producer, Tree};
         use yamaa_core::{specification::PrepareError, value::ColumnType};
         /// Seam: the rendered message of a producer cycle, which an issue row
-        /// does not hold. A producer whose copies lead back to a specification
-        /// being resolved names each specification on the cycle in its message
-        /// (SPEC-9); the refusal's record is a case of
-        /// `fixtures/diagnostics/producers.json`.
+        /// does not hold (SPEC-9).
         #[test]
         fn a_copy_cycle_names_each_specification_on_it_in_its_message() {
             let cycle = yamaa_core::copy_expansion::producer_cycle(
@@ -450,8 +435,6 @@ mod project {
         /// returns (core outcome).
         #[test]
         fn linked_contract_types_the_stored_fields_without_compiling_the_producer() {
-            // The producer's own source and derivations never enter the
-            // consumer's compilation: only its selected output contract does.
             let source = producer();
             let consumer = consumer(None);
             let compiled = prepare_linked(&consumer, None, links(&[link(&source)])).unwrap();

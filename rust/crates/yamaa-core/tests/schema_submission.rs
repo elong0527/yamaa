@@ -1,8 +1,6 @@
 //! Schema contracts: specification submission document, submission composition,
-//! submission document and submission values. The cases that compose a
-//! study's value-level entries and compare its findings are
-//! `fixtures/diagnostics/submission.json`; each test here proves a seam the
-//! replay cannot reach, which its first comment names (#3798).
+//! submission document and submission values, at the seams the replay of
+//! `fixtures/diagnostics/submission.json` cannot reach (#3798).
 mod schema {
     mod specification_submission_document {
         use yamaa_core::{
@@ -11,8 +9,6 @@ mod schema {
             specification_submission_document::{self as submission, *},
         };
 
-        // These arenas and expected declarations are authored independently of the
-        // decoder, compiler, schema normalization and submission generators.
         #[derive(Default)]
         struct Arena(Vec<N>);
         impl Arena {
@@ -1063,7 +1059,6 @@ mod schema {
                 Document::new(self.0, root).unwrap()
             }
         }
-        /// The 1.0 header of a file of `kind`.
         fn header(a: &mut Arena, kind: &str) -> Vec<(&'static str, usize)> {
             vec![("yamaa", a.text("1.0")), ("type", a.text(kind))]
         }
@@ -1247,8 +1242,7 @@ mod schema {
     }
     mod submission_document {
         //! The study and sections a project lowers into its root
-        //! (`front_end::v1::project::sections`): complete declarations lower to the
-        //! tree, and every closed-shape refusal keeps its exact document nodes.
+        //! (`front_end::v1::project::sections`).
         use yamaa_core::{
             ast,
             cdisc_vocabulary::{DefineContext, GuideStatus},
@@ -1338,8 +1332,7 @@ mod schema {
 
         use sections::{FieldName as F, Kind, Step};
 
-        // Independently authored arena fixtures; no decoder or schema normalization
-        // helper builds the expected values. Each child is a distinct occurrence.
+        // Each child is a distinct occurrence.
         #[derive(Default)]
         struct Arena(Vec<N>);
         impl Arena {
@@ -1368,7 +1361,6 @@ mod schema {
             fn guide(&mut self, name: &str) -> usize {
                 self.text_map(&[("name", name), ("version", "3.4"), ("status", "Final")])
             }
-            /// A section's `standards`, listing the one guide `guide`.
             fn standards(&mut self, guide: usize) -> usize {
                 self.node(N::Sequence(vec![guide]))
             }
@@ -1385,8 +1377,6 @@ mod schema {
                     ("define", define),
                 ])
             }
-            /// A project root holding `fields` under the header of a 1.0
-            /// project, which lowering the whole project reads.
             fn project(&mut self, mut fields: Vec<(&str, usize)>) -> usize {
                 let version = self.text("1.0");
                 let kind = self.text("project");
@@ -1454,7 +1444,6 @@ mod schema {
                 ("metadata_version", metadata),
                 ("stylesheet", style),
             ]);
-            // Other project domains are left to their own admission.
             let lock = a.text("python/uv.lock");
             let python = a.map(vec![("lock", lock)]);
             let environments = a.map(vec![("python", python)]);
@@ -1467,7 +1456,6 @@ mod schema {
             ]);
             a.finish(root)
         }
-        /// A node's path in a project root, in today's notation.
         fn path(project: &ast::Project, meta: ast::Meta) -> String {
             project.paths.render(meta.path)
         }
@@ -1570,7 +1558,6 @@ mod schema {
                 "adam.documents[2].link"
             );
             assert_eq!(owned.sections[2].standards[0].name.text, "SDTMIG-AP");
-            // The rest of the project lowers beside the declarations.
             assert_eq!(
                 project.environments[0].lock.as_ref().unwrap().text,
                 "python/uv.lock"
@@ -2079,8 +2066,7 @@ mod schema {
             index: usize,
         }
 
-        // Independent normalized occurrences: valid mappings surround two different
-        // malformed shapes in every family. Expected facts come from this arena alone.
+        // Valid mappings surround two different malformed shapes in every family.
         fn malformed_document_lists() -> (Document, Vec<DocumentItemFact>) {
             let mut a = Arena::default();
             let mut sections = Vec::new();
@@ -2330,10 +2316,8 @@ mod schema {
         }
     }
     mod submission_values {
-        //! Independently authored normalized metadata; no generator supplies expectations.
-        //! The Define-XML these entries render is checked in yamaa-adapters'
-        //! `tests/submission_encoders.rs`. The specification is a 1.0 file (D4)
-        //! of the `SDTM` model (D25) that a 1.0 project's `sdtm` section lists.
+        //! Independently authored normalized metadata of a 1.0 specification (D4) of the
+        //! `SDTM` model (D25) that a 1.0 project's `sdtm` section lists.
         use yamaa_core::{
             cdisc_vocabulary,
             front_end::v1,
@@ -2408,9 +2392,6 @@ mod schema {
             ]);
             a.finish(root)
         }
-        /// The `LB` specification whose `LBORRESU` declares two value-level
-        /// entries, each its id, the test code its where clause selects, and
-        /// its origin's source.
         fn specification() -> Document {
             let mut a = Arena::default();
             let yamaa = a.text("1.0");

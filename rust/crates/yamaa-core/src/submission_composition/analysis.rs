@@ -1,8 +1,5 @@
 //! Analysis results metadata composed over a section's datasets (DEFINE-31,
-//! DEFINE-32): every result display of the section's sources, in source and
-//! declaration order, each reference resolved against the datasets the
-//! section composes and the documents it declares. No data is read: the
-//! checks are on names, types and terminology.
+//! DEFINE-32). No data is read: the checks are on names, types and terminology.
 use super::{
     declared_column, reproduced, strings, text, unknown_documents, Dataset, Finding, Input,
 };
@@ -18,7 +15,6 @@ use crate::{
 };
 use std::collections::BTreeSet;
 
-/// One composed result display: its declaration and its composed results.
 #[derive(Clone, Debug)]
 pub struct AnalysisDisplay {
     pub(crate) id: String,
@@ -31,8 +27,6 @@ pub struct AnalysisDisplay {
     pub(crate) declares_oid: bool,
 }
 impl AnalysisDisplay {
-    /// The declared identifier, which opens the identities of the
-    /// display's results (DEFINE-9).
     pub fn id(&self) -> &str {
         &self.id
     }
@@ -52,21 +46,17 @@ impl AnalysisDisplay {
     pub fn description(&self) -> &str {
         &self.description
     }
-    /// Where the display is in the section's supporting documents.
     pub fn documents(&self) -> &[ast::DocumentRef] {
         &self.documents
     }
     pub fn results(&self) -> &[AnalysisResult] {
         &self.results
     }
-    /// The display's spec path in the project.
     pub fn path(&self) -> &str {
         &self.path
     }
 }
 
-/// One composed analysis result: its declaration, the datasets it reads and
-/// the dataset whose `PARAMCD` its `ParameterOID` names.
 #[derive(Clone, Debug)]
 pub struct AnalysisResult {
     pub(crate) declaration: ast::AnalysisResult,
@@ -76,8 +66,6 @@ pub struct AnalysisResult {
     pub(crate) path: String,
 }
 impl AnalysisResult {
-    /// The declared identifier, which closes the identities of the
-    /// result's where clauses and join comment (DEFINE-9).
     pub fn id(&self) -> &str {
         &self.declaration.id.name
     }
@@ -86,8 +74,6 @@ impl AnalysisResult {
     pub fn oid(&self) -> &str {
         &self.oid
     }
-    /// Whether the result declares its `oid` (DEFINE-9), where a repeated
-    /// identifier is then reported (DEFINE-10).
     pub fn declares_oid(&self) -> bool {
         self.declaration.oid.is_some()
     }
@@ -106,7 +92,6 @@ impl AnalysisResult {
     pub fn parameter(&self) -> Option<usize> {
         self.parameter
     }
-    /// The datasets the result reads, in written order.
     pub fn datasets(&self) -> &[AnalysisDataset] {
         &self.datasets
     }
@@ -120,13 +105,11 @@ impl AnalysisResult {
     pub fn programming_code(&self) -> Option<&ast::ProgrammingCode> {
         self.declaration.programming_code.as_ref()
     }
-    /// The result's spec path in the project.
     pub fn path(&self) -> &str {
         &self.path
     }
 }
 
-/// One dataset a composed result reads.
 #[derive(Clone, Debug)]
 pub struct AnalysisDataset {
     pub(crate) dataset: usize,
@@ -139,36 +122,27 @@ impl AnalysisDataset {
     pub fn dataset(&self) -> usize {
         self.dataset
     }
-    /// The where clause, one term per where column in written order; none
-    /// when the dataset declares no clause.
     pub fn clause(&self) -> Option<&[AnalysisTerm]> {
         self.clause.as_deref()
     }
-    /// The received `WhereClauseDef` OID of the where clause, when the
-    /// dataset declares one (DEFINE-9).
     pub fn where_oid(&self) -> Option<&str> {
         self.where_oid.as_deref()
     }
-    /// The analysed columns, in written order.
     pub fn variables(&self) -> &[String] {
         &self.variables
     }
 }
 
-/// One where column of an analysis dataset: its comparison, and its values
-/// as the where column's type holds them when composition converted them.
 #[derive(Clone, Debug)]
 pub struct AnalysisTerm {
     pub(crate) term: WhereTerm,
     pub(crate) typed: Vec<Value>,
 }
 impl AnalysisTerm {
-    /// The where column's position in its dataset and its comparison.
     pub fn term(&self) -> &WhereTerm {
         &self.term
     }
-    /// Each value as the where column's type holds it, in written order: an
-    /// ordered term's one value, and each value listed for a column that is
+    /// An ordered term's one value, and each value listed for a column that is
     /// not `str`. Empty for a `str` column, and for a reproduced dataset's
     /// listed values, which are written as declared (DEFINE-30).
     pub fn typed(&self) -> &[Value] {
@@ -176,9 +150,6 @@ impl AnalysisTerm {
     }
 }
 
-/// What composing analysis results reads: the section's key, the project's
-/// terminology, the documents the section declares, and each listed
-/// specification with the dataset it composed.
 pub(super) struct Context<'a> {
     pub(super) section: &'a str,
     pub(super) catalogue: &'a ct::Catalogue,
@@ -187,9 +158,6 @@ pub(super) struct Context<'a> {
     pub(super) datasets: &'a [Dataset],
 }
 
-/// One listed specification as an analysis result reads it: its dataset id,
-/// whether its metadata is reproduced, its declared columns and the columns
-/// it outputs.
 struct Listed {
     id: String,
     reproduced: bool,
@@ -215,8 +183,6 @@ impl Listed {
             .and_then(spec::Declarations::columns)
             .map_or(&[], |columns| columns.value.as_slice())
     }
-    /// The names of the columns reproduced metadata leaves out of the
-    /// document (DEFINE-30): none for metadata that is not reproduced.
     fn omitted(&self) -> BTreeSet<&str> {
         let columns = self.columns().iter();
         let omitted = columns.filter(|column| self.reproduced && reproduced::omits(column));
@@ -233,13 +199,10 @@ fn string(value: &str) -> Json {
     Json::String(value.into())
 }
 
-/// A list or field an analysis results declaration needs and lacks.
 fn required(path: &str, field: &str) -> Finding {
     Finding::cause(ConditionCode::AnalysisRequiredField, path, field).with("field", field)
 }
 
-/// Compose every display of the section's analysis results `sources`
-/// (DEFINE-32), reporting each declaration composition refuses.
 pub(super) fn compose(
     context: &Context<'_>,
     sources: &[ast::AnalysisResults],
@@ -365,16 +328,12 @@ pub(super) fn compose(
     displays
 }
 
-/// One result under composition: its display's id, its declaration and its
-/// spec path.
 struct Site<'a> {
     display: &'a str,
     result: &'a ast::AnalysisResult,
     path: &'a str,
 }
 impl Site<'_> {
-    /// A fault of the analysis dataset `dataset` at `path`, naming the
-    /// display, the result, the dataset and the `reason` (DEFINE-32).
     fn invalid(&self, path: &str, dataset: &str, reason: &str) -> Finding {
         Finding::cause(ConditionCode::AnalysisDatasetInvalid, path, reason)
             .with("display", self.display)
@@ -384,8 +343,6 @@ impl Site<'_> {
     }
 }
 
-/// Check one result's declarations and compose the datasets it reads: the
-/// dataset whose `PARAMCD` its `ParameterOID` names and each listed dataset.
 /// `None` when a dataset cannot be composed, which a finding explains.
 fn compose_result(
     context: &Context<'_>,
@@ -397,8 +354,6 @@ fn compose_result(
     if result.datasets.is_empty() {
         findings.push(required(&format!("{path}.datasets"), "datasets"));
     }
-    // A comment says how several datasets are joined; one dataset has
-    // nothing to join.
     match (&result.join, result.datasets.len()) {
         (None, count) if count >= 2 => findings.push(required(&format!("{path}.join"), "join")),
         (Some(join), 1) => findings.push(
@@ -436,8 +391,6 @@ fn compose_result(
     }
     if let Some(code) = code {
         let at = format!("{path}.programming_code");
-        // Code is stated as text, as the documents that hold it, or both,
-        // and text names the language it is written in.
         if code.code.is_none() && code.documents.is_empty() {
             findings.push(required(&at, "code"));
         }
@@ -461,8 +414,6 @@ fn compose_result(
     {
         findings.push(required(&format!("{path}.datasets"), "variables"));
     }
-    // The parameter is the first listed dataset's whose document defines
-    // `PARAMCD`.
     let parameter = result.datasets.iter().find_map(|dataset| {
         let name = dataset.dataset.name.as_str();
         listed
@@ -479,9 +430,8 @@ fn compose_result(
     complete.then_some((parameter, composed))
 }
 
-/// Check one dataset a result reads against the dataset the section
-/// composes under its key: its variables, then its where clause through the
-/// checker a value-level entry's clause takes (SUB-12).
+/// Its where clause goes through the checker a value-level entry's clause
+/// takes (SUB-12).
 fn compose_dataset(
     context: &Context<'_>,
     listed: &[Listed],
@@ -611,9 +561,6 @@ fn compose_dataset(
     })
 }
 
-/// One admitted where column of an analysis dataset over the composed
-/// dataset's columns: its executable comparison, built as a value-level
-/// entry's is, and its values in the where column's type.
 fn analysis_term(
     composed: &Dataset,
     term: &values::Term<'_>,

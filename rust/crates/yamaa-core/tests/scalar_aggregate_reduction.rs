@@ -1,14 +1,8 @@
 //! Scalar contracts: aggregate reduction, arithmetic, conversion, evaluation,
-//! integral, predicate, predicate contains, reduction and scalar language.
-//! These are the seams the diagnostic replay cannot reach, each named in its
-//! test's first comment: the values and float bits the reduction,
-//! arithmetic and conversion kernels return, truth values with their
-//! resolver traces, the LIKE oracle and generated sizes. What evaluation and
-//! conversion refuse is `registry.json`'s.
+//! integral, predicate, predicate contains, reduction and scalar language,
+//! at the seams the diagnostic replay cannot reach.
 mod scalar {
-    /// The authored `arithmetic.tsv` vectors, which the arithmetic kernel and
-    /// typed evaluation both replay. A malformed table is reported at the
-    /// test that asked for it.
+    /// A malformed table is reported at the test that asked for it.
     #[track_caller]
     fn arithmetic_cases() -> Vec<[&'static str; 6]> {
         crate::support::tsv::cases(
@@ -323,7 +317,6 @@ mod scalar {
             binary, unary, ArithmeticErrorKind, BinaryOperator as B, Number, UnaryOperator as U,
         };
 
-        /// Decode one test operand while preserving explicit integer and float types.
         fn number(token: &str) -> Number {
             if token == "missing" {
                 return Number::Missing;
@@ -339,7 +332,6 @@ mod scalar {
         /// Seam: already data, the authored `arithmetic.tsv` vectors through the arithmetic kernel,
         /// with float bits.
         #[test]
-        /// Check shared hand-written values, float bits and complete arithmetic conditions.
         fn independently_specified_arithmetic_vectors() {
             for [id, expression, operator, left, right, expected] in super::arithmetic_cases() {
                 let (left, right) = (number(left), number(right));
@@ -394,7 +386,6 @@ mod scalar {
 
         /// Seam: the arithmetic kernel's float bits.
         #[test]
-        /// Protect the required left-to-right binary64 addition result from reassociation.
         fn ordered_float_addition_does_not_reassociate() {
             let first =
                 binary(B::Add, Number::float(0.1), Number::float(0.2), "0.1 + 0.2").unwrap();
@@ -407,7 +398,6 @@ mod scalar {
 
         /// Seam: the arithmetic kernel's values.
         #[test]
-        /// Verify each primitive applies missing propagation before exceptional arithmetic.
         fn missing_propagates_for_every_operator_before_arithmetic() {
             for operator in [B::Add, B::Subtract, B::Multiply, B::Divide, B::Modulo] {
                 for present in [
@@ -453,7 +443,6 @@ mod scalar {
             assert_eq!(error.source_type(), Some(ValueType::Int));
         }
 
-        /// Decode shared typed inputs, allowing explicit bits for decimal halfway cases.
         fn decode(token: &str) -> Value {
             if token == "missing" {
                 return Value::Missing;
@@ -472,7 +461,6 @@ mod scalar {
             }
         }
 
-        /// Encode observed values without rounding floats or discarding runtime types.
         fn encode(value: &Value) -> String {
             match value {
                 Value::Missing => "missing".into(),
@@ -488,7 +476,6 @@ mod scalar {
 
         /// Seam: already data, the authored `conversion.tsv` vectors, with converted values and
         /// float bits.
-        /// Compare all successful matrix cells and portable failure data to hand-written truth.
         #[test]
         fn shared_conversion_vectors() {
             for [id, source, target, expected] in crate::support::tsv::cases(
@@ -549,7 +536,6 @@ mod scalar {
 
         /// Seam: VALUE-3's table as a whole, each pair's success or failure in one matrix; the
         /// cells' values and failures are `conversion.tsv`'s.
-        /// Every scalar type/destination pairing has a declared result or a typed failure.
         #[test]
         fn complete_conversion_matrix() {
             let sources = [
@@ -618,7 +604,6 @@ mod scalar {
         }
 
         /// Seam: the `float_text` kernel's text.
-        /// Probe the extreme binary64 exponent range without using either engine as truth.
         #[test]
         fn extreme_float_text_is_positional_and_shortest() {
             assert_eq!(
@@ -633,7 +618,6 @@ mod scalar {
         }
 
         /// Seam: a generated round trip of 20,000 floats through `float_text`.
-        /// Check bit-preserving text round trips across a deterministic exponent/sign sample.
         #[test]
         fn sampled_floats_round_trip_without_exponent_notation() {
             let mut bits = 0x123456789abcdef0_u64;
@@ -662,7 +646,6 @@ mod scalar {
 
         const SPEC_PATH: &str = "columns.A.derivation";
 
-        /// Decode fixture values without coercion or inference from the destination type.
         fn value(token: &str) -> Value {
             if token == "missing" {
                 return Value::Missing;
@@ -677,14 +660,12 @@ mod scalar {
             }
         }
 
-        /// A fake port that records every occurrence, including absent identifiers.
         struct RecordingResolver {
             values: BTreeMap<String, Value>,
             trace: Vec<String>,
         }
 
         impl RecordingResolver {
-            /// Decode fixture bindings without coupling their order to evaluation order.
             fn new(bindings: &str) -> Self {
                 Self {
                     values: if bindings == "-" {
@@ -706,7 +687,6 @@ mod scalar {
         impl NumericResolver for RecordingResolver {
             type Error = Infallible;
 
-            /// Distinguish lookup absence from an explicitly present missing value.
             fn resolve(&mut self, name: &str) -> Result<Selection, Self::Error> {
                 self.trace.push(name.into());
                 Ok(self
@@ -717,7 +697,6 @@ mod scalar {
             }
         }
 
-        /// Encode exact numeric types and bits, including signed zero and missingness.
         fn encoded(number: Number) -> String {
             match number {
                 Number::Missing => "missing".into(),
@@ -726,7 +705,6 @@ mod scalar {
             }
         }
 
-        /// Check portable condition metadata and encode exact failure-specific context.
         fn encoded_condition(condition: &Condition) -> String {
             let mut result = format!("error:{}:{}", condition.condition(), condition.rule());
             match condition {
@@ -754,7 +732,6 @@ mod scalar {
             result
         }
 
-        /// Encode a refusal found before any value is read.
         fn encoded_refusal(failure: &Failure) -> String {
             format!("error:{}:{}", failure.condition(), failure.rule())
         }
@@ -772,7 +749,6 @@ mod scalar {
                 .join(",")
         }
 
-        /// Evaluate one written formula and check the failed node's exact extent.
         fn fixture_evaluate(
             expression: &str,
             resolver: &mut RecordingResolver,
@@ -788,7 +764,6 @@ mod scalar {
             }
         }
 
-        /// Encode one outcome and its structural route.
         fn outcome(
             expression: &str,
             result: Result<Result<Number, Box<EvaluationError<Infallible>>>, Failure>,
@@ -808,7 +783,6 @@ mod scalar {
 
         /// Seam: already data, the authored `evaluation.tsv` vectors, with values, resolver traces
         /// and routes.
-        /// Replay independent results, call traces and structural failure paths.
         #[test]
         fn shared_evaluation_vectors() {
             for [id, expression, _postfix, bindings, expected, trace, path] in
@@ -837,7 +811,6 @@ mod scalar {
 
         /// Seam: already data, the authored `arithmetic.tsv` vectors through evaluation, with
         /// resolver traces.
-        /// Exercise the evaluator against every independently specified primitive case.
         #[test]
         fn shared_arithmetic_vectors_through_typed_evaluation() {
             for [id, expression, operator, left, right, expected] in super::arithmetic_cases() {
@@ -856,7 +829,6 @@ mod scalar {
         }
 
         /// Seam: a resolver's opaque failure and the resolver trace.
-        /// Preserve opaque, non-Clone resolution errors with their own diagnostic payload.
         #[test]
         fn resolver_failure_is_retained_and_stops_following_operands() {
             #[derive(Debug, PartialEq)]
@@ -871,7 +843,6 @@ mod scalar {
             impl NumericResolver for Resolver {
                 type Error = Failure;
 
-                /// Return missing first, then move the original boundary failure exactly once.
                 fn resolve(&mut self, name: &str) -> Result<Selection, Self::Error> {
                     self.trace.push(name.into());
                     match name {
@@ -909,14 +880,12 @@ mod scalar {
         }
 
         /// Seam: evaluated values and the resolution count across plan reuse.
-        /// Each occurrence and each plan execution reaches its resolver, without memoization.
         #[test]
         fn repeated_resolution_and_plan_reuse_do_not_cache_values() {
             struct CountingResolver(i64);
             impl NumericResolver for CountingResolver {
                 type Error = Infallible;
 
-                /// Return a distinct number for each observed occurrence.
                 fn resolve(&mut self, name: &str) -> Result<Selection, Self::Error> {
                     assert_eq!(name, "A");
                     self.0 += 1;
@@ -932,7 +901,6 @@ mod scalar {
 
         /// Seam: already data, the authored numeric function vectors, with values, resolver traces
         /// and routes.
-        /// Replay function values, eager traces and argument-level failures through compilation.
         #[test]
         fn shared_function_vectors() {
             use crate::support::tsv::cases;
@@ -956,8 +924,7 @@ mod scalar {
     mod integral {
         use yamaa_core::numeric::{integral, IntegralFunction, Number};
 
-        /// Compare exact result bits against independent standard-library operations,
-        /// canonicalizing zero to match the language's integer-intermediate semantics.
+        /// Zero is canonicalized to match the language's integer-intermediate semantics.
         fn check(value: f64) {
             for (function, expected) in [
                 (IntegralFunction::Ceil, value.ceil()),
@@ -977,8 +944,6 @@ mod scalar {
         }
 
         /// Seam: the integral kernel compared bit for bit with the standard library's.
-        /// Cover every finite exponent and adjacent significand boundaries under both signs,
-        /// then sample deterministic binary64 patterns without a random-library dependency.
         #[test]
         fn integral_functions_match_standard_library_across_binary64() {
             for exponent in 0..2047_u64 {
@@ -1012,7 +977,6 @@ mod scalar {
         use yamaa_core::temporal::{Date, DateTime, Precision};
         use yamaa_core::value::{Selection, Value, ValueType};
 
-        /// The fixture port records every occurrence and can vary repeated reads.
         #[derive(Default)]
         struct Port {
             values: BTreeMap<String, VecDeque<Value>>,
@@ -1020,7 +984,6 @@ mod scalar {
         }
 
         impl Port {
-            /// Bind a stable value unless a test supplies an explicit sequence later.
             fn with(values: &[(&str, Value)]) -> Self {
                 Self {
                     values: values
@@ -1034,7 +997,6 @@ mod scalar {
 
         impl Resolver for Port {
             type Error = Infallible;
-            /// Retain the last supplied value while consuming preceding sequence entries.
             fn resolve(&mut self, identifier: &str) -> Result<Selection, Self::Error> {
                 self.trace.push(identifier.into());
                 Ok(match self.values.get_mut(identifier) {
@@ -1048,7 +1010,6 @@ mod scalar {
             }
         }
 
-        /// Compile an authored arena's text; failures keep that text and path.
         fn plan(nodes: Vec<Node>) -> CompiledExpression {
             let root = nodes.len() - 1;
             compile(
@@ -1064,12 +1025,10 @@ mod scalar {
             Scalar::Identifier(name.into())
         }
 
-        /// Embed a literal operand without host coercion.
         fn lit(value: Value) -> Scalar {
             Scalar::Literal(value)
         }
 
-        /// Produce a one-node comparison over the fixture's two names.
         fn comparison(operator: C) -> Node {
             Node::Compare {
                 operator,
@@ -1356,7 +1315,6 @@ mod scalar {
         struct FailingPort;
         impl Resolver for FailingPort {
             type Error = Failure;
-            /// Model an owning scope's condition without relabeling it as an absent field.
             fn resolve(&mut self, _: &str) -> Result<Selection, Self::Error> {
                 Err(Failure(Box::new(37)))
             }
@@ -1407,7 +1365,6 @@ mod scalar {
             }
         }
 
-        /// Construct LIKE over literals without involving a regex library.
         fn like(value: &str, pattern: &str, escape: Option<char>) -> CompiledExpression {
             plan(vec![Node::Like {
                 value: lit(Value::Str(value.into())),
@@ -1501,7 +1458,6 @@ mod scalar {
             }
         }
 
-        /// Enumerate bounded authored alphabets, including empty strings.
         fn words(alphabet: &[char], max: usize) -> Vec<String> {
             let mut result = vec![String::new()];
             let mut layer = vec![String::new()];
@@ -1600,7 +1556,6 @@ mod scalar {
             );
         }
 
-        /// Decode exact fixture types independently from the Python parser/evaluator.
         fn fixture_value(token: &str) -> Value {
             if token == "missing" {
                 return Value::Missing;
@@ -1685,7 +1640,6 @@ mod scalar {
             fn resolve(&mut self, _: &str) -> Result<Selection, Self::Error> {
                 panic!("owning fallback was called")
             }
-            /// Lend each written operand without invoking the owning fallback.
             fn resolve_value(
                 &mut self,
                 _: &str,
@@ -1728,7 +1682,6 @@ mod scalar {
         }
         impl Resolver for Port {
             type Error = &'static str;
-            /// Retain occurrence order, including eager reads after a decisive truth value.
             fn resolve(&mut self, name: &str) -> Result<Selection, Self::Error> {
                 self.reads.push(name.into());
                 if self.failure {
@@ -1738,14 +1691,12 @@ mod scalar {
                 }
             }
         }
-        /// A single observable source occurrence and an independently authored pattern.
         fn contains(pattern: &str) -> Node {
             Node::Contains {
                 value: Scalar::Identifier("s".into()),
                 pattern: pattern.into(),
             }
         }
-        /// Admit the entire text before constructing or invoking any resolver.
         fn plan(nodes: Vec<Node>) -> CompiledExpression {
             let root = nodes.len() - 1;
             compile(
@@ -1755,7 +1706,6 @@ mod scalar {
             )
             .unwrap()
         }
-        /// Each execution receives its own observable source port.
         fn port(value: Value) -> Port {
             Port {
                 value,
@@ -1817,7 +1767,6 @@ mod scalar {
 
         /// Seam: the `InvalidRegex` cause, which its issue does not name, and a generated text of
         /// 512 pattern literals.
-        /// Every pattern literal is compiled once with the text, before any value is read.
         #[test]
         fn contains_admits_every_literal_including_unreachable_nodes() {
             let text = predicate_text(&[contains("["), Node::Boolean(false), Node::And(1, 0)], 2);
@@ -1830,7 +1779,6 @@ mod scalar {
             ));
             let pattern = format!("(a){}b", "(a|aa)".repeat(8));
             plan(vec![contains(&pattern)]);
-            // 512 pattern literals in a balanced disjunction each compile once.
             let mut terms = vec![predicate_text(&[contains(&pattern)], 0); 512];
             while terms.len() > 1 {
                 terms = terms
@@ -1885,8 +1833,7 @@ mod scalar {
             let mut source = port(Value::Str("aaaa".into()));
             assert_eq!(repeated.evaluate_truth(&mut source).unwrap(), Truth::True);
             assert_eq!(source.reads, ["s", "s"]);
-            // (a+)+$ cannot match before the final "!": a linear-time FALSE,
-            // where the retired step budget refused the whole predicate.
+            // (a+)+$ cannot match before the final "!": a linear-time FALSE.
             let catastrophic = plan(vec![contains("a+"), contains("(a+)+$"), Node::And(0, 1)]);
             for _ in 0..2 {
                 let mut source = port(Value::Str("a".repeat(100_000) + "!"));
@@ -1911,7 +1858,6 @@ mod scalar {
         };
 
         /// Seam: count values, which no reader returns.
-        /// Missing relations, missing values, empty text and false remain distinct.
         #[test]
         fn counts_are_exact_cardinalities_without_type_coercion() {
             assert_eq!(count_records(0), Ok(Number::Missing));
@@ -1933,7 +1879,6 @@ mod scalar {
         }
 
         /// Seam: the count kernel at `i64::MAX` records.
-        /// Cardinality conversion is checked independently of allocating or visiting rows.
         #[test]
         fn record_count_capacity_does_not_wrap_into_a_negative_value() {
             if let Ok(maximum) = usize::try_from(i64::MAX) {
@@ -1945,7 +1890,6 @@ mod scalar {
             }
         }
 
-        /// Decode hand-written fixture inputs without consulting either evaluator.
         fn value(token: &str) -> Value {
             if token == "missing" {
                 return Value::Missing;
@@ -1960,8 +1904,6 @@ mod scalar {
             }
         }
 
-        /// A fixture reducer: its name, and for `QUANTILE` the probability
-        /// written after a colon, as the aggregate's `quantile` gives it.
         fn reducer(token: &str) -> (Reducer, f64) {
             let (name, quantile) = match token.split_once(':') {
                 Some((name, quantile)) => (name, quantile.parse().unwrap()),
@@ -1977,8 +1919,7 @@ mod scalar {
         /// Seam: already data, the authored `reduction.tsv` vectors, with reduced values and float
         /// bits.
         #[test]
-        /// Pin all shared values, exact float bits and portable failure facts:
-        /// the ordered `SUM` and `MEAN` of FORMULA-19 and the statistical
+        /// The ordered `SUM` and `MEAN` of FORMULA-19 and the statistical
         /// reducers of FORMULA-18, each through the aggregate reduction.
         fn independent_ordered_reduction_truth_shared_with_python() {
             for [id, name, tokens, expected] in crate::support::tsv::cases(
@@ -2042,7 +1983,6 @@ mod scalar {
         /// Seam: the reduction kernel's `IncompatibleInputType` error and its argument index, which
         /// is no issue record.
         #[test]
-        /// Reject each nonnumeric type at its original position including missing slots.
         fn nonnumeric_arguments_keep_original_index_and_type() {
             use yamaa_core::temporal::{Date, DateTime};
             let date: Date = "2025-01-01".parse().unwrap();

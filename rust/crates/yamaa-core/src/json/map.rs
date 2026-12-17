@@ -1,11 +1,9 @@
 //! The JSON object map (#3870): its entries in one vector sorted by key, so
 //! a small object, such as one offending row's keys, takes the room its
-//! entries do rather than a tree node's. Lookups search the sorted keys;
-//! iteration is in key order, as a `BTreeMap`'s.
+//! entries do rather than a tree node's.
 use std::borrow::Borrow;
 use std::fmt;
 
-/// A map whose entries are held sorted by key, one per key.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Map<K, V> {
     entries: Vec<(K, V)>,
@@ -87,10 +85,8 @@ impl<K: Ord, V> Map<K, V> {
     {
         self.position(key).is_ok()
     }
-    /// Insert `value` at `key`, returning the value it replaces; the held
-    /// key stays, as a `BTreeMap` keeps it.
+    /// Returns the value it replaces; the held key stays, as a `BTreeMap` keeps it.
     pub fn insert(&mut self, key: K, value: V) -> Option<V> {
-        // Keys arriving in order append.
         if self.entries.last().is_none_or(|(last, _)| *last < key) {
             self.entries.push((key, value));
             return None;
@@ -128,7 +124,6 @@ impl<K: Ord, V> Map<K, V> {
     }
 }
 
-/// One key's place in a [`Map`].
 pub enum Entry<'a, K, V> {
     Occupied(OccupiedEntry<'a, K, V>),
     Vacant(VacantEntry<'a, K, V>),
@@ -200,7 +195,6 @@ impl<'a, K, V> Entry<'a, K, V> {
     }
 }
 
-/// The entries of a [`Map`], by reference, in key order.
 #[derive(Clone)]
 pub struct Iter<'a, K, V>(std::slice::Iter<'a, (K, V)>);
 
@@ -220,7 +214,6 @@ impl<K, V> DoubleEndedIterator for Iter<'_, K, V> {
 }
 impl<K, V> ExactSizeIterator for Iter<'_, K, V> {}
 
-/// The entries of a [`Map`], their values mutable, in key order.
 pub struct IterMut<'a, K, V>(std::slice::IterMut<'a, (K, V)>);
 
 impl<'a, K, V> Iterator for IterMut<'a, K, V> {
@@ -239,7 +232,6 @@ impl<K, V> DoubleEndedIterator for IterMut<'_, K, V> {
 }
 impl<K, V> ExactSizeIterator for IterMut<'_, K, V> {}
 
-/// The entries of a [`Map`], owned, in key order.
 pub struct IntoIter<K, V>(std::vec::IntoIter<(K, V)>);
 
 impl<K, V> Iterator for IntoIter<K, V> {
@@ -318,9 +310,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     /// The map answers every operation as a `BTreeMap` does, the container
-    /// it replaces: its entries in key order whatever the insertion order, a
-    /// replaced value returned and its key kept, the last of repeated keys
-    /// collected, and entries found, changed and removed by key.
+    /// it replaces.
     #[test]
     fn the_map_answers_as_a_btree_map_does() {
         let keys = ["m", "b", "z", "b", "a", "m", "q"];

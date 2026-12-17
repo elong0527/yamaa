@@ -1,9 +1,5 @@
-//! Deterministic native fixtures for application boundary tests.
-//!
-//! Private to the core integration tests.
 //! These ports consume scripted outcomes once, log before each effect, and panic
-//! on an unexpected request. They perform no I/O, codec work, activation or retry.
-//! Owned errors are moved intact and need neither Clone nor Send nor Sync.
+//! on an unexpected request.
 use std::rc::Rc;
 use std::{
     cell::{Ref, RefCell},
@@ -20,8 +16,6 @@ use yamaa_core::{function_invocation, project_preparation as metadata};
 mod scripted;
 pub use scripted::*;
 
-/// What a test decoder never decodes: no document, project file, table or
-/// failure of it exists.
 #[derive(Debug, PartialEq)]
 pub enum Never {}
 impl TableAccess for Never {
@@ -38,8 +32,7 @@ impl TableAccess for Never {
 }
 
 /// The decoder port's raw document half for a test decoder that decodes no
-/// parent layer or dictionary file: such a request panics, as a scripted port
-/// does on an unexpected request.
+/// parent layer or dictionary file.
 macro_rules! no_raw {
     () => {
         type Raw = $crate::support::ports::Never;
@@ -53,8 +46,6 @@ macro_rules! no_raw {
 }
 pub(crate) use no_raw;
 
-/// The decoder port's project half for a test decoder that reads no file a
-/// project names and no lock: such a request panics.
 macro_rules! no_project_files {
     () => {
         type Admitted = $crate::support::ports::Never;
@@ -81,8 +72,6 @@ macro_rules! no_project_files {
 }
 pub(crate) use no_project_files;
 
-/// Both document halves of the decoder port for a test decoder that decodes
-/// only tables.
 macro_rules! no_documents {
     () => {
         type DocumentError = $crate::support::ports::Never;
@@ -92,9 +81,6 @@ macro_rules! no_documents {
 }
 pub(crate) use no_documents;
 
-/// The decoder port's table half for a test decoder that decodes only
-/// documents: a table request panics, as a scripted port does on an
-/// unexpected request.
 macro_rules! no_tables {
     () => {
         type Error = $crate::support::ports::Never;
@@ -115,7 +101,6 @@ macro_rules! no_tables {
 }
 pub(crate) use no_tables;
 
-/// Ordered observations shared by independently owned fake ports.
 #[derive(Clone, Debug)]
 pub enum Event {
     Inspect(SourceDeclaration),
@@ -223,7 +208,7 @@ impl PartialEq for Event {
     }
 }
 
-/// Cloning the log shares observations; it does not clone any port or error.
+/// Cloning the log shares observations.
 #[derive(Clone, Default)]
 pub struct EventLog(Rc<RefCell<Vec<Event>>>);
 impl EventLog {
@@ -239,8 +224,6 @@ impl EventLog {
     }
 }
 
-/// Immutable owned rows with observable schema/cardinality/cell access.
-/// Types are fixture declarations, not a codec or a conversion policy.
 pub struct FixtureTable<E = std::convert::Infallible> {
     schema: TableSchema,
     rows: Vec<Vec<Value>>,

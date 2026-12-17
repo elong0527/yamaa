@@ -7,21 +7,17 @@
 //! Unicode tables nor its defaults supply any meaning.
 //!
 //! Parsing also measures the lowered pattern's syntax nesting the way the
-//! crate's parser counts it: each group, alternation, concatenation,
-//! repetition and bracketed class (with a nested class or a union of members)
-//! adds a level. The crate compiles recursively, so this nesting, not group
-//! depth alone, is what the semantic depth bounds.
+//! crate's parser counts it. The crate compiles recursively, so this nesting,
+//! not group depth alone, is what the semantic depth bounds.
 use super::{CompileError, Resource, SPACE};
 use crate::limits::Limits;
 use std::{borrow::Cow, collections::BTreeSet, fmt::Write};
 
 const DIGIT: &str = "0-9";
 const WORD: &str = "0-9A-Za-z_";
-/// Every scalar except the line terminators U+000A, U+000D, U+2028 and U+2029.
 const DOT: &str = r"[^\x{A}\x{D}\x{2028}\x{2029}]";
 const NOTHING: &str = r"[^\x{0}-\x{10FFFF}]";
 const ANYTHING: &str = r"[\x{0}-\x{10FFFF}]";
-/// The members of `\s`, each range of [`SPACE`] spelled as the crate reads it.
 fn space() -> String {
     let mut members = String::new();
     for (low, high) in SPACE {
@@ -37,15 +33,13 @@ fn space() -> String {
 /// A bracketed class and the union of its members, as the crate nests them.
 const CLASS_NESTING: usize = 2;
 
-/// A validated pattern in crate syntax, with its capture count and an upper
-/// bound on its crate syntax nesting.
+/// `nesting` is an upper bound on the pattern's crate syntax nesting.
 pub(super) struct Lowered {
     pub(super) pattern: String,
     pub(super) groups: usize,
     pub(super) nesting: usize,
 }
 
-/// Validate the whole source before anything is compiled.
 pub(super) fn lower(source: &str) -> Result<Lowered, CompileError> {
     let mut parser = Parser {
         source,
@@ -102,17 +96,14 @@ enum Atom {
 }
 
 impl Parser<'_> {
-    /// Inspect the next Unicode scalar without advancing the source coordinate.
     fn peek(&self) -> Option<char> {
         self.chars.get(self.at).map(|(_, c)| *c)
     }
-    /// Preserve UTF-8 source coordinates, including the end-of-input position.
     fn byte(&self) -> usize {
         self.chars
             .get(self.at)
             .map_or(self.source.len(), |(i, _)| *i)
     }
-    /// Consume one exact syntax scalar when present.
     fn take(&mut self, c: char) -> bool {
         if self.peek() == Some(c) {
             self.at += 1;
@@ -127,7 +118,6 @@ impl Parser<'_> {
             reason,
         }
     }
-    /// Consume a required closing/opening delimiter or return a grammar failure.
     fn require(&mut self, c: char) -> Result<(), CompileError> {
         if self.take(c) {
             Ok(())
@@ -135,7 +125,6 @@ impl Parser<'_> {
             Err(self.invalid("missing delimiter"))
         }
     }
-    /// Alternatives keep their order; leftmost-first matching prefers earlier ones.
     /// `depth` counts enclosing groups, which bounds this parser's recursion.
     fn disjunction(&mut self, depth: usize) -> Result<usize, CompileError> {
         let mut nesting = self.sequence(depth)?;
@@ -156,8 +145,7 @@ impl Parser<'_> {
         }
         Ok(nesting + usize::from(terms > 1))
     }
-    /// One atom and its quantifier. Repetition counts are not expanded here;
-    /// the compiled size limit bounds them.
+    /// Repetition counts are not expanded here; the compiled size limit bounds them.
     fn term(&mut self, depth: usize) -> Result<usize, CompileError> {
         let (atom, nesting) = self.atom(depth)?;
         let (min, max) = match self.peek() {
@@ -226,7 +214,6 @@ impl Parser<'_> {
         }
         Ok(number)
     }
-    /// The atom's kind and the nesting of its lowered syntax.
     fn atom(&mut self, depth: usize) -> Result<(Atom, usize), CompileError> {
         let byte = self.byte();
         let c = self.peek().ok_or_else(|| self.invalid("missing atom"))?;
@@ -263,7 +250,6 @@ impl Parser<'_> {
         };
         Ok((Atom::Consuming, nesting))
     }
-    /// Number captures at their opening delimiter and cap group nesting.
     fn group(&mut self, depth: usize, byte: usize) -> Result<usize, CompileError> {
         if depth >= Limits::SEMANTIC_DEPTH {
             return Err(CompileError::Limit {
@@ -307,7 +293,6 @@ impl Parser<'_> {
         self.output.push(')');
         Ok(nesting + 1)
     }
-    /// An ASCII identifier: a letter or underscore, then letters, digits or underscores.
     fn name(&mut self) -> Result<String, CompileError> {
         let mut name = String::new();
         while let Some(c) = self.peek().filter(|c| *c != '>') {
@@ -328,7 +313,6 @@ impl Parser<'_> {
         self.require('>')?;
         Ok(name)
     }
-    /// Parse scalar ranges and complemented sets, including empty classes.
     fn class(&mut self) -> Result<usize, CompileError> {
         let negative = self.take('^');
         let mut items = Vec::new();
@@ -356,7 +340,6 @@ impl Parser<'_> {
         self.at += 1;
         Ok(self.class_body(negative, &items))
     }
-    /// Class escapes are singleton scalars or the closed shorthand sets.
     fn class_item(&mut self) -> Result<Item, CompileError> {
         let byte = self.byte();
         let c = self
@@ -372,7 +355,6 @@ impl Parser<'_> {
             Escape::Boundary(_) => unreachable!("a class escape is never an assertion"),
         }
     }
-    /// Interpret Unicode-mode escapes without Python octal or identity rules.
     fn escape(&mut self, in_class: bool, byte: usize) -> Result<Escape, CompileError> {
         let c = self
             .peek()
@@ -417,7 +399,6 @@ impl Parser<'_> {
             _ => return Err(self.invalid("escape outside portable Unicode grammar")),
         })
     }
-    /// `\uHHHH`, a surrogate pair of them, or a braced scalar `\u{H...}`.
     fn unicode(&mut self) -> Result<u32, CompileError> {
         if !self.take('{') {
             let mut value = self.hex(4)?;
@@ -458,7 +439,6 @@ impl Parser<'_> {
         }
         Ok(value)
     }
-    /// Read a fixed number of hexadecimal digits without consuming unrelated syntax.
     fn hex(&mut self, count: usize) -> Result<u32, CompileError> {
         let mut n = 0;
         for _ in 0..count {
@@ -471,8 +451,7 @@ impl Parser<'_> {
         }
         Ok(n)
     }
-    /// Escape every scalar but ASCII letters and digits. An unpaired surrogate
-    /// escape names no scalar, so nothing matches it.
+    /// An unpaired surrogate escape names no scalar, so nothing matches it.
     fn literal(&mut self, value: u32) -> usize {
         match char::from_u32(value) {
             Some(c) if c.is_ascii_alphanumeric() => self.output.push(c),
@@ -484,10 +463,8 @@ impl Parser<'_> {
         }
         0
     }
-    /// Spell one class with explicit members. Shorthand complements nest as
-    /// classes, so `[^a\D]` keeps the ECMA union-then-complement meaning.
-    /// Returns the class's nesting: the bracket and its member union, plus the
-    /// same again for a nested complemented shorthand.
+    /// Shorthand complements nest as classes, so `[^a\D]` keeps the ECMA
+    /// union-then-complement meaning.
     fn class_body(&mut self, negative: bool, items: &[Item]) -> usize {
         let mut body = String::new();
         let mut nesting = CLASS_NESTING;

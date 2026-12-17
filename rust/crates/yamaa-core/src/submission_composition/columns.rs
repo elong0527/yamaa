@@ -1,11 +1,6 @@
-//! Column admission: the complete inherited column metadata of a base or
-//! value-level item, its origins, length and codelist, a key column's
-//! `mandatory` (SUB-10), and a declared column as a where clause reads it
-//! (SUB-12).
 use super::*;
 
 impl ColumnAdmission<'_> {
-    /// The column of the tree that `name` declares.
     pub(super) fn tree_column(&self, name: &str) -> Option<&ast::Column> {
         Some(&self.tree.columns[self.names.tree.first(name)?])
     }
@@ -267,11 +262,6 @@ impl ColumnAdmission<'_> {
             path: column_path.into(),
         })
     }
-    /// Admit one declared origin of the column or entry at `column_path`, at
-    /// `at`, its own position: its type and source pair (SUB-15), its
-    /// description (SUB-16), its annotated case report form reference
-    /// (SUB-17) and the derivations its type claims (SUB-19, SUB-20), each
-    /// refutation naming the refuted type.
     fn admit_origin(
         &self,
         declared: &spec::OriginMetadata,
@@ -424,7 +414,6 @@ impl ColumnAdmission<'_> {
             documents: refs,
         }
     }
-    /// Admit length and significant-digit declarations; return the effective length.
     fn admit_length(
         &self,
         column: &spec::Column,
@@ -544,7 +533,6 @@ impl ColumnAdmission<'_> {
         }
         length
     }
-    /// Bind an admitted codelist declaration and report any binding findings.
     /// A column-level list of items states the column's value set, so an
     /// `allowed_values` verification beside it is redundant (CT-9).
     fn admit_codelist(
@@ -647,11 +635,10 @@ pub(super) fn key_column_mandatory(
     }
 }
 
-/// The declared column `name` as a where clause reads it (SUB-12): whether
-/// `output` carries it, whether metadata that is `reproduced` omits it from
-/// the document (DEFINE-30), its type, and the values its own codelist and
-/// its entries' codelists admit. A value-level entry's clause and an analysis
-/// dataset's read a where column through this one description.
+/// The declared column `name` as a where clause reads it (SUB-12), whether
+/// metadata that is `reproduced` omits it from the document (DEFINE-30). A
+/// value-level entry's clause and an analysis dataset's read a where column
+/// through this one description.
 pub(super) fn declared_column<'c>(
     columns: &[spec::Column],
     (declared, output): (&Positions<'_>, &Positions<'_>),

@@ -1,9 +1,6 @@
 //! Value-level entries composed per column (SUB-12, SUB-13).
 use super::*;
 
-/// Compose every column's value-level entries (SUB-12, SUB-13): the static
-/// checks of each column's entries, then one definition per entry carrying
-/// what the entry takes from the column (`ValueEntry::describe`).
 pub(super) fn compose_values(
     admission: &ColumnAdmission<'_>,
     declarations: &spec::Declarations,
@@ -71,12 +68,10 @@ pub(super) fn compose_values(
                         ("reason", text(fault.reason())),
                         ("where_column", where_column),
                     ];
-                    // The refused where values, in declared order.
                     context.extend(fault.values().map(|refused| {
                         let refused = refused.iter().map(|value| text(value)).collect();
                         ("values", crate::json::Value::Array(refused))
                     }));
-                    // The comparator whose value count is refused.
                     context.extend(
                         fault
                             .comparator()

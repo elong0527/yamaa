@@ -38,10 +38,9 @@ pub enum JoinedFinding {
     },
 }
 impl JoinedFinding {
-    /// The diagnostic at the read `path` when the join's key does not
-    /// resolve: no key (LOOKUP-1, LOOKUP-5), a declared
-    /// column (LOOKUP-5), or a pair whose types cannot compare (LOOKUP-9).
-    /// Every other cause is the reading site's own.
+    /// A join key that does not resolve (LOOKUP-1, LOOKUP-5), or a pair whose
+    /// types cannot compare (LOOKUP-9). Every other cause is the reading site's
+    /// own.
     pub(crate) fn key_diagnostic(&self, path: &str) -> Option<crate::diagnostic::Diagnostic> {
         use crate::diagnostic::lookup::{self, Owner};
         Some(match self {

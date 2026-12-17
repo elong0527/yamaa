@@ -1,15 +1,11 @@
 //! The reader of the JSON the diagnostic fixtures are written in (#3691).
 //!
-//! Core depends on nothing else in the workspace and its tests import no
-//! other crate's test source (#2158), so the adapters' decoder is out of
-//! reach and this reads RFC 8259 JSON itself. It keeps what the fixtures
-//! need: an object's members in written order, since a document's mappings
-//! keep theirs, and a number as its written token, since a context value
-//! compares by its exact spelling. A repeated member name, a malformed token
-//! or text after the value fails the test at the byte it starts.
+//! Core's tests import no other crate's test source (#2158), so this reads
+//! RFC 8259 JSON itself. It keeps an object's members in written order, since
+//! a document's mappings keep theirs, and a number as its written token, since
+//! a context value compares by its exact spelling.
 use yamaa_core::json::{Number, Value};
 
-/// A JSON value as written.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Json {
     Null,
@@ -20,7 +16,6 @@ pub enum Json {
     Object(Vec<(String, Json)>),
 }
 
-/// Read the JSON text of the fixture `name`.
 #[track_caller]
 pub fn read(text: &str, name: &str) -> Json {
     let mut reader = Reader {
@@ -37,7 +32,6 @@ pub fn read(text: &str, name: &str) -> Json {
 }
 
 impl Json {
-    /// The member `key` of an object, if it has one.
     #[track_caller]
     pub fn get(&self, key: &str) -> Option<&Json> {
         match self {
@@ -49,15 +43,12 @@ impl Json {
         }
     }
 
-    /// The member `key` of an object, which it must have.
     #[track_caller]
     pub fn field(&self, key: &str) -> &Json {
         self.get(key)
             .unwrap_or_else(|| panic!("no {key:?} member in {self:?}"))
     }
 
-    /// This object, whose members must all be among `members`, so a
-    /// misspelt or unknown member fails rather than being ignored.
     #[track_caller]
     pub fn closed(&self, members: &[&str]) -> &Json {
         for (name, _) in self.members() {
@@ -85,7 +76,6 @@ impl Json {
         }
     }
 
-    /// An integer member, parsed as the type the reader asks for.
     #[track_caller]
     pub fn integer<T: std::str::FromStr>(&self) -> T {
         match self {
@@ -112,8 +102,6 @@ impl Json {
         }
     }
 
-    /// This value as a diagnostic context value, whose objects order their
-    /// keys and whose numbers keep their token.
     pub fn value(&self) -> Value {
         match self {
             Self::Null => Value::Null,
@@ -242,7 +230,6 @@ impl Reader<'_> {
         }
     }
 
-    /// A number token, which `Number` admits exactly as JSON spells it.
     #[track_caller]
     fn number(&mut self) -> Json {
         let start = self.at;

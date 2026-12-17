@@ -34,12 +34,8 @@ pub(super) fn run(operation: &str, input: &Json) -> Option<Vec<Diagnostic>> {
     })
 }
 
-/// The members every `str_substr` operation reads; `start`, `length` and
-/// `piece` are each optional.
 const SUBSTR: [&str; 5] = ["source", "path", "start", "length", "piece"];
 
-/// `str_substr`'s declaration, `{source, path, start?, length?, piece?}`:
-/// its refusal at `path`.
 fn str_substr(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&SUBSTR);
     match substr(input) {
@@ -51,7 +47,6 @@ fn str_substr(input: &Json) -> Vec<Diagnostic> {
     }
 }
 
-/// `str_substr` applied to `value`.
 fn str_substr_apply(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&[SUBSTR.as_slice(), &["value"]].concat());
     let value = value(input.field("value"));
@@ -63,9 +58,6 @@ fn str_substr_apply(input: &Json) -> Vec<Diagnostic> {
     )
 }
 
-/// The refusal one missing-counted text operation gives a value: none, or
-/// the diagnostic of a source of another type. The inputs write text within
-/// the limit.
 fn applied(input: &Json, step: Result<text_missing::Step, text_missing::Error>) -> Vec<Diagnostic> {
     match step {
         Ok(_) => Vec::new(),
@@ -89,7 +81,6 @@ fn substr(input: &Json) -> Result<StringSubstr, DeclarationError> {
     )
 }
 
-/// `str_length` applied to `value`, `{source, path, value}`.
 fn str_length(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["source", "path", "value"]);
     let operation = StringLength::new(
@@ -102,7 +93,6 @@ fn str_length(input: &Json) -> Vec<Diagnostic> {
     applied(input, operation.apply(ValueRef::from(&value)))
 }
 
-/// `str_pad`'s declaration, `{source, path, width}`: its refusal at `path`.
 fn str_pad(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["source", "path", "width"]);
     let path = text(input, "path");
@@ -112,11 +102,8 @@ fn str_pad(input: &Json) -> Vec<Diagnostic> {
     }
 }
 
-/// The members every `str_decimal` operation reads; `width` is optional.
 const DECIMAL: [&str; 4] = ["source", "path", "decimals", "width"];
 
-/// `str_decimal`'s declaration, `{source, path, decimals, width?}`: its
-/// refusals, in field order.
 fn str_decimal(input: &Json) -> Vec<Diagnostic> {
     match decimal(input.closed(&DECIMAL)) {
         Ok(_) => Vec::new(),
@@ -125,7 +112,6 @@ fn str_decimal(input: &Json) -> Vec<Diagnostic> {
     }
 }
 
-/// `str_decimal` applied to `value`.
 fn str_decimal_apply(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&[DECIMAL.as_slice(), &["value"]].concat());
     let value = value(input.field("value"));
@@ -143,7 +129,6 @@ fn decimal(input: &Json) -> Result<StringDecimal, Admission> {
     )
 }
 
-/// `str_case` in `case` applied to `value`, `{source, path, case, value}`.
 fn str_case(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["source", "path", "case", "value"]);
     let case = match text(input, "case") {
@@ -164,7 +149,6 @@ fn str_case(input: &Json) -> Vec<Diagnostic> {
     applied(input, operation.apply(ValueRef::from(&value)))
 }
 
-/// `str_template`'s declaration, `{template, path}`.
 fn str_template(input: &Json) -> Vec<Diagnostic> {
     template(input.closed(&["template", "path"]))
         .declaration_diagnostic()
@@ -173,8 +157,6 @@ fn str_template(input: &Json) -> Vec<Diagnostic> {
         .collect()
 }
 
-/// The failure of `str_template` when its `part`-th placeholder reads a
-/// missing value, `{template, path, part}`.
 fn str_template_missing(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["template", "path", "part"]);
     template(input)
@@ -192,10 +174,8 @@ fn template(input: &Json) -> StringTemplate {
     .expect("an admitted declaration")
 }
 
-/// The members every `str_extract` operation reads.
 const EXTRACT: [&str; 4] = ["source", "path", "pattern", "group"];
 
-/// `str_extract`'s declaration, `{source, path, pattern, group}`.
 fn str_extract(input: &Json) -> Vec<Diagnostic> {
     extract(input.closed(&EXTRACT))
         .declaration_diagnostic()
@@ -204,7 +184,6 @@ fn str_extract(input: &Json) -> Vec<Diagnostic> {
         .collect()
 }
 
-/// `str_extract` applied to `value`.
 fn str_extract_apply(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&[EXTRACT.as_slice(), &["value"]].concat());
     let value = value(input.field("value"));
@@ -214,7 +193,6 @@ fn str_extract_apply(input: &Json) -> Vec<Diagnostic> {
     }
 }
 
-/// The failure of `str_extract` when its pattern matches nowhere in `value`.
 fn str_extract_unmatched(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&[EXTRACT.as_slice(), &["value"]].concat());
     extract(input)
@@ -223,7 +201,6 @@ fn str_extract_unmatched(input: &Json) -> Vec<Diagnostic> {
         .collect()
 }
 
-/// The failure of `str_extract` when its source names no field.
 fn str_extract_unknown(input: &Json) -> Vec<Diagnostic> {
     vec![extract(input.closed(&EXTRACT)).unknown_diagnostic()]
 }

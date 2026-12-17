@@ -1,7 +1,4 @@
-//! The declarations' refusals. A specification's intermediates, record
-//! operations and flags, its producer links, copy entries and project
-//! functions, a project's scope findings, the schema language's validation
-//! of a document or a layer, and the headers a call reads.
+//! The declarations' refusals.
 use super::{
     codelist_source, column_type,
     document::{prepared, schemas, tree},
@@ -85,8 +82,8 @@ pub(super) fn run(operation: &str, input: &Json) -> Option<Vec<Diagnostic>> {
 }
 
 /// The findings preparation refuses `document` with, else those binding it
-/// to `sources` refuses with, `{document, sources}`: the reading of a table
-/// that did not say which of the two refuses.
+/// to `sources` refuses with: the reading of a table that did not say which
+/// of the two refuses.
 fn prepare_or_bind(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["document", "sources"]);
     match prepare(&tree(input.field("document")).document()) {
@@ -95,7 +92,6 @@ fn prepare_or_bind(input: &Json) -> Vec<Diagnostic> {
     }
 }
 
-/// The findings a preparation refuses with.
 fn refusal(error: PrepareError) -> Vec<Diagnostic> {
     match error {
         PrepareError::Invalid(findings) => {
@@ -105,7 +101,6 @@ fn refusal(error: PrepareError) -> Vec<Diagnostic> {
     }
 }
 
-/// The findings binding `prepared` to `schemas` refuses with.
 fn bound(prepared: &PreparedSpecification, schemas: &[TableSchema]) -> Vec<Diagnostic> {
     match prepared.bind_sources(&schemas.iter().collect::<Vec<_>>()) {
         Ok(_) => Vec::new(),
@@ -122,9 +117,7 @@ fn bound(prepared: &PreparedSpecification, schemas: &[TableSchema]) -> Vec<Diagn
 }
 
 /// The finding of the first unique verification of the first intermediate
-/// of `document`, which binds to `sources`, when the input `dataset` holds
-/// `duplicate_count` records that share its columns, `{document, sources,
-/// dataset, duplicate_count}` (LOOKUP-17).
+/// (LOOKUP-17).
 fn unique_verification(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["document", "sources", "dataset", "duplicate_count"]);
     let schemas = schemas(input);
@@ -147,9 +140,7 @@ fn unique_verification(input: &Json) -> Vec<Diagnostic> {
     )]
 }
 
-/// The finding a flag's condition reports when its evaluation fails,
-/// `{expression, path, value}`, where every name the condition reads holds
-/// `value` (EXPR-8).
+/// Every name the condition reads holds `value` (EXPR-8).
 fn flag_condition(input: &Json) -> Vec<Diagnostic> {
     struct Every(Value);
     impl Resolver for Every {
@@ -171,17 +162,6 @@ fn flag_condition(input: &Json) -> Vec<Diagnostic> {
     }
 }
 
-/// The findings preparing `document` in a project refuses with, `{document,
-/// project}`: `project` is `{language, functions, codelists}`, the host
-/// language (`"python"`, `"r"` or `null` for an engine that claims none),
-/// each function file by its name, an integer identity with the tests its
-/// contract needs (`support::project_call_compiler::definition`), mapping
-/// each language to the callable that implements it, and its codelist files,
-/// each the codelist source [`codelist_source`] reads. A project without
-/// `functions` lists no function file, and one without `codelists` no
-/// codelist file. With `sources`, as `bind` reads them, the document must
-/// prepare, and the findings are those binding it to their schemas refuses
-/// with.
 fn prepare_in(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["document", "project", "sources"]);
     let project = input
@@ -232,13 +212,6 @@ fn prepare_in(input: &Json) -> Vec<Diagnostic> {
     }
 }
 
-/// A project's scope finding, `{finding, ...}`: `duplicate_name` with `name`
-/// and `listings`, each a `[path, specification]` pair, `unknown_name` with
-/// `name` and `available`, `unknown_section` with `section` and `declared`,
-/// `unlinked_producer` with `dataset`, `path` and `producer`,
-/// `producer_not_completed` with `dataset` and `producer`, `workflow_cycle`
-/// with `dataset` and `cycle`, and `run_nothing_to_save` and
-/// `submission_nothing_to_save` alone.
 fn scope_finding(input: &Json) -> Vec<Diagnostic> {
     let texts = |key: &str| {
         input
@@ -299,10 +272,7 @@ fn scope_finding(input: &Json) -> Vec<Diagnostic> {
 }
 
 /// The staleness of the artifact a run report records against the one a
-/// section composes, `{path, dataset, report, recorded, output}`: the guard
-/// of the listing's report at `path` for `dataset`'s `report`, the report's
-/// `recorded` artifact and the rows its run built, `{artifact, rows}`, and the
-/// section's `output` (PROJECT-15).
+/// section composes (PROJECT-15).
 fn staleness(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["path", "dataset", "report", "recorded", "output"]);
     let recorded = input.field("recorded").closed(&["artifact", "rows"]);
@@ -326,12 +296,8 @@ fn staleness(input: &Json) -> Vec<Diagnostic> {
         .collect()
 }
 
-/// The findings preparing the consuming `document`, held at `identity`,
-/// refuses with when each of its `links` names the producing specification
-/// a `schema` link reads, `{document, identity, links}`: `links` lists each
-/// link, in order, as `{dataset, identity, document}`, the input it serves
-/// and the producing specification held at `identity`, so two links may
-/// name one input (INPUT-6, INPUT-10).
+/// Each of the `links`, in order, names the producing specification a
+/// `schema` link reads, so two links may name one input (INPUT-6, INPUT-10).
 fn prepare_linked(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["document", "identity", "links"]);
     let producers = input
@@ -364,13 +330,8 @@ fn prepare_linked(input: &Json) -> Vec<Diagnostic> {
         .map_or_else(Vec::new, refusal)
 }
 
-/// The finding of a call of the project function `function` at `path`
-/// whose decoding failed, `{path, function, argument, cause, value}`: a
-/// fault of the call's `argument`, or of the call itself when it is `null`,
-/// of the `cause` `integer_range`, `invalid_date`, `invalid_datetime` or
-/// `invalid_shape`, with the text its value is written as, or `null`. A case
-/// reads it for a cause no specification reaches, since the grammar reads
-/// a `DATE` or `DATETIME` literal's text before the call does.
+/// A case reads it for a cause no specification reaches, since the grammar
+/// reads a `DATE` or `DATETIME` literal's text before the call does.
 fn function_finding(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["path", "function", "argument", "cause", "value"]);
     let written = |key: &str| match input.field(key) {
@@ -396,11 +357,8 @@ fn function_finding(input: &Json) -> Vec<Diagnostic> {
     vec![finding.diagnostic()]
 }
 
-/// The finding of stored metadata that the contract of the `producer`
-/// specification does not admit for the input `dataset`, `{producer,
-/// dataset, header, types}` (INPUT-11): the stored `header` alone, or, with
-/// `types`, one for each of its names, the typed fields a self-describing
-/// artifact stores.
+/// The stored `header` alone, or, with `types`, the typed fields a
+/// self-describing artifact stores (INPUT-11).
 fn producer_header(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["producer", "dataset", "header", "types"]);
     let header = input
@@ -430,8 +388,6 @@ fn producer_header(input: &Json) -> Vec<Diagnostic> {
     .collect()
 }
 
-/// The layers of a chain, `{layers}`, as the documents they are, and their
-/// copy entries.
 fn layers(input: &Json) -> Vec<Document> {
     input
         .field("layers")
@@ -442,16 +398,13 @@ fn layers(input: &Json) -> Vec<Document> {
 }
 
 /// The findings of the first layer whose copy entries name a dataset that
-/// is no input or an input without a `schema` link, `{layers}` (SPEC-9).
+/// is no input or an input without a `schema` link (SPEC-9).
 fn copy_datasets(input: &Json) -> Vec<Diagnostic> {
     let layers = layers(input.closed(&["layers"]));
     let copies = Copies::of(&layers.iter().collect::<Vec<_>>()).expect("copy entries");
     copied(&layers, copies.dataset_findings())
 }
 
-/// The findings of the first layer whose copy entries list a column its
-/// producer does not write, `{layers, producers}`: `producers` maps each
-/// linked input to its producing specification (SPEC-9).
 fn copy_columns(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["layers", "producers"]);
     let layers = layers(input);
@@ -470,7 +423,6 @@ fn copy_columns(input: &Json) -> Vec<Diagnostic> {
     copied(&layers, copies.column_findings(&contracts))
 }
 
-/// The findings in the layer at the index the copies name.
 fn copied(
     layers: &[Document],
     findings: Option<(usize, Vec<SchemaDiagnostic>)>,
@@ -483,8 +435,6 @@ fn copied(
     })
 }
 
-/// The refusal of a producer whose copies lead back to a specification being
-/// resolved, `{dataset, cycle}` (SPEC-9).
 fn copy_cycle(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["dataset", "cycle"]);
     let cycle = input
@@ -496,8 +446,6 @@ fn copy_cycle(input: &Json) -> Vec<Diagnostic> {
     vec![producer_cycle(text(input, "dataset"), &cycle)]
 }
 
-/// The schema of one module, written `{name: document}`, whose entry class
-/// is `root_class`.
 fn structure(json: &Json) -> SchemaStructure {
     let [(name, document)] = json.members() else {
         panic!("a schema is one module: {json:?}")
@@ -513,8 +461,6 @@ fn structure(json: &Json) -> SchemaStructure {
     .expect("an admitted schema")
 }
 
-/// The findings of validating `document` against `schema`, `{schema,
-/// document}`.
 fn schema_document(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["schema", "document"]);
     let schema = structure(input.field("schema"));
@@ -523,8 +469,7 @@ fn schema_document(input: &Json) -> Vec<Diagnostic> {
     projected(&schema, &document, &findings)
 }
 
-/// The findings of validating the layer `document` against `schema` as the
-/// partial document a layer is, `{schema, document}` (LAYER-4).
+/// Validates `document` as the partial document a layer is (LAYER-4).
 fn schema_layer(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["schema", "document"]);
     let schema = structure(input.field("schema"));
@@ -533,8 +478,7 @@ fn schema_layer(input: &Json) -> Vec<Diagnostic> {
     projected(&schema, &document, &findings)
 }
 
-/// The findings of expanding the window references of `document` against
-/// `schema`, strictly or not, `{schema, document, strict}` (WINDOW-1).
+/// The findings of expanding the window references of `document` (WINDOW-1).
 fn schema_windows(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["schema", "document", "strict"]);
     let schema = structure(input.field("schema"));
@@ -546,9 +490,8 @@ fn schema_windows(input: &Json) -> Vec<Diagnostic> {
     }
 }
 
-/// The findings of validating the root of `document` as the `types` of
-/// `schema` read at the language `version` a document declares, `{schema,
-/// version, types, document}` (P-VER-1).
+/// The `types` of `schema` read at the language `version` a document
+/// declares (P-VER-1).
 fn schema_types(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["schema", "version", "types", "document"]);
     let schema = structure(input.field("schema"));
@@ -571,10 +514,6 @@ fn schema_types(input: &Json) -> Vec<Diagnostic> {
     projected(&schema, &document, &findings)
 }
 
-/// `findings` of a pass over `document` as the records their issues carry,
-/// each context value resolved as the engine's projection resolves it: a
-/// node against `document`, a descriptor's constraint against `schema`
-/// (`admit_schema_diagnostics`).
 fn projected(
     schema: &SchemaStructure,
     document: &Document,
@@ -598,9 +537,8 @@ fn projected(
         .collect()
 }
 
-/// A finding in the `document` a header or a copy entry was read from, which
-/// names no schema descriptor, as the record its issue carries: a node it
-/// names is that node's value, as the engine's projection reads it.
+/// A finding that names no schema descriptor: a node it names is that node's
+/// value, as the engine's projection reads it.
 fn located(document: &Document, finding: &SchemaDiagnostic) -> Diagnostic {
     Diagnostic::new(
         finding.code,
@@ -613,8 +551,6 @@ fn located(document: &Document, finding: &SchemaDiagnostic) -> Diagnostic {
     )
 }
 
-/// A context value of a finding in `document`, a node it names read as that
-/// node's value.
 fn node_value<'a>(document: &'a Document, context: &'a SchemaContext) -> SchemaDiagnosticValue<'a> {
     use SchemaDiagnosticValue as V;
     match context {
@@ -638,7 +574,6 @@ fn node_value<'a>(document: &'a Document, context: &'a SchemaContext) -> SchemaD
     }
 }
 
-/// A resolved context value as the JSON an issue writes.
 fn json_value(value: SchemaDiagnosticValue<'_>) -> JsonValue {
     use SchemaDiagnosticValue as V;
     match value {
@@ -654,15 +589,13 @@ fn json_value(value: SchemaDiagnosticValue<'_>) -> JsonValue {
     }
 }
 
-/// A file type as a `type` header spells it.
 #[track_caller]
 fn file_type(json: &Json) -> FileType {
     FileType::parse(json.text()).unwrap_or_else(|| panic!("no file type {json:?}"))
 }
 
-/// The header of `document`, read by this engine as a file of `file_type`,
-/// `{document, file_type}`, or by the type it declares, `{document}`
-/// (SCHEMA-2).
+/// The header of `document`, read as a file of `file_type` or by the type it
+/// declares (SCHEMA-2).
 fn language_header(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["document", "file_type"]);
     let document = tree(input.field("document")).document();
@@ -680,18 +613,12 @@ fn language_header(input: &Json) -> Vec<Diagnostic> {
         .collect()
 }
 
-/// The finding for a file type a call takes as its argument, `{type}`
-/// (SCHEMA-2).
 fn file_type_argument(input: &Json) -> Vec<Diagnostic> {
     vec![unknown_file_type(text(input.closed(&["type"]), "type"))]
 }
 
-/// The members a referencing field's operations read.
 const REFERENCE: [&str; 5] = ["field", "written", "expected", "source", "document"];
 
-/// A field that names the yamaa file `document`, read from `source`,
-/// `{field, written, expected, source, document}`: `expected` is the type
-/// the file must declare.
 fn reference(input: &Json) -> (Reference, Document) {
     let input = input.closed(&REFERENCE);
     (
@@ -704,8 +631,6 @@ fn reference(input: &Json) -> (Reference, Document) {
     )
 }
 
-/// How a referencing field reports the file it names, as the field checks
-/// its header (SCHEMA-2).
 fn reference_check(input: &Json) -> Vec<Diagnostic> {
     let (reference, document) = reference(input);
     refused(
@@ -726,8 +651,6 @@ fn reference_refuse(input: &Json) -> Vec<Diagnostic> {
     )
 }
 
-/// A referencing field's fault as its issue: a diagnostic at the field, or a
-/// finding in the named `document`.
 fn refused<T>(document: &Document, result: Result<T, ReferenceFault>) -> Vec<Diagnostic> {
     match result {
         Ok(_) => Vec::new(),
@@ -736,11 +659,6 @@ fn refused<T>(document: &Document, result: Result<T, ReferenceFault>) -> Vec<Dia
     }
 }
 
-/// A layer's header refusal on a chain, `{finding, source, entry, version,
-/// reads, file_type, named, declaring}`: `finding` is `language_version`,
-/// with the `version` the layer declares and the versions the engine
-/// `reads`, or `file_type`, with the type it declares; `named` is `entry` or
-/// `parent`, and `declaring` the layer that names it, or `null` (LAYER-4).
 fn layer_header(input: &Json) -> Vec<Diagnostic> {
     let named = match text(input, "named") {
         "entry" => Named::Entry,

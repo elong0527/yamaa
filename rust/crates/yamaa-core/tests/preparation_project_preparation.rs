@@ -6,7 +6,6 @@
 //! the prepared origins, which no replay case or benchmark reports.
 mod preparation {
     mod project_preparation {
-        //! Independent application truth over native captures and normalized document fixtures.
         use crate::support::ports::*;
         use yamaa_core::project_preparation::*;
         use yamaa_core::{
@@ -20,8 +19,6 @@ mod preparation {
 
         use crate::support::document::Tree;
 
-        /// A function definition returning `result`, without the name and
-        /// callables its function file writes ([`function_file`]).
         fn function(result: &str) -> Tree {
             Tree::map(vec![
                 ("description", Tree::text("A constant")),
@@ -61,10 +58,6 @@ mod preparation {
                 ])]),
             )])
         }
-        /// The caller-supplied 1.0 project file lists two function files,
-        /// holds each host language's lock and declares an inline codelist
-        /// source before a codelist file, each path relative to the project
-        /// file (D8).
         fn project(inline_value: Tree) -> Tree {
             Tree::map(vec![
                 ("yamaa", Tree::text("1.0")),
@@ -104,7 +97,6 @@ mod preparation {
             PreparedEnvironment<MetadataDocument, crate::support::ports::Never>,
             Failure<Opaque, MetadataDocument, Opaque, crate::support::ports::Never>,
         >;
-        /// A 1.0 project's preparation, scripted capture by capture.
         struct Fixture {
             host: Language,
             source: Source,
@@ -125,7 +117,6 @@ mod preparation {
                     log,
                 }
             }
-            /// The authored path and held identity of the host's own lock.
             fn lock(&self) -> (&'static str, &'static str) {
                 match self.host {
                     Language::Python => ("python/uv.lock", "/held/python/uv.lock"),
@@ -244,7 +235,6 @@ mod preparation {
                 prepare(&mut decoder, source, Some(host), &mut port)
             }
         }
-        /// Every effect of preparing the fixture's 1.0 project for Python.
         fn full_effects() -> Vec<String> {
             [
                 "decode Project /author/project.yaml",
@@ -756,8 +746,6 @@ mod preparation {
             assert!(rejected.admission.is_none());
         }
 
-        /// A 1.0 project lists its function files and holds each host
-        /// language's lock, all relative to the project file (D8).
         fn project_v1() -> Tree {
             Tree::map(vec![
                 ("yamaa", Tree::text("1.0")),
@@ -782,8 +770,6 @@ mod preparation {
                 ("codelists", Tree::List(vec![Tree::text("ct.yaml")])),
             ])
         }
-        /// `function(result)` as a function file: its own header and name,
-        /// and the callable of each host it implements.
         fn function_file(name: &str, implementations: &[(&str, &str)], result: &str) -> Tree {
             let Tree::Map(fields) = function(result) else {
                 unreachable!("a definition is a mapping")
@@ -939,11 +925,9 @@ mod preparation {
             }
         }
 
-        /// An engine that claims no host language, such as the command
-        /// line's, reads no `environments` entry, so no lock. A 1.0 project's
-        /// function files and codelists are still read and admitted; its
-        /// functions name no callable for such an engine and miss none
-        /// (#3030 section 2.10).
+        /// A 1.0 project's function files and codelists are still read and
+        /// admitted; its functions name no callable for such an engine and
+        /// miss none (#3030 section 2.10).
         #[test]
         fn an_engine_without_a_host_language_reads_no_environments_entry() {
             let held = |written: &str| format!("/held/{written}");

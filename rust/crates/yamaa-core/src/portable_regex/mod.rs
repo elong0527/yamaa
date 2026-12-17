@@ -2,23 +2,18 @@
 //! predicates, extraction, replacement and completed-string column checks.
 //!
 //! [`parser`] admits the subset and lowers it to `regex` crate syntax. The
-//! crate matches in time linear in the subject, with leftmost-first semantics:
-//! the earliest starting match wins, and from that start the first successful
-//! path when alternatives are tried left to right and greedy (lazy) quantifiers
-//! prefer more (fewer) iterations. A capture inside a repetition reports the
-//! last iteration that entered it, and once the minimum count is met an
-//! iteration that matches the empty string ends the repetition. Matching has no
-//! step budget and cannot fail; only compilation refuses, for syntax nesting or
-//! compiled size.
+//! crate matches in time linear in the subject, with leftmost-first semantics.
+//! Matching has no step budget and cannot fail; only compilation refuses, for
+//! syntax nesting or compiled size.
 
 mod parser;
 mod scan;
 
 use crate::limits::Limits;
 
-/// ECMA-262 WhiteSpace and LineTerminator, without U+0085 (TEXT-8), as
-/// inclusive scalar ranges: the one declaration of `\s`, which lowering
-/// spells as a class and `str_substr` breaks a text at (TEXT-16).
+/// ECMA-262 WhiteSpace and LineTerminator, without U+0085 (TEXT-8): the one
+/// declaration of `\s`, which lowering spells as a class and `str_substr` breaks
+/// a text at (TEXT-16).
 const SPACE: [(u32, u32); 11] = [
     (0x9, 0xD),
     (0x20, 0x20),
@@ -33,7 +28,6 @@ const SPACE: [(u32, u32); 11] = [
     (0xFEFF, 0xFEFF),
 ];
 
-/// Whether `scalar` is whitespace, a member of `\s` (TEXT-8).
 pub fn is_space(scalar: char) -> bool {
     let scalar = u32::from(scalar);
     SPACE
@@ -41,12 +35,9 @@ pub fn is_space(scalar: char) -> bool {
         .any(|&(low, high)| (low..=high).contains(&scalar))
 }
 
-/// The fixed boundary a compilation refusal names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Resource {
-    /// Syntax nesting beyond `Limits::SEMANTIC_DEPTH`.
     Depth,
-    /// A compiled program larger than `Limits::REGEX_SIZE` bytes.
     Size,
 }
 
@@ -65,7 +56,6 @@ pub struct Match<'s> {
     pub groups: Vec<Option<&'s str>>,
 }
 
-/// A compiled pattern; two patterns are equal when their sources are.
 #[derive(Clone, Debug)]
 pub struct Pattern {
     source: String,
@@ -87,17 +77,14 @@ impl Eq for Pattern {}
 const NEST_LIMIT: u32 = Limits::SEMANTIC_DEPTH as u32 + 2;
 
 impl Pattern {
-    /// Validate the subset, then compile the search and full-match programs.
     pub fn compile(source: &str) -> Result<Self, CompileError> {
         let lowered = parser::lower(source)?;
         debug_assert!(lowered.nesting <= Limits::SEMANTIC_DEPTH);
         let search = build(&lowered.pattern)?;
         let full = build(&format!(r"\A(?:{})\z", lowered.pattern))?;
-        // The crate numbers groups by opening parenthesis, as the parser does,
-        // but drops a repetition of at most zero iterations, such as `(a){0}`,
-        // with the groups inside it: it keeps the number of a dropped group
-        // that a later group follows, as an empty slot, and counts no dropped
-        // group after its last kept one. Either kind is never entered (#5123).
+        // The crate drops a repetition of at most zero iterations, such as `(a){0}`,
+        // with the groups inside it, and counts no dropped group after its last
+        // kept one (#5123).
         debug_assert!(search.captures_len() <= lowered.groups + 1);
         Ok(Self {
             source: source.into(),
@@ -111,16 +98,13 @@ impl Pattern {
     pub fn group_count(&self) -> usize {
         self.groups
     }
-    /// Whether the pattern matches anywhere in the subject.
     pub fn is_match(&self, subject: &str) -> bool {
         self.search.is_match(subject)
     }
-    /// Whether one match spans the whole subject, as the schema `pattern`
-    /// keyword requires. Alternatives that stop early do not hide later ones.
+    /// Alternatives that stop early do not hide later ones.
     pub fn is_full_match(&self, subject: &str) -> bool {
         self.full.is_match(subject)
     }
-    /// The leftmost-first match and all of its groups.
     pub fn search<'s>(&self, subject: &'s str) -> Option<Match<'s>> {
         let found = self.search.captures(subject)?;
         let mut groups: Vec<_> = found
@@ -136,13 +120,6 @@ impl Pattern {
     /// replacement with the Unicode flag). An empty match where a nonempty one
     /// ended still counts. Assertions see the whole subject. Spans are subject
     /// byte offsets.
-    ///
-    /// Up to [`Self::restart_bytes`], the crate's search restarts after each
-    /// match: each restart reads at most the subject, so the scan stays
-    /// linear with that constant, and the crate's automata make it fast. A
-    /// longer subject uses backward checkpoints and recomputes one segment at
-    /// a time ([`scan`]). Each backward column is computed at most twice, with
-    /// work bounded by the program and sublinear workspace in subject length.
     pub fn search_all(&self, subject: &str) -> Vec<(usize, usize)> {
         if subject.len() <= self.restart_bytes() {
             self.restarted(subject)
@@ -150,32 +127,26 @@ impl Pattern {
             self.scanned(subject)
         }
     }
-    /// The longest subject [`Self::search_all`] scans by restarting a search:
-    /// `RESTART_BYTES` for a program of at most `RESTART_STATES` states, and
-    /// fewer in proportion for a larger one. The `portable_regex` fuzz target
-    /// repeats a subject past it.
+    /// The longest subject [`Self::search_all`] scans by restarting a search;
+    /// the `portable_regex` fuzz target repeats a subject past it.
     #[doc(hidden)]
     pub fn restart_bytes(&self) -> usize {
         // A program holds at least its match state.
         (RESTART_BYTES * RESTART_STATES / self.scan.states()).min(RESTART_BYTES)
     }
-    /// [`Self::search_all`] by each of its two scans, whatever the subject's
-    /// length: the restarted search, then the checkpointed backward scan.
-    /// They make the same choice, so they must agree; the `portable_regex`
-    /// fuzz target compares them on both sides of `RESTART_BYTES` (#5089).
-    /// Every other caller takes [`Self::search_all`].
+    /// [`Self::search_all`] by each of its two scans, which must agree; the
+    /// `portable_regex` fuzz target compares them on both sides of
+    /// `RESTART_BYTES` (#5089).
     #[doc(hidden)]
     pub fn search_all_by_each_scan(&self, subject: &str) -> [Vec<(usize, usize)>; 2] {
         [self.restarted(subject), self.scanned(subject)]
     }
-    /// The checkpointed backward scan from the leftmost match.
     fn scanned(&self, subject: &str) -> Vec<(usize, usize)> {
         match self.search.find(subject) {
             Some(first) => self.scan.search_all(subject, first.start()),
             None => Vec::new(),
         }
     }
-    /// The scan by a search restarted after each match.
     fn restarted(&self, subject: &str) -> Vec<(usize, usize)> {
         let mut spans = Vec::new();
         let mut next = 0;
@@ -194,22 +165,15 @@ impl Pattern {
     }
 }
 
-/// The longest subject `search_all` scans by restarting a search, for a
-/// program of at most `RESTART_STATES` states: its restarts read at most this
-/// many bytes each, a quadratic cost bounded by a constant. That constant is
-/// the worst case: a subject just under the limit with a pattern such as
-/// `a+z|a` can cost about 4,096 times its length. Longer subjects use the
-/// checkpointed backward scan instead of repeated searches.
+/// Restarts read at most this many bytes each, a quadratic cost bounded by a
+/// constant: a subject just under the limit with a pattern such as `a+z|a` can
+/// cost about 4,096 times its length.
 const RESTART_BYTES: usize = 4096;
 
-/// The largest program that restarts subjects of up to `RESTART_BYTES`. A
-/// restart can cost the program's states for each byte it reads: the crate's
-/// lazy DFA cannot cache the states of a large program over a varied subject,
-/// and simulates the program instead. A larger program therefore restarts only
-/// a subject whose bytes times states are at most `RESTART_BYTES` times
-/// `RESTART_STATES`, so the restarted scan's worst case, the subject's bytes
-/// squared times the states, stays within that of this program at
-/// `RESTART_BYTES` (#5192).
+/// A restart can cost the program's states for each byte it reads: the crate's
+/// lazy DFA cannot cache the states of a large program over a varied subject.
+/// A larger program therefore restarts only a subject whose bytes times states
+/// are at most `RESTART_BYTES` times `RESTART_STATES` (#5192).
 const RESTART_STATES: usize = 64;
 
 fn build(pattern: &str) -> Result<regex::Regex, CompileError> {
@@ -255,8 +219,7 @@ mod tests {
         }
     }
 
-    /// The measured nesting never undercounts the crate's own: each lowered
-    /// pattern compiles with exactly that nest limit.
+    /// Each lowered pattern compiles with exactly its measured nest limit.
     #[test]
     fn measured_nesting_bounds_the_crate_count() {
         let mut sources = vec![
@@ -292,12 +255,8 @@ mod tests {
     #[test]
     fn one_pass_scan_keeps_the_spans_of_a_restarted_search() {
         // Seam: the two paths of `search_all`, the backward pass of `scan`
-        // and the crate's restarted leftmost-first search, which must agree
-        // over overlapping alternatives, empty matches, assertions and the
-        // epsilon cycles that repetitions of empty-matching patterns compile
-        // to. Longer subjects also cross or skip checkpointed segments,
-        // including boundaries inside a UTF-8 scalar. Fixtures reach only
-        // the restarted path of short subjects.
+        // and the crate's restarted leftmost-first search, which must agree.
+        // Fixtures reach only the restarted path of short subjects.
         let atoms = [
             "a",
             "b",
@@ -383,9 +342,7 @@ mod tests {
     #[test]
     fn a_run_of_short_matches_scans_in_one_pass() {
         // Seam: the work of `search_all` over a long subject, which no
-        // fixture observes. A restarted search reads to the end of the run
-        // for each of the 2^20 matches, about 2^39 steps; one pass reads
-        // each byte at most twice.
+        // fixture observes. A restarted search takes about 2^39 steps here.
         let pattern = Pattern::compile("a+z|a").unwrap();
         let subject = "a".repeat(1 << 20);
         let spans = pattern.search_all(&subject);
@@ -399,9 +356,8 @@ mod tests {
         );
     }
 
-    /// Twenty-four alternatives `.*a.{i}z`, then `a`: a program of thousands
-    /// of states. No subject without `z` matches an alternative, but a
-    /// search tries each to the end of a subject without line terminators.
+    /// A program of thousands of states, whose search tries each alternative
+    /// to the end of a subject without line terminators.
     fn large_program() -> Pattern {
         let alternatives: Vec<_> = (1..=24).map(|i| format!(".*a.{{{i}}}z")).collect();
         Pattern::compile(&format!("(?:{})|a", alternatives.join("|"))).unwrap()
@@ -410,9 +366,8 @@ mod tests {
     #[test]
     fn subjects_either_side_of_the_restart_limit_keep_every_match() {
         // Seam: the dispatch of `search_all` at `restart_bytes`, which no
-        // fixture reaches: the last restarted length and the first scanned
-        // one, each with a prefix the pattern does not match. A small
-        // program switches at `RESTART_BYTES`, a large one sooner.
+        // fixture reaches. A small program switches at `RESTART_BYTES`, a
+        // large one sooner.
         for (label, pattern, prefix) in [
             ("a+z|a", Pattern::compile("a+z|a").unwrap(), 96),
             ("the large program", large_program(), 8),
@@ -433,11 +388,7 @@ mod tests {
     #[test]
     fn a_large_program_scans_a_subject_of_the_restart_limit_in_one_pass() {
         // Seam: the work of `search_all` when the crate's lazy DFA cannot
-        // cache the program, which no fixture observes. A restarted search
-        // reads to the end of the subject for each of its `a`s, simulating
-        // thousands of states per byte: seconds in a release build, over a
-        // minute in a debug one (#5192). One pass reads each byte at most
-        // twice.
+        // cache the program, which no fixture observes.
         // The subject is the binary numerals from one, `a` for a one and `b`
         // for a zero, varied enough that the DFA gives up.
         let subject: String = (1u32..)

@@ -1,8 +1,6 @@
 //! Source contracts: CSV precision, mapping cut, mapping dictionary resources,
-//! ODM source, resource scheme, source diagnostics, table and typed CSV. The
-//! refusals a source reader classifies are cases of
-//! `fixtures/diagnostics/sources.json`; each test here proves a seam the
-//! replay cannot reach, which its first comment names (#3798).
+//! ODM source, resource scheme, source diagnostics, table and typed CSV. Each
+//! test here proves a seam the replay cannot reach (#3798).
 mod source {
     mod csv_precision {
         use yamaa_core::{csv_precision::fixed_point, value::FiniteFloat};
@@ -373,8 +371,7 @@ mod source {
         }
 
         /// An omitted `missing` answers a missing source with missing, counted
-        /// under `missing` (COLUMN-10); the refusals are cases of
-        /// `tests/fixtures/diagnostics/values.json`.
+        /// under `missing` (COLUMN-10).
         /// Seam: the value and handler count a mapping gives a missing source.
         #[test]
         fn an_omitted_missing_handler_answers_a_missing_source_with_missing() {
@@ -1087,9 +1084,7 @@ mod source {
     }
     mod source_diagnostics {
         //! Independent complete outcomes over actual profile/type/physical-schema
-        //! failures. The refusals a source reader classifies are cases of
-        //! `fixtures/diagnostics/sources.json`; these tests keep the seams around
-        //! them.
+        //! failures.
         use yamaa_core::json::Value as V;
         use yamaa_core::{
             csv_source::{self, Field as CsvField},
@@ -1267,7 +1262,6 @@ mod source {
         }
 
         /// Seam: the `TableSchema` and borrowed cells, values no reader returns.
-        /// Prove borrowed text ownership and exact scalar/temporal metadata.
         #[test]
         fn borrowing_retains_text_backing_exact_values_and_temporal_precision() {
             let date = Date::new(2025, 1, 1, Precision::Year).unwrap();

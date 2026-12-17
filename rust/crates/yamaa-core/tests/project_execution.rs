@@ -1,13 +1,7 @@
 //! Project contracts: the seams of project function execution, function
 //! results, lock diagnostics, terminology, codelist execution and a
 //! specification's project codelists and functions that the diagnostic
-//! replay cannot reach, each named in its test's first comment: scripted
-//! resolver, decoder, table and host-function ports with their effect traces
-//! and observations, the result comparison kernel, the terminology
-//! validator's internal findings, the resolved plan and executed rows. What
-//! a coded specification refuses is
-//! `tests/fixtures/diagnostics/codelist_binding.json`'s, and what a
-//! specification's project calls refuse is `projects.json`'s (#3798).
+//! replay cannot reach (#3798).
 mod project {
     mod project_function_execution {
         //! Shared capture executes compiler-owned calls with already activated bindings.
@@ -2063,8 +2057,7 @@ mod project {
         use yamaa_core::{dataset::Check, value::Value};
         /// A seam the replay cannot reach: the verification target and
         /// identity a preparation returns, and the codelist check the bound
-        /// plan holds in either plan form. What a coded specification refuses
-        /// is `codelist_binding.json`'s.
+        /// plan holds in either plan form.
         #[test]
         fn fixed_column_checkpoint_is_compiled_for_ordinary_and_row_plans_without_activation() {
             for rows in [false, true] {
@@ -2092,9 +2085,7 @@ mod project {
         }
         /// A seam the replay cannot reach: the one codelist check of its
         /// listed values that an extensible catalogue binds, a value of the
-        /// bound plan. That an allowed values verification beside it states the
-        /// value set again is
-        /// `codelist_binding.json::an_extensible_catalogue_states_the_value_set_once`.
+        /// bound plan.
         #[test]
         fn extensible_catalogue_is_enforced_as_its_listed_values() {
             let prepared =
@@ -2190,8 +2181,7 @@ mod project {
         }
 
         /// A seam the replay cannot reach: the resolved plan collects a stored
-        /// field argument that is not a key. That a stored field of another
-        /// type than its parameter is refused at binding is `projects.json`'s.
+        /// field argument that is not a key.
         #[test]
         fn nonkey_stored_field_arguments_use_collection() {
             let spec = specification(vec![(
@@ -2214,12 +2204,9 @@ mod project {
             );
         }
 
-        /// A seam the case form cannot state: the table compared the first
-        /// finding's condition and path and the second's `cause` alone. A
-        /// case's `compares` applies to every row, so this single-call test
-        /// keeps its mixed-field assertions. The separate three-call case,
-        /// `projects.json::complete_static_faults_are_projected_in_authored_call_order_without_source_binding`,
-        /// compares complete contexts, including this out-of-range cause.
+        /// A seam the case form cannot state: the first finding's condition and
+        /// path and the second's `cause` alone. A case's `compares` applies to
+        /// every row.
         #[test]
         fn unknown_function_is_retained_alongside_an_invalid_scalar_in_the_same_call() {
             let spec = specification(vec![(

@@ -1,9 +1,6 @@
 //! Scalar contracts: sqrt, temporal, temporal arithmetic, text case, text
-//! extract, text pad, text positions, text template and values. These are
-//! the seams the diagnostic replay cannot reach, each named in its test's
-//! first comment: the values a kernel returns, generated sizes and internal
-//! refusals. What the operations refuse is `temporal.json`'s and
-//! `text.json`'s.
+//! extract, text pad, text positions, text template and values, at the seams
+//! the diagnostic replay cannot reach.
 mod scalar {
     mod sqrt {
         use yamaa_core::numeric::{sqrt, ArithmeticErrorKind, Number};
@@ -31,8 +28,7 @@ mod scalar {
         }
 
         /// Seam: square roots compared bit for bit with the standard library's.
-        /// Compare square roots bit-for-bit, including zero and integer promotion boundaries;
-        /// a zero of either sign is positive zero (VALUE-4).
+        /// A zero of either sign is positive zero (VALUE-4).
         #[test]
         fn square_root_of_a_zero_is_positive_zero_and_promotes_integers() {
             for value in [-0.0, 0.0, f64::from_bits(1), f64::MIN_POSITIVE, f64::MAX] {
@@ -55,7 +51,6 @@ mod scalar {
         /// Seam: the date parser's accepted and refused texts, values no reader
         /// returns.
         #[test]
-        /// Check range endpoints and the Gregorian leap-century exception.
         fn calendar_boundaries_and_gregorian_century_rules() {
             for text in [
                 "0001-01-01",
@@ -86,7 +81,6 @@ mod scalar {
 
         /// Seam: the date and datetime parsers' refusals, which report no issue.
         #[test]
-        /// Reject noncanonical forms and non-ASCII field layouts without panicking.
         fn lexical_forms_reject_partial_dates_zones_offsets_and_unicode_digits() {
             for text in [
                 "2025-01",
@@ -122,8 +116,7 @@ mod scalar {
 
         /// Seam: parsed datetimes and their canonical text.
         #[test]
-        /// Confirm omitted seconds become zero collected to the minute (VALUE-16)
-        /// and civil times have no DST gaps.
+        /// Omitted seconds become zero collected to the minute (VALUE-16).
         fn minute_form_is_second_zero_collected_to_the_minute_and_dst_has_no_effect() {
             let minute: DateTime = "2025-01-12T14:00".parse().unwrap();
             assert_eq!(minute.to_string(), "2025-01-12T14:00:00");
@@ -142,7 +135,6 @@ mod scalar {
 
         /// Seam: collected precision, equality and ordering of temporal values.
         #[test]
-        /// Preserve collected precision internally and drop it at the canonical-text boundary.
         fn precision_survives_selection_but_not_equality_or_canonical_text() {
             let parsed: Date = "2025-01-12".parse().unwrap();
             for precision in [DP::Year, DP::Month, DP::Day] {
@@ -175,7 +167,6 @@ mod scalar {
 
         /// Seam: a generated walk of one full 400-year Gregorian cycle.
         #[test]
-        /// Check one complete Gregorian cycle for valid, distinct, ordered round-trip dates.
         fn a_full_gregorian_cycle_has_146097_distinct_ordered_days() {
             let mut count = 0;
             let mut previous = None;
@@ -676,8 +667,7 @@ mod scalar {
 
         /// Seam: already data, the application's shared `text_case_reference.json` rows,
         /// whose results are text values.
-        /// The proper-case rows of the application's shared truth (TEXT-5), which
-        /// both crates read, so each proves the same authored rows.
+        /// The proper-case rows of the application's shared truth (TEXT-5).
         #[test]
         fn proper_raises_the_first_scalar_and_each_scalar_after_a_delimiter() {
             let reference = crate::support::diagnostic::json::read(
@@ -758,8 +748,6 @@ mod scalar {
         /// Seam: cased text values (core outcome).
         #[test]
         fn original_ascii_casing_truth_preserves_range_endpoints_and_unicode_word_boundaries() {
-            // Retain the original Python expression tests' inclusive-range mutation
-            // controls and Unicode cases without consulting a host casing routine.
             for (source, mode, expected) in [
                 ("abcZ", Case::Upper, "ABCZ"),
                 ("ABCz", Case::Lower, "abcz"),
@@ -964,7 +952,6 @@ mod scalar {
         /// Seam: a generated 500,000-scalar subject.
         #[test]
         fn long_subjects_are_searched_to_completion_before_no_match() {
-            // Half a million scalars, which the retired step budget refused.
             let op = operation("z", "0", None, Some(Value::Missing));
             assert_eq!(
                 op.apply(ValueRef::Str(&"a".repeat(500_000))),
@@ -1712,7 +1699,6 @@ mod scalar {
 
         /// Seam: the value model's distinctions, which no reader returns.
         #[test]
-        /// Protect the closed value distinctions and full-range integer representation.
         fn missing_absence_empty_text_boolean_and_i64_are_distinct() {
             assert_ne!(Selection::Absent, Selection::Present(Value::Missing));
             assert_ne!(Value::Missing, Value::Str(String::new()));
@@ -1732,7 +1718,6 @@ mod scalar {
 
         /// Seam: the comparison kernel's orderings.
         #[test]
-        /// Exercise mixed comparisons where rounding integers to binary64 changes ordering.
         fn mixed_numeric_comparison_keeps_full_integer_precision() {
             for (integer, float, expected) in [
                 (9_007_199_254_740_993, 9_007_199_254_740_992.0, Greater),
@@ -1763,7 +1748,6 @@ mod scalar {
         /// Seam: the comparison kernel's orderings and its refusals, which are not
         /// issue records.
         #[test]
-        /// Check text and temporal ordering and reject coercion or implicit null placement.
         fn ordered_comparison_does_not_coerce_or_choose_missing_placement() {
             assert_eq!(
                 compare_present(&Value::Missing, &Value::Int(1)),

@@ -27,8 +27,7 @@ pub enum Cause {
         field: String,
     },
     /// The producer writes its missing values as `output.missing` text, which
-    /// a linked read would take for a value (CSV-17); `path` is its
-    /// `output.path` as written.
+    /// a linked read would take for a value (CSV-17).
     MissingText {
         path: String,
     },
@@ -45,8 +44,6 @@ pub struct Field {
     pub name: String,
     pub kind: ColumnType,
     pub label: String,
-    /// The submission content metadata the producer declares for the column,
-    /// which a copy entry takes (SPEC-9).
     pub content: Content,
 }
 /// A producer column's submission content metadata, each field where the
@@ -71,13 +68,10 @@ impl Contract {
     pub fn fields(&self) -> &[Field] {
         &self.fields
     }
-    /// The producer's `domain`, which a copied column's Predecessor origin
-    /// names (SPEC-9).
     pub fn domain(&self) -> &str {
         &self.domain
     }
-    /// INPUT-11 compares actual stored headers in their original order. It never
-    /// sorts, infers a type, or reads a value to establish this contract.
+    /// INPUT-11 compares actual stored headers in their original order.
     pub fn matches_header(&self, actual: &[&str]) -> bool {
         actual.len() == self.fields.len()
             && actual.iter().zip(&self.fields).all(|(a, b)| *a == b.name)
@@ -108,7 +102,6 @@ fn sequence(d: &Document, node: usize) -> Result<&[usize], Error> {
 fn kind(d: &Document, node: usize) -> Result<ColumnType, Error> {
     ColumnType::from_name(node_text(d, node)?).ok_or(Error::Boundary)
 }
-/// A declared column's submission content metadata ([`Content`]).
 fn content(d: &Document, column: usize, kind: ColumnType) -> Content {
     let submission = d.field(column, "submission");
     let scalar = |name: &str| {
@@ -139,16 +132,11 @@ fn content(d: &Document, column: usize, kind: ColumnType) -> Content {
         codelist: scalar("codelist"),
     }
 }
-/// The producing specification's `domain`, from its resolved document: the
-/// dataset an input that links it is besides its own name, which a copied
+/// The dataset an input that links it is besides its own name, which a copied
 /// column's Predecessor origin names (SPEC-9, SUB-20).
 pub fn domain(d: &Document) -> Option<&str> {
     node_text(d, d.field(d.root(), "domain")?).ok()
 }
-/// Read the producing specification's selected output fields with their
-/// declared types and labels, from its resolved document, which writes the
-/// output contract's fields, their content metadata and the `domain`. Each
-/// output schema has the fixed column boundary.
 pub fn prepare_document(d: &Document) -> Result<Contract, Error> {
     let domain = domain(d).ok_or(Error::Boundary)?.to_owned();
     let declarations = sequence(d, field(d, d.root(), "columns")?)?;
@@ -218,15 +206,13 @@ pub fn prepare_document(d: &Document) -> Result<Contract, Error> {
 /// has read and validated as a specification document.
 #[derive(Clone, Copy, Debug)]
 pub struct Link<'a> {
-    /// The consuming input dataset that declares the link.
     pub dataset: &'a str,
     /// Canonical identity of the producing specification.
     pub identity: &'a str,
-    /// The producing specification, resolved ([`prepare_document`]).
     pub document: &'a Document,
 }
-/// Every resolved link of one consuming specification, beside the consumer's
-/// own canonical identity. The default supplies no link metadata.
+/// `consumer` is the consumer's own canonical identity. The default supplies no
+/// link metadata.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Links<'a> {
     pub consumer: &'a str,
@@ -270,10 +256,7 @@ pub fn self_reference(dataset: &str) -> Diagnostic {
     invalid(dataset, "self_reference")
 }
 
-/// Admit every linked input of `consumer`, its resolved document of either
-/// language, before compilation. `types` must be absent beside `schema`, a
-/// link cannot name the consuming specification, and the producing
-/// specification must declare a valid output contract. Returns each linked
+/// `consumer` is its resolved document of either language. Returns each linked
 /// dataset's contract in authored input order.
 pub(crate) fn admit(
     consumer: &Document,

@@ -1,6 +1,3 @@
-//! Project admission findings retain their typed input and authored field paths.
-//! Resource exhaustion and host failures remain outside semantic vocabulary.
-//!
 //! A finding in a function file fails as `function_file_invalid` at the
 //! function file's own path to it, and one in the lock at the project's
 //! `environments.<host>.lock` (FUNC-2, FUNC-3; P-FN-2).
@@ -25,10 +22,8 @@ pub enum Error {
     UnavailableShape,
 }
 
-/// The scalar failures of a function file, each at its own path in that file
-/// (FUNC-2), with the written text each finding keeps. Integer values outside
-/// runtime i64 keep their exact mathematical decimal text. A normalized-shape
-/// contradiction has no fabricated language condition.
+/// Integer values outside runtime i64 keep their exact mathematical decimal
+/// text. A normalized-shape contradiction has no fabricated language condition.
 pub fn function_file_scalar_diagnostics(
     findings: &[crate::project_function_document::Finding],
 ) -> Result<Vec<Diagnostic>, Error> {
@@ -145,14 +140,11 @@ fn function(draft: &Draft, index: usize) -> Result<&ast::Function, Error> {
         .and_then(|f| f.get(index))
         .ok_or(Error::InvalidIndex)
 }
-/// Start a definition's diagnostic at the root of its function file, whose
-/// paths start without a separator. The flag says whether the path has
-/// begun.
+/// The flag says whether the path has begun.
 fn definition_start<'a, B: Project<'a>>(project: &mut B) -> Result<(B::Output, bool), Error> {
     Ok((project.start(C::FunctionFileInvalid, "")?, false))
 }
-/// Append a field to a definition's path; the first field of a function
-/// file's path drops its separator.
+/// The first field of a function file's path drops its separator.
 fn segment<'a, B: Project<'a>>(
     project: &mut B,
     d: &mut B::Output,
@@ -170,14 +162,12 @@ fn segment<'a, B: Project<'a>>(
     *begun = true;
     project.append(d, text)
 }
-/// The field of a function file that names a host language's callable.
 fn implementation_field(language: Language) -> &'static str {
     match language {
         Language::Python => ".implementations.python",
         Language::R => ".implementations.r",
     }
 }
-/// The field of a project file that holds a host language's lock.
 pub fn lock_field(language: Language) -> &'static str {
     match language {
         Language::Python => "environments.python.lock",
@@ -186,10 +176,7 @@ pub fn lock_field(language: Language) -> &'static str {
 }
 /// The lock a project holds for `host`, written `written`, when its captured
 /// bytes are no packaging lock of either host language: it fails as the
-/// project's function files do, at the field that holds it (FUNC-3), naming
-/// the project file, which holds that field, as `source` and `entry`, the
-/// lock as written as `path`, the field as `environment_path` and its
-/// `cause`.
+/// project's function files do, at the field that holds it (FUNC-3).
 pub fn invalid_packaging_lock(host: Language, project: &str, written: &str) -> Diagnostic {
     let field = lock_field(host);
     let text = |value: &str| JsonValue::String(value.into());
@@ -356,7 +343,6 @@ fn terminology_diagnostic<'a, B: Project<'a>>(
             project.context(&mut d, "field", "id")?;
             project.context(&mut d, "identifier", &list.id.name)?;
         }
-        // A text codelist's format name without `$`, or a numeric one's with it.
         Fault::FormatNamePrefix => {
             project.append(&mut d, ".format_name")?;
             let format = &list.format_name.as_ref().ok_or(Error::InvalidIndex)?.text;
@@ -396,7 +382,6 @@ fn terminology_diagnostic<'a, B: Project<'a>>(
     }
     Ok(d)
 }
-/// Project all independent findings in admission order.
 /// Source indices refer to the retained typed draft; adapters restore source origins.
 pub fn diagnostics(draft: &Draft, findings: &[Finding]) -> Result<Vec<Diagnostic>, Error> {
     let mut project = Owned;

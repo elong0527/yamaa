@@ -1,19 +1,9 @@
-//! Authored TSV fixture tables, read the one way every reader in the suite
-//! reads them.
-//!
-//! A table is a header line naming its columns, then one case per line, with
-//! one tab between fields. `cases` compares the header with the columns its
-//! caller names, so a renamed, added or reordered column fails where the
-//! table is read; refuses a line whose fields do not fill exactly those
-//! columns, citing the line; and compares the number of cases with the
-//! authored count, so a truncated or emptied table fails instead of passing
-//! with no cases (CONTRIBUTING.md#rust). Each case comes back as an array, so
-//! its reader names the fields by destructuring rather than by position.
+//! Authored TSV fixture tables. A table is a header line naming its columns,
+//! then one case per line, with one tab between fields.
 
-/// The cases of `table`, each split into exactly `columns`.
-///
 /// Panics, at the caller, when the header is not `columns`, when a line has
 /// another number of fields, or when the table holds other than `count`
+/// cases, so a truncated or emptied table fails instead of passing with no
 /// cases.
 #[track_caller]
 pub fn cases<'a, const N: usize>(

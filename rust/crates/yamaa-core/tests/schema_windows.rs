@@ -1,9 +1,5 @@
 //! Schema contracts: the seams of window expansion and of the specification
-//! compiler that the diagnostic replay cannot reach, each named in its test's
-//! first comment. The expanded document, the resolved plan and the compiler's
-//! fixed limits stay here; the findings these families report, and the
-//! documents they admit, are the cases of
-//! `tests/fixtures/diagnostics/compiler.json` (#3798).
+//! compiler that the diagnostic replay cannot reach (#3798).
 mod schema {
     mod schema_windows {
         use yamaa_core::schema::{
@@ -160,8 +156,7 @@ mod schema {
 
         /// A seam the replay cannot reach: the document a non-strict
         /// expansion returns, which keeps root `windows` and an unknown
-        /// reference as written for pruning to drop (WINDOW-2). What strict
-        /// expansion reports of the surviving uses is `compiler.json`'s.
+        /// reference as written for pruning to drop (WINDOW-2).
         #[test]
         fn non_strict_expansion_keeps_unknown_references_for_pruning() {
             let input = document(input(vec![
@@ -196,10 +191,7 @@ mod schema {
     }
     mod specification_compiler {
         //! Compile 1.0 documents, lowered by the 1.0 front end, using only the
-        //! core crate and immutable schemas. What the compiler prepares and
-        //! binds is a resolved plan, a prepared source and fixed limits that
-        //! no reader returns, so those seams stay here; what it refuses is
-        //! `compiler.json`'s.
+        //! core crate and immutable schemas.
         use crate::support::id_source_schema as source;
         use crate::support::resolved;
         use crate::support::specification::{header, prepare};
@@ -214,7 +206,6 @@ mod schema {
 
         use crate::support::document::Tree;
 
-        /// A column of type `int` that reads `read`, an expression field's text.
         fn reference(name: &str, read: &str) -> Tree {
             Tree::map(vec![
                 ("name", Tree::text(name)),
@@ -230,12 +221,9 @@ mod schema {
                 node => Tree::Scalar(node),
             }
         }
-        /// A 1.0 specification over `SRC`, read from `input_path`, whose `VALUE`
-        /// column derives `expression`, an expression field's text.
         fn document(expression: &str, input_path: &str) -> Document {
             value_document(Tree::text(expression), input_path, None, None)
         }
-        /// [`document`], with `VALUE` deriving `operation` over `payload`.
         fn operation_document(operation: &str, payload: Tree, input_path: &str) -> Document {
             value_document(
                 Tree::map(vec![(operation, payload)]),
@@ -244,8 +232,6 @@ mod schema {
                 None,
             )
         }
-        /// [`document`], with `VALUE` deriving `value` under the conversion
-        /// handler `handler` and with the row templates `rows`, when given.
         fn value_document(
             value: Tree,
             input_path: &str,
@@ -254,7 +240,6 @@ mod schema {
         ) -> Document {
             value_tree(value, input_path, handler, rows).document()
         }
-        /// The tree of [`value_document`].
         fn value_tree(
             value: Tree,
             input_path: &str,
@@ -829,8 +814,6 @@ mod schema {
             wide_tree(columns, typed_fields).document()
         }
 
-        /// The tree of [`wide_document`], for a case to change before it is
-        /// a document.
         fn wide_tree(columns: usize, typed_fields: usize) -> Tree {
             let column_names: Vec<_> = (1..columns).map(|i| format!("C{i:04}")).collect();
             let field_names: Vec<_> = (1..=typed_fields).map(|i| format!("F{i:04}")).collect();
@@ -882,8 +865,7 @@ mod schema {
 
         /// A seam the replay cannot reach: preparation over documents
         /// generated 1,025 wide, past the former 1,024-column limit (#4773),
-        /// which no fixture declares. Each prepares with the projection and
-        /// the typed fields its builder writes, in their order.
+        /// which no fixture declares.
         #[test]
         fn declarations_past_the_former_column_limit_prepare() {
             let projection = |columns: usize| {
@@ -922,10 +904,9 @@ mod schema {
         }
 
         /// A seam the replay cannot reach: the name judgements of documents
-        /// generated 5,000 wide, which no fixture declares. The 1,024-column
-        /// limit once bounded the search each judgement made among the names
-        /// before it; each name is now looked up (#4782), and every judgement
-        /// below is decided by the last entries of its list.
+        /// generated 5,000 wide, which no fixture declares. Each name is looked
+        /// up (#4782), and every judgement below is decided by the last entries
+        /// of its list.
         ///
         /// SPEC-2: the last column repeats the name of `C0001`. OUTPUT-1:
         /// `output.columns` ends with an entry no column declares and an

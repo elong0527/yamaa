@@ -539,9 +539,6 @@ mod preparation {
                     name => panic!("unexpected request {name:?}"),
                 }
             }
-            /// A spelling's first capture of its parent reads it; a later one,
-            /// once the document prepares, checks the spelling as an alias. A
-            /// located file no spelling reaches is refused.
             fn capture(&mut self, name: Name<'_>) -> Result<Captured, Fault> {
                 match name {
                     Name::Entry { declaring, written } => {
@@ -602,8 +599,6 @@ mod preparation {
             display_pointer: Option<*const u8>,
         }
         impl Documents {
-            /// Prepare the entry `source` as a document service does, reading
-            /// each written parent through `port`.
             fn prepare<P: Resolver<Error = Fault>>(
                 &mut self,
                 source: Source,
@@ -682,10 +677,6 @@ mod preparation {
                 log,
             )
         }
-        /// Prepare `written` from `declaring` in the order a caller takes the
-        /// steps: the entry is captured, the document prepares through an
-        /// alias cache, and every alias of each parent it holds is captured
-        /// again once it has prepared.
         fn prepare(
             native: &mut Native,
             documents: &mut Documents,
@@ -879,9 +870,7 @@ mod preparation {
         use crate::support::ports::Never;
 
         type Host = (&'static str, u32);
-        /// A traversal's failure, of which no decoding fails here.
         type Failed = Error<SourceFailure<Host, Never>>;
-        /// What the port refuses a file it does not hold with.
         const MISSING: Host = ("missing", 0);
 
         fn text(value: &str) -> V {
@@ -893,7 +882,6 @@ mod preparation {
         fn field(name: &'static str, types: V) -> V {
             V::map(vec![(name, V::map(vec![("type", types)]))])
         }
-        /// The layers of a 1.x specification, headed by `yamaa` and `type`.
         fn schema() -> SchemaStructure {
             SchemaStructure::admit(
                 vec![SchemaModule {
@@ -917,7 +905,6 @@ mod preparation {
             )
             .unwrap()
         }
-        /// A 1.x layer declaring version 1.0, naming `parent` when given.
         fn layer(parent: Option<&str>) -> Document {
             layer_with(parent, vec![])
         }
@@ -929,7 +916,6 @@ mod preparation {
             fields.extend(more);
             document(V::map(fields))
         }
-        /// A 1.x layer naming `parent` when given and including `include`.
         fn including(parent: Option<&str>, include: &[&str]) -> Document {
             layer_with(
                 parent,
@@ -954,12 +940,10 @@ mod preparation {
             raised: Option<&'static str>,
         }
         impl Port {
-            /// The 1.x layer `name`, naming `parent`.
             fn with(mut self, name: &str, parent: Option<&str>) -> Self {
                 self.documents.insert(name.into(), layer(parent));
                 self
             }
-            /// The layer `name`, holding `document`.
             fn holding(mut self, name: &str, document: Document) -> Self {
                 self.documents.insert(name.into(), document);
                 self
@@ -968,8 +952,6 @@ mod preparation {
         impl Resolver for Port {
             type Error = Host;
             fn inspect(&mut self, name: Name<'_>) -> Result<Located, Host> {
-                // A parent is named as a parent, and a fragment as a file a
-                // layer reads for its content.
                 let (verb, declaring, written) = match name {
                     Name::Written {
                         file: File::Parent,
@@ -981,7 +963,6 @@ mod preparation {
                         declaring,
                         written,
                     } => ("include", declaring, written),
-                    // A parent a caller names comes from no declaring file.
                     Name::Entry {
                         declaring: None,
                         written,
@@ -1015,7 +996,6 @@ mod preparation {
                         file: File::Parent | File::Resource,
                         source,
                     } => source.identity.clone(),
-                    // A parent a caller names is read by that name.
                     Name::Entry {
                         declaring: None,
                         written,
@@ -1040,7 +1020,6 @@ mod preparation {
                 panic!("a traversal respells no path")
             }
         }
-        /// Each layer's document, by the identity its held bytes name.
         struct Layers(BTreeMap<String, Document>);
         impl decoder::Decoder for Layers {
             crate::support::ports::no_tables!();
@@ -1055,13 +1034,9 @@ mod preparation {
                 raw
             }
         }
-        /// The 1.x chain from the entry `input`, root ancestor first.
         fn run(input: Document, port: &mut Port) -> Result<Vec<VersionedLayer>, Failed> {
             traverse(input, None, port)
         }
-        /// The chain of the entry `input` checked as a fragment on the parent
-        /// a caller names `parent`, which the caller gave as
-        /// `given/<parent>`.
         fn run_on(
             input: Document,
             parent: &str,
@@ -1094,8 +1069,6 @@ mod preparation {
             )
             .map(|traversal| traversal.chain.layers)
         }
-        /// `error`'s projection: a validation finding of `condition` and
-        /// `rule` at `path`, with each text context value of `fields`.
         fn check(error: &Failed, condition: &str, rule: &str, path: &str, fields: &[(&str, &str)]) {
             use yamaa_core::json::Value as C;
             use yamaa_core::value::Value as S;
@@ -1451,7 +1424,6 @@ mod preparation {
                 Limits::PARENT_OCCURRENCES,
                 Limits::PARENT_OCCURRENCES + 1,
             ] {
-                // A chain entry -> p1 -> ... -> p{count} of distinct layers.
                 let mut port = Port::default();
                 for index in 1..=count {
                     let parent = (index < count).then(|| format!("p{}", index + 1));
@@ -1481,7 +1453,6 @@ mod preparation {
             }
         }
 
-        /// The identities of `layers`, in contribution order.
         fn identities(layers: &[VersionedLayer]) -> Vec<&str> {
             layers.iter().map(|l| l.source.identity.as_str()).collect()
         }
@@ -1521,16 +1492,12 @@ mod preparation {
             assert_eq!(identities(&layers), ["f", "entry"]);
         }
 
-        /// A study of layers that the port holds, by name: an entry
-        /// document and the layers it reaches.
         struct Study {
             label: &'static str,
             entry: Document,
             layers: Vec<(&'static str, Document)>,
         }
         impl Study {
-            /// A port that holds the study's layers, each alias naming the
-            /// layer it reaches.
             fn port(&self, aliases: &[(&str, &str)]) -> Port {
                 let mut port = Port::default();
                 for (name, document) in &self.layers {
@@ -2049,8 +2016,6 @@ mod preparation {
             )
             .unwrap()
         }
-        /// The 1.x layer `name`: its input `SRC` names its own data file and
-        /// schema link, and the entry declares the rest of a specification.
         fn layer(name: &str, parent: Option<&str>, entry: bool) -> Document {
             let mut fields = vec![("yamaa", text("1.0")), ("type", text("spec"))];
             if let Some(parent) = parent {
@@ -2091,16 +2056,12 @@ mod preparation {
             identity: Rc<()>,
             allocation: Box<u32>,
         }
-        /// What resolving a 1.x chain asks of its host's port, in order.
         #[derive(Clone, Debug, PartialEq, Eq)]
         enum Effect {
             Resolve(String, String),
             Read(String),
             Rebase(String, String, String),
         }
-        /// A host's resolver over 1.x layers held by identity. It locates a
-        /// written parent, captures a parent, and respells a path from the
-        /// entry; one effect may raise an opaque payload instead.
         struct Chain {
             log: Vec<Effect>,
             aliases: BTreeMap<String, String>,
@@ -2116,7 +2077,6 @@ mod preparation {
                     failure: None,
                 }
             }
-            /// Record `effect`, and the payload it raises, if any.
             fn effect(&mut self, effect: Effect) -> Option<Payload> {
                 let index = self.log.len();
                 self.log.push(effect);
@@ -2184,8 +2144,6 @@ mod preparation {
                 }
             }
         }
-        /// The entry's parent layers, each decoded once by the identity its
-        /// held bytes name.
         struct Layers(BTreeMap<String, Document>);
         impl Layers {
             fn new() -> Self {
@@ -2217,13 +2175,10 @@ mod preparation {
                 raw
             }
         }
-        /// Why a 1.x chain did not resolve.
         enum Failure {
             Traversal(graph::Error<SourceFailure<Payload, Never>>),
             Resolution(lifecycle::VersionedError<Payload>),
         }
-        /// Traverse the entry's chain and resolve it, as a 1.x
-        /// specification's preparation does.
         fn resolve(
             chain: &mut Chain,
         ) -> Result<(graph::VersionedChain, lifecycle::ResolvedVersioned), Failure> {

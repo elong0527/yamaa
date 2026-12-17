@@ -28,16 +28,6 @@ pub(super) fn run(operation: &str, input: &Json) -> Option<Vec<Diagnostic>> {
     })
 }
 
-/// A date and time operation of `kind` at `path` applied to `values`, one
-/// for each of the operation's operands, each read from the source `sources`
-/// names at its position, or, without `sources`, from a source named as its
-/// operand, `{kind, path, sources, values}`: `kind` is `"date_shift"`,
-/// `"study_day"`, `"epoch_day"`, `"calendar_duration"`, `"time_of_day"` or
-/// `"to_time"`, or one of `{"difference": <unit>, "bounds": ...}`,
-/// `{"datetime_difference": <unit>}`, `{"datetime_shift": <unit>}`,
-/// `{"date_month_shift": "month" | "year"}`,
-/// `{"duration_value": <unit>}`, `{"duration_text": <unit>}` and
-/// `{"date_text": <depth>}`.
 fn temporal(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["kind", "path", "sources", "values"]);
     let elapsed = |unit: &Json| match unit.text() {
@@ -128,9 +118,6 @@ fn temporal(input: &Json) -> Vec<Diagnostic> {
     }
 }
 
-/// `impute`'s completion policy, `{type, month, day, time, path}`: `day` is
-/// `{"number": ...}` or `{"position": ...}`, and each of the three is
-/// optional.
 fn impute_policy(input: &Json) -> Vec<Diagnostic> {
     match policy(input) {
         Ok(_) => Vec::new(),
@@ -139,8 +126,6 @@ fn impute_policy(input: &Json) -> Vec<Diagnostic> {
     }
 }
 
-/// A completion operation applied to `value`, `{kind, source, path, value}`,
-/// with `kind` as [`imputation_kind`] reads it.
 fn impute(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["kind", "source", "path", "value"]);
     let operation = Imputation::new(
@@ -160,14 +145,8 @@ fn impute(input: &Json) -> Vec<Diagnostic> {
     }
 }
 
-/// A completion operation that declares its bounds or fallback, `{kind,
-/// source, path, not_before, not_after, fallback, value, operands}`, applied
-/// to its source's `value`: `kind` as [`imputation_kind`] reads it, and
-/// `not_before`, `not_after` and `fallback`, each optional, the source each
-/// declared operand reads, whose value `operands` gives by the operand's
-/// name, missing when it gives none. A source the policy completes is held
-/// between the bounds (TIME-9), and a missing source reads the fallback
-/// (TIME-13).
+/// A source the policy completes is held between the bounds (TIME-9), and a
+/// missing source reads the fallback (TIME-13).
 fn impute_bounds(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&[
         "kind",
@@ -211,9 +190,6 @@ fn impute_bounds(input: &Json) -> Vec<Diagnostic> {
     reached.into_iter().collect()
 }
 
-/// A completion operation's kind: `{"impute": <policy>}`, `{"precision":
-/// <type>}`, `{"flag": <part>, "seconds_collected": ...}`, `"to_date"` or
-/// `{"date_text": [<form>, ...]}`.
 #[track_caller]
 fn imputation_kind(kind: &Json) -> ImputationKind {
     match kind {

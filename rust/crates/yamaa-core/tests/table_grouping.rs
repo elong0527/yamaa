@@ -93,8 +93,7 @@ fn grouping_preflight_and_port_failures_are_distinct() {
     );
 }
 
-/// Full-width integer keys are never converted to floating point for grouping;
-/// an empty snapshot has no groups and reads nothing.
+/// Full-width integer keys are never converted to floating point for grouping.
 #[test]
 fn grouping_distinguishes_adjacent_large_integers_and_empty_snapshots() {
     let source = table(
@@ -116,22 +115,17 @@ fn grouping_distinguishes_adjacent_large_integers_and_empty_snapshots() {
     assert!(empty.reads.borrow().is_empty());
 }
 
-/// A row count no memory holds is refused as an allocation before a port
-/// can be read.
 #[test]
 fn grouping_refuses_an_unallocatable_row_count_before_reads() {
     struct Huge(TableSchema);
     impl TableAccess for Huge {
         type Error = ();
-        /// Describe a virtual source without allocating its records.
         fn schema(&self) -> &TableSchema {
             &self.0
         }
-        /// Exercise a reservation no memory holds.
         fn row_count(&self) -> usize {
             usize::MAX
         }
-        /// Any read is an admission bug for this impossible table geometry.
         fn cell(&self, _: usize, _: usize) -> Result<ValueRef<'_>, CellError<()>> {
             panic!("must not read")
         }

@@ -1,6 +1,4 @@
-//! The findings of single core entry points (`registry.json`) and of a
-//! project's environment (`environment.json`). Each operation calls one core
-//! function with the arguments its case writes.
+//! The findings of single core entry points and of a project's environment.
 use super::{bindings, codelist_source, column_type, language, text, value, value_type, File};
 use crate::support::{
     diagnostic::json::Json,
@@ -38,9 +36,6 @@ pub(super) fn run(operation: &str, input: &Json) -> Option<Vec<Diagnostic>> {
         "incomparable_sources" => incomparable_sources(input),
         "input_resource" => input_resource(input),
         "input_frame" => {
-            // A stream refused whole writes its `value`; a refused column
-            // writes its `column` and `type`, and a value's `record` and
-            // `reason`.
             use yamaa_core::diagnostic::FrameCause;
             input.closed(&[
                 "alias", "code", "value", "column", "type", "record", "reason",
@@ -94,11 +89,6 @@ pub(super) fn run(operation: &str, input: &Json) -> Option<Vec<Diagnostic>> {
     })
 }
 
-/// An application's refusal, `{issue, ...}`: `publication_failed` with the
-/// `target` it could not publish, `unsupported` with the `operation` and the
-/// `path` it is refused at, `rejected` with the engine's `step` and fault
-/// `code`, and `lock_mismatch` with the lock's `field` and the `context` the
-/// packaging tools classified.
 fn application_issue(input: &Json) -> Diagnostic {
     match text(input, "issue") {
         "publication_failed" => {
@@ -143,7 +133,6 @@ fn application_issue(input: &Json) -> Diagnostic {
     }
 }
 
-/// A resource failure as a case spells it.
 #[track_caller]
 fn resource_failure(json: &Json) -> ResourceFailure {
     match json.text() {
@@ -158,17 +147,13 @@ fn resource_failure(json: &Json) -> ResourceFailure {
     }
 }
 
-/// The refusal of an input's declared path, `{failure, dataset, path}`, with
-/// the path as written.
 fn input_resource(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["failure", "dataset", "path"]);
     vec![resource_failure(input.field("failure"))
         .diagnostic(text(input, "dataset"), text(input, "path"))]
 }
 
-/// A save's refusal of a target its walk stops at, `{failure, field, path}`:
-/// `field` declares the file, or is `null` for a path the caller names. Any
-/// other failure is no walk's and reports none.
+/// Any failure that is no walk's reports none.
 fn save_target(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["failure", "field", "path"]);
     let field = match input.field("field") {
@@ -181,9 +166,6 @@ fn save_target(input: &Json) -> Vec<Diagnostic> {
         .collect()
 }
 
-/// The evaluation of a derivation's numeric `expression` written at `path`,
-/// `{expression, path, bindings}`, where each name `bindings` gives reads its
-/// value and every other name is absent.
 fn evaluate_number(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["expression", "path", "bindings"]);
     let plan = compile(
@@ -198,8 +180,6 @@ fn evaluate_number(input: &Json) -> Vec<Diagnostic> {
     }
 }
 
-/// The conversion of `value` to the column type `to`, refused at `path`,
-/// `{value, to, path}`.
 fn convert(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["value", "to", "path"]);
     match conversion::convert(&value(input.field("value")), column_type(input.field("to"))) {
@@ -208,9 +188,6 @@ fn convert(input: &Json) -> Vec<Diagnostic> {
     }
 }
 
-/// The finding of a `not_missing` verification of `column`, whose `values`
-/// are the column's in row order, at `path`, `{values, path, column}`: it
-/// counts the missing values, or reports none when no value is missing.
 fn not_missing(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["values", "path", "column"]);
     let values = input
@@ -225,10 +202,8 @@ fn not_missing(input: &Json) -> Vec<Diagnostic> {
         .collect()
 }
 
-/// The finding of a column `check` that `failures` rows of `column` fail, at
-/// `path`, `{check, path, column, failures}`, or none when no row fails.
 /// The warning of a place where text order decided between two collected
-/// date texts (CHECK-27), as its run report row records it.
+/// date texts (CHECK-27).
 fn text_date_order(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["path", "shorter", "longer"]);
     vec![yamaa_core::text_date_order::TextDateOrder {
@@ -240,9 +215,7 @@ fn text_date_order(input: &Json) -> Vec<Diagnostic> {
 }
 
 /// The warning of each selection over a row's base records that chose
-/// nothing (LOOKUP-10), `{selections, counts}`: each selection
-/// `{path, identifier}` and the run's `multiple_matches` count at each path
-/// `{spec_path, count}`, as the run report records it.
+/// nothing (LOOKUP-10).
 fn unchosen_selection(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["selections", "counts"]);
     let selections = input
@@ -288,12 +261,7 @@ fn column_diagnostic(input: &Json) -> Vec<Diagnostic> {
     .collect()
 }
 
-/// A column check as a case writes it: `"mandatory"`, `{"allowed_values":
-/// [...]}`, `{"range": {min, max}}` with either bound, `{"max_length": n}`,
-/// `{"data_type": form}`, `{"matches": pattern}`, `{"codelist": {id,
-/// values}}`, `{"value_entries": [{id, where}, ...]}` and
-/// `{"value_entry_match": {id, where}}`. A check that a scope may narrow has
-/// none, so it reads every row.
+/// A check that a scope may narrow has none, so it reads every row.
 #[track_caller]
 fn check(json: &Json) -> Check {
     if let Json::String(name) = json {
@@ -322,7 +290,6 @@ fn check(json: &Json) -> Check {
                 .unwrap_or_else(|| panic!("no data type form {facts:?}")),
             scope: None,
         },
-        // One declared width, written as the field the column declares.
         "numeric_width" => {
             let facts = facts.closed(&["length", "significant_digits"]);
             let bound = match (facts.get("length"), facts.get("significant_digits")) {
@@ -363,8 +330,6 @@ fn check(json: &Json) -> Check {
     }
 }
 
-/// A value-level where clause, its terms each `{column, values}`: the
-/// position of a where column and the values it lists.
 #[track_caller]
 fn clause(json: &Json) -> WhereClause {
     WhereClause {
@@ -386,8 +351,6 @@ fn clause(json: &Json) -> WhereClause {
     }
 }
 
-/// A `matches` verification's `pattern` written at `path`, `{pattern, path}`,
-/// refused when it does not compile.
 fn matches_pattern(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["pattern", "path"]);
     let pattern = text(input, "pattern");
@@ -401,8 +364,6 @@ fn matches_pattern(input: &Json) -> Vec<Diagnostic> {
     }
 }
 
-/// Rounding `value` half away from zero to `digits` places, from the
-/// `source` its declaration at `path` names, `{source, path, digits, value}`.
 fn round_half_away_from_zero(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["source", "path", "digits", "value"]);
     let rounding = Rounding::new(
@@ -419,8 +380,6 @@ fn round_half_away_from_zero(input: &Json) -> Vec<Diagnostic> {
         .collect()
 }
 
-/// The refusal of the extremes of `sources`, whose `types` cannot be
-/// compared, at `path`, `{sources, types, path}`.
 fn incomparable_sources(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["sources", "types", "path"]);
     let sources = input
@@ -442,9 +401,6 @@ fn incomparable_sources(input: &Json) -> Vec<Diagnostic> {
     )]
 }
 
-/// The findings of a project's environment, each at its path, `{language,
-/// lock, functions, codelists, findings}`: the environment [`draft`], and the
-/// [`findings`] its projection reads.
 fn project_environment(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["language", "lock", "functions", "codelists", "findings"]);
     let draft = draft(input);
@@ -452,11 +408,6 @@ fn project_environment(input: &Json) -> Vec<Diagnostic> {
         .expect("a complete projection")
 }
 
-/// A project's environment, `{language, lock, functions, codelists}`: the
-/// host `language`, or `null` for none; the host's `lock`, `{written, kind}`,
-/// or `null`; the function files the project lists, or `null` when it writes
-/// no list, each a [`function_file`]; and the codelist sources, each as a
-/// codelist file writes it ([`codelist_source`]).
 #[track_caller]
 pub(super) fn draft(input: &Json) -> Draft {
     Draft {
@@ -491,10 +442,6 @@ pub(super) fn draft(input: &Json) -> Draft {
     }
 }
 
-/// The findings a projection of `draft` reads: those `input` states as
-/// `findings`, each a finding of the definition at index `function` of the
-/// draft's functions ([`function_finding`]), or, when it states none, every
-/// finding `project_environment::validate` reports for `draft`.
 #[track_caller]
 pub(super) fn findings(input: &Json, draft: &Draft) -> Vec<project_environment::Finding> {
     let Some(stated) = input.get("findings") else {
@@ -510,10 +457,6 @@ pub(super) fn findings(input: &Json, draft: &Draft) -> Vec<project_environment::
         .collect()
 }
 
-/// A function definition's finding, `{function, finding, ...}`: the variant
-/// `finding` names, in snake case, with the members it holds, each an index
-/// (`parameter`, `case`, `tag`, `argument`), the `language` of a callable or
-/// the `obligation` no case covers.
 #[track_caller]
 fn function_finding(json: &Json) -> project_function::Finding {
     use project_function::Finding as F;
@@ -589,17 +532,9 @@ fn function_finding(json: &Json) -> project_function::Finding {
     }
 }
 
-/// A function file: the support's integer identity `{identity,
-/// implementations}`, or a definition written in full, `{name, description,
-/// params, returns, may_return_missing, comparison_decimals,
-/// implementations, tests}`, as a function file writes it
-/// (`yaml/schema_function.yaml`), its parameters each `{name, type,
-/// required, default, accepts_missing}` and its tests each `{id, covers,
-/// args, result}`, with `args` by parameter name and each value written as
-/// [`value`] reads one. As the schema says, `required` defaults to true,
+/// As `yaml/schema_function.yaml` says, `required` defaults to true,
 /// `accepts_missing` and `may_return_missing` to false and
-/// `comparison_decimals` to 4, and a parameter without `default` has none.
-/// Either form writes its callables as `[language, callable]` pairs.
+/// `comparison_decimals` to 4.
 #[track_caller]
 fn function_file(json: &Json) -> ast::Function {
     let implementations = json
@@ -680,8 +615,6 @@ fn function_file(json: &Json) -> ast::Function {
     .file(&implementations)
 }
 
-/// The findings of a function file's values that their declared types cannot
-/// read, `{findings}`, each a [`scalar_finding`].
 fn function_file_scalars(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["findings"]);
     let findings = input
@@ -694,8 +627,6 @@ fn function_file_scalars(input: &Json) -> Vec<Diagnostic> {
         .expect("a complete projection")
 }
 
-/// A value a captured file writes that its declared type cannot read, `{path,
-/// node, kind, value}`, with the text the value is written as.
 #[track_caller]
 pub(super) fn scalar_finding(finding: &Json) -> Finding {
     let finding = finding.closed(&["path", "node", "kind", "value"]);
@@ -713,9 +644,6 @@ pub(super) fn scalar_finding(finding: &Json) -> Finding {
     }
 }
 
-/// The refusal of a `language` host's lock that is no packaging lock,
-/// `{language, project, written}`: the project file that declares it and the
-/// lock as written.
 fn invalid_packaging_lock(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["language", "project", "written"]);
     vec![project_environment_diagnostics::invalid_packaging_lock(

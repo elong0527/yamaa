@@ -15,15 +15,12 @@ pub(crate) struct Table {
 }
 impl TableAccess for Table {
     type Error = &'static str;
-    /// Expose the immutable test snapshot schema.
     fn schema(&self) -> &TableSchema {
         &self.schema
     }
-    /// Expose source cardinality without a cell read.
     fn row_count(&self) -> usize {
         self.rows.len()
     }
-    /// Observe reads and inject opaque access failures without altering values.
     fn cell(&self, row: usize, column: usize) -> Result<ValueRef<'_>, CellError<Self::Error>> {
         self.reads.borrow_mut().push((row, column));
         if self.fail == Some((row, column)) {
@@ -36,7 +33,6 @@ impl TableAccess for Table {
             .ok_or(CellError::OutOfBounds { row, column })
     }
 }
-/// Build an observable normalized source port.
 pub(crate) fn table(columns: &[(&str, ColumnType)], rows: Vec<Vec<Value>>) -> Table {
     Table {
         schema: schema(columns),
@@ -46,14 +42,13 @@ pub(crate) fn table(columns: &[(&str, ColumnType)], rows: Vec<Vec<Value>>) -> Ta
     }
 }
 
-/// One authored predicate operand, written into the predicate's text.
 #[derive(Clone, Debug)]
 pub(crate) enum Scalar {
     Literal(Value),
     Identifier(String),
 }
 
-/// An authored predicate node; Boolean children index earlier entries.
+/// Boolean children index earlier entries.
 #[derive(Clone, Debug)]
 pub(crate) enum Node {
     Contains {
@@ -112,7 +107,6 @@ fn scalar_text(scalar: &Scalar) -> String {
     }
 }
 
-/// Write an authored arena as the predicate text it stands for.
 pub(crate) fn predicate_text(nodes: &[Node], root: usize) -> String {
     let negation = |negated: &bool| if *negated { "NOT " } else { "" };
     match &nodes[root] {

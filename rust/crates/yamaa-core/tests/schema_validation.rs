@@ -1,7 +1,5 @@
-//! Schema contracts: schema validation. The cases that validate a document
-//! or a layer against a schema and compare its findings are
-//! `fixtures/diagnostics/schema.json`; each test here proves a seam the
-//! replay cannot reach, which its first comment names (#3798).
+//! Schema contracts: schema validation. Each test here proves a seam the
+//! replay cannot reach (#3798).
 mod schema {
     mod schema_validation {
         use yamaa_core::schema::{
@@ -243,7 +241,6 @@ mod schema {
                 .unwrap()
         }
 
-        /// Compare independently authored trees, including mapping order, without arena layout coupling.
         fn assert_value(actual: &Document, expected: V) {
             fn compare(a: &Document, ai: usize, b: &Document, bi: usize) {
                 match (&a.nodes()[ai], &b.nodes()[bi]) {

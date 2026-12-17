@@ -6,7 +6,6 @@
 //! benchmark reader nor the host fixtures observe.
 mod service {
     mod specification_run {
-        //! Fake native ports pin application order without a host runtime or codec.
         use std::{cell::RefCell, rc::Rc, sync::Arc};
         use yamaa_core::{
             dataset::ExecutionError,
@@ -24,12 +23,9 @@ mod service {
         use crate::support::document::Tree;
         use crate::support::specification::{header, prepare};
 
-        /// A 1.0 specification over `SRC`, read from `input_path`, whose
-        /// `VALUE` derives `expression`.
         fn document(expression: &str, input_path: &str) -> Document {
             tree(expression, input_path, "result.csv", &["ID", "VALUE"]).document()
         }
-        /// The tree of [`document`], with the requested output.
         fn tree(
             expression: &str,
             input_path: &str,
@@ -94,7 +90,6 @@ mod service {
             fail: bool,
             payload: Rc<()>,
         }
-        /// The input's place, as an inspection reports it.
         fn located(name: Name<'_>) -> Located {
             let Name::Input(source) = name else {
                 panic!("unexpected request {name:?}")
@@ -841,7 +836,6 @@ mod service {
                 let tree = front_end::lower(document, None).into_spec();
                 domain::check_tree_linked(tree, document, None, Default::default())
             }
-            /// Check, then build once without project functions, in one operation.
             fn build(
                 document: &Document,
                 port: &mut Port,
@@ -1024,7 +1018,6 @@ mod service {
             )
             .unwrap()
         }
-        /// A 1.0 project file whose `sdtm` section lists two specifications.
         fn project_file() -> Document {
             Tree::map(vec![
                 ("yamaa", Tree::text("1.0")),
@@ -1039,7 +1032,6 @@ mod service {
             ])
             .document()
         }
-        /// The project file, lowered as preparation lowers it.
         fn project() -> yamaa_core::ast::Project {
             yamaa_core::front_end::v1::project::project(&project_file(), None).unwrap()
         }
@@ -1054,8 +1046,6 @@ mod service {
             original: Rc<()>,
         }
         impl Metadata {
-            /// Capture the specification `written` from the project file
-            /// `declaring`, as the caller's capture does.
             fn capture(&mut self, declaring: &str, written: &str) -> Result<Captured, Original> {
                 self.calls.push((declaring.into(), written.into()));
                 if self.fail && self.calls.len() == 2 {

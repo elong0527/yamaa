@@ -16,14 +16,6 @@ pub(super) fn run(operation: &str, input: &Json) -> Option<Vec<Diagnostic>> {
     })
 }
 
-/// A finding of the ODM profile, `{finding, ...}`: `declared` with `dataset`
-/// and `declared`, `missing_fields` with `dataset` and `fields`,
-/// `ambiguous_field` with `dataset`, `field` and `stored`, `field_type` with
-/// `dataset`, `field`, `stored_field` and `kind` (`null` for a stored type
-/// the item table cannot hold), `missing_values` with `dataset`, `field`,
-/// `record` and `records`, `invalid_context` with `path`, `dataset` and
-/// `location`, and `not_unique` with `path`, `item`, `row`, `phase`, `scope`,
-/// `differ` and `records`.
 fn odm_finding(input: &Json) -> Diagnostic {
     let dataset = || text(input, "dataset");
     let texts = |key| {
@@ -141,18 +133,6 @@ fn odm_finding(input: &Json) -> Diagnostic {
     finding.diagnostic()
 }
 
-/// A refusal of the ODM source `path`, `{refusal, path, dataset}`, as
-/// `read_odm` reports it, or as the input `dataset` does when the case names
-/// one. `refusal` is one member naming the refusal and holding its facts:
-/// `archive` (`reason`), `compression` (`format`), `member_candidates`
-/// (`count`), `member_matches` (`name`, `count`), `depth_limit` (`limit`),
-/// `malformed` (`position`, `reason`), `doctype`, `encoding` (`encoding`),
-/// `namespace` (`namespace`, `null` for none), `nested_layout` (`element`),
-/// `missing_attribute` (`element`, `attribute`), `ambiguous_attribute`
-/// (`name`), `invalid_attribute` and `transactional` (`element`,
-/// `attribute`, `value`), `metadata_conflict` (`definition`, `study`,
-/// `version`, `oid`), `value` (`item`, `refusal`), `no_clinical_data`,
-/// `option` (`option`, `minimum`, `value`) and `io` (`reason`).
 fn odm_read(input: &Json) -> Diagnostic {
     let input = input.closed(&["refusal", "path", "dataset"]);
     let [(kind, facts)] = input.field("refusal").members() else {
@@ -308,8 +288,8 @@ fn odm_read(input: &Json) -> Diagnostic {
     .diagnostic()
 }
 
-/// A text the reader's refusals hold as `&'static str`, as a case writes
-/// it; the test process keeps it.
+/// A text the reader's refusals hold as `&'static str`; the test process
+/// keeps it.
 fn fixed(text: &str) -> &'static str {
     Box::leak(text.into())
 }

@@ -18,14 +18,6 @@ pub(super) fn run(operation: &str, input: &Json) -> Option<Vec<Diagnostic>> {
     })
 }
 
-/// The bindings of `bindings` against a catalogue of one codelist source
-/// that lists `codelists`, `{codelists, bindings}`: each codelist is `{id,
-/// name, data_type, extensible, items, external}`, its items the values it
-/// lists, or, in their place, the `external` dictionary it names (as a
-/// codelist file writes one), and each binding `{column, name, kind, path,
-/// codelist, allowed_values}`, the column's position, name and type, the
-/// authored path of its binding, the codelist it names and the paths of its
-/// `allowed_values` verifications.
 fn codelist_binding(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["codelists", "bindings"]);
     let codelists = input

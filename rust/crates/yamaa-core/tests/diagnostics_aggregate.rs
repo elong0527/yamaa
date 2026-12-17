@@ -1,14 +1,7 @@
-//! Independently authored native diagnostic contexts. Each test here proves
-//! a seam core's issue-only readers cannot reach, which its first comment
-//! names: a projection's refusal, a fact borrowed by address, a count of
-//! `usize::MAX`, a context of megabytes, a rendered message or a composed
-//! model. The findings these families report are replay cases: a derive
-//! binding's in `aggregates.json`, an expression's text in `grammar.json`, a
-//! lock's facts in `runtime.json` and a cited terminology standard's in
-//! `submission.json`.
+//! Independently authored native diagnostic contexts, at the seams core's
+//! issue-only readers cannot reach.
 mod diagnostics {
     mod diagnostic {
-        /// A text context value.
         fn text(value: &str) -> yamaa_core::json::Value {
             yamaa_core::json::Value::String(value.into())
         }
@@ -265,12 +258,7 @@ mod diagnostics {
         mod grammar {
             use super::text;
             use yamaa_core::expression::{compile, CompileError, Context as Field};
-            /// Seam: the identifiers of the compiled predicate. The refusals of
-            /// `AGE >> 65` and `A >`, with their text and position, are the
-            /// cases
-            /// `grammar.json::a_doubled_greater_than_sign_is_an_invalid_predicate_at_the_second_sign`
-            /// and
-            /// `grammar.json::an_incomplete_predicate_is_an_invalid_expression`.
+            /// Seam: the identifiers of the compiled predicate.
             #[test]
             fn arithmetic_in_a_comparison_operand_is_admitted_with_its_names() {
                 for (text, names) in [
@@ -654,11 +642,9 @@ mod diagnostics {
             fn plan(expression: &str) -> CompiledExpression {
                 compile(expression, Context::Predicate, "rows[2].filter").unwrap()
             }
-            /// A host error the resolver hands back unchanged.
             struct Payload {
                 original: Box<u8>,
             }
-            /// Reads `v` and `low`, and fails reading `high` with its payload.
             struct Port {
                 payload: Option<Payload>,
                 trace: Vec<String>,
@@ -902,10 +888,6 @@ mod diagnostics {
                 value::{FiniteFloat, Value},
             };
             /// Seam: projected facts borrowed by address from the failure.
-            ///
-            /// A projection borrows the facts it names from the failure it
-            /// projects: the invoked function's name, and the result a
-            /// conformance case produced.
             #[test]
             fn projected_facts_borrow_the_failure_they_name() {
                 let failure = InvocationFailure {
@@ -1372,9 +1354,7 @@ mod diagnostics {
             /// states without deriving all eight.
             ///
             /// CT-11: transport admission refuses a published value outside
-            /// the study's dataset inventory with eight facts; the case
-            /// `submission.json::a_published_value_outside_the_dataset_inventory_fails`
-            /// compares its path and four of them.
+            /// the study's dataset inventory with eight facts.
             #[test]
             fn an_inventory_refusal_at_transport_names_eight_facts() {
                 struct Held(TableSchema, Value);
@@ -1420,10 +1400,8 @@ mod diagnostics {
                     finding.context
                 );
             }
-            /// Seam: a dataset of 5,000 columns, which no case states. The
-            /// 1,024-column limit once bounded the search the composition
-            /// made for each column among the dataset's lists; each name is
-            /// now looked up (#4782), and the last entries decide.
+            /// Seam: a dataset of 5,000 columns, which no case states. Each name
+            /// is looked up (#4782), and the last entries decide.
             ///
             /// DEFINE-7: the document describes each output column once, in
             /// `output.columns` order. OUTPUT-1: an entry that repeats an
@@ -1532,12 +1510,7 @@ mod diagnostics {
             /// DEFINE-9 and DEFINE-10: a terminology standard's identifier is
             /// `CT_` and its publishing set. Sources that cite one standard
             /// share its definition, and a source the document binds nothing
-            /// from cites none (CT-10). Another release or another standard
-            /// name under that publishing set is refused at its own source
-            /// instead of being numbered: the cases
-            /// `submission.json::a_later_release_of_a_cited_terminology_standard_is_refused_at_its_publishing_set`
-            /// and
-            /// `submission.json::another_standard_name_under_a_cited_publishing_set_is_refused_at_its_publishing_set`.
+            /// from cites none (CT-10).
             #[test]
             fn sources_citing_one_terminology_standard_share_one_definition() {
                 const NCI: &str = "CDISC/NCI";
@@ -1595,9 +1568,8 @@ mod diagnostics {
                     source(NCI, cited, "SECOND"),
                 ])
                 .unwrap();
-                // The model the Define-XML encoder writes (the adapters'
-                // `tests/submission_encoders.rs` checks the document): one
-                // terminology standard that both bound codelists cite.
+                // The model the Define-XML encoder writes: one terminology
+                // standard that both bound codelists cite.
                 let terminology: Vec<_> = study
                     .standards()
                     .iter()
@@ -1634,8 +1606,6 @@ mod diagnostics {
                 verification_diagnostics::{project, Error, Phase},
             };
             struct Row(Vec<Value>);
-            /// A specification declaring a `unique` check of warning
-            /// severity, an `all_or_none`, an `assert` and a `row_count`.
             fn compiled() -> PreparedSpecification {
                 let list = || T::List(vec![T::text("VAL"), T::text("ID")]);
                 let spec = specification_with_verifications(
@@ -1888,7 +1858,6 @@ mod diagnostics {
                     },
                 ];
                 let result = diagnostics(Failure::InvalidText(&issues), &identity);
-                // Every invalid scalar names the file it is read from, borrowed.
                 for diagnostic in &result {
                     let Fact::Text(held) = diagnostic.context["path"] else {
                         panic!("borrowed source identity")

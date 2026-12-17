@@ -1,4 +1,3 @@
-//! Single-consumption scripted outcomes for the actual application port traits.
 use super::*;
 use function_invocation::Argument;
 use function_invocation::FunctionPort;
@@ -10,8 +9,6 @@ use yamaa_core::function_signature::ProjectInvocationPlan;
 use yamaa_core::project_environment::LockKind;
 use yamaa_core::resolver::{Captured, Failure, File, Located, Name, Resolver};
 
-/// One file a project names: its request, and the held source the resolver
-/// locates and captures for it, or the error it fails with when located.
 pub struct MetadataCaptureStep<E> {
     pub kind: metadata::Kind,
     pub declaring_source: String,
@@ -132,8 +129,6 @@ impl<E> decoder::Decoder for ScriptedMetadataDecoder<E> {
     fn admitted_source(document: &MetadataDocument) -> &metadata::Source {
         &document.source
     }
-    /// The scripted lock syntax: held bytes `uv` are a uv lock and `renv` an
-    /// renv lock; any other bytes are no lock.
     fn lock(&mut self, source: &metadata::Source) -> Option<LockKind> {
         match source.bytes.as_slice() {
             b"uv" => Some(LockKind::Uv),
@@ -149,7 +144,6 @@ pub struct InspectionStep<E> {
 }
 pub struct CaptureStep<E> {
     pub source: SourceDeclaration,
-    /// Whether the capture takes a new snapshot.
     pub created: bool,
     pub outcome: Result<Arc<[u8]>, E>,
 }

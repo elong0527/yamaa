@@ -1,12 +1,4 @@
-//! The submission and front-end readers. A study is what composition reads,
-//! written as one object: the project file, the specifications its first
-//! submission section lists and those its other sections list, the codelist
-//! sources, the installed version and the creation time. Its operations
-//! compose the study's Define-XML metadata, admit held rows as a composed
-//! dataset's published rows, and make the findings the adapters' Define-XML
-//! and XPT encoders report, and project the Define service's resource and
-//! publication refusals. `front_end_checks` runs the 1.0 front end's own
-//! checks on a lowered specification.
+//! The submission and front-end readers.
 use super::{codelist_source, column_type, document::tree, text, value, File};
 use crate::support::{
     diagnostic::{json::Json, Record},
@@ -48,12 +40,10 @@ pub(super) fn run(operation: &str, input: &Json) -> Option<Vec<Diagnostic>> {
     })
 }
 
-/// Findings as the issues a run reports, each at its one path.
 fn issues<'a>(findings: impl IntoIterator<Item = &'a Finding>) -> Vec<Diagnostic> {
     findings.into_iter().map(Record::record).collect()
 }
 
-/// The findings composing the study `document` refuses with, `{document}`.
 fn compose(input: &Json) -> Vec<Diagnostic> {
     match study(input.closed(&["document"])) {
         Ok(_) => Vec::new(),
@@ -61,10 +51,6 @@ fn compose(input: &Json) -> Vec<Diagnostic> {
     }
 }
 
-/// The composition of the study `document` of `input`: `{project, specs,
-/// others, terminology, installed, created}`, with `specs` the
-/// specifications the project's first submission section lists, in its
-/// order, and `others` those its other sections list.
 fn study(input: &Json) -> Result<Study, Vec<Finding>> {
     let study = input.field("document").closed(&[
         "project",
@@ -85,12 +71,10 @@ fn study(input: &Json) -> Result<Study, Vec<Finding>> {
     )
 }
 
-/// The study of `input`, which must compose.
 fn composed(input: &Json) -> Study {
     study(input).unwrap_or_else(|findings| panic!("the study composes: {findings:?}"))
 }
 
-/// The dataset `dataset` of `input` names in `study`.
 fn dataset<'a>(study: &'a Study, input: &Json) -> &'a Dataset {
     let id = text(input, "dataset");
     study
@@ -100,9 +84,8 @@ fn dataset<'a>(study: &'a Study, input: &Json) -> &'a Dataset {
         .unwrap_or_else(|| panic!("the study composes no dataset {id}"))
 }
 
-/// The refusal of admitting `table` as the published rows of `dataset` of
-/// the study `document`, `{document, dataset, table}` (XPT-7, XPT-8, JSON-3,
-/// JSON-4, CT-11).
+/// The refusal of admitting `table` as the published rows of `dataset` (XPT-7,
+/// XPT-8, JSON-3, JSON-4, CT-11).
 fn transport(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["document", "dataset", "table"]);
     let study = composed(input);
@@ -110,9 +93,8 @@ fn transport(input: &Json) -> Vec<Diagnostic> {
     issues(&submission_transport::admit(&study, dataset(&study, input), &table).err())
 }
 
-/// XPT-10's refusal of the transport file of `dataset` of the study
-/// `document`, whose last row, `row`, encodes to blanks only, `{document,
-/// dataset, row}`.
+/// XPT-10's refusal of the transport file whose last row encodes to blanks
+/// only.
 fn xpt_last_row_blank(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["document", "dataset", "row"]);
     let study = composed(input);
@@ -123,17 +105,14 @@ fn xpt_last_row_blank(input: &Json) -> Vec<Diagnostic> {
     )])
 }
 
-/// XPT-4's refusal of a transport file at `path` of `variables` variables,
-/// more than the NAMESTR header counts, `{path, variables}`. Admission asks
-/// it of a dataset's output columns before reading any cell.
+/// XPT-4's refusal of a transport file of more variables than the NAMESTR
+/// header counts.
 fn xpt_variables(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["path", "variables"]);
     let variables = input.field("variables").integer();
     issues(&submission_transport::xpt_variables(text(input, "path"), variables).err())
 }
 
-/// XPT-10's refusal of the transport file of `dataset` of the study
-/// `document`, which would hold `bytes`, `{document, dataset, bytes}`.
 fn xpt_file_too_large(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["document", "dataset", "bytes"]);
     let study = composed(input);
@@ -144,17 +123,12 @@ fn xpt_file_too_large(input: &Json) -> Vec<Diagnostic> {
     )])
 }
 
-/// DEFINE-3's refusal of the creation time `created` as written, `{created}`.
+/// DEFINE-3's refusal of the creation time as written.
 fn created_text(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["created"]);
     issues(&define_diagnostics::created_text(text(input, "created")).err())
 }
 
-/// The Define service's issue for the resource at the section's field
-/// `path`, written `written`, that it observed as `observation`, `{path,
-/// written, observation}`: `missing`, `unreadable`, `not_regular_file`,
-/// `invalid_root`, `invalid_base`, `invalid_path`, `outside_roots`,
-/// `symlink` or `changed`, or `{"limit": {resource, limit, actual}}`.
 fn define_resource(input: &Json) -> Vec<Diagnostic> {
     use define::ResourceObservation as R;
     let input = input.closed(&["path", "written", "observation"]);
@@ -191,10 +165,6 @@ fn define_resource(input: &Json) -> Vec<Diagnostic> {
     )]
 }
 
-/// The Define service's issue for the failed publication of artifact
-/// `artifact`, written `written`, at `stage`, `{artifact, written, stage,
-/// cause}`: `publication`, or `{"target_admission": <fault>}`, the engine
-/// fault by its spelling.
 fn define_publication(input: &Json) -> Vec<Diagnostic> {
     use define::PublicationFailure as P;
     let input = input.closed(&["artifact", "written", "stage", "cause"]);
@@ -224,9 +194,8 @@ fn define_publication(input: &Json) -> Vec<Diagnostic> {
     )]
 }
 
-/// JSON-2's refusal of the listing at `path` whose file `target` has the
-/// `relation` (`independent`, `artifact_collision` or `transport_collision`)
-/// to another, described by `detail`, `{relation, path, target, detail}`.
+/// JSON-2's refusal of the listing whose file `target` has the `relation` to
+/// another.
 fn admit_relation(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["relation", "path", "target", "detail"]);
     let relation = match text(input, "relation") {
@@ -244,9 +213,8 @@ fn admit_relation(input: &Json) -> Vec<Diagnostic> {
     issues(&admitted.err())
 }
 
-/// DEFINE-16's refusal of the listing at `path`, whose `dataset` publishes
-/// `artifact` outside the directory of the document `define`, `{path,
-/// dataset, artifact, define}`.
+/// DEFINE-16's refusal of the listing whose `dataset` publishes `artifact`
+/// outside the directory of the document `define`.
 fn artifact_outside_document(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["path", "dataset", "artifact", "define"]);
     issues([&define_diagnostics::artifact_outside_document(
@@ -257,8 +225,7 @@ fn artifact_outside_document(input: &Json) -> Vec<Diagnostic> {
     )])
 }
 
-/// DEFINE-24's refusal of the generated text at `path` holding the one
-/// `character`, `{path, character}`.
+/// DEFINE-24's refusal of the generated text holding the one `character`.
 fn xml_whitespace(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["path", "character"]);
     let written = text(input, "character");
@@ -272,8 +239,8 @@ fn xml_whitespace(input: &Json) -> Vec<Diagnostic> {
     )])
 }
 
-/// DEFINE-25's refusal of the generated document at `path`, whose `value`
-/// breaks the schema `facet` names, `{path, facet, value}`.
+/// DEFINE-25's refusal of the generated document whose `value` breaks the
+/// schema `facet` names.
 fn xml_invalid(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["path", "facet", "value"]);
     issues([&define_diagnostics::xml_invalid(
@@ -283,8 +250,6 @@ fn xml_invalid(input: &Json) -> Vec<Diagnostic> {
     )])
 }
 
-/// The findings of the 1.0 front end's own checks of the lowered `document`,
-/// the rules of the surface its schema cannot state, `{document}`.
 fn front_end_checks(input: &Json) -> Vec<Diagnostic> {
     let document = tree(input.closed(&["document"]).field("document")).document();
     let lowered = front_end::lower(&document, None);
@@ -294,8 +259,6 @@ fn front_end_checks(input: &Json) -> Vec<Diagnostic> {
         .collect()
 }
 
-/// Held published rows, `{columns, rows}`: `columns` as `[name, type]`
-/// pairs, and each row the list of its values, one for each column.
 struct Held {
     schema: TableSchema,
     rows: Vec<Vec<Value>>,
@@ -351,8 +314,6 @@ fn held(json: &Json) -> Held {
     }
 }
 
-/// The terminology of the codelist sources `json`, each written as a codelist
-/// file writes its source ([`codelist_source`]).
 fn catalogue(json: &Json) -> ct::Catalogue {
     let sources = json.items().iter().map(codelist_source).collect();
     ct::Catalogue::admit(sources)

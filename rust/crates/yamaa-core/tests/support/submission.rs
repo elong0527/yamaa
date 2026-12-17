@@ -1,7 +1,4 @@
-//! A submission study written as test data: a 1.0 project whose `sdtm`
-//! section lists one specification of the `SDTM` model (D4, D16, D25), a
-//! codelist source, and the composition of the study's Define-XML metadata
-//! over them.
+//! A submission study written as test data.
 use super::{document::Tree, roots as rt};
 use yamaa_core::{
     ast,
@@ -26,8 +23,6 @@ fn metadata() -> Tree {
     ])
 }
 
-/// The text column `name`, a literal, with its label and submission
-/// metadata.
 pub fn column(name: &str) -> Tree {
     Tree::map(vec![
         ("name", Tree::text(name)),
@@ -38,8 +33,7 @@ pub fn column(name: &str) -> Tree {
     ])
 }
 
-/// A 1.0 specification (D4) of the `SDTM` model (D25), which the `sdtm`
-/// section lists.
+/// A 1.0 specification (D4) of the `SDTM` model (D25).
 pub fn specification() -> Tree {
     Tree::map(vec![
         ("yamaa", Tree::text("1.0")),
@@ -99,9 +93,6 @@ pub fn project() -> Tree {
     ])
 }
 
-/// The terminology of one codelist source, `LIST`, a closed text list whose
-/// one item is `value`, drawn from the CDISC/NCI SDTM terminology when
-/// `standard`.
 pub fn catalogue(standard: bool, value: Value) -> ct::Catalogue {
     ct::Catalogue::admit(vec![rt::Source {
         standard: standard.then(|| rt::Standard {
@@ -131,12 +122,9 @@ pub fn catalogue(standard: bool, value: Value) -> ct::Catalogue {
 }
 
 /// Compose the first submission section of `project` over `specs`, the
-/// specifications it lists, in its order: each is read from the file the
-/// section lists it under and publishes its `output.path`, which the document
-/// links as written. `others` are the specifications the study's other
-/// sections list. The section's analysis results sources are those it writes
-/// inline (DEFINE-32); a file source needs the resolver the application's
-/// cases read through.
+/// specifications it lists, in its order. `others` are the specifications the
+/// study's other sections list. The section's analysis results sources are
+/// those it writes inline (DEFINE-32).
 pub fn compose(
     project: Tree,
     specs: Vec<Tree>,
@@ -192,8 +180,6 @@ pub fn compose(
     composition::compose(required, catalogue, &inputs, &others, installed, created)
 }
 
-/// Compose `project` over its one specification `spec`, installed as 1.0
-/// and created at 2026-09-30T00:00:00.
 pub fn one(project: Tree, spec: Tree, catalogue: &ct::Catalogue) -> Result<Study, Vec<Finding>> {
     compose(
         project,

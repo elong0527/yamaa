@@ -38,8 +38,6 @@ pub(super) fn run(operation: &str, input: &Json) -> Option<Vec<Diagnostic>> {
     })
 }
 
-/// A CSV profile refusal, `{dataset, path, cause, record, field}`: `cause`
-/// names a profile cause (`byte_order_mark` with the input's `declared`), and
 /// `field` is a field's 1-based index or its name.
 fn csv_profile(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["dataset", "path", "cause", "declared", "record", "field"]);
@@ -79,9 +77,6 @@ fn csv_profile(input: &Json) -> Vec<Diagnostic> {
         .collect()
 }
 
-/// The typing of a CSV text table by its input's `types`, `{dataset, types,
-/// names, records}`: `types` lists `[field, type]` pairs as written, and a
-/// record's `null` is an empty field.
 fn csv_types(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["dataset", "types", "names", "records"]);
     let declarations = input
@@ -128,9 +123,6 @@ fn csv_types(input: &Json) -> Vec<Diagnostic> {
     }
 }
 
-/// The columns of a Parquet schema, `{dataset, path, fields, roots}`: each
-/// field is a 64-bit integer leaf named `name` unless it writes its `leaves`
-/// and `stored_type`.
 fn parquet_columns(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["dataset", "path", "fields", "roots"]);
     let fields = input
@@ -155,9 +147,8 @@ fn parquet_columns(input: &Json) -> Vec<Diagnostic> {
     )
 }
 
-/// A stored temporal value of a Parquet column, `{dataset, path, type,
-/// value, field, record}`, `value` in the column's stored unit: days for a
-/// date, microseconds for a datetime.
+/// `value` is in the column's stored unit: days for a date, microseconds for
+/// a datetime.
 fn parquet_value(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["dataset", "path", "type", "value", "field", "record"]);
     parquet_refusal(
@@ -181,8 +172,6 @@ fn parquet_refusal<T>(input: &Json, result: Result<T, parquet::Error>) -> Vec<Di
     }
 }
 
-/// A SAS reader's classified refusal, `{dataset, path, cause}` and the facts
-/// that locate it: a `field` name or position, and a value's `record`.
 fn sas_source(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["dataset", "path", "cause", "field", "record"]);
     let field = input.get("field").map(|field| match field {
@@ -199,10 +188,6 @@ fn sas_source(input: &Json) -> Vec<Diagnostic> {
     .diagnostic()]
 }
 
-/// A Dataset-JSON reader's classified refusal, `{dataset, path, cause}` and
-/// the facts its cause locates it by: `member` and an optional `field`
-/// position, a `field` name or position, `data_type` and the declared
-/// `type`, and a `record`.
 fn dataset_json_source(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&[
         "dataset",
@@ -262,8 +247,6 @@ fn dataset_json_source(input: &Json) -> Vec<Diagnostic> {
     .diagnostic()]
 }
 
-/// A Dataset-JSON value that does not parse as its field's type,
-/// `{dataset, field, type, value, record, declared}`.
 fn dataset_json_value(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["dataset", "field", "type", "value", "record", "declared"]);
     vec![SourceFinding::DatasetJsonValue {
@@ -277,12 +260,6 @@ fn dataset_json_value(input: &Json) -> Vec<Diagnostic> {
     .diagnostic()]
 }
 
-/// The YAML source's refusal of the file `identity`, `{identity, failure}`:
-/// `failure` is `{"non_ascii": {line, column, encoding}}`, with the
-/// `encoding` the file declares, `ascii` or `utf-8`, `{"invalid_utf8":
-/// {line, column}}`, `{"invalid_yaml": {line, column, reason}}` or
-/// `{"invalid_text": [{path, code_point, offset}]}`, each code point written
-/// in hexadecimal digits.
 fn yaml_source(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["identity", "failure"]);
     let [(kind, facts)] = input.field("failure").members() else {

@@ -9,8 +9,6 @@ use FieldName as F;
 
 const DATASET: &[F] = DATASET_METADATA_FIELDS;
 const COLUMN: &[F] = &[F::Name, F::Type, F::Label, F::Submission];
-/// A column's governed fields, where a 1.0 specification writes its origin
-/// as `origins` (P-ORIGIN-1).
 const SUBMISSION: &[F] = &[
     F::Omitted,
     F::Order,
@@ -31,7 +29,6 @@ const SUBMISSION: &[F] = &[
     F::Comment,
     F::ValueLevel,
 ];
-/// An entry's fields, with a 1.0 entry's `origins` (P-ORIGIN-1).
 const ENTRY: &[F] = &[
     F::KeySequence,
     F::HasNoData,
@@ -55,7 +52,6 @@ const ENTRY: &[F] = &[
     F::Method,
     F::Comment,
 ];
-/// The metadata fields an entry shares with its column.
 const ENTRY_METADATA: &[F] = &[
     F::KeySequence,
     F::HasNoData,
@@ -103,8 +99,7 @@ impl Path {
         self.child(Step::Field(field))
     }
 }
-/// This admits declarations only. Unselected specification domains remain under
-/// ordinary schema/compiler admission. No compilation or host work occurs here.
+/// Unselected specification domains remain under ordinary schema/compiler admission.
 pub fn decode(input: &Document, root: usize) -> Result<Declarations, Error<'_>> {
     let refuse = |cause| Error { input, cause };
     let Some(N::Mapping(_)) = input.nodes().get(root) else {
@@ -457,8 +452,6 @@ impl<'a> Parser<'a> {
                 },
             ))
     }
-    /// The codelist ids a dataset's `codelists` lists; the schema's
-    /// `codelist_identifier` pattern is the one judgement of their spelling.
     fn codelists(&mut self, origin: Origin, path: Path) -> Result<Vec<Field<String>>, Cause> {
         let nodes = self.sequence(origin, path)?.unwrap_or(&[]);
         let mut owned = Vec::with_capacity(nodes.len());
@@ -580,7 +573,6 @@ impl<'a> Parser<'a> {
             metadata,
         }))
     }
-    /// A where clause: each declared column and the nonempty values it admits.
     fn clause(&mut self, origin: Origin, path: Path) -> Result<Option<Vec<WhereTerm>>, Cause> {
         let Some(node) = origin.node else {
             self.fault(origin, path, Kind::Missing, None)?;
@@ -662,7 +654,6 @@ impl<'a> Parser<'a> {
         }
         Ok(complete.then_some(terms))
     }
-    /// The metadata fields a column and each of its entries share.
     fn metadata(
         &mut self,
         origin: Origin,
@@ -825,7 +816,6 @@ impl<'a> Parser<'a> {
         let expression =
             self.expression(self.get(node, F::Expression), path.field(F::Expression))?;
         let documents = self.documents(self.get(node, F::Documents), path.field(F::Documents))?;
-        // The schema's `method_oid` pattern judges the spelling (SCHEMA-12).
         let oid = self.text_field(node, F::Oid, path, TextRule::NonEmpty, false)?;
         // Boxes are admitted by the selected-node bound and allocated only in
         // the successful owned pass, never during either finding pass.
@@ -879,7 +869,6 @@ impl<'a> Parser<'a> {
         }
         let text = self.text_field(node, F::Text, path, TextRule::NonEmpty, true)?;
         let documents = self.documents(self.get(node, F::Documents), path.field(F::Documents))?;
-        // The schema's `comment_oid` pattern judges the spelling (SCHEMA-12).
         let oid = self.text_field(node, F::Oid, path, TextRule::NonEmpty, false)?;
         Ok(text.map(|text| {
             Comment::Class(Box::new(CommentClass {
@@ -896,8 +885,6 @@ impl<'a> Parser<'a> {
         origin: Origin,
         path: Path,
     ) -> Result<Field<Vec<DocumentReference>>, Cause> {
-        // Borrow the immutable sequence with its document lifetime, independently
-        // of this parser's mutable borrow while decoding individual references.
         let nodes = self.sequence(origin, path)?.unwrap_or(&[]);
         let mut owned = { Vec::with_capacity(nodes.len()) };
         for (index, &node) in nodes.iter().enumerate() {

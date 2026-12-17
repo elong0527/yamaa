@@ -1,13 +1,10 @@
 //! Borrowed environment reports admitted before the first owned diagnostic fact.
 //!
 //! The caller supplies the exact retained failed draft, lowered project root
-//! and captured identities from one attempt. Matching identity strings or
-//! equal contents cannot establish that ownership. Origin checks validate the
-//! supplied retained relationships against the project root's declarations;
-//! they do not manufacture provenance or authorize source reads. A project
-//! file declares codelists, the lock and the function files, and each
-//! function file declares its own definition (D8). Each finding names the
-//! file that declares its subject.
+//! and captured identities from one attempt. A project file declares
+//! codelists, the lock and the function files, and each function file declares
+//! its own definition (D8). Each finding names the file that declares its
+//! subject.
 use super::{finding_diagnostic, scalar_diagnostic, Error as CoreError, Project};
 use crate::json::Value as JsonValue;
 use crate::{
@@ -38,17 +35,14 @@ pub enum Origin {
     FunctionFile(usize),
     Codelist(usize),
 }
-/// One captured file and the declaration that names it.
 #[derive(Clone, Copy)]
 pub struct Capture<'a> {
     pub origin: Origin,
     pub identity: &'a str,
 }
 /// Origin slices and captures are borrowed from the same retained attempt as
-/// `draft` and `project`. Admission retains borrowed descriptors in a
-/// collection, so an arbitrary input iterator is never replayed.
+/// `draft` and `project`.
 pub struct Admission<'a, I> {
-    /// The project root.
     pub project: &'a ast::Project,
     /// The project file's identity.
     pub root: &'a str,
@@ -64,7 +58,6 @@ pub struct ScalarSource<'a> {
     pub capture: Capture<'a>,
     pub findings: &'a [ScalarFinding],
 }
-/// An immutable authority-bearing report. No owned fact exists before admission.
 pub struct AdmissionReport<'a> {
     project: &'a ast::Project,
     root: &'a str,
@@ -272,9 +265,8 @@ impl<'a> Project<'a> for Borrowed {
         d.field(key, FieldValue::Integer(text))
     }
 }
-/// Whether the declaration `origin` names is written as a path, so names a
-/// file of its own: every listed function is a function file, and a codelist
-/// source is a file or written in place.
+/// Every listed function is a function file, and a codelist source is a file
+/// or written in place.
 fn declares_file(project: &ast::Project, origin: Origin) -> Result<bool, Error> {
     match origin {
         Origin::FunctionFile(index) => project
@@ -432,8 +424,7 @@ fn admission_record<'a, I: Iterator<Item = Capture<'a>> + Clone>(
     record.provenance(source, input.root, declaration)?;
     Ok(record)
 }
-/// Consume the supplied capture iterator once, then admit the complete ordered
-/// static report using immutable borrowed descriptors.
+/// Consume the supplied capture iterator once.
 pub fn admit_admission<'a, I: Iterator<Item = Capture<'a>>>(
     input: Admission<'a, I>,
     findings: &'a [Finding],
@@ -481,15 +472,13 @@ impl AdmissionReport<'_> {
     }
 }
 
-/// The least and greatest `int`, which a literal outside the range reports.
 const INT_MIN: &str = "-9223372036854775808";
 const INT_MAX: &str = "9223372036854775807";
 
-/// A scalar finding's record in the file `origin` names, or the project file
-/// itself. A function file's fails as its file does (FUNC-2), and a codelist
-/// source's integer outside the `int` range fails as any runtime literal
-/// does, with `integer_overflow` (VALUE-5); a codelist source holds no other
-/// scalar the engine cannot read.
+/// A function file's fails as its file does (FUNC-2), and a codelist source's
+/// integer outside the `int` range fails as any runtime literal does, with
+/// `integer_overflow` (VALUE-5); a codelist source holds no other scalar the
+/// engine cannot read.
 fn scalar_record(finding: &ScalarFinding, origin: Option<Origin>) -> Result<Record<'_>, Error> {
     match origin {
         Some(Origin::FunctionFile(_)) => {
@@ -511,8 +500,6 @@ fn scalar_record(finding: &ScalarFinding, origin: Option<Origin>) -> Result<Reco
         }
     }
 }
-/// Failed inline scalars of a project file report against the project root
-/// itself.
 pub fn admit_root_scalars<'a>(
     root: &'a str,
     findings: &'a [ScalarFinding],
@@ -537,10 +524,9 @@ impl RootScalarReport<'_> {
         Ok(diagnostics)
     }
 }
-/// Consume source descriptors once. Semantic and opaque capture aggregation is
-/// unchanged: this report includes scalar failures only, never replacing other
-/// original failed captures or deciding their later boundary projection. The
-/// project file declares every failed file.
+/// This report includes scalar failures only, never replacing other original
+/// failed captures or deciding their later boundary projection. The project
+/// file declares every failed file.
 pub fn admit_scalar_sources<'a, I: Iterator<Item = ScalarSource<'a>>>(
     project: &ast::Project,
     root: &'a str,
