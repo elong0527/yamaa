@@ -1,24 +1,19 @@
-//! Named stored-input and SELF selections compiled from the admitted document.
 use super::*;
 use crate::{
     dataset::{Intermediate, IntermediateKey, Keep, OrderTerm, SecondarySource, SourceSelection},
     value::Value,
 };
 
-/// One `unique` check of an intermediate (LOOKUP-17).
 #[derive(Debug)]
 pub(super) struct UniqueDeclaration {
     pub(super) path: String,
-    /// Each column as written, with its path.
     pub(super) columns: Vec<(String, String)>,
     pub(super) identity: Option<String>,
     pub(super) severity: crate::dataset::VerificationSeverity,
 }
 pub(super) type UniqueDeclarations = Vec<UniqueDeclaration>;
 
-/// An intermediate's `unique` check, as its run-report row names it: the
-/// intermediate, the dataset it reads and the columns the check lists
-/// (LOOKUP-17, CHECK-24).
+/// An intermediate's `unique` check, as its run-report row names it (LOOKUP-17, CHECK-24).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IntermediateCheck<'a> {
     pub intermediate: &'a str,
@@ -32,7 +27,6 @@ pub struct IntermediateCheck<'a> {
 pub(super) struct Declaration {
     pub(super) name: String,
     pub(super) path: String,
-    /// The intermediate's position among those the specification declares.
     pub(super) declared: usize,
     source: self_relations::Relation,
     keys: Option<Vec<(String, match_values::Declaration)>>,
@@ -49,17 +43,11 @@ pub(super) struct Declaration {
     pub(super) unique: UniqueDeclarations,
     pub(super) derivations: Vec<intermediate_derivations::Derivation>,
     driver_prohibited: Vec<String>,
-    /// The sides and key of a pair relation (LOOKUP-27), or the dataset
-    /// and count of a counted relation (LOOKUP-29).
     pub(super) pair: Option<pairs::PairDeclaration>,
     /// The `key` path of a row driver, which declares no key, so a read of it
     /// as a lookup is refused there (LOOKUP-3, ROW-2).
     key_required: Option<String>,
-    /// The `dataset` path of each intermediate that reads this one's records
-    /// as a record relation, which gives it a port (LOOKUP-3).
     readers: Vec<String>,
-    /// A record relation's position among the ports after the inputs, which
-    /// it shares with the pair relations in derivation order (LOOKUP-3).
     record_slot: Option<usize>,
 }
 impl Declaration {
@@ -76,30 +64,20 @@ impl Declaration {
     }
 }
 
-/// A nearest selection as written (LOOKUP-26).
 #[derive(Debug)]
 struct NearestDeclaration {
-    /// `intermediates.<id>.nearest`.
     path: String,
-    /// The donor field, written bare.
     source: String,
-    /// The `to` field's path, at which its findings are reported.
     to_path: String,
-    /// The current-row value, read as a key match value is (LOOKUP-5).
     to: match_values::Declaration,
     unit: Option<ast::TimeUnit>,
 }
 
-/// A pivot as written (LOOKUP-28).
 #[derive(Debug)]
 struct PivotDeclaration {
-    /// `intermediates.<id>.pivot`.
     path: String,
-    /// The donor field whose value names a candidate's field, written bare.
     name: String,
-    /// The donor field each listed field reads, written bare.
     value: String,
-    /// Each listed name with its entry's path.
     fields: Vec<(String, String)>,
 }
 
@@ -110,11 +88,6 @@ struct PivotDeclaration {
 /// a position (LOOKUP-27).
 pub(super) struct Declarations(std::sync::Arc<Vec<Declaration>>, Option<String>, usize);
 type ResolveRef<'a> = &'a (dyn Fn(&str, &str, &mut Vec<BindFinding>) -> Option<usize> + 'a);
-/// What binding one lookup reads, built for each lookup in the order the
-/// lookups are derived ([`Declarations::bind`]) and borrowed down its walk:
-/// every lookup's declaration, the captured inputs, the output schema and
-/// the columns a SELF lookup reads, the project calls, the typed tree, the
-/// secondary sources, and the lookups bound before this one.
 #[derive(Clone, Copy)]
 pub(super) struct Context<'a> {
     pub named: &'a Declarations,
@@ -127,11 +100,6 @@ pub(super) struct Context<'a> {
     pub previous: &'a [Option<Intermediate>],
 }
 
-/// The relation a lookup reads, as its filter, range, nearest selection
-/// and `unique` checks probe it: the lookup's name, the dataset it reads,
-/// that dataset's schema once the lookup's derivations extend it, each
-/// field's kind, whether the lookup may read a field, and the specification
-/// that declares the inputs its filter reads.
 #[derive(Clone, Copy)]
 pub(super) struct Donor<'a> {
     pub lookup: &'a str,
@@ -140,16 +108,12 @@ pub(super) struct Donor<'a> {
     pub kind: &'a dyn Fn(usize) -> Option<ColumnType>,
     pub admits: &'a dyn Fn(usize) -> bool,
     pub spec: &'a crate::ast::Spec,
-    /// The declared lookups, which say what this one derives.
     pub named: &'a Declarations,
     /// The output's columns, which the filter reads of the current row
     /// qualified by the output `domain` (LOOKUP-8).
     pub output: &'a TableSchema,
 }
 
-/// A lookup's filter over its relation: a read the relation does not
-/// answer refuses the lookup (LOOKUP-7), and a grammar failure is reported
-/// at the filter.
 fn bind_filter(
     item: &Declaration,
     relation: &Donor<'_>,
@@ -194,10 +158,8 @@ fn bind_filter(
 }
 
 /// A lookup's `order_by`, each term a field of its relation whose values
-/// all compare (VALUE-22): a field whose type, `field_type`'s, holds two
-/// types that do not compare under VALUE-19, such as an untyped derivation
-/// choosing between text and a number, is refused before any record is
-/// read. A term that names no field is refused at its path; the finding
+/// all compare (VALUE-22): a field whose type holds two types that do not
+/// compare under VALUE-19 is refused before any record is read. The finding
 /// refuses the plan, and the lookup keeps its fields, so its readers report
 /// only their own faults (#5200).
 fn bind_order(
@@ -210,8 +172,6 @@ fn bind_order(
     for (index, (name, descending, nulls_first)) in item.order.iter().enumerate() {
         let path = format!("{}.order_by[{index}]", item.path);
         if let Some(column) = resolve(name, &path, findings) {
-            // The finding refuses the plan; the lookup keeps its fields, so a
-            // read of one is not unknown as well.
             let kind = field_type(column);
             if kind.unordered() {
                 findings.push(BindFinding::Lookup(LookupFinding::from_diagnostic(
@@ -307,8 +267,7 @@ fn bind_unique(
 
 /// Bind a nearest selection (LOOKUP-26): its `source`, a `date` or
 /// `datetime` field of the lookup's relation; its `unit`, one that type
-/// counts in (TIME-4); and its `to`, of the source's type and read as a key
-/// match value is. The first finding refuses the selection.
+/// counts in (TIME-4). The first finding refuses the selection.
 fn bind_nearest(
     declaration: &NearestDeclaration,
     relation: &Donor<'_>,
@@ -412,12 +371,10 @@ fn bind_nearest(
     }))
 }
 
-/// The field of the lookup's relation that `name` selects in its order:
-/// one the relation admits, qualified by its dataset, or written bare for
-/// SELF (`self_rows`). Any other name refuses the lookup (LOOKUP-7), with
-/// the qualified field a bare name names as its suggestion, which is
-/// withheld unless the donor's schema decides whether it stores the name,
-/// or the lookup derives it.
+/// The field of the lookup's relation that `name` selects in its order. Any
+/// other name refuses the lookup (LOOKUP-7), with the qualified field a bare
+/// name names as its suggestion, which is withheld unless the donor's schema
+/// decides whether it stores the name, or the lookup derives it.
 fn select_field(
     relation: &Donor<'_>,
     self_rows: bool,
@@ -470,10 +427,7 @@ fn select_field(
     field
 }
 
-/// Bind a pivot (LOOKUP-28): its `name`, a `str` field of the lookup's
-/// relation; its `value`, a field of it; and its listed names, each new to
-/// the relation, which the selection then exposes after the relation's own
-/// fields, each laid out as `value` is. The first finding refuses the pivot.
+/// Bind a pivot (LOOKUP-28). The first finding refuses the pivot.
 /// A stored `name` whose type the input's schema does not decide yet, such
 /// as a Parquet field checked without its file, is withheld from `check()`
 /// and judged when the input is read (P9).
@@ -600,9 +554,6 @@ fn bind_pivot(
     }))
 }
 
-/// Bind one lookup over its relation: its derivations, its keys' types and
-/// fields, its key values and nearest reference in the current row, then
-/// its filter, order, projection, range, `unique` checks and pivot.
 fn bind_one(
     cx: Context<'_>,
     item: &Declaration,
@@ -877,9 +828,6 @@ fn bind_one(
     }))
 }
 
-/// The records a bound lookup reads: the driver's own table, a secondary
-/// input by its position among the secondary sources, or the completed rows
-/// of SELF; a pair relation's are bound by [`pairs::bind`].
 fn bound_source(
     item: &Declaration,
     inputs: binder::Inputs<'_>,
@@ -913,9 +861,6 @@ fn bound_source(
     })
 }
 
-/// The current row's catalog that a lookup's key values, nearest reference
-/// and range value read: the output columns, and each input's fields, the
-/// driver's first.
 fn current_catalog(output: &TableSchema, inputs: binder::Inputs<'_>) -> Result<Catalog, BindError> {
     let binder::Inputs {
         sources,
@@ -949,9 +894,7 @@ fn current_catalog(output: &TableSchema, inputs: binder::Inputs<'_>) -> Result<C
 }
 
 /// Each key's types and donor field, before any key value is read: a match
-/// value whose type cannot compare with its donor field's (LOOKUP-6), and a
-/// key field the relation lacks or the lookup may not read. Whether either
-/// refuses the lookup.
+/// value whose type cannot compare with its donor field's (LOOKUP-6).
 fn check_keys(
     item: &Declaration,
     relation: &Donor<'_>,
@@ -1035,11 +978,9 @@ impl Declarations {
     pub(super) fn reader(&self) -> Option<&str> {
         self.1.as_deref()
     }
-    /// Where the selector at `index` reads `identifier` in its derivations.
     pub(super) fn derivation_path(&self, index: usize, identifier: &str) -> Option<&str> {
         intermediate_derivations::reading_path(&self.0.get(index)?.derivations, identifier)
     }
-    /// The `between.value` of the selector at `index`, with its authored path.
     pub(super) fn range_value(&self, index: usize) -> Option<(&str, String)> {
         let item = self.0.get(index)?;
         let range = item.range.as_ref()?;
@@ -1051,9 +992,6 @@ impl Declarations {
             .get(index)
             .is_some_and(|item| matches!(item.source, self_relations::Relation::SelfRows))
     }
-    /// Whether `name` is a named intermediate read as a lookup: every one but
-    /// a pair relation or a record relation, which are read as inputs are
-    /// (LOOKUP-27, LOOKUP-3).
     pub fn contains(&self, name: &str) -> bool {
         self.0
             .iter()
@@ -1066,15 +1004,12 @@ impl Declarations {
             .iter()
             .position(|item| item.name == name && item.pair.is_none())
     }
-    /// The input a named intermediate reads; a row it drives reads that input's records.
     pub(super) fn input(&self, name: &str) -> Option<usize> {
         match self.0.iter().find(|item| item.name == name)?.source {
             self_relations::Relation::Input(index) if index < self.2 => Some(index),
             _ => None,
         }
     }
-    /// Whether the named intermediate `name` derives the field `field`, or
-    /// lists it as a field of its pivot (LOOKUP-28).
     pub(super) fn derives(&self, name: &str, field: &str) -> bool {
         self.0.iter().any(|item| {
             item.name == name
@@ -1087,22 +1022,16 @@ impl Declarations {
                     }))
         })
     }
-    /// Whether `name` selects one record for each row: it declares `keep`
-    /// or `nearest` (LOOKUP-22).
     pub(super) fn kept(&self, name: &str) -> bool {
         self.0
             .iter()
             .any(|item| item.name == name && item.selects())
     }
-    /// Where a read of the row driver at `index` as a keyed lookup is
-    /// refused: its `key`, which it does not declare (LOOKUP-3, ROW-2).
     pub(super) fn key_required(&self, index: usize) -> Option<&str> {
         self.0.get(index)?.key_required.as_deref()
     }
-    /// The refusal of a read of the intermediate at `index`, bound as
-    /// `item`, as a keyed lookup when it declares no `key`: a row driver or
-    /// a pair relation's side, whose records are read only as a driver's,
-    /// refused at its `key` (LOOKUP-3, ROW-2, LOOKUP-27).
+    /// A row driver or a pair relation's side, whose records are read only as
+    /// a driver's, is refused at its `key` (LOOKUP-3, ROW-2, LOOKUP-27).
     pub(super) fn keyless_read(&self, index: usize, item: &Intermediate) -> Option<BindFinding> {
         self.key_required(index)
             .filter(|_| item.keys.is_empty())
@@ -1181,9 +1110,6 @@ impl Declarations {
         }
         Ok(())
     }
-    /// The lookup a qualified `name` reads and its field. A pair relation or
-    /// a record relation is read as an input is, never as a lookup
-    /// (LOOKUP-27, LOOKUP-3).
     pub fn reference<'a>(&self, name: &'a str) -> Option<(usize, &'a str)> {
         let (relation, field) = name.split_once('.')?;
         self.0
@@ -1205,8 +1131,6 @@ impl Declarations {
             .find(|(name, _)| name == field)
             .map(|(_, declaration)| declaration)
     }
-    /// The `to` of the intermediate `name`'s nearest selection, a match
-    /// value as a key's is (LOOKUP-26).
     pub(super) fn reference_declaration(&self, name: &str) -> Option<&match_values::Declaration> {
         let item = self.0.iter().find(|item| item.name == name)?;
         item.nearest.as_ref().map(|nearest| &nearest.to)
@@ -1226,7 +1150,6 @@ impl Declarations {
             None => &self.0,
         }
     }
-    /// Whether `name` is an intermediate derived before the reading one.
     pub(super) fn earlier_contains(&self, name: &str) -> bool {
         self.earlier()
             .iter()
@@ -1276,8 +1199,6 @@ impl Declarations {
         Ok(unique)
     }
 
-    /// The `unique` check at `path` of an intermediate that reads `sources`
-    /// or `SELF` (LOOKUP-17).
     pub(super) fn unique_check<'a>(
         &'a self,
         path: &str,
@@ -1318,9 +1239,6 @@ impl Declarations {
         })
     }
 
-    /// Each named intermediate, in the order its derivations need, admitted
-    /// before any source is read. A dataset or key outside what binding
-    /// supports is collected in `extra`.
     pub fn prepare(
         spec: &ast::Spec,
         sources: &[SourceDeclaration],
@@ -1345,8 +1263,6 @@ impl Declarations {
         // after the inputs, in the order the intermediates are derived
         // (LOOKUP-27, LOOKUP-3).
         let mut slots: Vec<&str> = Vec::new();
-        // The `dataset` path of each intermediate that reads a record
-        // relation, by the relation's name, resolved once.
         let mut record_readers = BTreeMap::<&str, Vec<String>>::new();
         for reader in &spec.intermediates {
             if let Some(relation) = spec.record_relation(reader) {
@@ -1510,8 +1426,6 @@ impl Declarations {
                     intermediates: &result,
                 },
             )?;
-            // A record relation's records follow the inputs as a pair
-            // relation's do, read through its id (LOOKUP-3).
             let readers = record_readers.remove(name).unwrap_or_default();
             let record_slot = (!readers.is_empty()).then_some(slots.len());
             std::sync::Arc::get_mut(&mut result.0)
@@ -1549,8 +1463,6 @@ impl Declarations {
         }
         Ok(result)
     }
-    /// Bind each named intermediate over the inputs, in the order the
-    /// intermediates are derived, each reading those bound before it.
     pub fn bind(
         &self,
         inputs: binder::Inputs<'_>,
@@ -1573,8 +1485,6 @@ impl Declarations {
         let mut relations = std::borrow::Cow::Borrowed(sources);
         let mut relation_schemas = std::borrow::Cow::Borrowed(schemas);
         let mut result = Vec::new();
-        // The record relations that bound but whose records no reader can
-        // read (LOOKUP-3).
         let mut refused: Vec<String> = Vec::new();
         for item in self.0.iter() {
             let schemas = &*relation_schemas;
@@ -1703,7 +1613,6 @@ impl Declarations {
             withheld,
         })
     }
-    /// The position of the intermediate `name`, a pair relation included.
     pub(super) fn position(&self, name: &str) -> Option<usize> {
         self.0.iter().position(|item| item.name == name)
     }
@@ -1711,10 +1620,7 @@ impl Declarations {
 
 /// The fields the record relation `item`, bound as `bound`, exposes to the
 /// intermediates that read it: those a row template driving on it would
-/// read (ROW-2, LOOKUP-3). None, with a finding at each reader's `dataset`,
-/// when its records are not its own or a field has no one column type; and
-/// None alone when it did not bind as declared, which its own findings
-/// explain.
+/// read (ROW-2, LOOKUP-3).
 fn record_fields(
     item: &Declaration,
     bound: &Intermediate,
@@ -1750,9 +1656,7 @@ fn record_fields(
     })
 }
 
-/// The named intermediates as binding bound them ([`Declarations::bind`]):
-/// the secondary ports, with each pair relation's records after the inputs;
-/// each intermediate, or `None` where it did not bind; and the names of those
+/// The named intermediates as binding bound them, and the names of those
 /// that did not bind only because of findings `check()` withholds.
 pub(super) struct Bound {
     pub secondary: Vec<SecondarySource>,

@@ -1,11 +1,8 @@
-//! Pure range/projection binding; donor data and native effects remain in execution.
 use super::*;
 use crate::{
     dataset::{CurrentRead, RelationRange},
     diagnostic::{lookup::Owner, ConditionCode as C},
 };
-/// A named intermediate's range (LOOKUP-9), refused at preparation when it
-/// states neither bound.
 pub(super) fn prepare(
     spec: &ast::Spec,
     item: &ast::Intermediate,
@@ -28,15 +25,11 @@ fn reference(path: &str, name: &str, intermediate: &str, code: C, findings: &mut
     finding.text("identifier", name);
     findings.push(BindFinding::Lookup(finding));
 }
-/// Bind a named intermediate's range. The value names a value of the row that
-/// reads the intermediate; an input's record keeps that input's record port,
-/// and every context that reads the intermediate admits it (LOOKUP-9). A bare
-/// name is an output column alone, so one that no column takes fails at
-/// `between.value`, whatever the bounds bind; when another intermediate's
-/// derivations read this one (`contextual`), it stays contextual instead: a
-/// donor read takes the donor record's field of that name (LOOKUP-16), as
-/// does a qualified value its input does not store; every row that reads an
-/// unresolved value refuses it ([`lookup_range::admit`]).
+/// The value names a value of the row that reads the intermediate
+/// (LOOKUP-9). A bare name is an output column alone; when another
+/// intermediate's derivations read this one (`contextual`), it stays
+/// contextual instead: a donor read takes the donor record's field of that
+/// name (LOOKUP-16).
 pub(super) fn bind(
     declaration: &lookup_range::Declaration,
     relation: &intermediates::Donor<'_>,
@@ -131,7 +124,6 @@ pub(super) fn bind_columns(
                 }
             })
             .collect::<Vec<_>>();
-        // A repeated readable name expresses the same restriction once.
         columns.sort_unstable();
         columns.dedup();
         columns

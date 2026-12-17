@@ -1,4 +1,3 @@
-//! Shared donor/current filter binding and authored read-context admission.
 use super::*;
 use crate::{
     bound_expression::BoundPredicate,
@@ -6,7 +5,7 @@ use crate::{
 };
 
 /// A current expression key must resolve its source cardinality before the
-/// filter's operand types. Both initial binding and donor rebasing use this.
+/// filter's operand types.
 pub(super) fn static_filter_types(keys: &[crate::dataset::IntermediateKey]) -> bool {
     !(keys.iter().any(|key| key.value.is_expression())
         && keys.iter().flat_map(|key| key.value.reads()).any(|read| {
@@ -18,8 +17,6 @@ pub(super) fn static_filter_types(keys: &[crate::dataset::IntermediateKey]) -> b
         }))
 }
 
-/// Type one predicate from the fields its binding supplies. Deferred donor
-/// names get the same judgement once those fields are known.
 pub(super) fn typed(
     plan: &CompiledExpression,
     kind: impl Fn(&str) -> Option<crate::value::ValueType>,
@@ -27,9 +24,7 @@ pub(super) fn typed(
     origins: types::FieldOrigins<'_>,
     findings: &mut Vec<BindFinding>,
 ) -> (CompiledExpression, Vec<crate::diagnostic::Diagnostic>) {
-    // The one predicate typing, withheld from `check()` where only the
-    // records decide it (D195, D199). A deferred finding leaves out what
-    // `check()` withholds; a run's schemas leave no field undecided.
+    // Withheld from `check()` where only the records decide it (D195, D199).
     let types = types::predicate_findings(plan, &kind, origins);
     let deferred = if static_types {
         findings.extend(types);
@@ -49,10 +44,6 @@ pub(super) fn typed(
     )
 }
 
-/// Bind a lookup's filter over the relation it reads: a field of the
-/// relation, a field of another input's current record, or a column of the
-/// current row, qualified by the output `domain` (LOOKUP-8);
-/// with the predicate's operand types when `static_filter_types`.
 pub(super) fn bind(
     plan: &crate::expression::CompiledExpression,
     relation: &intermediates::Donor<'_>,
@@ -170,10 +161,7 @@ pub(super) fn bind(
                 suggestion,
             );
             // Another intermediate is read for a donor record only in the
-            // reading intermediate's derivations (LOOKUP-16), which read a
-            // lookup that selects from an input. `SELF`, a pair relation, and
-            // an intermediate that drives a row template or is a pair
-            // relation's side are not read there, so they have no hint.
+            // reading intermediate's derivations (LOOKUP-16).
             if let Some((other, _)) = name.split_once('.').filter(|(other, _)| {
                 *other != intermediate
                     && spec.intermediates.iter().any(|item| {
@@ -197,7 +185,6 @@ pub(super) fn bind(
             });
         }
     }
-    // A type refusal still retains the donor's bound fields for later checks.
     // Only unresolved references prevent constructing this partial plan.
     let references_resolved = findings.len() == before;
     let kind = |name: &str| -> Option<crate::value::ValueType> {
@@ -224,7 +211,6 @@ pub(super) fn bind(
             _ => None,
         }
     };
-    // A field the lookup derives has its derivation's type.
     let origins = types::FieldOrigins {
         spec,
         inputs,
@@ -244,10 +230,9 @@ pub(super) fn bind(
     ))
 }
 
-/// The output column `name` reads when it is qualified by the output
-/// `domain`: a lookup's filter and derivations read the current row's
-/// columns so, where a bare name reads the lookup's own relation (LOOKUP-8,
-/// LOOKUP-15). NAME-2 keeps every input from taking the domain's name.
+/// The output column `name` reads when qualified by the output `domain`,
+/// where a bare name reads the lookup's own relation (LOOKUP-8, LOOKUP-15).
+/// NAME-2 keeps every input from taking the domain's name.
 pub(super) fn output_column(
     spec: &crate::ast::Spec,
     output: &TableSchema,
@@ -264,10 +249,6 @@ pub(super) fn output_column(
         .flatten()
 }
 
-/// The named intermediates that predicates read, as reads [`admit_reads`] and
-/// [`lookup_range::admit`] visit. A row filter reads them for its own row
-/// template, and a dataset verification for every completed row, as a column
-/// derivation does.
 pub(super) fn predicate_reads<'a>(
     predicates: impl IntoIterator<Item = &'a BoundPredicate>,
 ) -> Vec<Expression> {
@@ -283,7 +264,6 @@ pub(super) fn predicate_reads<'a>(
         .collect()
 }
 
-/// The predicates a bound dataset verification evaluates over completed rows.
 pub(super) fn verification_predicates(
     verifications: &[crate::dataset::Verification],
 ) -> impl Iterator<Item = &BoundPredicate> {
@@ -299,26 +279,17 @@ pub(super) fn verification_predicates(
         .flatten()
 }
 
-/// Two read-context findings are one when they report the same diagnostic.
 pub(super) fn same_finding(left: &BindFinding, right: &BindFinding) -> bool {
     matches!((left, right), (BindFinding::Lookup(left), BindFinding::Lookup(right))
         if left.diagnostic() == right.diagnostic())
 }
 
-/// The row that reads a lookup: the reading row template's id and driver.
-/// A column derivation or dataset verification without row templates has none.
+/// The reading row template's id and driver; none without row templates.
 pub(super) type ReadingRow<'a> = Option<(&'a str, &'a str)>;
 
 /// A globally declared lookup is checked against each context that actually
-/// reads it: its key match values, its correlated filter fields and its
-/// derivations' current-record fields read the reading row's own driver
-/// record, and in grouped construction only its group keys. A chained
-/// `between` value runs the selector it names for the same row; the range
-/// values themselves are admitted with every other lookup's range
-/// ([`lookup_range::admit`]), and only their group keys are checked here.
-///
-/// `source` is the reading row's driver port: 0 for the specification's
-/// driver, or one past a secondary input's position.
+/// reads it. `source` is the reading row's driver port: 0 for the
+/// specification's driver, or one past a secondary input's position.
 pub(super) fn admit_reads<'a>(
     expressions: impl IntoIterator<Item = &'a Expression>,
     items: &[Option<Intermediate>],
@@ -336,7 +307,6 @@ pub(super) fn admit_reads<'a>(
         let mut finding =
             LookupFinding::new(path, crate::diagnostic::ConditionCode::GroupedRowReference);
         finding.text("identifier", identifier);
-        // The reading row template and its driver, null without one.
         match row {
             Some((row, dataset)) => {
                 finding.text("row", row);

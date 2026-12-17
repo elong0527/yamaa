@@ -6,8 +6,6 @@ use crate::{
     diagnostic::{ConditionCode, Diagnostic},
 };
 
-/// The root filter at `filter`, a formula beyond the expression compiler's
-/// limits refused before any source is read.
 pub(super) fn admit(spec: &ast::Spec, filter: Option<ExprId>) -> Result<(), PrepareError> {
     let Some(filter) = filter else {
         return Ok(());
@@ -24,8 +22,7 @@ pub(super) fn admit(spec: &ast::Spec, filter: Option<ExprId>) -> Result<(), Prep
     Ok(())
 }
 
-/// Bind the root filter at `filter` over the base driver's records, typed
-/// as the driver's fields are (FORMULA-5) before any record is read (P9).
+/// Typed as the driver's fields are (FORMULA-5) before any record is read (P9).
 pub(super) fn bind(
     spec: &ast::Spec,
     filter: ExprId,

@@ -1,4 +1,3 @@
-//! Lower column and value-level terminology against one admitted environment.
 use super::*;
 use crate::{
     ast,
@@ -7,11 +6,8 @@ use crate::{
     project_terminology::Catalogue,
 };
 
-/// What a 1.x specification checked or run without a project file binds that
-/// only a project supplies, in column order: the column's codelist and
-/// inventory vocabulary, then each of its value-level entries'. Each fails
-/// validation as `project_binding_missing` at the field that binds it, with
-/// the column and, for a codelist, the codelist (CT-13).
+/// What a specification checked or run without a project file binds that only
+/// a project supplies fails validation as `project_binding_missing` (CT-13).
 pub(super) fn unbound(spec: &ast::Spec) -> Vec<PreflightFinding> {
     use crate::diagnostic::{ConditionCode, Context, Diagnostic};
     use crate::json::Value;
@@ -61,21 +57,12 @@ pub(super) fn unbound(spec: &ast::Spec) -> Vec<PreflightFinding> {
     findings
 }
 
-/// The project codelists a specification's `decode` expressions read, and
-/// what refuses each read (EXPR-15).
+/// The project codelists `decode` expressions read, and what refuses each read (EXPR-15).
 pub(super) struct Decodes {
-    /// Each codelist a decode reads, once, as the project declares it.
     pub(super) codelists: Vec<ast::Codelist>,
     pub(super) findings: Vec<PreflightFinding>,
 }
 
-/// Bind the codelist of each `decode`, in the order of the columns, row
-/// templates and intermediates that hold them. Without a project file each
-/// fails as `project_binding_missing` (CT-13); with one, a codelist the
-/// project does not declare fails as `unknown_codelist`, and one that
-/// declares no decode, whether its items have none or it defers to an
-/// external dictionary, as `codelist_without_decodes`, each at the decode's
-/// `codelist` with the codelist (EXPR-15).
 pub(super) fn decodes(
     spec: &ast::Spec,
     catalogue: Option<&Catalogue>,
@@ -144,8 +131,6 @@ pub(super) fn decodes(
     decodes
 }
 
-/// One binding: the column's own, or an entry's over the rows its where
-/// clause selects.
 struct Declaration<'a> {
     column: usize,
     identifier: &'a str,

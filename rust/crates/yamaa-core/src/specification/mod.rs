@@ -1,5 +1,3 @@
-//! Bounded original-specification compiler: declared typed sources,
-//! implicit key grain, source columns and checked numeric computations.
 //! Admission never reads study data; binding consumes only the captured source schema.
 use crate::ast::{ExprId, ExprKind};
 use crate::{
@@ -76,12 +74,10 @@ mod value_level;
 pub struct UnsupportedFeature {
     pub operation: String,
     pub path: String,
-    /// What a specification writes instead, when the refusal knows it.
     pub hint: Option<&'static str>,
 }
 impl UnsupportedFeature {
-    /// The public `unsupported_operation` issue, with the hint in its context
-    /// when the refusal names one (COLUMN-15).
+    /// The `unsupported_operation` issue, with the hint in its context (COLUMN-15).
     pub fn diagnostic(&self) -> crate::diagnostic::Diagnostic {
         let mut issue = crate::application_issue::unsupported(&self.operation, Some(&self.path));
         if let Some(hint) = self.hint {
@@ -117,7 +113,6 @@ pub enum PreflightFinding {
         value: String,
     },
     Odm(crate::diagnostic::Diagnostic),
-    /// A diagnostic as its cause renders it, a scalar verb's among them.
     Scalar(crate::diagnostic::Diagnostic),
     Report(ReportFinding),
     ProjectFunction(FunctionFinding),
@@ -128,23 +123,20 @@ pub enum PreflightFinding {
         row: String,
     },
     UndeclaredRowColumn {
-        /// The row template's path, as diagnostics cite it.
         row_path: String,
         column: String,
     },
     DuplicateRowDefault {
         column: String,
         rows: Vec<String>,
-        /// Why the column-level derivation is not row-local (SPEC-6): it, or
-        /// a column it reads, holds an `aggregate` or a `window`, or reads a
-        /// `SELF` intermediate (`self_intermediate`).
+        /// Why the column-level derivation is not row-local (SPEC-6).
         not_row_local: String,
     },
     MissingRowDerivation {
         column: String,
         rows: Vec<String>,
     },
-    /// A root filter beside the row templates, named by their ids (ROW-9).
+    /// A root filter beside the row templates (ROW-9).
     ConflictingRowConstruction {
         rows: Vec<String>,
     },
@@ -190,8 +182,6 @@ pub enum PreflightFinding {
     UnknownSourceProfile {
         dataset: String,
         path: String,
-        /// The input declares `fixed_width`, a reading of the csv profile
-        /// alone (CSV-18).
         positional: bool,
     },
     EmptyStringPresentUnsupported {
@@ -223,7 +213,7 @@ pub enum BindError {
     InvalidNumericBinding(crate::bound_expression::BindingError),
     #[error("specification invalid plan: {0:?}")]
     InvalidPlan(crate::dataset::PlanError),
-    /// The bound plan failed a resolution check (#2840); refused as internal.
+    /// The bound plan failed a resolution check (#2840).
     #[error("specification unresolved plan: {0}")]
     Resolution(crate::dataset::ResolutionError),
 }
@@ -231,7 +221,6 @@ pub enum BindError {
 pub enum BindFinding {
     Odm(crate::diagnostic::Diagnostic),
     AggregateDiagnostic(crate::diagnostic::Diagnostic),
-    /// A diagnostic as its cause renders it, a scalar verb's among them.
     Scalar(crate::diagnostic::Diagnostic),
     Predicate(crate::diagnostic::Diagnostic),
     ProjectFunction(FunctionFinding),
@@ -284,7 +273,6 @@ pub enum BindFinding {
     OutputReference {
         path: String,
         name: String,
-        /// The row template of a row-phase read; absent in the column phase.
         row: Option<String>,
         finding: reference_binding::Diagnostic,
     },
@@ -293,12 +281,9 @@ pub enum BindFinding {
         paths: Vec<String>,
         diagnostics: Vec<column_dependencies::Diagnostic>,
     },
-    /// A finding the schema source does not decide: whether binding makes
-    /// it, or how it words it, depends on whether an input stores a field no
-    /// declaration states (#3805). Binding goes on as it does for the finding
-    /// itself, but `check()` withholds it, and each read of a lookup it alone
-    /// leaves unbound; `run()`, whose captured schemas decide everything,
-    /// never holds one.
+    /// A finding the schema source does not decide: it depends on whether an
+    /// input stores a field no declaration states (#3805). `check()` withholds
+    /// it; `run()`, whose captured schemas decide everything, never holds one.
     Withheld(std::boxed::Box<BindFinding>),
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -308,11 +293,9 @@ pub struct SourceDeclaration {
     pub types: Vec<(String, ColumnType)>,
     pub profile: SourceProfile,
     pub encoding: Option<String>,
-    /// The input declares that its csv source begins with one UTF-8
-    /// byte-order mark, which is skipped (CSV-10).
+    /// The csv source begins with one UTF-8 byte-order mark, which is skipped (CSV-10).
     pub byte_order_mark: bool,
-    /// The input declares that its csv source is read as positional text
-    /// (CSV-18).
+    /// The csv source is read as positional text (CSV-18).
     pub fixed_width: Option<crate::csv_source::FixedWidth>,
     pub empty_string_present: bool,
     pub ordinal: Option<String>,
@@ -324,17 +307,11 @@ pub enum SourceProfile {
     Parquet,
     Xport,
     Sas7bdat,
-    /// An ODM 1.3 or 2.0 document read into the clinical-item table
-    /// (`crate::odm_items`; INPUT-1, ODM-1).
     OdmXml,
-    /// A Dataset-JSON 1.1 file in its single-object representation
-    /// (INPUT-1, DSJSON-1).
+    /// A Dataset-JSON 1.1 file in its single-object representation (DSJSON-1).
     DatasetJson,
-    /// A Dataset-JSON 1.1 file in its newline-delimited representation
-    /// (INPUT-1, DSJSON-1).
     DatasetNdjson,
 }
-/// Core-selected semantic source interpretation, independent of storage profile.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SourceInterpretation {
     Ordinary,
@@ -368,15 +345,9 @@ impl SourceProfile {
     }
 }
 impl SourceDeclaration {
-    /// Every field the input stores, in stored order, with its kind where a
-    /// declaration decides it, when its declarations alone decide them all
-    /// and no schema link types it: an input an `odm` read reads stores the
-    /// eleven ODM fields as text (NAME-8), an ODM XML input otherwise the
-    /// clinical-item table (ODM-1), and a positional input its `fixed_width`
-    /// fields, each typed by its `types` entry (CSV-18). `None` for any
-    /// other input, whose fields only its data decides. A generated ordinal
-    /// is not among them. `check()` binds over these fields and a host frame
-    /// standing in for the input is held to them, so both agree.
+    /// The stored fields when declarations alone decide them (NAME-8, ODM-1,
+    /// CSV-18). `check()` binds over these fields and a host frame standing in
+    /// for the input is held to them, so both agree.
     pub fn stored_fields(
         &self,
         interpretation: SourceInterpretation,
@@ -414,7 +385,6 @@ impl SourceDeclaration {
             _ => None,
         }
     }
-    /// Apply the input convention after the storage profile preserves its value.
     pub fn text_is_missing(&self, value: &str) -> bool {
         !self.empty_string_present && value.is_empty()
     }
@@ -423,12 +393,10 @@ impl SourceDeclaration {
 #[derive(Debug)]
 pub struct PreparedSpecification {
     check_expressions: Vec<crate::diagnostic::Diagnostic>,
-    /// The intermediate filter type faults that written declarations decide.
     written_filter_types: Vec<crate::diagnostic::Diagnostic>,
     project_calls: Option<crate::project_calls::ProjectCalls>,
     sources: Vec<SourceDeclaration>,
     source_interpretations: Vec<SourceInterpretation>,
-    /// The producing specification's output contract for each linked source.
     source_contracts: Vec<Option<crate::producer_contract::Contract>>,
     /// Inputs declaring `require_match: true` (LOOKUP-24).
     required_matches: Vec<String>,
@@ -439,25 +407,20 @@ pub struct PreparedSpecification {
     output_path: String,
     output_report: Option<String>,
     output_decimals: Option<String>,
-    /// The text a csv artifact writes for a missing value (CSV-17).
     output_missing: Option<String>,
     output_order: Vec<(String, bool, bool)>,
-    /// `output.filter` over the completed declared columns, or the finding
-    /// that refuses it (OUTPUT-13).
+    /// `output.filter` over the completed declared columns (OUTPUT-13).
     output_filter:
         Option<Result<crate::bound_expression::BoundPredicate, crate::diagnostic::Diagnostic>>,
     keys: Vec<usize>,
-    /// How the rows are built: the implicit template of a spec without
-    /// `rows`, or its row templates.
     rows: rows::Rows,
     verifications: verifications::Verifications,
     column_verifications: Vec<verifications::Verifications>,
-    /// The typed tree of the same admitted document, which result typing reads.
     tree: types::Tree,
 }
 
-/// A static finding borrowed from one admitted compilation. Allocate its
-/// portable diagnostic only after the caller has admitted ownership capacity.
+/// A borrowed static finding: allocate its portable diagnostic only after the
+/// caller has admitted ownership capacity.
 #[derive(Clone, Copy, Debug)]
 pub enum VerificationDeclarationFinding<'a> {
     Diagnostic(&'a crate::diagnostic::Diagnostic),
@@ -479,8 +442,6 @@ impl VerificationDeclarationFinding<'_> {
     }
 }
 
-/// A derivation's answer for a value its declared type cannot hold
-/// (`unconvertible`), kept with the path that owns it.
 fn literal_handler(
     spec: &ast::Spec,
     derivation: &ast::Derivation,
@@ -499,8 +460,7 @@ fn literal_handler(
 }
 
 /// A written scalar's value (COLUMN-10): an integer beyond 64 bits and a
-/// value outside the language are refused at `path`, as preparation always
-/// refused them.
+/// value outside the language are refused at `path`.
 pub(super) fn constant(
     literal: &ast::Literal,
     path: &str,
@@ -510,7 +470,6 @@ pub(super) fn constant(
         .ok_or_else(|| refused_literal(literal, path))
 }
 
-/// The refusal at `path` of a written scalar that holds no value.
 fn refused_literal(literal: &ast::Literal, path: &str) -> PrepareError {
     match literal {
         ast::Literal::Int(value) => {
@@ -527,8 +486,6 @@ fn refused_literal(literal: &ast::Literal, path: &str) -> PrepareError {
     }
 }
 
-/// What refuses a scalar verb before any source is read, as preparation
-/// reports it.
 pub(super) fn refused_verb(refusal: crate::scalar_verb::Refusal) -> PrepareError {
     use crate::scalar_verb::Refusal;
     match refusal {
@@ -588,8 +545,7 @@ type BuiltSources = (
     Vec<Option<crate::producer_contract::Contract>>,
 );
 
-/// The source declaration of `input`, as written: a linked input's
-/// `types` are its producer's contract once [`build_sources`] admits it.
+/// A linked input's `types` are its producer's contract once [`build_sources`] admits it.
 pub(super) fn source_declaration(input: &ast::Input) -> SourceDeclaration {
     let name = input.name.name.as_str();
     let path = input.source.path.text.as_str();
@@ -602,8 +558,7 @@ pub(super) fn source_declaration(input: &ast::Input) -> SourceDeclaration {
             .map(|(field, kind)| (field.name.clone(), *kind))
             .collect(),
         path: path.into(),
-        // The profile the front end selected for the tree's language
-        // version; an input without one never produces an accepted plan.
+        // An input without a front-end profile never produces an accepted plan.
         profile: match input.source.profile {
             Some(ast::Profile::Csv) | None => SourceProfile::Csv,
             Some(ast::Profile::Parquet) => SourceProfile::Parquet,
@@ -673,9 +628,8 @@ struct PreparedOutputDeclarations {
     output_report: Option<String>,
 }
 
-/// Each intermediate `unique` declared at `warning`, in the order of their
-/// run-report rows: those of intermediates over an input, then those over
-/// `SELF`, each in declaration order (CHECK-23, LOOKUP-17).
+/// In run-report row order: those of intermediates over an input, then those
+/// over `SELF`, each in declaration order (CHECK-23, LOOKUP-17).
 fn intermediate_warnings(spec: &ast::Spec) -> Vec<String> {
     let mut warnings = Vec::new();
     for over_self in [false, true] {
@@ -695,17 +649,14 @@ fn intermediate_warnings(spec: &ast::Spec) -> Vec<String> {
     warnings
 }
 
-/// Admit the output declaration, the keys and the dataset verifications,
-/// then the run report the declared warnings require.
 fn prepare_output_declarations(
     spec: &ast::Spec,
     output: &TableSchema,
     column_verifications: &[verifications::Verifications],
 ) -> Result<PreparedOutputDeclarations, PrepareError> {
     let declared = &spec.output;
-    // Every `list[order_by_term]` field reads its terms one way (VALUE-22): an
-    // omitted `nulls` sorts missing lowest, first under `asc` and last under
-    // `desc`, while a declared `nulls` is absolute and never flips.
+    // An omitted `nulls` sorts missing lowest, first under `asc` and last
+    // under `desc`, while a declared `nulls` is absolute (VALUE-22).
     let output_order = declared
         .order_by
         .iter()
@@ -724,8 +675,7 @@ fn prepare_output_declarations(
         .collect::<Result<Vec<_>, _>>()?;
     let output_path = declared.path.text.clone();
     // Retain the complete integer for output-declaration diagnostics, even
-    // when it exceeds CSV-6's range. Build validation retains its existing
-    // post-verification phase; saved-file size is admitted at publication.
+    // when it exceeds CSV-6's range.
     let output_decimals = declared
         .decimals
         .as_ref()
@@ -735,7 +685,6 @@ fn prepare_output_declarations(
         })
         .transpose()?;
     let output_missing = declared.missing.as_ref().map(|text| text.text.clone());
-    // Output declaration errors retain their post-verification phase.
     let projection = declared
         .columns
         .iter()
@@ -792,21 +741,14 @@ fn prepare_output_declarations(
 }
 
 impl PreparedSpecification {
-    /// Prepare a 1.x specification its front end lowered into `tree`, whose
-    /// resolved document `document` declares its linked inputs, against the
-    /// admitted environment and the producing specifications its `schema`
-    /// links name, before any source is read. Each link supplies only its
-    /// output contract's field names, order and types; a linked input without
-    /// supplied metadata is invalid. Preparation and binding read only the
-    /// tree (#3030 D76).
+    /// A linked input without supplied metadata is invalid. Preparation and
+    /// binding read only the tree (#3030 D76).
     pub fn prepare_tree_linked(
         tree: ast::Spec,
         document: &crate::schema::Document,
         environment: Option<&crate::project_environment::ExecutionEnvironment>,
         links: crate::producer_contract::Links<'_>,
     ) -> Result<Self, PrepareError> {
-        // Without an environment, each binding only a project supplies fails
-        // validation (CT-13), with the specification's other findings.
         Self::prepare_lowered(
             tree,
             document,
@@ -816,8 +758,6 @@ impl PreparedSpecification {
             environment.map(|e| e.inventory()),
         )
     }
-    /// Admit the links `document` declares, then prepare `tree`, its
-    /// lowering.
     fn prepare_lowered(
         tree: ast::Spec,
         document: &crate::schema::Document,
@@ -840,9 +780,6 @@ impl PreparedSpecification {
         })?;
         Self::from_tree(tree, contracts, functions, catalogue, inventory)
     }
-    /// Prepare the specification `tree`, whose linked inputs have the
-    /// producer `contracts`, before any source is read: every refusal the
-    /// declarations decide, then what binding reads.
     fn from_tree(
         mut tree: ast::Spec,
         contracts: Vec<(String, crate::producer_contract::Contract)>,
@@ -851,8 +788,7 @@ impl PreparedSpecification {
         inventory: Option<&crate::submission_inventory::Inventory>,
     ) -> Result<Self, PrepareError> {
         // Reproduced declarations describe a received metadata record. They
-        // never add constraints to data execution; explicit verifications,
-        // types, executable keys and all derivations keep their ordinary checks.
+        // never add constraints to data execution.
         if tree.submission.as_ref().is_some_and(|metadata| {
             metadata.mode == crate::specification_submission_document::SubmissionMode::Reproduced
         }) {
@@ -861,14 +797,9 @@ impl PreparedSpecification {
                 column.submission = None;
             }
         }
-        // A 1.x specification prepared without a project file, which is when
-        // `prepare_tree_linked` gives none of a project's functions, codelists
-        // or inventory, binds nothing a project supplies: each codelist,
-        // inventory vocabulary and project function it names fails validation
-        // as `project_binding_missing` (CT-13).
+        // Without a project file, it binds nothing a project supplies (CT-13).
         let projectless = functions.is_none() && catalogue.is_none() && inventory.is_none();
-        // The codelists the decodes read join the tree, from which each
-        // decode builds its operation (EXPR-15).
+        // The codelists the decodes read join the tree (EXPR-15).
         let decodes = terminology::decodes(&tree, catalogue, projectless);
         tree.codelists = decodes.codelists;
         let spec = &tree;
@@ -893,8 +824,6 @@ impl PreparedSpecification {
                 .collect(),
         )
         .map_err(PrepareError::OutputSchema)?;
-        // Absence supplies no callable definitions. It does not invent an
-        // environment document, and unknown calls retain ordinary static causes.
         let functions = functions.unwrap_or(&[]);
         let project = match functions::prepare(spec, functions, projectless) {
             Ok(project) => Some(project),
@@ -905,8 +834,7 @@ impl PreparedSpecification {
             Err(error) => return Err(error),
         };
         let inventory = inventory.map_or(&[][..], |inventory| inventory.names());
-        // A linked input is also the dataset its producer's `domain` names,
-        // which a Predecessor origin may name (SUB-20).
+        // A linked input is also the dataset its producer's `domain` names (SUB-20).
         let reads = crate::submission_origin::Reads::of_spec(
             spec,
             contracts
@@ -923,7 +851,6 @@ impl PreparedSpecification {
             &mut findings,
         )?;
         findings.extend(decodes.findings);
-        // Operand types before capture: each link's producer types its input.
         let declared = types::DeclaredTypes::new(
             spec,
             contracts
@@ -962,8 +889,7 @@ impl PreparedSpecification {
         if !source_findings.is_empty() {
             return Err(PrepareError::Invalid(source_findings));
         }
-        // An uncomposed spec never reaches the closed lowering representation,
-        // even when its shapes are valid.
+        // An uncomposed spec never reaches the closed lowering representation.
         if extra
             .iter()
             .any(|feature| matches!(feature.operation.as_str(), "parent" | "include"))
@@ -972,7 +898,6 @@ impl PreparedSpecification {
         }
         let (sources, source_interpretations, source_contracts) =
             build_sources(spec, &odm_inputs, contracts)?;
-        // Every implicit join through these inputs must find a record.
         let required_matches = spec
             .inputs
             .iter()
@@ -1044,10 +969,6 @@ impl PreparedSpecification {
         }
         .finish()
     }
-    /// Keep the declaration findings `check()` reports: what binding decides
-    /// over the declared input schemas, in binding's order, without what it
-    /// withholds (#3805), and the filter type faults it decides over the
-    /// written ones.
     fn finish(mut self) -> Result<Self, PrepareError> {
         let refusal = |error| match error {
             BindError::ExpressionPolicy(error) => PrepareError::expression(error, None),
@@ -1059,8 +980,6 @@ impl PreparedSpecification {
         self.written_filter_types = self.decided(&written).map_err(refusal)?;
         Ok(self)
     }
-    /// The rows of every finding binding decides over `schemas`, in its
-    /// order.
     fn decided(
         &self,
         schemas: &InputSchemas,
@@ -1077,11 +996,8 @@ impl PreparedSpecification {
         }
         Ok(diagnostics)
     }
-    /// Every finding binding reports over the input schemas `schemas`, in
-    /// binding's order. A plan it builds still holds the filter type faults
-    /// it defers until the keys a lookup matches on resolve, in the order the
-    /// lookups are derived, which execution reports before any record is
-    /// selected.
+    /// A plan binding builds still holds the filter type faults it defers,
+    /// which execution reports before any record is selected.
     fn bind_findings(&self, schemas: &InputSchemas) -> Result<Vec<BindFinding>, BindError> {
         match self.bind_plan(schemas) {
             Ok(plan) => Ok(plan
@@ -1096,7 +1012,6 @@ impl PreparedSpecification {
             Err(error) => Err(error),
         }
     }
-    /// All intrinsically known declaration findings, without study binding.
     /// Actual dataset fields and values remain a build-time responsibility.
     pub fn check_declaration_findings(
         &self,
@@ -1107,11 +1022,8 @@ impl PreparedSpecification {
             .chain(self.verification_declaration_findings())
     }
     pub fn check_declaration_diagnostics(&self) -> Vec<crate::diagnostic::Diagnostic> {
-        // Output-declaration findings are intrinsically known too, so `check`
-        // reports the same findings `domain` reaches at its output stage.
-        // They follow the declaration findings, matching build order: output
-        // declaration checks come after derivation, key checks and
-        // verification, so a first issue agrees between the two routes.
+        // Output-declaration findings follow the declaration findings, matching
+        // build order, so a first issue agrees between `check` and `domain`.
         let mut diagnostics = self
             .check_declaration_findings()
             .map(VerificationDeclarationFinding::diagnostic)
@@ -1119,10 +1031,8 @@ impl PreparedSpecification {
         diagnostics.extend(self.output_findings().iter().map(OutputFinding::diagnostic));
         diagnostics
     }
-    /// Declared types can refuse a donor filter even when source schemas are
-    /// unavailable: the faults written declarations decide, without the
-    /// `str` that INPUT-5 gives an undeclared field once its input is read.
-    /// Other declaration checkpoints remain separate.
+    /// The faults written declarations decide, without the `str` that INPUT-5
+    /// gives an undeclared field once its input is read.
     pub fn intermediate_filter_type_diagnostics(
         &self,
     ) -> impl Iterator<Item = &crate::diagnostic::Diagnostic> {
@@ -1142,7 +1052,6 @@ impl PreparedSpecification {
     pub fn source_interpretation(&self, index: usize) -> Option<SourceInterpretation> {
         self.source_interpretations.get(index).copied()
     }
-    /// The producing specification's output contract a linked source must match.
     pub fn source_contract(&self, index: usize) -> Option<&crate::producer_contract::Contract> {
         self.source_contracts.get(index).and_then(Option::as_ref)
     }
@@ -1180,8 +1089,7 @@ impl PreparedSpecification {
             crate::dataset::VerificationSeverity::Error
         }
     }
-    /// The intermediate `unique` check at `path`, which its run-report row
-    /// names (LOOKUP-17, CHECK-24).
+    /// The intermediate `unique` check at `path` (LOOKUP-17, CHECK-24).
     pub fn intermediate_check(&self, path: &str) -> Option<IntermediateCheck<'_>> {
         self.intermediates.unique_check(path, &self.sources)
     }
@@ -1197,15 +1105,11 @@ impl PreparedSpecification {
             .cloned()
             .collect()
     }
-    /// Inspect known declaration findings without reading sources or evaluating checks.
-    /// Column findings retain declaration order, followed by dataset findings.
     pub fn verification_declaration_diagnostics(&self) -> Vec<crate::diagnostic::Diagnostic> {
         self.verification_declaration_findings()
             .map(VerificationDeclarationFinding::diagnostic)
             .collect()
     }
-    /// Borrow findings before a boundary admits their count and complete text.
-    /// This iterator cannot bind sources or expose the compiled dataset plan.
     pub fn verification_declaration_findings(
         &self,
     ) -> impl Iterator<Item = VerificationDeclarationFinding<'_>> {
@@ -1269,12 +1173,9 @@ impl PreparedSpecification {
     pub fn output_path(&self) -> &str {
         &self.output_path
     }
-    /// The file the run report is written to, when the specification names one.
     pub fn output_report(&self) -> Option<&str> {
         self.output_report.as_deref()
     }
-    /// Each row template's stable path and driver name in construction order,
-    /// or root `base` and the driver when no row templates are declared.
     pub fn row_constructions(&self) -> Vec<(String, &str)> {
         match &self.rows {
             rows::Rows::Templates(rows) => rows
@@ -1287,12 +1188,9 @@ impl PreparedSpecification {
     pub fn output_profile(&self) -> Option<&'static str> {
         artifact_profile(&self.output_path)
     }
-    /// Canonical arbitrary-width declaration, never a runtime signed-i64 value.
     pub fn output_decimals(&self) -> Option<&str> {
         self.output_decimals.as_deref()
     }
-    /// The text `output.missing` declares for a missing value, if any
-    /// (CSV-17).
     pub fn output_missing(&self) -> Option<&str> {
         self.output_missing.as_deref()
     }
@@ -1372,17 +1270,14 @@ impl PreparedSpecification {
         findings
     }
 
-    /// The position of each declared output column, by its name.
     fn declared(&self) -> Positions<'_> {
         let columns = self.output.columns().iter();
         Positions::of(columns.map(|column| column.name.as_str()))
     }
 
     /// CSV-17: a `str` value of a projected column that equals the declared
-    /// missing text would read as missing, so each such column fails with
-    /// the number of its rows that hold it. `projection` gives the artifact's
-    /// columns of `table`. Invoke only once [`Self::output_findings`] is
-    /// empty, before the artifact is encoded.
+    /// missing text would read as missing. Invoke only once
+    /// [`Self::output_findings`] is empty, before the artifact is encoded.
     pub fn missing_text_findings<T: crate::table::TableAccess>(
         &self,
         table: &T,
@@ -1416,7 +1311,6 @@ impl PreparedSpecification {
     }
 
     fn bound_output_order(&self) -> Vec<crate::dataset::OrderTerm> {
-        // Output declaration findings are emitted after successful verification.
         // A rejected declaration must not enter presentation or its resource work.
         if !self.output_findings().is_empty() {
             return Vec::new();
@@ -1447,11 +1341,7 @@ impl PreparedSpecification {
     }
     /// The spec path of the first derivation, in authored order, that calls a
     /// project function the build runs: where a build no host can run is
-    /// refused (#3030 D221). Authored order is the order a formatted file
-    /// writes derivations in (yaml/schema_spec.yaml): the intermediates',
-    /// then the columns', then the row templates', each in declaration order.
-    /// A column's derivation that every row template replaces calls nothing
-    /// the build runs.
+    /// refused (#3030 D221).
     pub fn first_calling_derivation(&self) -> Option<&str> {
         self.project_calls
             .as_ref()?
@@ -1461,14 +1351,10 @@ impl PreparedSpecification {
             .min_by_key(|call| call.located.authored)
             .map(|call| call.located.derivation.as_str())
     }
-    /// Bind only immutable source metadata. No cell reads or expression evaluation.
     pub fn bind(&self, source: &TableSchema) -> Result<ResolvedPlan, BindError> {
         self.bind_sources(&[source])
     }
     /// Schemas follow authored input order, independently of the selected driver.
-    /// Every bound plan, of the implicit template or of row templates, resolves
-    /// once into its slot graph and passes the resolution check. Binding returns that
-    /// resolved plan for runs to execute and drops the bound plan it lowered.
     pub fn bind_sources(&self, schemas: &[&TableSchema]) -> Result<ResolvedPlan, BindError> {
         if schemas.len() != self.sources.len() {
             return Err(BindError::SourceCount);
@@ -1479,9 +1365,7 @@ impl PreparedSpecification {
             .map_err(BindError::Resolution)
     }
 
-    /// The plan binding builds over the input schemas `schemas`, for
-    /// `run()` and `check()` alike. A plan the stage split cannot schedule
-    /// is refused before resolution with the operation it does not support.
+    /// A plan the stage split cannot schedule is refused before resolution.
     fn bind_plan(&self, schemas: &InputSchemas) -> Result<crate::dataset::DatasetPlan, BindError> {
         let plan = self.rows.bind(self, self.inputs(schemas))?;
         let unsupported = aggregates::late_reads(&plan);
@@ -1490,7 +1374,6 @@ impl PreparedSpecification {
         }
         Ok(plan)
     }
-    /// This specification's inputs, with the schemas `schemas` gives them.
     fn inputs<'a>(&'a self, schemas: &'a InputSchemas) -> binder::Inputs<'a> {
         binder::Inputs {
             sources: &self.sources,
@@ -1499,8 +1382,7 @@ impl PreparedSpecification {
         }
     }
     /// Without row templates, a key derived by a window gives each retained
-    /// base record its own output row: the key table is the records
-    /// themselves, not their distinct key combinations.
+    /// base record its own output row.
     pub(super) fn record_rows(&self) -> bool {
         match &self.rows {
             rows::Rows::Implicit(implicit) => implicit.record_rows(),
@@ -1523,8 +1405,6 @@ pub enum OutputFinding {
     MissingTextNotApplicable {
         path: String,
     },
-    /// A projected `str` column holds the declared missing text in `count`
-    /// rows (CSV-17).
     MissingTextCollision {
         column: String,
         missing: String,
@@ -1556,11 +1436,8 @@ fn output_basename(path: &str) -> &str {
         .rfind(|part| !part.is_empty() && *part != ".")
         .unwrap_or("")
 }
-/// The profile OUTPUT-5's closed mapping gives `path`: `csv` or `parquet`, by
-/// the case-insensitive extension of its last segment, or `None` for any
-/// other extension or none. `path` separates its segments with `/`, as a
-/// written path does; a name that is only an extension, such as `.csv`, has
-/// none.
+/// The profile OUTPUT-5's closed mapping gives `path`. A name that is only an
+/// extension, such as `.csv`, has none.
 pub fn artifact_profile(path: &str) -> Option<&'static str> {
     let (stem, suffix) = output_basename(path).rsplit_once('.')?;
     if stem.is_empty() {

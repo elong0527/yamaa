@@ -1,5 +1,3 @@
-//! The root checks, over the tree's typed fields: declaration limits, then
-//! duplicates, keys, drivers and row templates, then the inputs.
 use super::*;
 use crate::diagnostic::{ConditionCode as C, Context as DiagnosticContext, Diagnostic};
 use crate::expression_table::Verb;
@@ -7,7 +5,6 @@ use crate::limits::Limits;
 use crate::names::Positions;
 use std::collections::BTreeSet;
 
-/// The declaration counts preparation admits before it compiles anything.
 pub(in crate::specification) fn limits(spec: &Spec) -> Result<(), PrepareError> {
     if spec.keys.len() > Limits::KEYS {
         return Err(PrepareError::limit(
@@ -51,7 +48,6 @@ pub(in crate::specification) fn limits(spec: &Spec) -> Result<(), PrepareError> 
     Ok(())
 }
 
-/// Every independent root finding, in the reference preflight order.
 pub(in crate::specification) fn findings(spec: &Spec) -> Vec<PreflightFinding> {
     let mut findings = Vec::new();
     let names = spec
@@ -84,7 +80,6 @@ pub(in crate::specification) fn findings(spec: &Spec) -> Vec<PreflightFinding> {
             }
         }
     }
-    // The columns each row template derives, in the templates' order.
     let derived = rows
         .iter()
         .map(|template| {
@@ -244,7 +239,6 @@ pub(in crate::specification) fn findings(spec: &Spec) -> Vec<PreflightFinding> {
     findings
 }
 
-/// Whether a derivation is an aggregate, as written.
 fn aggregate(spec: &Spec, e: ExprId) -> bool {
     match &spec.expr(e).kind {
         ExprKind::Aggregate(_) => true,
@@ -253,9 +247,6 @@ fn aggregate(spec: &Spec, e: ExprId) -> bool {
     }
 }
 
-/// Each input's declaration findings: its written path, the encoding its
-/// profile requires, the empty-string convention, its profile, what an ODM
-/// input may not declare and the types a Parquet or ODM XML input restates.
 pub(in crate::specification) fn source_findings(
     spec: &Spec,
     odm_inputs: &BTreeSet<&str>,
@@ -397,9 +388,8 @@ pub(in crate::specification) fn source_findings(
     Ok(findings)
 }
 
-/// A 1.0 input's declared `key` names at least one column, and each once,
-/// as a named intermediate's list does (LOOKUP-5). Whether the input stores
-/// each column, and whether the current row has it, is decided where an
+/// A 1.0 input's declared `key` names at least one column, and each once
+/// (LOOKUP-5). Whether the input stores each column is decided where an
 /// implicit join or a keyless qualified aggregate reads the input, so a key
 /// that no read uses is admitted (P-KEY-1).
 fn input_key_findings(

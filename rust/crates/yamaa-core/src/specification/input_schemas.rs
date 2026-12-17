@@ -1,61 +1,30 @@
 //! The schemas binding reads its inputs through (#3805): one value, built
 //! three ways, so `run()` and `check()` bind through one walk.
 //!
-//! Binding asks three things of an input: whether it stores a field, the
-//! field's type, and the field's slot, which only places the column in the
-//! plan. It reads no record. Each input's [`InputSchema`] answers them: its
-//! slots in order, an optional kind for each, which slots a declaration
-//! states, and whether its slots are every field it stores.
-//!
-//! - **Captured** ([`InputSchemas::captured`]), what `run()` binds against:
-//!   each decoded schema, every slot typed and stated, every input closed.
-//! - **Declared** ([`InputSchemas::declared`]), what the declarations decide
-//!   before any input is read. A schema link stores exactly its producer's
-//!   output fields, typed by its contract (INPUT-10, INPUT-11), and its own
-//!   generated ordinal (`int`, INPUT-3). An input an `odm` read reads, an
-//!   ODM XML input and a positional input store exactly the fields their
-//!   declarations decide ([`SourceDeclaration::stored_fields`]) and their
-//!   ordinal. Any other input stores its `types` entries, its ordinal and
-//!   every field the specification reads from it ([`read_fields`]), and may
-//!   store more: a delimited input's undeclared field is `str` (INPUT-5),
-//!   and any other input's undeclared field has no type until it is read
-//!   (EXPR-14).
-//! - **Written** ([`InputSchemas::written`]): the declared schemas without
-//!   INPUT-5's `str`, the types written declarations decide when no input
-//!   is read at all.
+//! A schema link stores exactly its producer's output fields, typed by its
+//! contract (INPUT-10, INPUT-11).
 //!
 //! An open input leaves undecided whether it stores a field no declaration
-//! states ([`InputSchema::stores`]). Binding reads a slot as stored, as
-//! every read a specification makes of data that matches its declarations
-//! binds, and any other field as absent; a finding that turns on the answer
-//! is withheld from `check()` ([`BindFinding::Withheld`]), as is every read
-//! of a lookup such a finding alone leaves unbound. Arithmetic is the
-//! exception (D397): an undeclared operand is typed `str` (INPUT-5), so
-//! `check()` reports its fault (FORMULA-12) even where the input does not
-//! store the field and a run reports `unknown_field`. A kind no source
-//! decides is compared with nothing.
+//! states; a finding that turns on the answer is withheld from `check()`
+//! ([`BindFinding::Withheld`]). Arithmetic is the exception (D397): an
+//! undeclared operand is typed `str` (INPUT-5), so `check()` reports its
+//! fault (FORMULA-12) even where the input does not store the field.
 use super::*;
 use crate::ast::{ExprKind, JoinKey, Scope};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// One input's schema as binding reads it.
 #[derive(Clone, Debug)]
 pub(super) struct InputSchema {
-    /// Each slot's name, in slot order, with its kind or, where no source
-    /// decides one, a layout placeholder that no check reads.
+    /// Each slot's name, with its kind or, where no source decides one, a
+    /// layout placeholder that no check reads.
     layout: TableSchema,
-    /// Each slot's kind; `None` where the source does not decide it.
     kinds: Vec<Option<ColumnType>>,
-    /// Whether a declaration states each slot: a captured field, a linked
-    /// field, a `types` entry or the ordinal.
     stated: Vec<bool>,
     /// Whether the slots are every field the input stores.
     closed: bool,
 }
 
 impl InputSchema {
-    /// A schema every slot of which is typed and stated, and which is
-    /// closed: a decoded input's, or the fields a pair relation exposes.
     pub(super) fn exact(schema: &TableSchema) -> Self {
         let width = schema.columns().len();
         Self {
@@ -91,30 +60,25 @@ impl InputSchema {
             closed,
         })
     }
-    /// Each slot's name, in slot order, as a plan lays the input out. A
-    /// slot's kind is [`Self::kind`]'s, never this layout's.
+    /// A slot's kind is [`Self::kind`]'s, never this layout's.
     pub(super) fn layout(&self) -> &TableSchema {
         &self.layout
     }
-    /// The kind of the slot `column`, when the source decides it.
     pub(super) fn kind(&self, column: usize) -> Option<ColumnType> {
         self.kinds.get(column).copied().flatten()
     }
-    /// Each slot's kind, in slot order.
     pub(super) fn kinds(&self) -> &[Option<ColumnType>] {
         &self.kinds
     }
-    /// The slot of the field `field`.
     pub(super) fn position(&self, field: &str) -> Option<usize> {
         self.layout
             .columns()
             .iter()
             .position(|column| column.name == field)
     }
-    /// Whether the input stores `field`, as the source decides it: a slot a
-    /// declaration states does, and an absent field of a closed input does
-    /// not. `None` for anything else: a slot the specification only reads,
-    /// or an absent field of an open input.
+    /// Whether the input stores `field`: a slot a declaration states does,
+    /// and an absent field of a closed input does not. `None` for anything
+    /// else.
     pub(super) fn stores(&self, field: &str) -> Option<bool> {
         match self.position(field) {
             Some(column) if self.stated[column] => Some(true),
@@ -122,7 +86,6 @@ impl InputSchema {
             _ => None,
         }
     }
-    /// The catalog fields of this input, each with its kind.
     pub(super) fn fields(&self) -> Vec<reference_binding::Field<'_>> {
         self.layout
             .columns()
@@ -136,12 +99,10 @@ impl InputSchema {
     }
 }
 
-/// Every input's schema, in authored order.
 #[derive(Clone, Debug)]
 pub(super) struct InputSchemas(Vec<InputSchema>);
 
 impl InputSchemas {
-    /// The decoded schemas `run()` binds against, in authored order.
     pub(super) fn captured(schemas: &[&TableSchema]) -> Self {
         Self(
             schemas
@@ -150,13 +111,11 @@ impl InputSchemas {
                 .collect(),
         )
     }
-    /// What the declarations of `prepared` decide of each input.
     pub(super) fn declared(prepared: &PreparedSpecification) -> Result<Self, BindError> {
         Self::from_declarations(prepared, true)
     }
-    /// What written declarations decide of each input: the declared schemas
-    /// without the `str` that INPUT-5 gives an undeclared field of a
-    /// delimited input once it is read.
+    /// The declared schemas without the `str` that INPUT-5 gives an
+    /// undeclared field of a delimited input once it is read.
     pub(super) fn written(prepared: &PreparedSpecification) -> Result<Self, BindError> {
         Self::from_declarations(prepared, false)
     }
@@ -174,7 +133,8 @@ impl InputSchemas {
                     .find(|input| input.name.name == source.name)
                     .ok_or(BindError::Internal)?;
                 // INPUT-5 types an undeclared field of a delimited input
-                // `str`; any other undeclared field has no type until read.
+                // `str`; any other undeclared field has no type until read
+                // (EXPR-14).
                 let undeclared = (read && input.source.profile == Some(ast::Profile::Csv))
                     .then_some(ColumnType::Str);
                 let interpretation = prepared
@@ -227,7 +187,6 @@ impl InputSchemas {
             .collect::<Result<_, _>>()
             .map(Self)
     }
-    /// Every input's schema, in authored order.
     pub(super) fn schemas(&self) -> &[InputSchema] {
         &self.0
     }
@@ -248,9 +207,6 @@ fn odm_items(spec: &ast::Spec) -> BTreeSet<ExprId> {
     items
 }
 
-/// The input whose records the relation `relation` holds, through each
-/// lookup over a lookup on the way, with the fields those lookups derive:
-/// `None` for a pair relation, SELF or a name no input or lookup has.
 fn reaches<'s>(spec: &'s ast::Spec, relation: &'s str) -> Option<(&'s str, Vec<&'s str>)> {
     let mut derived = Vec::new();
     let mut at = relation;
@@ -280,14 +236,11 @@ fn reaches<'s>(spec: &'s ast::Spec, relation: &'s str) -> Option<(&'s str, Vec<&
     None
 }
 
-/// Whether a read of `relation.field`, a field some lookup over the input
-/// `relation` derives, at a site owned by `owner` in `scope`, may name that
-/// derivation rather than a stored field. A row template's or column's
-/// read of the input reads its records, which no lookup augments. A
-/// lookup's own derivation, reading its dataset, names its derivation when
-/// it derives the field anywhere in its map (LOOKUP-15), and a stored field
-/// otherwise. Any other lookup site, such as a nested key's value, may read
-/// the donor record of a lookup that derives the field (LOOKUP-16).
+/// A row template's or column's read of the input reads its records, which
+/// no lookup augments. A lookup's own derivation names its derivation when
+/// it derives the field anywhere in its map (LOOKUP-15). Any other lookup
+/// site may read the donor record of a lookup that derives the field
+/// (LOOKUP-16).
 fn names_derivation(
     spec: &ast::Spec,
     owner: ast::Owner,
@@ -316,7 +269,6 @@ fn names_derivation(
     }
 }
 
-/// The donor fields a key names, as written.
 fn key_fields(key: Option<&JoinKey>) -> Vec<&str> {
     match key {
         Some(JoinKey::Columns { columns, .. }) => {
@@ -331,27 +283,7 @@ fn key_fields(key: Option<&JoinKey>) -> Vec<&str> {
 }
 
 /// Every field the specification reads from the input `input`, in the
-/// order it first reads each:
-///
-/// - the input's declared `key`, which an implicit join of it pairs;
-/// - each field it reads of a relation that holds the input's records, the
-///   input itself or a lookup over it, directly or over another lookup
-///   ([`reaches`]), that no lookup on the way derives: a qualified name,
-///   wherever it is read, but not one a lookup's own sites qualify by the
-///   lookup, nor, at a lookup's site, a field a lookup over the input
-///   derives, which a read qualified by the input names in a nested key or
-///   in the deriving lookup's own derivations ([`names_derivation`]); a
-///   bare name a lookup
-///   reads of its donor record in its derivations or range bounds (its
-///   filter and order read a bare name of SELF alone); a bare name an
-///   aggregate or structured source reads of its relation; a lookup's key,
-///   `unique` columns, `columns`, nearest `source` and pivot `name` and
-///   `value`; an aggregate's key;
-///   and a pair relation's key fields of either side;
-/// - when the input's records drive rows, directly or through a lookup,
-///   the declared `key` of every other input, whose implicit join pairs it
-///   with the driver's same-named field, and likewise for a lookup whose
-///   sites read another keyed input.
+/// order it first reads each.
 fn read_fields(spec: &ast::Spec, input: &str, odm_items: &BTreeSet<ExprId>) -> Vec<String> {
     let mut fields = Vec::new();
     let mut add = |field: &str| {
@@ -402,8 +334,6 @@ fn read_fields(spec: &ast::Spec, input: &str, odm_items: &BTreeSet<ExprId>) -> V
         .iter()
         .map(|site| (site, spec.reads(site.root, site.scope)))
         .collect::<Vec<_>>();
-    // The relations each aggregate or structured source reads, by the names
-    // that qualify its reads.
     let mut relations = BTreeMap::<ExprId, Vec<&str>>::new();
     for (_, reads) in &reads {
         for read in reads {

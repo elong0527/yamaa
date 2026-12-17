@@ -1,4 +1,3 @@
-//! Static column-check payload admission with findings deferred to column execution.
 use super::*;
 use crate::{
     ast::{ColumnCheck, ColumnCheckKind, Constant, Literal},
@@ -9,7 +8,6 @@ use crate::{
     value::{compare_present, Value},
 };
 
-/// Read one written scalar, as the document's literal leaves are read.
 fn constant(value: &Literal, path: &str) -> Result<Value, PrepareError> {
     Ok(match value {
         Literal::Missing => Value::Missing,
@@ -32,8 +30,6 @@ fn constant(value: &Literal, path: &str) -> Result<Value, PrepareError> {
     })
 }
 
-/// The label a listed value takes in a finding: quoted text, or the scalar
-/// as the schema's diagnostics write it.
 fn label(value: &Literal) -> Option<String> {
     let scalar = match value {
         Literal::Text(text) => return Some(crate::schema::quoted_diagnostic_text(text)),
@@ -48,7 +44,6 @@ fn label(value: &Literal) -> Option<String> {
     crate::schema::scalar_diagnostic_label(&scalar)
 }
 
-/// A range bound as written: none when omitted, `Err` when not a number.
 fn range_bound(
     bound: Option<&Constant>,
     path: &str,
@@ -119,7 +114,6 @@ pub(super) fn prepare(
                     _ => {
                         // Admitted documents contain finite scalar leaves.
                         // Invalid carriers belong to schema admission, not
-                        // an unimplemented verification operation.
                         let label = label(&entry.value).ok_or(PrepareError::Internal)?;
                         if finding.is_none() {
                             finding = Some(invalid(

@@ -1,8 +1,4 @@
-//! What the one result-type table ([`crate::ast::result_type`], EXPR-14)
-//! reads besides the tree: each project call's declared return type, and
-//! the type of each name a site reads, from [`DeclaredTypes`] before any
-//! schema is captured and from [`CapturedTypes`] after. VALUE-24 refuses a
-//! result type its declared column type can never take.
+//! What the one result-type table ([`crate::ast::result_type`], EXPR-14) reads besides the tree.
 use super::*;
 use crate::{
     ast::{self, ExprId, Read, Scope, TypeEnv},
@@ -13,8 +9,6 @@ use crate::{
     value::ValueType,
 };
 
-/// The admitted spec's tree, which binding and result typing read, and
-/// each project call's declared return type and admitted call.
 #[derive(Debug)]
 pub(super) struct Tree {
     spec: ast::Spec,
@@ -36,19 +30,15 @@ impl Tree {
     pub(super) fn spec(&self) -> &ast::Spec {
         &self.spec
     }
-    /// The admitted project call of the call expression `call`.
     pub(super) fn call(&self, call: ExprId) -> Result<usize, BindError> {
         self.indices.get(&call).copied().ok_or(BindError::Internal)
     }
-    /// `names`, with each call typed by its definition.
     pub(super) fn env<'a>(&'a self, names: &'a dyn TypeEnv) -> Env<'a> {
         Env {
             names,
             calls: &self.calls,
         }
     }
-    /// The result type of the derivation `root`, read in `scope`, over the
-    /// names `names` types.
     pub(super) fn result_type(
         &self,
         root: ExprId,
@@ -57,7 +47,6 @@ impl Tree {
     ) -> ResultType {
         ast::result_type(self.spec(), root, scope, &self.env(names))
     }
-    /// The scope an intermediate's own derivations read in: its donor record.
     pub(super) fn donor(&self, intermediate: &str) -> Result<Scope, BindError> {
         self.spec()
             .intermediates
@@ -68,7 +57,6 @@ impl Tree {
     }
 }
 
-/// A site's names with the tree's call types.
 pub(super) struct Env<'a> {
     names: &'a dyn TypeEnv,
     calls: &'a BTreeMap<ExprId, ColumnType>,
@@ -85,22 +73,15 @@ impl TypeEnv for Env<'_> {
     }
 }
 
-/// Names typed before capture, in preflight: an output column by its
-/// declared type, and a stored field by its input's type authority. A
-/// schema link's producer types every field of the artifact (INPUT-10),
-/// whatever its storage profile. Otherwise `types` declares a field of a
-/// delimited file, every field it leaves undeclared is `str`
-/// (INPUT-5), and `types` narrows a field of a SAS or Transport file. Any
-/// other name is not known until binding: an undeclared field of a
-/// self-describing or SAS file has the type its captured schema gives
-/// (EXPR-14).
+/// Names typed before capture. A schema link's producer types every field
+/// of the artifact (INPUT-10), whatever its storage profile. Otherwise every
+/// field `types` leaves undeclared in a delimited file is `str` (INPUT-5).
 #[derive(Default)]
 pub(super) struct DeclaredTypes<'a> {
     columns: Vec<(&'a str, ColumnType)>,
     inputs: Vec<(&'a str, Stored<'a>)>,
 }
 
-/// Where an input's field types come from before capture.
 enum Stored<'a> {
     Linked(&'a Contract),
     Typeless(&'a [(ast::Named, ColumnType)]),
@@ -112,7 +93,6 @@ enum Stored<'a> {
 }
 
 impl<'a> DeclaredTypes<'a> {
-    /// `contracts` holds each linked input's producer contract by input name.
     pub(super) fn new(
         spec: &'a ast::Spec,
         contracts: impl IntoIterator<Item = (&'a str, &'a Contract)>,
@@ -154,7 +134,6 @@ impl<'a> DeclaredTypes<'a> {
             .collect();
         Self { columns, inputs }
     }
-    /// The type of `name`, a column or a qualified stored field.
     pub(super) fn name(&self, name: &str) -> ResultType {
         let Some((owner, field)) = name.split_once('.') else {
             return ResultType::declared(
@@ -197,8 +176,6 @@ impl TypeEnv for DeclaredTypes<'_> {
 }
 
 impl PreparedSpecification {
-    /// The declared types of this spec's names, its links' producers
-    /// typing the linked inputs.
     pub(super) fn declared_types(&self) -> DeclaredTypes<'_> {
         DeclaredTypes::new(
             self.tree.spec(),
@@ -210,9 +187,8 @@ impl PreparedSpecification {
     }
 }
 
-/// Names typed from the input schemas at a bound site: a field of a named
-/// intermediate by its donor's type, anything else by the binding catalog.
-/// No cells are read and no resolver is called.
+/// Names typed from the input schemas at a bound site. No cells are read and
+/// no resolver is called.
 #[derive(Clone, Copy)]
 pub(super) struct CapturedTypes<'a> {
     donors: binder::Donors<'a>,
@@ -258,9 +234,6 @@ impl<'a> CapturedTypes<'a> {
     pub(super) fn typed(&self, plan: &CompiledExpression) -> CompiledExpression {
         plan.typed(|name| ResultType::known(self.kind(name)))
     }
-    /// Every static type fault of a predicate over this site's names
-    /// (FORMULA-5, FORMULA-12), before any value is read
-    /// ([`predicate_faults`]); true when there was one.
     pub(super) fn predicate(
         &self,
         plan: &CompiledExpression,
@@ -268,10 +241,9 @@ impl<'a> CapturedTypes<'a> {
     ) -> bool {
         self.predicate_over(plan, |_| true, findings)
     }
-    /// [`Self::predicate`] of a predicate a row template evaluates over its
-    /// records, where a field of an input that no declaration types is
-    /// typed by its present values at run time: only the names whose type
-    /// a declaration states are typed here.
+    /// A field of an input that no declaration types is typed by its present
+    /// values at run time: only the names whose type a declaration states are
+    /// typed here.
     pub(super) fn declared_predicate(
         &self,
         plan: &CompiledExpression,
@@ -288,8 +260,6 @@ impl<'a> CapturedTypes<'a> {
             findings,
         )
     }
-    /// [`Self::predicate`] over the names `typed` holds; any other name has
-    /// no type here.
     fn predicate_over(
         &self,
         plan: &CompiledExpression,
@@ -307,7 +277,6 @@ impl<'a> CapturedTypes<'a> {
             findings,
         )
     }
-    /// Every static type fault of a formula over the names `bindings` binds.
     pub(super) fn numeric(
         &self,
         plan: &CompiledExpression,
@@ -337,24 +306,16 @@ impl TypeEnv for CapturedTypes<'_> {
     }
 }
 
-/// Where an input field's type comes from, as a comparison fault's hint
-/// reads it: the specification's input declarations, and the schemas
-/// binding reads, which say whether an input stores a field.
 #[derive(Clone, Copy)]
 pub(super) struct FieldOrigins<'a> {
     pub spec: &'a ast::Spec,
     pub inputs: binder::Inputs<'a>,
-    /// At a lookup filter rebased onto the donor record of the lookup that
-    /// reads it: the donor's name, that lookup, and the declarations, so a
-    /// field the lookup derives has its derivation's type.
+    /// The donor's name, the lookup, and the declarations, so a field the
+    /// lookup derives has its derivation's type.
     pub derived: Option<(&'a str, &'a str, &'a intermediates::Declarations)>,
 }
 
 impl FieldOrigins<'_> {
-    /// Whether `name` is a field of an input that may or may not store it
-    /// ([`binder::Inputs::decides`]), as `check()` reads a field only the
-    /// specification names, and that no lookup [`Self::derived`] names
-    /// derives.
     fn undecided(&self, name: &str) -> bool {
         name.split_once('.').is_some_and(|(owner, field)| {
             !self.inputs.decides(owner, field)
@@ -363,12 +324,8 @@ impl FieldOrigins<'_> {
                 })
         })
     }
-    /// The hint for `name`, a bare name of a field that a delimited input,
-    /// which no schema link types, stores and its `types` leave undeclared,
-    /// so that the field reads as `str` (INPUT-5): the field, why it is
-    /// text, and where its type is declared. A field the input is not
-    /// known to store, as `check()` reads one no declaration states, has
-    /// none.
+    /// The hint for `name`, a field that a delimited input stores and its
+    /// `types` leave undeclared, so that the field reads as `str` (INPUT-5).
     pub(super) fn untyped(&self, name: &str) -> Option<String> {
         let (owner, field) = name.split_once('.')?;
         let source = &self
@@ -392,10 +349,6 @@ impl FieldOrigins<'_> {
     }
 }
 
-/// Every static type fault of a numeric expression or predicate, with
-/// `kind` giving each name's type. A comparison whose `str` operand is an
-/// input field no declaration types names it in a `hint` (INPUT-5,
-/// FORMULA-5).
 fn type_findings(
     plan: &CompiledExpression,
     kind: impl Fn(&str) -> Option<ValueType>,
@@ -408,7 +361,6 @@ fn type_findings(
         .collect()
 }
 
-/// `finding`'s diagnostic, with its hint where `origins` gives one.
 fn project(
     plan: &CompiledExpression,
     finding: &TypeFinding,
@@ -425,8 +377,6 @@ fn project(
     Ok(diagnostic)
 }
 
-/// The hint of a comparison fault whose `str` operand is an input field no
-/// declaration types ([`FieldOrigins::untyped`]).
 fn untyped_field_hint(origins: FieldOrigins<'_>, finding: &TypeFinding) -> Option<String> {
     let TypeFinding::IncompatiblePair {
         left, right, names, ..
@@ -457,11 +407,9 @@ pub(super) fn aggregate_kinds(
     type_findings(plan, kind, source_arguments, Some(origins))
 }
 
-/// Every static type fault of a predicate (FORMULA-5, FORMULA-12), with
-/// `kind` giving each name's type as its site's catalogue reads it: the one
+/// Every static type fault of a predicate (FORMULA-5, FORMULA-12): the one
 /// judgement of every predicate field, so `check()` reports before any
-/// record what a run reports (P9). `origins` is None where the predicate
-/// reads no input field, as a verification reads the output's columns.
+/// record what a run reports (P9).
 pub(super) fn predicate_kinds(
     plan: &CompiledExpression,
     kind: impl Fn(&str) -> Option<ValueType>,
@@ -471,10 +419,8 @@ pub(super) fn predicate_kinds(
 }
 
 /// [`predicate_kinds`] as binding findings, each withheld from `check()`
-/// when an operand of its comparison is a field its input may or may not store:
-/// only the records decide between the fault and an unknown field (D195,
-/// D199).
-/// A run's schemas decide every field, so it withholds none.
+/// when an operand of its comparison is a field its input may or may not
+/// store (D195, D199).
 pub(super) fn predicate_findings(
     plan: &CompiledExpression,
     kind: impl Fn(&str) -> Option<ValueType>,
@@ -495,9 +441,8 @@ pub(super) fn predicate_findings(
         .collect()
 }
 
-/// The names of a comparison fault's operands. A numeric operand's fault
-/// is reported by `check()` over the type its declarations give, as the
-/// `check_unknown_reads` family pins (FORMULA-12).
+/// A numeric operand's fault is reported by `check()` over the type its
+/// declarations give (FORMULA-12).
 fn operands(fault: &TypeFinding) -> impl Iterator<Item = &str> {
     let names: &[Option<String>] = match fault {
         TypeFinding::IncompatiblePair { names, .. } => names,
@@ -506,8 +451,6 @@ fn operands(fault: &TypeFinding) -> impl Iterator<Item = &str> {
     names.iter().filter_map(Option::as_deref)
 }
 
-/// [`predicate_findings`] appended to `findings`; true when the predicate
-/// has a fault, so its site binds no predicate.
 pub(super) fn predicate_faults(
     plan: &CompiledExpression,
     kind: impl Fn(&str) -> Option<ValueType>,
@@ -519,9 +462,7 @@ pub(super) fn predicate_faults(
     findings.len() != start
 }
 
-/// VALUE-24 for a bound derivation at `path`, `expr` declared `target`: no
-/// non-missing result of its type, `result`, converts, or a constant it
-/// returns as written can never convert (#5204). A declared `unconvertible`
+/// VALUE-24 for a bound derivation (#5204). A declared `unconvertible`
 /// answers every failure but its own, so then only its literal is judged.
 pub(super) fn derivation_findings(
     spec: &ast::Spec,
@@ -549,10 +490,9 @@ pub(super) fn derivation_findings(
         .collect()
 }
 
-/// The constants of value fields that `expr` returns as written (COLUMN-10):
-/// a verb's handlers and a flag's values, through each `case` result and
-/// each `first_available` source. A constant an operand returns is another
-/// verb's input, not the derivation's result, and is left to the run.
+/// The constants of value fields that `expr` returns as written (COLUMN-10).
+/// A constant an operand returns is another verb's input, not the
+/// derivation's result, and is left to the run.
 fn returned_constants<'s>(
     spec: &'s ast::Spec,
     expr: ExprId,
@@ -594,10 +534,8 @@ fn returned_constants<'s>(
     }
 }
 
-/// VALUE-24 for the constant `value` written at `path`, which a derivation
-/// declared `target` returns as written. A constant is no data, so a value
-/// that does not convert never will; the finding carries the context its
-/// conversion failure would (VALUE-3).
+/// A constant is no data, so a value that does not convert never will; the
+/// finding carries the context its conversion failure would (VALUE-3).
 fn constant_finding(
     path: &str,
     value: &crate::value::Value,
@@ -616,7 +554,6 @@ fn constant_finding(
 
 /// A value field holds a constant, so `DATE '1900-01-01'` there is text
 /// (COLUMN-10), not the temporal literal an expression field reads (EXPR-5).
-/// The hint names the literal's text when that converts.
 fn literal_hint(value: &crate::value::Value, target: ColumnType) -> Option<String> {
     let crate::value::Value::Str(text) = value else {
         return None;
@@ -635,9 +572,6 @@ fn literal_hint(value: &crate::value::Value, target: ColumnType) -> Option<Strin
     ))
 }
 
-/// VALUE-24: the derivation at `path` declares `target`, which no
-/// non-missing result of type `result` can convert to. The caller exempts a
-/// derivation that declares `unconvertible`, whose literal answers each one.
 fn conversion_finding(path: &str, result: ResultType, target: ColumnType) -> Option<Diagnostic> {
     (!result.converts_to(target)).then(|| {
         Diagnostic::new(

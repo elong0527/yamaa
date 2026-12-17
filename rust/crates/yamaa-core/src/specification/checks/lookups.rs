@@ -1,7 +1,4 @@
-//! Named intermediates and row drivers: SELF declarations (LOOKUP-7),
-//! intermediate admission (LOOKUP-3 to LOOKUP-10), driver admission (ROW-2),
-//! the first row template's SELF reads, and the reads a column completed for
-//! a driver intermediate's rows cannot address.
+//! Intermediate admission (LOOKUP-3 to LOOKUP-10) and driver admission (ROW-2).
 use super::*;
 use crate::diagnostic::{
     lookup::{self, Owner},
@@ -14,8 +11,7 @@ pub(in crate::specification) fn self_findings(spec: &Spec) -> Vec<PreflightFindi
     let mut findings = Vec::new();
     for item in &spec.intermediates {
         // A pair relation refuses either SELF side under LOOKUP-27, and a
-        // counted relation a SELF dataset under LOOKUP-29, whether or not
-        // the specification declares row templates.
+        // counted relation a SELF dataset under LOOKUP-29.
         if item.dataset.name != "SELF" || item.pairs() {
             continue;
         }
@@ -51,14 +47,11 @@ pub(in crate::specification) fn self_findings(spec: &Spec) -> Vec<PreflightFindi
 }
 
 /// The fields a row driver intermediate writes that it may not declare
-/// (ROW-2), in this order. Each counts once written, whatever its value; an
-/// absence answer counts even when written null. Binding refuses the same
-/// list.
+/// (ROW-2), in this order. An absence answer counts even when written null.
 pub(in crate::specification) fn driver_prohibited(
     spec: &Spec,
     item: &ast::Intermediate,
 ) -> Vec<&'static str> {
-    // The absence answer, written `absent`.
     let answer = item
         .absent
         .as_ref()
@@ -79,10 +72,9 @@ pub(in crate::specification) fn driver_prohibited(
 }
 
 /// Without a relation change or `require_match`, an intermediate whose
-/// absence answer is missing, by default or written as missing, reads what
-/// the implicit join reads (LOOKUP-4): one whose `key` lists its input's
-/// declared key (D71). A written field changes the relation even when it is
-/// empty, such as `derivations: {}`.
+/// absence answer is missing reads what the implicit join reads (LOOKUP-4):
+/// one whose `key` lists its input's declared key (D71). A written field
+/// changes the relation even when it is empty.
 fn rename_only(spec: &Spec, item: &ast::Intermediate) -> bool {
     let joins_as_input = spec.keys_as_input(item);
     let changes_relation = [
@@ -108,10 +100,8 @@ fn rename_only(spec: &Spec, item: &ast::Intermediate) -> bool {
 }
 
 /// The fields a pair relation writes beside `inner_join` that it admits none
-/// of (LOOKUP-27), in its listed order: each counts once written,
-/// whatever its value, and an absence answer even when written null. A
-/// counted relation, which pairs and matches nothing, admits neither
-/// `inner_join` nor `key` beside `repeat` either (LOOKUP-29).
+/// of (LOOKUP-27). A counted relation admits neither `inner_join` nor `key`
+/// beside `repeat` either (LOOKUP-29).
 fn pair_prohibited(spec: &Spec, item: &ast::Intermediate) -> Vec<&'static str> {
     let answer = item
         .absent
@@ -139,9 +129,9 @@ fn pair_prohibited(spec: &Spec, item: &ast::Intermediate) -> Vec<&'static str> {
     fields
 }
 
-/// The input whose records the pair relation `item` reads first: its left
-/// side's, through the intermediate the side names. It stands for the pair
-/// relation wherever a row template's driver must be an input (LOOKUP-27).
+/// The input whose records the pair relation `item` reads first stands for
+/// the pair relation wherever a row template's driver must be an input
+/// (LOOKUP-27).
 pub(in crate::specification) fn pair_input<'a>(
     spec: &'a Spec,
     item: &'a ast::Intermediate,
@@ -161,10 +151,7 @@ pub(in crate::specification) fn pair_input<'a>(
 }
 
 /// What keeps the intermediate `other` from being read as a row driver
-/// reads one, by a pair relation's side, a counted relation's dataset or a
-/// record relation's reader: each field a row driver may not declare,
-/// `inner_join` for a pair relation, `repeat` for a counted relation, and
-/// `dataset` when it reads no input (ROW-2, LOOKUP-27, LOOKUP-29, LOOKUP-3).
+/// reads one (ROW-2, LOOKUP-27, LOOKUP-29, LOOKUP-3).
 fn side_prohibited(spec: &Spec, other: &ast::Intermediate) -> Vec<&'static str> {
     let mut prohibited = driver_prohibited(spec, other);
     if other.inner_join.is_some() {
@@ -183,18 +170,9 @@ fn side_prohibited(spec: &Spec, other: &ast::Intermediate) -> Vec<&'static str> 
     prohibited
 }
 
-/// What a pair relation's declaration refuses before any input is read
-/// (LOOKUP-27): each field it admits none of beside `inner_join` and a side
-/// that names `SELF`, in one finding, then each side that names an
-/// intermediate a row template could not drive on (ROW-2). A counted
-/// relation's is the same over its one side, its `dataset`, each field named
-/// before `repeat` (LOOKUP-29), and an `index` that names one of its own
-/// derivations.
 fn pair_findings(spec: &Spec, item: &ast::Intermediate, path: &str) -> Vec<PreflightFinding> {
     let mut findings = Vec::new();
     let name = item.id.name.as_str();
-    // The field that declares the relation, and the right side it names
-    // when a relation gives its records.
     let (declaring, right) = match (&item.repeat, &item.inner_join) {
         (Some(repeat), _) => (render(spec, repeat.meta), None),
         (None, Some(right)) => (render(spec, right.meta), Some(right)),
@@ -274,11 +252,7 @@ fn pair_findings(spec: &Spec, item: &ast::Intermediate, path: &str) -> Vec<Prefl
     findings
 }
 
-/// Declaration failures that precede source access and key-type binding:
-/// identifier collisions, the dataset read, empty and repeated keys, a
-/// rename-only lookup, two absence policies, an order or a position beside
-/// a nearest selection, an unpaired selection, and a pair or counted
-/// relation's constructs and sides.
+/// Declaration failures that precede source access and key-type binding.
 pub(in crate::specification) fn admission_findings(spec: &Spec) -> Vec<PreflightFinding> {
     let mut findings = Vec::new();
     let mut identifiers = BTreeMap::<&str, String>::new();
@@ -427,10 +401,8 @@ pub(in crate::specification) fn admission_findings(spec: &Spec) -> Vec<Preflight
             findings.extend(pivot_findings(spec, item, pivot, &path));
         }
         // A nearest selection chooses by distance, so neither an order nor a
-        // position may choose beside it (LOOKUP-26): each field written
-        // beside it, then `nearest`, in specification order, the first of
-        // them named as the construct. A field so refused is not also
-        // unpaired.
+        // position may choose beside it (LOOKUP-26). A field so refused is not
+        // also unpaired.
         if let Some(nearest) = &item.nearest {
             let written = ["order_by", "keep"]
                 .into_iter()
@@ -479,10 +451,6 @@ pub(in crate::specification) fn admission_findings(spec: &Spec) -> Vec<Preflight
     findings
 }
 
-/// What a pivot admits none of beside it (LOOKUP-28): `columns`,
-/// `require_match` and a `SELF` relation, in that order, then `pivot`, the
-/// first of them named as the construct; and, when those admit it, a
-/// `fields` list that names nothing or names a field twice.
 fn pivot_findings(
     spec: &Spec,
     item: &ast::Intermediate,
@@ -533,10 +501,8 @@ fn pivot_findings(
     findings
 }
 
-/// The input whose records build every row template's rows: a template's
-/// input, or the input its driver intermediate reads. A driver intermediate
-/// declares no relation of its own (ROW-2): each field it writes that it may
-/// not declare refuses it, as binding refuses it.
+/// The input whose records build every row template's rows. A driver
+/// intermediate declares no relation of its own (ROW-2).
 pub(in crate::specification) fn common_driver(spec: &Spec) -> Result<&str, PrepareError> {
     let mut common = None;
     for template in &spec.rows.templates {
@@ -586,11 +552,9 @@ pub(in crate::specification) fn common_driver(spec: &Spec) -> Result<&str, Prepa
 
 /// The first row template's rows exist before any row is completed, so a
 /// read of SELF there, directly or through the `between` values of further
-/// intermediates, finds no completed row (LOOKUP-7). `rows` are that
-/// template's row-phase derivations in construction order, and `filter` its
-/// filter when it is ungrouped: a grouped template's filter reads no
-/// qualified name at all (ROW-6), which binding reports. Every alternative
-/// is checked, selected or not.
+/// intermediates, finds no completed row (LOOKUP-7). `filter` is its filter
+/// when it is ungrouped: a grouped template's filter reads no qualified name
+/// at all (ROW-6), which binding reports.
 pub(in crate::specification) fn first_template(
     spec: &Spec,
     rows: &[ExprId],
@@ -616,7 +580,6 @@ pub(in crate::specification) fn first_template(
         };
         match &spec.expr(e).kind {
             ExprKind::Case(arms) => {
-                // Each `when`'s names, then its alternative, in written order.
                 let mut visits = Vec::new();
                 for arm in arms {
                     if let Some(ExprKind::Formula(formula)) =
@@ -676,15 +639,11 @@ pub(in crate::specification) fn first_template(
     Ok(findings)
 }
 
-/// One step of [`first_template`]'s walk.
 enum Visit {
     Expression(ExprId),
     Names(Vec<String>, String),
 }
 
-/// A read of a first-template SELF lookup, followed through the `between`
-/// value of each intermediate it reads, as the selector runs for the same
-/// row. Report the read, then each value in the order followed.
 fn register(
     named: &intermediates::Declarations,
     name: &str,
@@ -732,13 +691,9 @@ fn register(
 }
 
 /// Whether a column completed for rows the named intermediate `driver`
-/// builds reads a field of it that the column phase cannot address. That
-/// phase reads each row's driver record from the input the intermediate
-/// reads, at the position of the record that built the row (#2829). A field
-/// the intermediate derives has no record there, and a column holding a
-/// qualified aggregate keeps the whole-dataset scope in which the
-/// intermediate is no driver. Preparation refuses such a read before any
-/// data is read, so `check` and `domain` report it alike.
+/// builds reads a field of it that the column phase cannot address (#2829).
+/// Preparation refuses such a read before any data is read, so `check` and
+/// `domain` report it alike.
 pub(in crate::specification) fn unaddressable(
     spec: &Spec,
     root: ExprId,
@@ -782,7 +737,6 @@ pub(in crate::specification) fn unaddressable(
     }))
 }
 
-/// Whether a qualified aggregate occurs at a position below `root`.
 pub(in crate::specification) fn aggregates(spec: &Spec, root: ExprId) -> bool {
     positions(spec, root)
         .into_iter()

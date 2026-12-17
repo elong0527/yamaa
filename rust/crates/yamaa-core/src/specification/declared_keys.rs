@@ -1,7 +1,4 @@
-//! Declared join keys (D23, D63): an implicit join and a qualified aggregate
-//! without `key` match on the input's declared `key`, a named intermediate
-//! states its own unless it drives a row template, and a read of an input
-//! without `key` fails at the read.
+//! Declared join keys (D23, D63).
 use super::*;
 use crate::diagnostic::ConditionCode as Code;
 use crate::test_document::Tree;
@@ -10,7 +7,6 @@ fn text(value: &str) -> Tree {
     Tree::text(value)
 }
 
-/// A column deriving `derivation`, an expression field's text.
 fn column(name: &str, kind: &str, derivation: &str) -> Tree {
     Tree::map(vec![
         ("name", text(name)),
@@ -19,8 +15,6 @@ fn column(name: &str, kind: &str, derivation: &str) -> Tree {
     ])
 }
 
-/// A 1.0 specification over `SRC`, its base, and `DM`, whose `key` is
-/// `key` when given, with the output keys `[STUDYID, USUBJID]`.
 fn spec(dm_key: Option<&[&str]>, columns: Vec<Tree>, extra: Vec<(&str, Tree)>) -> Tree {
     let mut dm = vec![("path", text("dm.csv"))];
     if let Some(key) = dm_key {
@@ -65,7 +59,6 @@ fn spec(dm_key: Option<&[&str]>, columns: Vec<Tree>, extra: Vec<(&str, Tree)>) -
     tree
 }
 
-/// The tree the 1.0 front end lowers the document to.
 fn lowered(tree: Tree) -> ast::Spec {
     crate::test_specification::lower(tree)
 }
@@ -87,7 +80,6 @@ fn schema(fields: &[(&str, ColumnType)]) -> TableSchema {
     .unwrap()
 }
 
-/// `SRC` and `DM`'s schemas: both store `STUDYID` and `USUBJID`.
 fn schemas() -> [TableSchema; 2] {
     [
         schema(&[("STUDYID", ColumnType::Str), ("USUBJID", ColumnType::Str)]),
@@ -105,7 +97,6 @@ fn bind(prepared: &PreparedSpecification) -> Result<ResolvedPlan, BindError> {
     prepared.bind_sources(&[&schemas[0], &schemas[1]])
 }
 
-/// The diagnostics of a refused binding.
 fn refused(prepared: &PreparedSpecification) -> Vec<crate::diagnostic::Diagnostic> {
     let Err(BindError::Invalid(findings)) = bind(prepared) else {
         panic!("binding is refused");
@@ -116,7 +107,6 @@ fn refused(prepared: &PreparedSpecification) -> Vec<crate::diagnostic::Diagnosti
         .collect()
 }
 
-/// The diagnostics of a refused preparation.
 fn unprepared(tree: Tree) -> Vec<crate::diagnostic::Diagnostic> {
     let Err(PrepareError::Invalid(findings)) = prepare(tree) else {
         panic!("preparation is refused");
@@ -124,7 +114,6 @@ fn unprepared(tree: Tree) -> Vec<crate::diagnostic::Diagnostic> {
     findings.iter().map(PreflightFinding::diagnostic).collect()
 }
 
-/// The number of donor fields each join of the plan matches on.
 fn join_keys(plan: &ResolvedPlan) -> Vec<usize> {
     plan.relations()
         .iter()
@@ -149,7 +138,6 @@ fn an_implicit_join_matches_on_the_input_s_declared_key() {
     assert_eq!(join_keys(&plan), [2]);
 }
 
-/// A context of text values, for comparison.
 fn context(pairs: &[(&str, &str)]) -> crate::diagnostic::Context {
     pairs
         .iter()
@@ -157,10 +145,9 @@ fn context(pairs: &[(&str, &str)]) -> crate::diagnostic::Context {
         .collect()
 }
 
-/// A read of an input that declares no `key` fails at the read, naming the
-/// input, and its message names only what every cause of the condition
-/// records (LOOKUP-1, LOOKUP-5, D95). The declarations alone decide it, so a
-/// check reports it before any input is read (D111).
+/// A read of an input that declares no `key` fails at the read (LOOKUP-1,
+/// LOOKUP-5, D95). The declarations alone decide it, so a check reports it
+/// before any input is read (D111).
 #[test]
 fn a_read_of_an_input_without_key_has_no_applicable_keys() {
     let prepared = prepare(spec(None, vec![column("AGE", "int", "DM.AGE")], vec![])).unwrap();
@@ -181,8 +168,6 @@ fn a_read_of_an_input_without_key_has_no_applicable_keys() {
 /// Every declared column is one the input stores and a column of the
 /// current row; the first that is not fails at the read (LOOKUP-5). A check
 /// decides from the declarations that no column is the key's (D111 item 2).
-/// Whether an input no producer links stores the column, only its captured
-/// schema decides, so a check names the column alone there.
 #[test]
 fn every_declared_key_column_is_stored_and_has_a_current_row_value() {
     for (key, code, identifier) in [
@@ -241,14 +226,13 @@ fn a_keyless_qualified_aggregate_matches_on_the_input_s_key() {
     );
 }
 
-/// An intermediate.
 fn intermediate(fields: Vec<(&str, Tree)>) -> Tree {
     Tree::map(fields)
 }
 
 /// A named intermediate states its own key unless it drives a row template
 /// (LOOKUP-3, ROW-2): one without `key` is refused before any input is
-/// read, at its `key`, with the schema's record of a missing field.
+/// read.
 #[test]
 fn an_intermediate_read_as_a_lookup_requires_its_key() {
     let tree = spec(
@@ -349,7 +333,6 @@ fn an_input_key_names_each_column_once() {
     );
 }
 
-/// A row template.
 fn template(id: &str, dataset: &str, derivations: &[(&str, &str)]) -> Tree {
     Tree::map(vec![
         ("id", text(id)),
@@ -438,7 +421,6 @@ fn a_row_driver_read_as_a_lookup_is_refused_at_its_key() {
     assert_eq!(diagnostic.spec_paths, ["intermediates.KEPT.key"]);
 }
 
-/// DM, keyed on `SUBJ`, a column no output, key or other column reads.
 fn keyed_on_an_internal_column(columns: Vec<Tree>) -> Tree {
     let mut tree = spec(Some(&["SUBJ"]), columns, vec![]);
     tree.set(
@@ -526,10 +508,9 @@ fn a_declared_key_s_columns_order_the_join_s_reader() {
 
 /// A layered specification orders its columns by dependency (LAYER-13), and
 /// reads a row template's qualified read of its own driver as the row's own
-/// record, as binding does, never as an implicit join: a template deriving a
-/// key column from its driver does not read that column through the
-/// driver's key. A column's default reads another template's driver
-/// through its key, so it still orders after the key's columns.
+/// record, as binding does, never as an implicit join. A column's default
+/// reads another template's driver through its key, so it still orders after
+/// the key's columns.
 #[test]
 fn ordering_reads_a_row_template_s_own_driver_without_a_join() {
     let mut tree = spec(

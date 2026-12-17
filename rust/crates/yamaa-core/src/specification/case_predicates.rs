@@ -1,4 +1,3 @@
-//! Bind ordered case predicates to the same scalar grain as their derivation.
 use super::*;
 use crate::bound_expression::BoundPredicate;
 
@@ -11,8 +10,8 @@ fn unknown(path: &str, name: &str) -> BindFinding {
     BindFinding::Predicate(finding.diagnostic())
 }
 
-/// Operand binding is shared with expressions; only predicate-name failures
-/// cite FORMULA-9 here. Phase, type and relation failures keep their own owner.
+/// Only predicate-name failures cite FORMULA-9 here. Phase, type and relation
+/// failures keep their own owner.
 pub(super) fn retain_reference_owner(
     findings: &mut [BindFinding],
     catalog: &Catalog,
@@ -61,8 +60,7 @@ pub(super) fn retain_reference_owner(
     Ok(())
 }
 
-/// A case branch's predicate, each name bound once in this scope. `case`
-/// is where the enclosing `case` started recording findings: a row
+/// `case` is where the enclosing `case` started recording findings: a row
 /// template's predicate is built only while the whole `case` has none.
 pub(super) fn bind(
     cx: &mut BindContext<'_, '_>,
@@ -127,11 +125,8 @@ pub(super) fn bind(
     }
 }
 
-/// The implicit template's predicate: a lookup read takes its selector's
-/// record; a driver field of a non-key column is collected over the row's
-/// records; an unknown bare name a single input stores suggests that
-/// input's field; and every static type fault is reported (FORMULA-5,
-/// FORMULA-12).
+/// The implicit template's predicate: every static type fault is reported
+/// (FORMULA-5, FORMULA-12).
 fn implicit_predicate(
     cx: &mut BindContext<'_, '_>,
     implicit: binder::Implicit,

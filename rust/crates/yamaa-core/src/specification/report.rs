@@ -1,5 +1,3 @@
-//! The run report's optional file declaration and its static findings,
-//! without file authority.
 use super::{artifact_profile, unknown_artifact_profile};
 use crate::json::Value as JsonValue;
 use crate::{
@@ -17,21 +15,15 @@ pub enum ReportFinding {
     UnknownProfile {
         path: String,
     },
-    /// `output.report` names the same file as `output.path`.
     Collision {
         path: String,
     },
-    /// Two output files of one producer graph resolve to one location: `right`
-    /// is the later declaration and `left` the earlier one it collides with,
-    /// in the same node or another.
+    /// `right` is the later declaration and `left` the earlier one it collides with.
     GraphCollision {
         left: &'static str,
         right: &'static str,
         path: String,
     },
-    /// An output file of this specification names a file it reads: an
-    /// input's `path` or `schema`, at `read`, or, with no `read`, its entry,
-    /// a layer, a dictionary or a project file it holds.
     ReadCollision {
         output: &'static str,
         read: Option<String>,
@@ -39,9 +31,6 @@ pub enum ReportFinding {
     },
 }
 
-/// Read `output.report` and decide the findings that need no file authority:
-/// a warning without a report file, an unmapped extension and a written path
-/// equal to `output.path`.
 pub(super) fn prepare(
     output: &ast::Output,
     warnings: Vec<String>,

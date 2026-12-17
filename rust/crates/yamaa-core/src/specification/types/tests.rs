@@ -112,8 +112,6 @@ fn predicate_arithmetic_operands_are_typed_as_in_compute() {
             ])]),
         )])
     };
-    // Each non-numeric operand of arithmetic is reported once, and arithmetic
-    // over a faulty operand adds no comparison finding of its own.
     assert_eq!(
         binding_codes(
             case("TERM + 1 > 0 OR DAY - 1 < COUNT OR TERM * 2 = 1"),
@@ -392,7 +390,6 @@ fn empty_column(name: &str) -> Tree {
         ("type", Tree::text("int")),
     ])
 }
-/// A read of `name`, an expression field's text.
 fn source_value(name: &str) -> Tree {
     Tree::text(name)
 }
@@ -595,8 +592,7 @@ fn input_backed_defaults_join_self_donors_while_self_backed_columns_stay_late() 
         .unwrap();
         if !self_backed {
             // Both direct input reads and input-backed named selections are
-            // row defaults under SPEC-6. LATE and ALIAS are therefore derived
-            // in every template and available to its completed SELF donors.
+            // row defaults under SPEC-6.
             let plan = spec.bind(&schema).unwrap();
             let dataset = RegionId::DATASET;
             assert!(plan.column_order(dataset).is_empty());
@@ -741,8 +737,6 @@ fn explicit_named_row_reads_still_promote_their_local_match_defaults() {
     spec.bind(&schema).unwrap();
 }
 
-/// A spec over `inputs` whose columns are `ID` from `base.ID` and `columns`,
-/// each a name, a type and a derivation value.
 fn linked_document(
     inputs: Vec<(&str, Tree)>,
     base: &str,
@@ -785,7 +779,6 @@ fn linked_document(
     ]);
     root.document()
 }
-/// The producing spec: its artifact holds `ID` and the dates `START` and `END`.
 fn producer() -> Document {
     let date = |name: &'static str| (name, "date", Tree::text(format!("RAW.{name}")));
     linked_document(
@@ -866,7 +859,6 @@ fn a_linked_csv_input_has_its_producers_types_before_capture() {
     );
     let prepared = prepare_linked(&consumer, &producer).unwrap();
     assert_eq!(prepared.check_declaration_diagnostics(), []);
-    // A text verb over the same dates is refused with their date type.
     let cased = linked_document(
         vec![linked()],
         "SRC",

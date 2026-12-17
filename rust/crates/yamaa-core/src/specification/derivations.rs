@@ -1,9 +1,3 @@
-//! What preparation refuses in a derivation before any source is read, over
-//! the tree: an operation outside the language, a formula beyond a compiler
-//! limit, a written value its type cannot hold, and each verb's declaration
-//! findings. Every derivation site admits its derivations here, in the
-//! order preparation has always reported them; binding builds each
-//! operation from the tree again.
 use super::*;
 
 fn unsupported(path: &str, operation: &str) -> PrepareError {
@@ -14,10 +8,8 @@ fn unsupported(path: &str, operation: &str) -> PrepareError {
     }])
 }
 
-/// What a derivation's admission reads besides the tree.
 #[derive(Clone, Copy)]
 pub(super) struct Admission<'a> {
-    /// The project calls, each admitted with its definition.
     pub project: Option<&'a functions::Prepared>,
     /// The named intermediates a structured source may read, whose own
     /// records a filter does not select among.
@@ -25,7 +17,6 @@ pub(super) struct Admission<'a> {
 }
 
 impl Admission<'_> {
-    /// Admit the derivation at `e`, nested `depth` operations deep.
     pub(super) fn admit(
         &self,
         spec: &ast::Spec,
@@ -55,7 +46,6 @@ impl Admission<'_> {
                 constant(value, &path)?;
             }
             ExprKind::Call { .. } => {
-                // The tree types the call by the return its definition declares.
                 let project = self.project.ok_or(PrepareError::Internal)?;
                 project.call(e).ok_or(PrepareError::Internal)?;
             }
@@ -83,9 +73,6 @@ impl Admission<'_> {
         Ok(())
     }
 
-    /// A scalar verb: within the depth it adds for its operands, each source
-    /// binding it reads admitted as any source is, then its operation built
-    /// from the tree.
     fn scalar(
         &self,
         spec: &ast::Spec,
@@ -114,8 +101,6 @@ impl Admission<'_> {
         Ok(())
     }
 
-    /// A structured source: its filter within the compiler's limits unless
-    /// it names a named intermediate's own record, and its written `absent`.
     pub(super) fn source(&self, spec: &ast::Spec, e: ExprId) -> Result<(), PrepareError> {
         self.source_filter(spec, e)?;
         source_expressions::Declaration::from_tree(spec, e)?;
@@ -139,8 +124,7 @@ impl Admission<'_> {
     }
 }
 
-/// A predicate beyond the expression compiler's limits is refused at its
-/// field; a grammar finding is binding's to report.
+/// A grammar finding is binding's to report.
 pub(super) fn predicate_limits(spec: &ast::Spec, e: Option<ExprId>) -> Result<(), PrepareError> {
     let Some(ExprKind::Formula(formula)) = e.map(|e| &spec.expr(e).kind) else {
         return Ok(());
@@ -155,11 +139,7 @@ pub(super) fn predicate_limits(spec: &ast::Spec, e: Option<ExprId>) -> Result<()
 }
 
 /// The declaration defects a derivation reports before any of its
-/// references binds, in written order: each `case` predicate's grammar
-/// finding, a flag's condition and its `false_value` without `missing`, a
-/// formula's grammar finding, and a scalar verb's defect and the written
-/// operands it does not take (a padding width, a whole number a temporal
-/// verb counts written as a fraction).
+/// references binds, in written order.
 pub(super) fn declaration_findings(
     spec: &ast::Spec,
     e: ExprId,

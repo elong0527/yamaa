@@ -1,22 +1,5 @@
 //! One binding pass (#2844 rewrite 2, #3139). Every derivation of every spec
-//! binds through [`BindContext::bind`], with one arm per expression kind:
-//! a row template's derivations, the column phase, a lookup's own records
-//! (an intermediate's derivations, an aggregate's bindings, a match value)
-//! and the one implicit template of a spec without `rows`. The context names
-//! the rows a binding is for ([`Scope`]: template, phase, driver, available
-//! columns), the lookups it may read ([`Donors`]), its catalog, and where the
-//! binding writes its column edges and findings.
-//!
-//! The implicit template's rows are its keys' distinct combinations of the base
-//! driver's records, or the records themselves when a window derives a key
-//! ([`Implicit`]). Its reads keep the rules a spec without `rows` has always
-//! bound by: a driver field read by a non-key column collects the distinct
-//! readings of the row's records; another input's field joins on its implicit
-//! join's key, the key that input declares; a lookup read takes the
-//! selector's record without a row template's checks of its keys; a formula
-//! reports its qualified names first; a `case` predicate is typed and may
-//! suggest the input that stores an unknown name; and a formula or
-//! `first_available` in a `case` result binds as those results did before.
+//! binds through [`BindContext::bind`].
 use super::*;
 use crate::{
     dataset::{Intermediate, SecondarySource},
@@ -24,56 +7,40 @@ use crate::{
     reference_scope::{self, Phase, Reach},
 };
 
-/// The rows a binding is for, as the declarations alone decide them
-/// ([`rows::TemplatePhase::scope`], [`rows::Templates::column_bindings`],
-/// [`rows::Implicit::scope`]), so `check()` reads the scopes binding binds
-/// in without a source schema.
+/// The rows a binding is for, as the declarations alone decide them, so
+/// `check()` reads the scopes binding binds in without a source schema.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Scope<'a> {
     pub template: Template<'a>,
     /// Row construction, with a template's `group_by`; or the column phase,
     /// with every grouped template's driver and `group_by` (NAME-4).
     pub phase: Phase<'a>,
-    /// The dataset whose records build the rows.
     pub driver: &'a str,
-    /// The output columns a row-phase derivation may read: those its
-    /// template derives during row construction. `None` reads any column.
+    /// The output columns a row-phase derivation may read. `None` reads any
+    /// column.
     pub available: Option<&'a [usize]>,
 }
 
-/// Whose rows a binding is for.
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Template<'a> {
-    /// The implicit template of a spec without `rows`.
     Implicit(Implicit),
-    /// A row template's row phase, named by its id.
     Row(&'a str),
-    /// No one template: the column phase completes the rows of every
-    /// template that leaves the column to it, and a lookup binds over its
-    /// own records.
     Any,
 }
 
-/// The implicit template of a spec without `rows`: one template over the
-/// base driver, whose keys are computed from one base record each.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Implicit {
-    /// Whether the bound column is a key.
     pub key: bool,
     /// Whether every row is one base record: a window derives a key.
     pub records: bool,
 }
 
 impl Implicit {
-    /// Whether the bound column reads one base record per row: a key does,
-    /// and every column does with record rows.
     pub(super) fn record(&self) -> bool {
         self.key || self.records
     }
 }
 
-/// The named intermediates a binding may read, with their bound relations,
-/// and the inputs whose schemas type the fields those relations store.
 #[derive(Clone, Copy)]
 pub(super) struct Donors<'a> {
     pub named: &'a intermediates::Declarations,
@@ -83,21 +50,12 @@ pub(super) struct Donors<'a> {
 }
 
 impl Donors<'_> {
-    /// The kind of the field `column` of the intermediate `item`'s records:
-    /// a derived field's, or a stored field's as its input's schema decides
-    /// it ([`Inputs::kind_of`]).
     pub(super) fn kind(&self, item: &Intermediate, column: usize) -> Option<ColumnType> {
         self.inputs.source_kind(item, self.secondary, column)
     }
-    /// Whether the schemas decide if the relation `relation` stores the
-    /// field `field` ([`InputSchema::stores`]): an input's schema says, a
-    /// named intermediate leaves a field it does not derive to the input it
-    /// reads, and any other relation's fields are what its binding laid out.
     pub(super) fn decides(&self, relation: &str, field: &str) -> bool {
         self.inputs.decides_through(self.named, relation, field)
     }
-    /// `finding`, withheld from `check()` unless the schemas decide whether
-    /// `relation` stores `field`, on which its wording depends.
     pub(super) fn withhold_unless(
         &self,
         relation: &str,
@@ -112,12 +70,9 @@ impl Donors<'_> {
     }
 }
 
-/// The inputs binding reads: each declared input in authored order, with
-/// its schema ([`InputSchema`]), and the input whose records drive the
-/// rows. Built once where binding starts and carried as this one value to
-/// every layer that reads an input's schema, and to the catalogs and
-/// secondary ports built from it: `run()` binds the captured schemas, and
-/// `check()` the declared ones (#3805).
+/// Built once where binding starts and carried as this one value to every
+/// layer that reads an input's schema: `run()` binds the captured schemas,
+/// and `check()` the declared ones (#3805).
 #[derive(Clone, Copy)]
 pub(super) struct Inputs<'a> {
     pub sources: &'a [SourceDeclaration],
@@ -126,19 +81,15 @@ pub(super) struct Inputs<'a> {
 }
 
 impl<'a> Inputs<'a> {
-    /// The driver's schema, the primary port of the rows' plan.
     pub(super) fn driver_schema(&self) -> &'a InputSchema {
         &self.schemas[self.driver]
     }
-    /// The schema of the input `name`.
     pub(super) fn schema(&self, name: &str) -> Option<&'a InputSchema> {
         self.sources
             .iter()
             .position(|source| source.name == name)
             .map(|index| &self.schemas[index])
     }
-    /// Every input but the driver, in authored order: the secondary ports
-    /// of the rows' plan, laid out as their schemas are.
     pub(super) fn secondary(&self) -> Vec<SecondarySource> {
         self.sources
             .iter()
@@ -151,9 +102,6 @@ impl<'a> Inputs<'a> {
             })
             .collect()
     }
-    /// Whether the schemas decide if the relation `relation` stores the
-    /// field `field`: an input's schema says ([`InputSchema::stores`]), and
-    /// any other relation's fields are what its binding laid out.
     pub(super) fn decides(&self, relation: &str, field: &str) -> bool {
         self.schema(relation)
             .is_none_or(|schema| schema.stores(field).is_some())
@@ -170,8 +118,8 @@ impl<'a> Inputs<'a> {
                     || source.ordinal.as_deref() == Some(field)
             })
     }
-    /// [`Self::decides`], where `relation` may be a named intermediate,
-    /// which leaves a field it does not derive to the input it reads.
+    /// `relation` may be a named intermediate, which leaves a field it does
+    /// not derive to the input it reads.
     pub(super) fn decides_through(
         &self,
         named: &intermediates::Declarations,
@@ -189,10 +137,6 @@ impl<'a> Inputs<'a> {
             _ => true,
         }
     }
-    /// The kind of the field `field` of the relation `relation`, laid out as
-    /// `layout`: an input's stored field as its schema decides it, and any
-    /// other field, of a relation no input is or one an intermediate
-    /// derives, as its layout gives it, which its binding decided.
     pub(super) fn kind_of(
         &self,
         relation: &str,
@@ -207,7 +151,6 @@ impl<'a> Inputs<'a> {
             None => Some(layout),
         }
     }
-    /// The kinds of the fields of `relation`, laid out as `layout`.
     pub(super) fn kinds_of(&self, relation: &str, layout: &TableSchema) -> Vec<Option<ColumnType>> {
         layout
             .columns()
@@ -215,8 +158,6 @@ impl<'a> Inputs<'a> {
             .map(|column| self.kind_of(relation, &column.name, column.kind))
             .collect()
     }
-    /// The catalog fields of `relation`, laid out as `layout`, each with its
-    /// kind ([`Self::kind_of`]).
     pub(super) fn fields_of<'s>(
         &self,
         relation: &str,
@@ -231,9 +172,6 @@ impl<'a> Inputs<'a> {
             })
             .collect()
     }
-    /// The kind of the field `column` of the intermediate `item`'s records,
-    /// whose secondary ports are `secondary`: a derived field's, as its
-    /// donor plan types it, or a stored field's ([`Self::kind_of`]).
     pub(super) fn source_kind(
         &self,
         item: &Intermediate,
@@ -265,8 +203,6 @@ impl<'a> Inputs<'a> {
     }
 }
 
-/// One derivation's binding: its scope, the lookups and fields it may read,
-/// and the column edges and findings it records.
 pub(super) struct BindContext<'a, 'f> {
     pub scope: Scope<'a>,
     pub donors: Donors<'a>,
@@ -282,7 +218,6 @@ pub(super) struct BindContext<'a, 'f> {
 }
 
 impl<'a> BindContext<'a, '_> {
-    /// The row template whose row phase reads, which row-phase findings name.
     pub(super) fn row(&self) -> Option<&'a str> {
         match self.scope.template {
             Template::Row(id) => Some(id),
@@ -295,12 +230,9 @@ impl<'a> BindContext<'a, '_> {
             _ => None,
         }
     }
-    /// The names this binding reads, typed from the captured schemas.
     pub(super) fn captured(&self) -> types::CapturedTypes<'a> {
         types::CapturedTypes::new(self.donors, self.catalog, self.tree.spec())
     }
-    /// Where an input field's type comes from, as a comparison fault's hint
-    /// reads it.
     pub(super) fn origins(&self) -> types::FieldOrigins<'a> {
         types::FieldOrigins {
             spec: self.tree.spec(),
@@ -308,22 +240,17 @@ impl<'a> BindContext<'a, '_> {
             derived: None,
         }
     }
-    /// The tree binding reads.
     pub(super) fn spec(&self) -> &'a ast::Spec {
         self.tree.spec()
     }
-    /// `finding`, a bare name's finding whose cause the catalog's own
-    /// dataset decides (`unknown_field` against `unresolvable_name`,
-    /// NAME-3, FORMULA-9): withheld unless the schemas decide whether that
-    /// dataset stores `name` ([`Donors::withhold_unless`]).
+    /// A bare name's finding whose cause the catalog's own dataset decides
+    /// (`unknown_field` against `unresolvable_name`, NAME-3, FORMULA-9).
     pub(super) fn bare_name(&self, name: &str, finding: BindFinding) -> BindFinding {
         match self.catalog.dataset_name(0) {
             Some(relation) => self.donors.withhold_unless(relation, name, finding),
             None => finding,
         }
     }
-    /// Each bare-name finding from `start` on that the catalog's own dataset
-    /// decides ([`Self::bare_name`]).
     pub(super) fn bare_names_from(&mut self, start: usize) {
         for index in start..self.findings.len() {
             if let BindFinding::OutputReference {
@@ -341,7 +268,6 @@ impl<'a> BindContext<'a, '_> {
         }
     }
 
-    /// Bind one derivation: the expression `e`, which derives `column`.
     /// Preparation admitted every expression it binds, so a value the tree
     /// cannot give binding is an internal failure.
     pub(super) fn bind(
@@ -415,8 +341,6 @@ impl<'a> BindContext<'a, '_> {
         }
     }
 
-    /// A formula in a derivation: bound, or its grammar finding reported
-    /// unless the derivation's declaration findings came first.
     fn compute(&mut self, formula: &ast::Formula) -> Result<Option<Expression>, BindError> {
         let text_path = checks::render(self.spec(), formula.text.meta);
         match &formula.compiled {
@@ -438,10 +362,6 @@ impl<'a> BindContext<'a, '_> {
         }
     }
 
-    /// Every scalar verb: each operand binds as the scope decides
-    /// ([`Self::operand`], or as a source binding binds), binding types it as
-    /// the operation asks and refuses a type it does not accept, and the
-    /// operation gives the plan expression.
     fn scalar(&mut self, e: ExprId, column: usize) -> Result<Option<Expression>, BindError> {
         use crate::scalar_verb::{Completion, Read, Typing};
         let spec = self.spec();
@@ -534,8 +454,6 @@ impl<'a> BindContext<'a, '_> {
         Ok(if done { operation.plan(operands) } else { None })
     }
 
-    /// A read of `name`, a field a named intermediate selects by its donor's
-    /// captured type and anything else by the catalog's.
     fn captured_type(&self, name: &str) -> Option<ColumnType> {
         match self.donors.named.reference(name) {
             Some((index, field)) => self
@@ -551,8 +469,6 @@ impl<'a> BindContext<'a, '_> {
         }
     }
 
-    /// A verb's own refusal of an operand that did not bind because `name`
-    /// is unknown, in place of each reference refusal since `mark`.
     fn unknown(&mut self, mark: usize, name: &str, unknown: crate::scalar_verb::Unknown) {
         if !unknown.qualified && name.contains('.') {
             return;
@@ -605,10 +521,6 @@ impl<'a> BindContext<'a, '_> {
         Ok(if refused { None } else { bound })
     }
 
-    /// A project function call. A row template's call reads its row's
-    /// record; the implicit template's reads one base record for a key or
-    /// with record rows, and otherwise collects the distinct readings of the
-    /// records that feed the key combination.
     pub(super) fn call(&mut self, call: usize) -> Result<Option<Expression>, BindError> {
         let calls = self.project.ok_or(BindError::Internal)?;
         let (source_mode, reach) = match self.implicit() {
@@ -647,9 +559,6 @@ impl<'a> BindContext<'a, '_> {
         }
     }
 
-    /// One named read: a column, a field of an input's record, or a field a
-    /// named intermediate selects. Every operand, predicate name and formula
-    /// name binds here, as the scope decides.
     pub(super) fn operand(
         &mut self,
         name: &str,
@@ -669,8 +578,6 @@ impl<'a> BindContext<'a, '_> {
         self.direct_read(name, path)
     }
 
-    /// A read the catalog answers: another input's field through its
-    /// implicit join, a driver field, or a column, each in this scope.
     pub(super) fn direct_read(
         &mut self,
         name: &str,
@@ -747,10 +654,6 @@ impl<'a> BindContext<'a, '_> {
         }))
     }
 
-    /// The implicit template's named read: another input's field joins on
-    /// its implicit join's key, the key that input declares; a lookup read
-    /// takes the selector's own record; a driver field of a non-key column
-    /// collects the distinct readings of the row's records.
     fn implicit_operand(
         &mut self,
         implicit: Implicit,
@@ -843,8 +746,7 @@ impl<'a> BindContext<'a, '_> {
         Ok(Some(source))
     }
 
-    /// A formula: each name it reads binds in written order; a qualified
-    /// name must name a lookup, except over a lookup's own records.
+    /// A qualified name must name a lookup, except over a lookup's own records.
     fn formula(
         &mut self,
         compiled: &CompiledExpression,
@@ -904,8 +806,7 @@ impl<'a> BindContext<'a, '_> {
     }
 
     /// The implicit template's formula reports every qualified name that
-    /// names no lookup first (FORMULA-9), then binds its lookup reads, then
-    /// its columns.
+    /// names no lookup first (FORMULA-9).
     fn implicit_formula(
         &mut self,
         compiled: &CompiledExpression,
@@ -978,8 +879,6 @@ impl<'a> BindContext<'a, '_> {
         self.numeric(compiled, bindings, before)
     }
 
-    /// A formula in a `case` result of the implicit template reads a lookup
-    /// or a column; any other name is unknown.
     pub(super) fn branch_formula(
         &mut self,
         compiled: &CompiledExpression,
@@ -1030,7 +929,6 @@ impl<'a> BindContext<'a, '_> {
         self.numeric(compiled, bindings, before)
     }
 
-    /// A formula's static types over the names it bound, then its plan.
     fn numeric(
         &mut self,
         compiled: &CompiledExpression,
@@ -1045,10 +943,6 @@ impl<'a> BindContext<'a, '_> {
             .map_err(BindError::InvalidNumericBinding)
     }
 
-    /// `first_available`: each source binds as a structured source of the
-    /// row's own scope. In a `case` result of the implicit template a source
-    /// read of a non-key column collects the distinct readings of the row's
-    /// records, unless record rows make the row one record.
     pub(super) fn first_available(
         &mut self,
         selection: &source_expressions::FirstAvailable,
@@ -1096,9 +990,6 @@ impl<'a> BindContext<'a, '_> {
         )
     }
 
-    /// The implicit template's `first_available` binds each source as its
-    /// structured sources bind. A collected read of a non-key column stays a
-    /// collection; with record rows each source reads the row's record.
     fn implicit_first_available(
         &mut self,
         implicit: Implicit,

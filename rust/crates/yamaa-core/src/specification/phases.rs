@@ -1,29 +1,11 @@
 //! Per-template phase sets (#2754): which columns each row template
 //! completes in the row phase, before its filter runs. The column phase
-//! completes every other column for that template's rows, over the
-//! constructed dataset, so a column is row-only, column-only or mixed by
-//! construction and needs no third state.
+//! completes every other column for that template's rows.
 //!
-//! A template's row phase starts from
-//!
-//! - its own derivations;
-//! - the defaults its filter reads, and, when it does not group, the
-//!   columns each lookup its filter reads matches on;
-//! - the output keys, when the template reads another input or a lookup
-//!   before its filter (key needs);
-//! - in every template, the donor fields of the SELF lookups, the defaults
-//!   that read ODM items, and the defaults that read the driver of a
-//!   grouped template;
-//!
-//! and is closed over what its row-local defaults read. A default is row
-//! local unless it holds an aggregate or a window, as the whole expression
-//! or as a `case` result, reads a SELF lookup or reads a column that is not
-//! row local (SPEC-6); a template cannot replace a default that is not row
-//! local.
-//!
-//! What a derivation reads comes from [`Spec::reads`]: the columns it reads
-//! in the row's scope, and the columns each lookup it reads matches the row
-//! on.
+//! A default is row local unless it holds an aggregate or a window, as the
+//! whole expression or as a `case` result, reads a SELF lookup or reads a
+//! column that is not row local (SPEC-6); a template cannot replace a default
+//! that is not row local.
 
 use super::{PreflightFinding, PrepareError};
 use crate::ast::{ExprId, ExprKind, JoinKey, Read, Scope, Spec, Step, Template};
@@ -48,10 +30,7 @@ impl NotRowLocal {
     }
 }
 
-/// The columns each row template completes in the row phase, in
-/// declaration order. `driver` drives a template that names none. A
-/// template's own derivation of a column whose default is not row local is
-/// refused, with the reason the default is not.
+/// `driver` drives a template that names none.
 pub(super) fn row_phases(spec: &Spec, driver: &str) -> Result<Vec<Vec<usize>>, PrepareError> {
     let phases = Phases { spec, driver };
     let count = spec.columns.len();
@@ -62,8 +41,6 @@ pub(super) fn row_phases(spec: &Spec, driver: &str) -> Result<Vec<Vec<usize>>, P
                 .map(|root| (phases.not_row_local(root), phases.needs(root)))
         })
         .collect::<Vec<_>>();
-    // A default that reads a column that is not row local is not row local
-    // either, for the reason that column is not.
     let mut reason = defaults
         .iter()
         .map(|default| default.as_ref().and_then(|(reason, _)| *reason))
@@ -155,7 +132,6 @@ impl<'a> Phases<'a> {
             .position(|column| column.name.name == name)
     }
 
-    /// An unqualified name of an output column.
     fn output(&self, name: &str) -> Option<usize> {
         (!name.contains('.')).then(|| self.column(name)).flatten()
     }
@@ -203,10 +179,8 @@ impl<'a> Phases<'a> {
             .collect()
     }
 
-    /// The names `root` reads for the current row: each name read in the
-    /// row's scope, except an ODM item, which names its dataset
-    /// (NAME-7), and each key column an aggregate pairs with the row's
-    /// same-named value.
+    /// The names `root` reads for the current row, except an ODM item, which
+    /// names its dataset (NAME-7).
     fn row_reads(&self, root: ExprId) -> Vec<&'a str> {
         let spec = self.spec;
         let mut names = Vec::new();
@@ -232,10 +206,7 @@ impl<'a> Phases<'a> {
     }
 
     /// The columns the lookup at `index` matches the current row on
-    /// (LOOKUP-25): the current-row values its key pairs with donor columns,
-    /// the output keys when it declares no key, the reference of its nearest
-    /// selection, and its range value, followed into the lookup that value
-    /// reads. A lookup already followed is not followed again; binding
+    /// (LOOKUP-25). A lookup already followed is not followed again; binding
     /// reports such a cycle.
     fn matches(&self, index: usize, followed: &mut Vec<usize>, out: &mut Vec<usize>) {
         if followed.contains(&index) {
@@ -284,12 +255,9 @@ impl<'a> Phases<'a> {
         }
     }
 
-    /// The columns `root` needs before it completes in the row phase: the
-    /// columns each lookup it reads matches on, then the columns it reads.
-    /// A structured source's range value is one of those reads wherever the
-    /// source is written, so a row-local default it names completes in the
-    /// row phase (SPEC-6), and a default it names that is not row local
-    /// leaves the reading default not row local either.
+    /// The columns `root` needs before it completes in the row phase. A
+    /// structured source's range value is one of its reads wherever the
+    /// source is written (SPEC-6).
     fn needs(&self, root: ExprId) -> Vec<usize> {
         let mut needs = Vec::new();
         for read in self.all_reads(root, Scope::Row) {
@@ -305,9 +273,6 @@ impl<'a> Phases<'a> {
         needs
     }
 
-    /// Why the default `root` is not row local, before what it reads: it
-    /// holds an aggregate, which reduces its relation, or a window, which
-    /// spans the complete constructed dataset, or it reads a SELF lookup.
     fn not_row_local(&self, root: ExprId) -> Option<NotRowLocal> {
         if self.holds(root, |kind| matches!(kind, ExprKind::Aggregate(_))) {
             return Some(NotRowLocal::Aggregate);
@@ -321,10 +286,8 @@ impl<'a> Phases<'a> {
             .then_some(NotRowLocal::SelfIntermediate)
     }
 
-    /// Whether `e`, or a case result below it, is an operation that
-    /// `operation` accepts. Outside an aggregate's own key values, a case
-    /// result is the only place where one operation nests in another
-    /// (EXPR-3), so this finds the operation anywhere in a derivation.
+    /// Outside an aggregate's own key values, a case result is the only place
+    /// where one operation nests in another (EXPR-3).
     fn holds(&self, e: ExprId, operation: fn(&ExprKind) -> bool) -> bool {
         let kind = &self.spec.expr(e).kind;
         operation(kind)
@@ -332,10 +295,8 @@ impl<'a> Phases<'a> {
                 if arms.iter().any(|arm| self.holds(arm.result, operation)))
     }
 
-    /// The columns every template's row phase starts from: the donor fields
-    /// of the SELF lookups, the defaults that read ODM items, which own each
-    /// template's item scope and row identity, and the defaults that read
-    /// the driver of a grouped template.
+    /// The defaults that read ODM items own each template's item scope and
+    /// row identity.
     fn shared(&self) -> Vec<usize> {
         let mut shared = self.donor_fields();
         for column in 0..self.spec.columns.len() {
@@ -350,10 +311,6 @@ impl<'a> Phases<'a> {
         shared.into_iter().collect()
     }
 
-    /// The output columns the SELF lookups read from completed rows: their
-    /// keys, order, filter, derivations, range bounds, selected columns,
-    /// nearest source and unique checks, and the fields any derivation reads
-    /// through one.
     fn donor_fields(&self) -> BTreeSet<usize> {
         let spec = self.spec;
         let mut fields = BTreeSet::new();
@@ -371,8 +328,6 @@ impl<'a> Phases<'a> {
                 }
                 _ => {}
             }
-            // Its order, filter and derivations read donor fields, bare or
-            // qualified by SELF.
             let roots = item
                 .order_by
                 .iter()
@@ -422,13 +377,9 @@ impl<'a> Phases<'a> {
     }
 
     /// The defaults that read the driver of a grouped template and no
-    /// lookup, which every template completes in the row phase: their source
-    /// reads cannot complete in the column phase under a grouped context they
-    /// cannot admit. A default that reads a lookup stays with the templates
-    /// that need it (LOOKUP-12), and one that reads only other inputs stays in
-    /// the column phase, where it binds against each row's own driver.
-    /// Windows, aggregates and the verbs that stay there (a mapping) stay in
-    /// the column phase.
+    /// lookup: their source reads cannot complete in the column phase under a
+    /// grouped context they cannot admit. A default that reads a lookup stays
+    /// with the templates that need it (LOOKUP-12).
     fn grouped_driver_reads(&self) -> Vec<usize> {
         let grouped = self
             .spec
@@ -465,9 +416,6 @@ impl<'a> Phases<'a> {
             .collect()
     }
 
-    /// The columns a template's filter needs before it runs: the defaults it
-    /// reads and, when the template does not group, the columns each lookup
-    /// it reads matches on.
     fn filter_needs(&self, template: &Template) -> Vec<usize> {
         let Some(filter) = template.filter else {
             return Vec::new();
@@ -491,15 +439,9 @@ impl<'a> Phases<'a> {
         needs
     }
 
-    /// Each template's key needs. A template whose filter or own derivations
-    /// read another input or a lookup matches on the output keys before its
-    /// filter runs, so it completes their defaults in the row phase; a read
-    /// qualified by its own driver is a read of its record. A key whose
-    /// default reads a lookup joins only those templates, so that a
-    /// candidate another template's filter suppresses never reads that lookup
-    /// (LOOKUP-12); any other key joins every template once one needs keys,
-    /// so that no column-phase source read runs under a grouped context it
-    /// cannot admit. A window key spans the constructed dataset.
+    /// A key whose default reads a lookup joins only the templates that need
+    /// keys, so that a candidate another template's filter suppresses never
+    /// reads that lookup (LOOKUP-12).
     fn key_needs(&self) -> Vec<Vec<usize>> {
         let templates = &self.spec.rows.templates;
         let needing = templates
@@ -558,15 +500,13 @@ mod tests {
     use crate::test_document::Tree;
     use crate::test_specification::{column, derivation, document, lower, op};
 
-    /// Columns after `ID` (read from `SRC.ID`), with row templates and any
-    /// other fields.
+    /// Columns after `ID` (read from `SRC.ID`).
     fn phases(
         columns: Vec<Tree>,
         extra: Vec<(&str, Tree)>,
     ) -> Result<Vec<Vec<usize>>, PrepareError> {
         row_phases(&lower(document(columns, extra)), "SRC")
     }
-    /// A derivation of the text `value`, quoted as an expression's literal.
     fn literal(value: &str) -> Tree {
         derivation(constant(value))
     }
@@ -626,12 +566,9 @@ mod tests {
             vec![("rows", rows)],
         )
         .unwrap();
-        // The closure follows the default of every column in the row phase,
-        // the first template's own C included.
         assert_eq!(sets, [vec![0, 1, 2, 3], vec![0, 4]]);
     }
 
-    /// A `row_number` over the whole constructed dataset, ordered by `ID`.
     fn window() -> Tree {
         op(
             "row_number",
@@ -641,7 +578,6 @@ mod tests {
             )]),
         )
     }
-    /// An aggregate over SRC, matched on the output keys.
     fn sum() -> Tree {
         op("aggregate", Tree::text("SUM(SRC.ID)"))
     }
@@ -649,7 +585,6 @@ mod tests {
     fn constant(value: &str) -> Tree {
         Tree::text(format!("'{value}'"))
     }
-    /// A `case` that gives `result` when `ID > 0`, and `fallback` otherwise.
     fn positive(result: Tree, fallback: Tree) -> Tree {
         op(
             "case",
@@ -659,8 +594,6 @@ mod tests {
             ]),
         )
     }
-    /// Each refused default: its column, the templates that name it and why
-    /// it is not row local.
     fn refused(findings: &[PreflightFinding]) -> Vec<(&str, Vec<&str>, &str)> {
         findings
             .iter()
@@ -700,7 +633,6 @@ mod tests {
             vec![
                 column("TOTAL", "int", derivation(sum())),
                 column("NUMBER", "int", derivation(window())),
-                // Not row local because it reads a window.
                 column("NEXT", "int", compute("NUMBER + 1")),
                 column("EARLIER", "int", source("PRIOR.ID")),
             ],
@@ -745,7 +677,6 @@ mod tests {
             vec![
                 column("TOTAL", "int", derivation(positive(sum(), constant("0")))),
                 column("NESTED", "int", derivation(otherwise(otherwise(sum())))),
-                // Not row local because it reads TOTAL.
                 column("NEXT", "int", compute("TOTAL + 1")),
                 column("BOTH", "int", derivation(positive(window(), sum()))),
             ],
@@ -769,7 +700,6 @@ mod tests {
 
     #[test]
     fn a_row_phase_leaves_an_aggregate_in_a_case_result_to_the_column_phase() {
-        // `reads` reads TOTAL and PLAIN in its own derivation of SHARE.
         let rows = Tree::list(vec![row(
             "reads",
             vec![
@@ -866,7 +796,6 @@ mod tests {
         let sets = phases(
             vec![
                 column("ITEM", "str", derivation(op("odm", Tree::text("SRC.IT")))),
-                // Dictionary data and literal text read no ODM item.
                 column("MAPPED", "str", mapping),
                 column("TEXT", "str", literal("SRC.IT.TEST.OID")),
                 column("ORDER", "int", literal("1")),
@@ -877,7 +806,6 @@ mod tests {
         assert_eq!(sets, [vec![0, 1, 4], vec![0, 1, 4]]);
     }
 
-    /// A structured source of `PERIODS.PERIOD` whose range value is `value`.
     fn structured(value: &str) -> Tree {
         op(
             "source",
@@ -894,7 +822,6 @@ mod tests {
             ]),
         )
     }
-    /// A `case` whose one branch is `result`.
     fn otherwise(result: Tree) -> Tree {
         op(
             "case",

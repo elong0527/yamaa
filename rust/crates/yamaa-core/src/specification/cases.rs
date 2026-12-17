@@ -1,9 +1,6 @@
-//! Bounded ordered `case`. Unselected branches have no runtime effects.
 use super::*;
 use crate::dataset::CaseBranch;
 
-/// The grammar finding of an arm's `when`, which binding reports when it
-/// reaches the arm.
 pub(super) fn invalid_predicate(
     spec: &ast::Spec,
     arm: &ast::Arm,
@@ -24,8 +21,6 @@ pub(super) fn invalid_predicate(
     }
 }
 
-/// Admit the `case` at `e`, `depth` operations deep: each arm's `when`
-/// within the compiler's limits, then its result.
 pub(super) fn admit(
     spec: &ast::Spec,
     e: ExprId,
@@ -54,10 +49,8 @@ pub(super) fn admit(
 
 /// A verb's declaration defect (a `str_pad` width) shares its derivation's
 /// authored declaration-validation order with the expression defects of its
-/// predicates and formulas, before any reference binding: when the
-/// derivation at `e` holds one (or a flag's defect), its declaration findings
-/// are reported now, and the binding that follows reports none of them
-/// again. Other derivations keep their binding checkpoint.
+/// predicates and formulas, before any reference binding: the binding that
+/// follows reports none of them again.
 pub(super) fn padding_findings(
     spec: &ast::Spec,
     e: ExprId,
@@ -127,10 +120,6 @@ pub(super) fn padding_findings(
     Ok(true)
 }
 
-/// Ordered branches, each a predicate and a result bound in this scope. In
-/// the implicit template a result's formula and `first_available` bind as
-/// its case branches always have: a formula reads only lookups and columns,
-/// and a source of `first_available` binds as a row template's would.
 pub(super) fn bind(
     cx: &mut BindContext<'_, '_>,
     arms: &[ast::Arm],

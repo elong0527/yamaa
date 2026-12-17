@@ -1,4 +1,3 @@
-//! Own original-document preflight vocabulary and authored geometry at its cause.
 use super::PreflightFinding;
 use crate::diagnostic::{ConditionCode as C, Context, Diagnostic};
 use crate::json::Value as V;
@@ -21,8 +20,6 @@ fn context<const N: usize>(fields: [(&str, V); N]) -> Context {
 }
 
 impl PreflightFinding {
-    /// Preserve the compiler's ordered findings and authored paths. This does not
-    /// perform validation again, consult a source, or choose a host representation.
     pub fn diagnostic(&self) -> Diagnostic {
         let (code, paths, context): (C, Vec<String>, Context) = match self {
             Self::IntegerLiteralOverflow { path, value } => (
@@ -148,8 +145,6 @@ impl PreflightFinding {
                 vec![format!("keys[{position}]")],
                 context([("column", text(column))]),
             ),
-            // The driver a specification names, null when it names none, and
-            // no row template, as a row template's driver is reported.
             Self::DriverUnavailable { dataset } => (
                 C::PreflightDriverUnavailable,
                 vec!["base".into()],
@@ -160,7 +155,6 @@ impl PreflightFinding {
                 vec![format!("input.{domain}"), "domain".into()],
                 context([("identifier", text(domain))]),
             ),
-            // A positional input's hint names the profile that reads it.
             Self::UnknownSourceProfile {
                 dataset,
                 path,

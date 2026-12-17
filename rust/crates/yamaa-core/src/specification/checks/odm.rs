@@ -1,11 +1,8 @@
-//! ODM reads: the inputs they read, and their scopes and filters, which
-//! depend only on the specification (ODM-*).
+//! ODM reads' scopes and filters depend only on the specification (ODM-*).
 use super::*;
 use crate::diagnostic::{ConditionCode as C, OdmFinding, OdmLocation};
 use std::collections::BTreeSet;
 
-/// Every derivation root, each with where its reads are: column defaults,
-/// then row overrides, then intermediate derivations.
 fn derivation_sites(spec: &Spec) -> Vec<(ExprId, OdmLocation, Option<usize>, Option<&str>)> {
     let mut sites = Vec::new();
     for column in &spec.columns {
@@ -36,8 +33,7 @@ fn derivation_sites(spec: &Spec) -> Vec<(ExprId, OdmLocation, Option<usize>, Opt
     sites
 }
 
-/// The ODM reads below `root` in written order, each with whether it is
-/// read inside an aggregate.
+/// The ODM reads below `root`, each with whether it is read inside an aggregate.
 fn reads(spec: &Spec, root: ExprId) -> Vec<(ExprId, bool)> {
     let mut found = Vec::new();
     let mut stack = vec![(root, false)];
@@ -53,12 +49,10 @@ fn reads(spec: &Spec, root: ExprId) -> Vec<(ExprId, bool)> {
     found
 }
 
-/// Whether a derivation reads ODM items anywhere below `root`.
 pub(in crate::specification) fn reads_odm(spec: &Spec, root: ExprId) -> bool {
     !reads(spec, root).is_empty()
 }
 
-/// The ODM item an `odm` read names, with its dataset.
 fn item(spec: &Spec, e: ExprId) -> Result<(&str, &str), PrepareError> {
     let ExprKind::Odm(read) = &spec.expr(e).kind else {
         return Err(PrepareError::Internal);
@@ -68,7 +62,6 @@ fn item(spec: &Spec, e: ExprId) -> Result<(&str, &str), PrepareError> {
     Ok((item, dataset))
 }
 
-/// The inputs read as ODM: the dataset of each `odm` read in a derivation.
 pub(in crate::specification) fn inputs(spec: &Spec) -> Result<BTreeSet<&str>, PrepareError> {
     let mut found = BTreeSet::new();
     for (root, ..) in derivation_sites(spec) {
@@ -79,9 +72,6 @@ pub(in crate::specification) fn inputs(spec: &Spec) -> Result<BTreeSet<&str>, Pr
     Ok(found)
 }
 
-/// Each `odm` read's scope and filter names, in derivation order: a read of
-/// an undeclared input, a read outside a context its dataset drives, and
-/// each filter name that is no ODM field of its dataset.
 pub(in crate::specification) fn context_findings(
     spec: &Spec,
 ) -> Result<Vec<PreflightFinding>, PrepareError> {
