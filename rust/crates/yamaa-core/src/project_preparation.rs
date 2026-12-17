@@ -1,22 +1,12 @@
 //! Capture, lower and admit project dependencies through the resolver port.
-//! Code activation, study data and publication authority are absent from this service.
 //!
 //! The caller supplies one project file, which the decoder admits as a 1.0
-//! project (SCHEMA-2). A project file that names a `parent` lowers composed
-//! with its parent chain ([`crate::project_layers`], PROJECT-16). Each
-//! captured file lowers once into its root ([`crate::ast::project`]); every
-//! later read is of those roots. Paths a project writes resolve from the
-//! project file, a parent's respelled from it so that each names the
-//! location beside the file that writes it (PROJECT-4).
-//!
-//! A project lists its function files in `functions` and holds each host
-//! language's lock in `environments.<host>.lock` (D8). Each listed function
-//! file is read, whichever host languages it implements; the host reads only
-//! its own lock (PROJECT-2). An engine that claims no host language, such as
-//! the command line's, reads no `environments` entry, so no lock (#3030
-//! section 2.10). A codelist source and an analysis results source are each
-//! written inline or as the path of a file, which the one capture reads
-//! (CT-1, DEFINE-32).
+//! project (SCHEMA-2). Paths a project writes resolve from the project file, a
+//! parent's respelled from it so that each names the location beside the file
+//! that writes it (PROJECT-4). An engine that claims no host language reads no
+//! `environments` entry, so no lock (#3030 section 2.10). A codelist source and
+//! an analysis results source are each written inline or as the path of a
+//! file, which the one capture reads (CT-1, DEFINE-32).
 use crate::{
     ast::{self, AnalysisResultsSource, CodelistSource},
     decoder::Decoder,
@@ -29,7 +19,7 @@ use crate::{
     schema::Document,
 };
 
-/// Retained host identity and exact byte snapshot; identity is never a digest.
+/// Identity is never a digest.
 #[derive(Clone, Debug)]
 pub struct Source {
     pub identity: String,
@@ -46,24 +36,15 @@ pub enum Kind {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Origin {
     Lock,
-    /// A function file the project lists, by its index in `functions`.
     FunctionFile(usize),
     Codelist(usize),
-    /// An analysis results file the `adam` section lists, by its index in
-    /// `analysis_results`.
     AnalysisResults(usize),
 }
-/// Closed structural targets are selected by the application, never by a host callback.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DecodeTarget {
-    /// The caller's project file, which declares `yamaa` and `type: project`.
     Project,
-    /// A function file, which declares `yamaa` and `type: function`.
     FunctionFile,
-    /// A codelist file, which declares `yamaa` and `type: codelists`.
     CodelistFile,
-    /// An analysis results file, which declares `yamaa` and
-    /// `type: analysis_results`.
     AnalysisResultsFile,
 }
 
@@ -73,7 +54,6 @@ pub enum CaptureFailure<E, D, X> {
     Port(E),
     #[error("project preparation interrupted: {0:?}")]
     Interrupted(E),
-    /// The held lock is no packaging lock the engine reads.
     #[error("project preparation lock syntax")]
     Lock,
     #[error("project preparation limit: {0:?}")]
@@ -103,11 +83,8 @@ pub struct LockCapture {
     pub source: Source,
     pub kind: LockKind,
 }
-/// Successful typed-source indices retain their authored declaration coordinates.
 #[derive(Debug, Default)]
 pub struct SourceOrigins {
-    /// The name each admitted definition's function file declares, in
-    /// listing order.
     pub functions: Vec<String>,
     /// The index in `functions` of the file each admitted definition was read
     /// from, parallel to [`SourceOrigins::functions`].
@@ -116,34 +93,24 @@ pub struct SourceOrigins {
 }
 #[derive(Debug)]
 pub struct PreparedEnvironment<D, R> {
-    /// The project file lowered.
     pub project: ast::Project,
     pub origins: SourceOrigins,
-    /// The caller-supplied project file.
     pub root: D,
-    /// The project's parent chain, from the entry up, as captured and decoded.
     pub parents: Vec<crate::inheritance_capture::CapturedParent<R>>,
-    /// The layer each path of the composed project holds the value of; empty
-    /// for a project file that names no parent (PROJECT-16).
+    /// Empty for a project file that names no parent (PROJECT-16).
     pub provenance: Vec<crate::project_layers::Contribution>,
     pub captures: Vec<DocumentCapture<D>>,
     pub lock: Option<LockCapture>,
     pub environment: Environment,
-    /// The analysis results sources the `adam` section declares, inline and
-    /// from the files it lists, in written order (DEFINE-32).
     pub analysis_results: Vec<ast::AnalysisResults>,
 }
 #[derive(Debug)]
 pub struct RejectedEnvironment<E, D, X, R> {
-    /// The host language, or none for an engine that claims no host language.
     pub host: Option<Language>,
-    /// The project file lowered.
     pub project: ast::Project,
     pub draft: Box<Draft>,
     pub origins: SourceOrigins,
     pub root: D,
-    /// The project's parent chain and the provenance of its composition, as
-    /// [`PreparedEnvironment`] holds them.
     pub parents: Vec<crate::inheritance_capture::CapturedParent<R>>,
     pub provenance: Vec<crate::project_layers::Contribution>,
     pub captures: Vec<DocumentCapture<D>>,
@@ -172,8 +139,6 @@ pub enum Failure<E, D, X, R> {
     },
     #[error("project preparation rejected: {0:?}")]
     Rejected(Box<RejectedEnvironment<E, D, X, R>>),
-    /// The project file, admitted as `root`, names a `parent`, and its
-    /// layers do not compose (PROJECT-16).
     #[error("project preparation layers: root={root:?}, failure={failure:?}")]
     Layers {
         root: Box<D>,
@@ -181,12 +146,8 @@ pub enum Failure<E, D, X, R> {
     },
 }
 
-/// Preparation moves both admitted metadata and original boundary evidence.
 pub type PreparationResult<E, D, X, R> = Result<PreparedEnvironment<D, R>, Failure<E, D, X, R>>;
 
-/// Resolve and capture one file the project names, under the shared size
-/// cap. An interrupt aborts immediately; ordinary independent failures
-/// collect.
 fn capture<P: Resolver, D, X>(
     port: &mut P,
     kind: Kind,
@@ -218,14 +179,11 @@ fn capture<P: Resolver, D, X>(
     Ok(Source { identity, bytes })
 }
 
-/// One captured YAML dependency with its lowered root, or the retained
-/// failure of that single source.
 type Captured<P, D, T> = Result<
     (<D as Decoder>::Admitted, T),
     CaptureFailure<<P as Resolver>::Error, <D as Decoder>::Admitted, <D as Decoder>::DocumentError>,
 >;
 
-/// Capture, decode and lower one declared YAML dependency.
 fn capture_document<P: Resolver, D: Decoder, T>(
     port: &mut P,
     decoder: &mut D,
@@ -248,7 +206,6 @@ fn capture_document<P: Resolver, D: Decoder, T>(
     }
 }
 
-/// The value of one preparation step, or the interrupt that aborts it.
 type Step<T, P, D> = Result<
     T,
     Failure<
@@ -259,14 +216,12 @@ type Step<T, P, D> = Result<
     >,
 >;
 
-/// The failures, origins and captures one preparation collects.
 struct Collected<E, D, X> {
     failures: Vec<SourceFailure<E, D, X>>,
     origins: SourceOrigins,
     captures: Vec<DocumentCapture<D>>,
 }
 
-/// Keep one dependency's failure, or abort on an interrupt.
 fn collect<E, D, X, R, T>(
     failures: &mut Vec<SourceFailure<E, D, X>>,
     (origin, written): (Origin, &str),
@@ -290,8 +245,6 @@ fn collect<E, D, X, R, T>(
     }
 }
 
-/// Prepare the project file `source` for the host language `host`, or for an
-/// engine that claims none (`None`), which reads no `environments` entry.
 pub fn prepare<P: Resolver, D: Decoder>(
     decoder: &mut D,
     source: Source,
@@ -428,8 +381,7 @@ pub fn prepare<P: Resolver, D: Decoder>(
     }
 }
 
-/// The function files a project lists, each relative to the project file
-/// (D8). Every listed file is read, whichever host languages it implements.
+/// Every listed file is read, whichever host languages it implements.
 fn capture_function_files<P: Resolver, D: Decoder>(
     port: &mut P,
     decoder: &mut D,
@@ -513,10 +465,6 @@ fn capture_codelists<P: Resolver, D: Decoder>(
     Ok(codelists)
 }
 
-/// The analysis results sources the `adam` section declares, inline or as
-/// analysis results files relative to the project file, each declaring
-/// `type: analysis_results` (DEFINE-32). A file is read by the capture that
-/// reads a codelist file.
 fn capture_analysis_results<P: Resolver, D: Decoder>(
     port: &mut P,
     decoder: &mut D,

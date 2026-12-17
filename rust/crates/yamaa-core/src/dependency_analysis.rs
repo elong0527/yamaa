@@ -1,14 +1,11 @@
-//! Deterministic analysis of already-bound dependency graphs, without host effects.
 use std::{collections::BTreeSet, vec};
 
-/// Rejected graph shape; a dependency cycle is an analysis result.
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum Error {
     #[error("dependency analysis invalid dependency: node={node:?}, dependency={dependency:?}")]
     InvalidDependency { node: usize, dependency: usize },
 }
 
-/// Declaration indices retain both the portable cycle spelling and execution order.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Analysis {
     /// First cycle reached by declaration-ordered DFS, rotated to its earliest member.
@@ -17,18 +14,12 @@ pub struct Analysis {
     pub order: Vec<usize>,
 }
 
-/// Analyze one graph whose nodes are indexed in declaration order.
-///
-/// Bindings to values outside this scheduling phase must be omitted by the binder.
-/// Every supplied edge refers to another node in this graph. Edge order and
-/// repetition do not change the result.
-/// This service neither resolves references nor decides whether forward reads are legal.
+/// Edge order and repetition do not change the result.
 pub fn analyze(dependencies: &[Vec<usize>]) -> Result<Analysis, Error> {
     validate_indices(dependencies.len(), dependencies.iter().map(Vec::as_slice))?;
     Ok(analyze_admitted(dependencies.to_vec()))
 }
 
-/// Validate borrowed edges before either graph service copies or filters them.
 pub(crate) fn validate_indices<'a>(
     nodes: usize,
     dependencies: impl Iterator<Item = &'a [usize]>,
@@ -43,7 +34,6 @@ pub(crate) fn validate_indices<'a>(
     Ok(())
 }
 
-/// Analyze an owned graph after its caller has validated indices.
 pub(crate) fn analyze_admitted(mut graph: Vec<Vec<usize>>) -> Analysis {
     for dependencies in &mut graph {
         dependencies.sort_unstable();
@@ -56,7 +46,7 @@ pub(crate) fn analyze_admitted(mut graph: Vec<Vec<usize>>) -> Analysis {
 }
 
 /// Strongly connected components, with members and components in declaration
-/// order. The caller has already admitted the graph's indices.
+/// order.
 pub(crate) fn components(graph: &[Vec<usize>]) -> Vec<Vec<usize>> {
     let mut seen = vec![false; graph.len()];
     let mut finish = Vec::new();
@@ -154,7 +144,6 @@ fn first_cycle(graph: &[Vec<usize>]) -> Option<Vec<usize>> {
     None
 }
 
-/// Select one earliest ready node at a time, including newly ready earlier declarations.
 fn stable_order(graph: &[Vec<usize>]) -> Vec<usize> {
     let mut order = Vec::with_capacity(graph.len());
     let mut remaining: Vec<_> = graph.iter().map(Vec::len).collect();

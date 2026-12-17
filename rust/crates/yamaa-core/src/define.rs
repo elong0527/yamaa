@@ -1,8 +1,3 @@
-//! The findings and the creation time of a Define composition. The adapters'
-//! Define service composes, renders and publishes one submission section; it
-//! reports the resources and the publication it observes through these
-//! findings, and records the creation time a composition is given or reads
-//! once from a clock.
 use crate::json::Value as JsonValue;
 use crate::{
     application_issue::{Fault, Step},
@@ -11,8 +6,7 @@ use crate::{
     temporal::{Date, Precision},
 };
 
-/// Two artifacts of one composition whose written paths name one physical
-/// target (JSON-2).
+/// Two artifacts of one composition whose written paths name one physical target (JSON-2).
 pub fn shared_target(earlier: &str, later: &str) -> Finding {
     crate::define_diagnostics::admit_relation(
         crate::define_diagnostics::TargetRelation::TransportCollision,
@@ -22,10 +16,8 @@ pub fn shared_target(earlier: &str, later: &str) -> Finding {
     )
     .unwrap_err()
 }
-/// The creation time a composition records (DEFINE-3): `created` when the
-/// caller gives one, admitted as the document's creation time, or else the
-/// reading of `clock`, called once, as a whole-second UTC civil time. An
-/// invalid `created` is refused before the clock is read.
+/// The creation time a composition records (DEFINE-3). An invalid `created` is
+/// refused before the clock is read.
 pub fn created_time(
     created: Option<&str>,
     clock: impl FnOnce() -> Option<u64>,
@@ -44,12 +36,7 @@ pub fn created_time(
     })
 }
 
-/// The creation time a composition records for a UTC clock reading of
-/// `seconds` after the epoch when `created` is omitted (DEFINE-3): the
-/// whole-second civil datetime `YYYY-MM-DDTHH:MM:SS`, or `None` past the
-/// year 9999.
 pub fn utc_time(seconds: u64) -> Option<String> {
-    // The civil date of the elapsed UTC days; clock admission is host-free.
     let days = i64::try_from(seconds / 86_400).ok()?;
     let date = Date::from_epoch_day(days, Precision::Day)?;
     Some(format!(
@@ -60,7 +47,6 @@ pub fn utc_time(seconds: u64) -> Option<String> {
     ))
 }
 
-/// Infrastructure observation only; the use case owns its retained wire cause.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ResourceObservation {
     Missing,
@@ -137,16 +123,12 @@ pub fn resource_diagnostic(
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum PublicationFailure {
-    /// The target was refused before any byte was written, for the reason
-    /// the adapter classified from its typed cause.
+    /// The target was refused before any byte was written.
     #[error("define target admission")]
     TargetAdmission(Fault),
     #[error("define publication")]
     Publication,
 }
-/// Project the entered publication stage and the adapter's typed admission fault,
-/// never a classification inferred from an exception message.
-/// The native original error remains held separately from its display text.
 pub fn publication_diagnostic(
     index: usize,
     written: &str,

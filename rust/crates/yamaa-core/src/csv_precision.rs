@@ -3,20 +3,16 @@ use num_bigint::BigUint;
 
 use crate::{decimal_rounding::rounded_magnitude, value::FiniteFloat};
 
-/// Trusted output budget exhaustion, never an invalid language precision.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limit;
 
 /// Format the exact binary64 value at `digits` places with the language's one
-/// rounding (FORMULA-16): ties, and near ties within 2^-26 of a scaled tie, go
-/// away from zero. The rounded decimal integer is written directly, never
+/// rounding (FORMULA-16). The rounded decimal integer is written directly, never
 /// rounded back to binary64, and a value that rounds to zero has no sign.
 /// Every finite binary64 has at most 1,074 exact fractional decimal places;
 /// larger declarations append zeros, bounding integer intermediates
-/// independently of the declared width. Charge width before constructing powers
-/// and charge the complete spelling before allocating the final text, which is
-/// reserved fallibly: a spelling within `maximum` that the platform cannot
-/// allocate is the same refusal as one beyond it.
+/// independently of the declared width. A spelling within `maximum` that the
+/// platform cannot allocate is the same refusal as one beyond it.
 pub fn fixed_point(value: FiniteFloat, digits: usize, maximum: usize) -> Result<String, Limit> {
     let minimum = if digits == 0 {
         1

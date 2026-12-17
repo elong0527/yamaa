@@ -1,8 +1,6 @@
-//! Read the scalars of a structurally normalized document: the reader the
-//! project front end ([`crate::front_end::v1::project`]) and project call
-//! decoding share. A value
-//! the engine cannot run with, or a node whose shape the schema should have
-//! refused, is a finding at its authored path.
+//! Read the scalars of a structurally normalized document. A value the engine
+//! cannot run with, or a node whose shape the schema should have refused, is a
+//! finding at its authored path.
 use crate::{
     schema::{Document, DocumentNode as N},
     value::{Value, ValueType},
@@ -21,8 +19,6 @@ pub struct Finding {
     pub path: String,
     pub node: usize,
     pub kind: Kind,
-    /// The text an out-of-range integer, an invalid date, datetime or time
-    /// is written as; a diagnostic reports it.
     pub value: Option<String>,
 }
 pub(crate) struct Reader<'a> {
@@ -70,7 +66,6 @@ impl Reader<'_> {
             value: None,
         });
     }
-    /// A scalar the engine cannot run with, written as `value`.
     fn refuse(&mut self, path: &str, node: usize, kind: Kind, value: &str) {
         self.invalid(path, node, kind, Some(value.into()));
     }
@@ -82,14 +77,12 @@ impl Reader<'_> {
             value,
         });
     }
-    /// The text of a node that is text.
     fn written_text(&self, node: usize) -> Option<String> {
         match self.document.nodes().get(node) {
             Some(N::Text(text)) => Some(text.clone()),
             _ => None,
         }
     }
-    /// Whether a finding already names `path`.
     pub(crate) fn has_finding_at(&self, path: &str) -> bool {
         self.findings.iter().any(|finding| finding.path == path)
     }
@@ -139,10 +132,8 @@ impl Reader<'_> {
         }
     }
     /// A 1.0 function-file value, typed by the type its definition declares
-    /// (P-FN-1): text is a date, a datetime or a time where that is the
-    /// declared type, and no value is a tagged mapping. Any other scalar keeps its
-    /// YAML type, which admission checks against the declaration; a value
-    /// with no declared type, such as an argument no parameter names, too.
+    /// (P-FN-1). Any other scalar keeps its YAML type, which admission checks
+    /// against the declaration.
     pub(crate) fn declared(&mut self, node: usize, path: &str, kind: Option<ValueType>) -> Value {
         let document = self.document;
         match (document.nodes().get(node), kind) {

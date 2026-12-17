@@ -60,7 +60,6 @@ pub struct BoundCall {
 fn kind(column: ColumnType) -> ValueType {
     ValueType::from(column)
 }
-/// Context is compiler-selected from the row/column phase, never host cells.
 /// Invalid arguments retain all independent findings and expose no partial call.
 pub fn bind(
     calls: &ProjectCalls,

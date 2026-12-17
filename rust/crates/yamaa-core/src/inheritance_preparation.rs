@@ -1,5 +1,3 @@
-//! The resolution of a 1.x chain over captured documents, its paths respelled
-//! through the resolver port ([`prepare_versioned`]).
 use crate::inheritance::{Source, VersionedChain};
 use crate::resolution::{self, Order};
 use crate::resolver::Resolver;
@@ -10,8 +8,6 @@ use crate::schema::{
 };
 use std::collections::BTreeMap;
 
-/// Failed passes retain the arena addressed by semantic context references.
-/// Policy/internal failures need no arena copy and never become language findings.
 #[derive(Debug)]
 pub struct FailureContext<E> {
     pub error: E,
@@ -21,10 +17,8 @@ pub struct FailureContext<E> {
 }
 
 /// The layer at `source`, its relative paths respelled from the entry
-/// (LAYER-10): an input's `path` and `schema`, and `output`'s `path` and
-/// `report`, each from the base its declaration's composed `relative_to`
-/// selects, whichever layer writes it. Node indices are kept, so origins
-/// addressing the layer still hold.
+/// (LAYER-10). Node indices are kept, so origins addressing the layer still
+/// hold.
 fn rebased<R: Resolver>(
     document: &Document,
     source: &Source,
@@ -64,23 +58,20 @@ fn rebased<R: Resolver>(
     Document::new(nodes, document.root()).map_err(Rebase::Document)
 }
 
-/// Why a layer's paths were not respelled.
 enum Rebase<E> {
     Path(E),
     Document(DocumentError),
 }
 
 /// Whether each declaration's composed `relative_to` selects the entry's
-/// directory (FILE-2): each input's, by name, and `output`'s. A declaration
-/// that no layer gives one selects the declaring layer.
+/// directory (FILE-2). A declaration that no layer gives one selects the
+/// declaring layer.
 #[derive(Default)]
 struct Bases {
     inputs: BTreeMap<String, bool>,
     output: bool,
 }
 
-/// Record the explicit `relative_to` each input of a layer and its `output`
-/// write: whether it selects the entry's directory (FILE-2).
 fn record_bases(document: &Document, bases: &mut Bases) {
     let entry = |base: usize| matches!(&document.nodes()[base], N::Text(base) if base == "entry");
     if let Some(N::Mapping(inputs)) = document
@@ -107,10 +98,7 @@ fn record_bases(document: &Document, bases: &mut Bases) {
 /// The resolved specification of a 1.x chain: its layers composed root
 /// ancestor first and normalized at the version the chain needs (LAYER-1,
 /// P-VER-1). It holds no `parent` and no `clear`, uses the long form of every
-/// shorthand, holds only the declarations its roots reach, lists a layered
-/// specification's columns in dependency order, keeps root and member fields
-/// in schema order, expands every named window (LAYER-14), and records the
-/// chain's version in `yamaa`.
+/// shorthand and expands every named window (LAYER-14).
 #[derive(Debug)]
 pub struct ResolvedVersioned {
     pub document: Document,
@@ -120,31 +108,20 @@ pub struct ResolvedVersioned {
     /// The layer, numbered in contribution order, that contributed each
     /// written path, keyed members named by identity (P-CLR-2).
     pub provenance: Vec<LayerProvenance>,
-    /// The declarations of the composition that no root reaches, which the
-    /// resolved specification no longer holds (LAYER-11), in the
-    /// composition's order.
     pub pruned: Vec<PrunedVersioned>,
 }
 
-/// A declaration pruning removed from a composed 1.x chain (LAYER-11), with
-/// the declarations that read it and where its layers wrote it.
+/// A declaration pruning removed from a composed 1.x chain (LAYER-11).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PrunedVersioned {
     pub declaration: resolution::Declaration,
-    /// The declarations whose reads name it ([`resolution::PrunedDeclaration`]).
     pub readers: Vec<resolution::Declaration>,
     /// The declaration's spec path with the occurrence that declares it,
     /// then each value inside it that a layer other than the one writing the
     /// value holding it wrote, at its spec path, in the composition's order.
-    /// The identity a member is matched by is not a value it writes, and a
-    /// named window it uses is read where the window is defined.
     pub writes: Vec<(String, LayerNodeOrigin)>,
 }
 
-/// The writes of `declaration` at `node` of `document`, the composition
-/// before its named windows expand ([`PrunedVersioned::writes`]), given each
-/// node's origin and whether it is a key that shorthand expansion wrote,
-/// which a path names a value through without spelling (P-CLR-2).
 fn writes(
     document: &Document,
     node: usize,
@@ -217,42 +194,28 @@ fn writes(
     out
 }
 
-/// Why a 1.x chain does not resolve.
 #[derive(Debug)]
 pub enum VersionedError<E> {
-    /// The host could not respell a path from the entry (LAYER-10).
     Path(E),
     Document(DocumentError),
-    /// An admitted layer, numbered in contribution order, did not normalize.
     Layer {
         layer: usize,
         error: NormalizationError,
     },
-    /// The layer numbered `layer` lists in `clear` a value it cannot clear:
-    /// findings in that layer, each `invalid_clear` at its `clear[i]`
-    /// (LAYER-9).
+    /// The layer numbered `layer` lists in `clear` a value it cannot clear (LAYER-9).
     Clear {
         layer: usize,
         findings: Vec<SchemaDiagnostic>,
     },
-    /// A copy entry of the layer numbered `layer` names a dataset that is
-    /// not an input linked through `schema`, or a column its producer does
-    /// not output: findings in that layer, each at the entry's `dataset` or
-    /// listed name (SPEC-9).
     Copy {
         layer: usize,
         findings: Vec<SchemaDiagnostic>,
     },
-    /// The producing specification input `dataset` links, which a copy entry
-    /// copies from, could not be read; the producer reader
-    /// [`prepare_versioned`] was given keeps why (SPEC-9).
     Producer {
         dataset: String,
     },
     /// The composed specification is not valid at the chain's version, a
-    /// required field missing among them (LAYER-7, LAYER-12). Findings
-    /// address the retained composed document, whose provenance names the
-    /// layer that wrote each path.
+    /// required field missing among them (LAYER-7, LAYER-12).
     Normalize(Box<FailureContext<NormalizationError>>),
     /// A live column reads a name no column declares, or the columns read
     /// each other in a cycle (LAYER-11, LAYER-13).
@@ -268,9 +231,6 @@ impl<E> From<Rebase<E>> for VersionedError<E> {
     }
 }
 
-/// Set each declaration whose `relative_to` a layer clears back to the
-/// declaring layer's directory, the default the resolved specification takes
-/// again.
 fn clear_bases(document: &Document, bases: &mut Bases) {
     let Some(N::Sequence(entries)) = document
         .field(document.root(), "clear")
@@ -294,13 +254,6 @@ fn clear_bases(document: &Document, bases: &mut Bases) {
     }
 }
 
-/// The layers of a 1.x chain that [`crate::inheritance::traverse_versioned`]
-/// admitted against `schema`, as they compose, in contribution order: each
-/// normalized at the version it declares, its copy entries replaced by the
-/// columns they declare, read from the producers their inputs link through
-/// `producer` (SPEC-9), and its relative paths respelled from the entry
-/// through `resolver` (LAYER-10). [`prepare_versioned`] composes them; the
-/// lint compares the entry's with what it composes on.
 pub fn contributed_layers<R: Resolver>(
     schema: &SchemaStructure,
     chain: &VersionedChain,
@@ -340,24 +293,10 @@ pub fn contributed_layers<R: Resolver>(
     Ok(normalized)
 }
 
-/// Resolve a 1.x chain that [`crate::inheritance::traverse_versioned`] admitted
-/// against `schema`, the 1.0 specification closure: the layers
-/// [`contributed_layers`] gives compose. Each layer is normalized
-/// at the version it declares, and its copy entries replaced by the columns
-/// they declare, read from the producers their inputs link (SPEC-9); its
-/// relative paths are respelled from the entry (LAYER-10); the layers
-/// compose, each layer's `clear` applied before its own fields (LAYER-9); the
-/// chain's version replaces `yamaa`; the composition is pruned and ordered on
-/// its 1.0 lowering (LAYER-11, LAYER-13); and what survives is normalized at
-/// the chain's version, which materializes defaults and checks requiredness
-/// (LAYER-7, LAYER-12).
-///
-/// `resolver` respells each relative path. `producer` reads the output
-/// contract of the producing specification that a copy entry copies columns
-/// from (SPEC-9): given `resolver`, the layer that declares the link, the
-/// link as written, the input `dataset` it belongs to, and the layers that
-/// count as being resolved while it is read, entry first: the entry and each
-/// parent layer up to the last one with a copy entry that reads `dataset`.
+/// `producer` reads the output contract of the producing specification that a
+/// copy entry copies columns from (SPEC-9): given `resolver`, the layer that
+/// declares the link, the link as written, the input `dataset` it belongs to,
+/// and the layers that count as being resolved while it is read, entry first.
 /// The producer is read and resolved, never compiled or run (INPUT-10); it
 /// returns `None` when it cannot be, keeps why, and the chain does not
 /// resolve.
@@ -418,9 +357,6 @@ pub fn prepare_versioned<R: Resolver>(
             }
         }
     }
-    // Every composed node, traced to its occurrence in the layer as written,
-    // and whether it is a key that shorthand expansion wrote, which a
-    // finding's path names its value through (P-CLR-2).
     let composed_origins = composed
         .node_origins
         .iter()
@@ -452,10 +388,7 @@ pub fn prepare_versioned<R: Resolver>(
     let failed = |error: NormalizationError, document: Document, shorthand: &[bool]| {
         normalize_failure(error, document, shorthand, &composed.provenance, chain)
     };
-    // Named windows expand, keeping unknown references for pruning; the
-    // declarations no root reaches are pruned, and a layered specification's
-    // columns are ordered by dependency (LAYER-11, LAYER-13); requiredness and
-    // defaults apply to what survives (LAYER-7, LAYER-12); and the strict
+    // Named windows expand, keeping unknown references for pruning; the strict
     // expansion refuses an unknown window and drops the definitions.
     let expanded = match view.expand_named_windows(&composed.document, false) {
         Ok(expanded) => expanded,
@@ -545,9 +478,8 @@ pub fn prepare_versioned<R: Resolver>(
     })
 }
 
-/// A resolved 1.x specification's pass failed: its findings address
-/// `document`, and a finding inside a value a layer wrote bare names it
-/// through its shorthand, as the layer wrote it (P-CLR-2).
+/// A finding inside a value a layer wrote bare names it through its
+/// shorthand, as the layer wrote it (P-CLR-2).
 fn normalize_failure<E>(
     error: NormalizationError,
     document: Document,

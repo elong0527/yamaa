@@ -1,20 +1,15 @@
-//! The fixed clinical-item table read from CDISC ODM XML: its columns, the
-//! reader options and the typed refusals. Reading files is an adapter
-//! boundary; this module performs no I/O. Each refusal reports the issue
-//! [`crate::diagnostic::OdmReadFinding`] gives it (ODM-1).
+//! The fixed clinical-item table read from CDISC ODM XML. Each refusal reports
+//! the issue [`crate::diagnostic::OdmReadFinding`] gives it (ODM-1).
 //!
-//! Every column uses a language column type, so ordinary engine inputs can
-//! read the table. `SourceOrdinal` is an integer counting the emitted rows
-//! from one in source order, `ValuePresent` and `IsNull` hold the text
-//! `true` or `false`, and every other column is nullable text. `Value` keeps
-//! absent (missing, `ValuePresent` false), explicitly null (`IsNull` true) and
-//! empty (`""`) items distinct; no clinical value is inferred or repaired.
+//! `SourceOrdinal` is an integer counting the emitted rows from one in source
+//! order. `Value` keeps absent (missing, `ValuePresent` false), explicitly null
+//! (`IsNull` true) and empty (`""`) items distinct; no clinical value is
+//! inferred or repaired.
 use crate::{
     table::{Column, TableSchema},
     value::ColumnType,
 };
 
-/// The clinical-item columns in table order.
 pub const COLUMNS: [&str; 30] = [
     "ODMVersion",
     "FileOID",
@@ -48,10 +43,8 @@ pub const COLUMNS: [&str; 30] = [
     "SourceOrdinal",
 ];
 
-/// Position of `SourceOrdinal`, the last column and the only integer one.
 pub const SOURCE_ORDINAL: usize = COLUMNS.len() - 1;
 
-/// The text spelling of a `ValuePresent` or `IsNull` flag.
 pub fn flag(value: bool) -> &'static str {
     if value {
         "true"
@@ -60,7 +53,6 @@ pub fn flag(value: bool) -> &'static str {
     }
 }
 
-/// The language column type of the column at `index` in [`COLUMNS`].
 pub fn column_type(index: usize) -> Option<ColumnType> {
     match index {
         SOURCE_ORDINAL => Some(ColumnType::Int),
@@ -69,7 +61,6 @@ pub fn column_type(index: usize) -> Option<ColumnType> {
     }
 }
 
-/// The ordered table schema of every clinical-item table, empty or not.
 pub fn schema() -> TableSchema {
     TableSchema::new(
         COLUMNS
@@ -84,18 +75,16 @@ pub fn schema() -> TableSchema {
     .expect("fixed clinical-item columns are unique and named")
 }
 
-/// Bounds and archive selection for one read. Every limit is inclusive.
+/// Every limit is inclusive.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Options {
-    /// The exact TAR member name to read. Without it, a TAR input must hold
-    /// exactly one `.xml` member outside macOS metadata.
+    /// Without it, a TAR input must hold exactly one `.xml` member outside
+    /// macOS metadata.
     pub archive_member: Option<String>,
-    /// Members a TAR input may contain, counting every member.
     pub max_archive_members: usize,
     /// Bytes a plain XML file or the selected TAR member may hold, and bytes
     /// a compressed archive may expand to across all of its members.
     pub max_expanded_bytes: u64,
-    /// Element nesting depth, counting every element.
     pub max_xml_depth: usize,
 }
 
@@ -108,7 +97,6 @@ impl Options {
     /// The smallest depth that admits the clinical hierarchy below `ODM`.
     pub const MIN_XML_DEPTH: usize = 8;
 
-    /// Refuse a bound that no document could satisfy, in a fixed order.
     pub fn validate(&self) -> Result<(), Error> {
         if self.max_expanded_bytes < Self::MIN_EXPANDED_BYTES {
             return Err(Error::Option {
@@ -146,22 +134,15 @@ impl Default for Options {
     }
 }
 
-/// A read refusal: an option no document could satisfy, a source the host
-/// cannot read, or a source that is not an ODM snapshot the table can hold.
-/// The message names the cause, and [`crate::diagnostic::OdmReadFinding`]
-/// gives the issue each refusal reports: the source as given and its
-/// registered condition (ODM-1). The source path itself is not part of a
-/// refusal.
+/// The source path itself is not part of a refusal.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Error {
-    /// An option below its minimum; `value` is the option as given.
     #[error("{option} must be at least {minimum}")]
     Option {
         option: &'static str,
         minimum: u64,
         value: u64,
     },
-    /// The host failed to read the opened source; `reason` is its text.
     #[error("cannot read ODM source: {reason}")]
     Io { reason: String },
     #[error("cannot read ODM archive: {reason}")]
@@ -191,8 +172,6 @@ pub enum Error {
     },
     #[error("multiple namespaced attributes have local name {name:?}")]
     AmbiguousAttribute { name: &'static str },
-    /// An enumerated attribute holds a value outside its closed list:
-    /// `IsNull`, the root's `FileType` or an element's `TransactionType`.
     #[error("unsupported {attribute} value {value:?} on {element}")]
     InvalidAttribute {
         element: String,
@@ -208,22 +187,16 @@ pub enum Error {
     },
     #[error("ItemData {item:?} {refusal}")]
     Value { item: String, refusal: ValueRefusal },
-    /// The document is not a snapshot: a `FileType` of `Transactional` on the
-    /// root, or a `TransactionType` of `Remove` on an element.
     #[error("{element} declares {attribute} {value}, so the document is not a snapshot")]
     Transactional {
         element: String,
         attribute: &'static str,
         value: String,
     },
-    /// The document holds no `ClinicalData` element, as a define.xml or a
-    /// metadata-only export does.
     #[error("the document has no ClinicalData")]
     NoClinicalData,
 }
 
-/// The `TransactionType` values ODM defines. Every one but `Remove` reads as
-/// the present value.
 pub const TRANSACTION_TYPES: [&str; 5] = ["Insert", "Update", "Remove", "Upsert", "Context"];
 
 /// The elements a read skips with everything inside them: their content
@@ -236,8 +209,6 @@ pub const SKIPPED_ELEMENTS: [&str; 5] = [
     "AdminData",
 ];
 
-/// Admit the root's `FileType`: absent or `Snapshot` reads, `Transactional`
-/// is not a snapshot, and any other value is not one ODM defines.
 pub fn admit_file_type(value: Option<&str>) -> Result<(), Error> {
     match value {
         None | Some("Snapshot") => Ok(()),
@@ -254,9 +225,7 @@ pub fn admit_file_type(value: Option<&str>) -> Result<(), Error> {
     }
 }
 
-/// Admit the `TransactionType` of `element`: absent or any defined value
-/// but `Remove` reads; `Remove` is not a snapshot, and any other value is
-/// not one ODM defines. Values compare exactly, as XML names do.
+/// Values compare exactly, as XML names do.
 pub fn admit_transaction_type(element: &str, value: Option<&str>) -> Result<(), Error> {
     match value {
         None => Ok(()),
@@ -274,7 +243,6 @@ pub fn admit_transaction_type(element: &str, value: Option<&str>) -> Result<(), 
     }
 }
 
-/// TAR member selection refusals.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Member {
     #[error("archive_member requires a TAR input")]
@@ -291,7 +259,6 @@ pub enum Member {
     Sparse { name: String },
 }
 
-/// Exceeded size, count and nesting bounds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Limit {
     #[error("TAR input contains more than {0} members")]
@@ -320,7 +287,6 @@ pub enum Limit {
     TableBytes(usize),
 }
 
-/// Documents outside the supported ODM root.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Document {
     #[error("document root must be ODM")]
@@ -337,7 +303,6 @@ fn namespace_text(namespace: Option<&str>) -> String {
     namespace.map_or_else(|| "(none)".into(), |namespace| format!("{namespace:?}"))
 }
 
-/// Clinical layouts the fixed table cannot represent.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Layout {
     #[error("nested {0} is not supported")]
@@ -358,7 +323,6 @@ pub enum Layout {
     TypedItemData(String),
 }
 
-/// Item values the fixed table cannot represent without loss.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ValueRefusal {
     #[error("Value child is in an unsupported namespace")]
@@ -377,7 +341,6 @@ pub enum ValueRefusal {
     NullWithValue,
 }
 
-/// Metadata definitions that supply names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Definition {
     Event,
@@ -397,8 +360,6 @@ impl Definition {
     }
 }
 
-/// Decode an `ItemData`'s `IsNull`: `yes`, `true` or `1` and `no`, `false`
-/// or `0`, compared ASCII case-insensitively; an absent attribute is false.
 pub fn parse_is_null(value: Option<&str>) -> Result<bool, Error> {
     let Some(value) = value else {
         return Ok(false);
@@ -422,8 +383,6 @@ pub fn parse_is_null(value: Option<&str>) -> Result<bool, Error> {
     }
 }
 
-/// Whether `version` agrees with the version a supported namespace states:
-/// the same version, or a dotted numeric sub-version of it.
 pub fn version_matches(version: &str, expected: &str) -> bool {
     if version == expected {
         return true;
@@ -574,7 +533,6 @@ mod tests {
                 value: "Transactional".into(),
             })
         );
-        // Values compare exactly, as XML attribute values do.
         for value in ["snapshot", "Archive", ""] {
             assert_eq!(
                 admit_file_type(Some(value)),

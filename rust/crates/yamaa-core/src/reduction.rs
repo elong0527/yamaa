@@ -6,18 +6,14 @@ use crate::{
     value::ValueType,
 };
 
-/// `SUM` or `MEAN`, the reducers that fold their arguments in order; a
-/// diagnostic names the reducer by the grammar's spelling
-/// (`crate::expression::Reducer`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NumericReducer {
     Sum,
     Mean,
 }
 
-/// Caller retains expression/source/path context. Argument indices include missing
-/// values. IncompatibleInputType maps to validation/FORMULA-23; arithmetic retains
-/// the scalar diagnostic. CountOverflow is a capacity failure, not language truth.
+/// Argument indices include missing values. IncompatibleInputType maps to
+/// validation/FORMULA-23. CountOverflow is a capacity failure, not language truth.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ReductionError {
     #[error("reduction incompatible input type: argument={argument:?}, actual={actual:?}")]
@@ -31,7 +27,7 @@ pub enum ReductionError {
     CountOverflow,
 }
 
-/// Count records without resolving a field; an absent relation remains missing.
+/// An absent relation remains missing.
 pub fn count_records(records: usize) -> Result<Number, ReductionError> {
     if records == 0 {
         return Ok(Number::Missing);
@@ -41,7 +37,6 @@ pub fn count_records(records: usize) -> Result<Number, ReductionError> {
         .map_err(|_| ReductionError::CountOverflow)
 }
 
-/// Count present values of any type after every argument has been collected.
 /// An existing all-missing group yields zero, unlike a group containing no record.
 pub fn count_values(values: &[ValueRef<'_>]) -> Result<Number, ReductionError> {
     if values.is_empty() {
@@ -60,8 +55,7 @@ pub fn count_values(values: &[ValueRef<'_>]) -> Result<Number, ReductionError> {
 /// `distinct` does (FORMULA-18): text equal scalar for scalar (VALUE-12),
 /// numbers equal by exact value across `int` and `float` (VALUE-19), dates
 /// and datetimes equal on the day or second they name (VALUE-21). Values of
-/// types that never compare are different values. Like [`count_values`], a
-/// group with no record yields missing and an all-missing group zero.
+/// types that never compare are different values.
 pub fn count_distinct(values: &[ValueRef<'_>]) -> Result<Number, ReductionError> {
     if values.is_empty() {
         return Ok(Number::Missing);
@@ -108,9 +102,8 @@ pub fn count_distinct(values: &[ValueRef<'_>]) -> Result<Number, ReductionError>
 
 /// Collect arguments before calling this function: a later resolution failure
 /// precedes an earlier potential fold failure in the reference evaluator.
-/// Missing arguments are excluded; types are checked during the ordered fold.
 /// The first present value seeds SUM (preserving -0), with no whole-group
-/// promotion, reassociation, or compensation. MEAN divides this sum by count.
+/// promotion, reassociation, or compensation.
 pub fn reduce_numeric(
     values: &[ValueRef<'_>],
     reducer: NumericReducer,

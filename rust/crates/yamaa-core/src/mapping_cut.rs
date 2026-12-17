@@ -17,16 +17,12 @@ pub enum AdmissionError {
     #[error("mapping cut diagnostic: {0:?}")]
     Diagnostic(Diagnostic),
 }
-/// A selected result borrows its declared literal or label. `Missing` is the
-/// default substitution for a missing source without a declared `missing`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SelectedValue<'a> {
     Literal(&'a Value),
     Label(&'a str),
     Missing,
 }
-/// `handler` names the handler path a substitution is counted under, whether
-/// the handler is declared or its default substitution answers.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Selected<'a> {
     pub value: SelectedValue<'a>,
@@ -62,14 +58,10 @@ pub struct Cut {
     right: bool,
     missing: Option<Value>,
 }
-/// A `decode`: the coded values of a project codelist, each with its item's
-/// decode, in the codelist's order (EXPR-15).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Decode {
     source: String,
     path: String,
-    /// The type the codelist's `data_type` is held in, the one source type
-    /// it reads.
     kind: ColumnType,
     items: Vec<(Value, String)>,
     /// The positions of the items a value of `kind` can equal, ordered by
@@ -110,16 +102,13 @@ fn text(value: &str) -> V {
 fn actual(value: ValueRef<'_>) -> &'static str {
     value.value_type().map_or("missing", ValueType::name)
 }
-/// The entry positions `positions`, ascending, ordered by `compare`, a
-/// total order; the sort is stable, so equal entries stay in declaration
-/// order.
+/// The sort is stable, so equal entries stay in declaration order.
 fn ordered(mut positions: Vec<usize>, compare: impl Fn(usize, usize) -> Ordering) -> Vec<usize> {
     positions.sort_by(|&left, &right| compare(left, right));
     positions
 }
 /// The first entry, in declaration order, that `compare` finds equal to the
-/// sought value, searching `order`: `compare(entry)` orders the entry
-/// against the sought value.
+/// sought value: `compare(entry)` orders the entry against the sought value.
 fn first_equal(order: &[usize], compare: impl Fn(usize) -> Ordering) -> Option<usize> {
     let found = order.partition_point(|&entry| compare(entry) == Ordering::Less);
     order
@@ -139,7 +128,6 @@ fn key_order(case_sensitive: bool, left: &str, right: &str) -> Ordering {
     }
 }
 impl Mapping {
-    /// Collision admission happens before any source resolution and retains authored entries.
     pub fn new(
         source: String,
         path: String,
@@ -187,7 +175,6 @@ impl Mapping {
         match value {
             ValueRef::Missing => Ok(missing_source(self.missing.as_ref())),
             ValueRef::Str(input) => {
-                // The first declared entry whose key equals the input.
                 let found = first_equal(&self.order, |entry| {
                     key_order(self.case_sensitive, &self.entries[entry].0, input)
                 });
@@ -251,7 +238,6 @@ impl Cut {
             missing,
         })
     }
-    /// Independent declaration defects share the same admitted context and order.
     pub(crate) fn declaration_findings(
         path: &str,
         breaks: &[f64],
@@ -320,8 +306,6 @@ impl Cut {
     }
 }
 impl Decode {
-    /// The `decode` at `path` of `source` through `codelist`, a codelist of
-    /// items that each declare a decode, which preparation has admitted.
     pub fn new(
         source: String,
         path: String,
@@ -349,8 +333,6 @@ impl Decode {
             unmapped,
         ))
     }
-    /// The decode of `items`, coded values each with its decode, in
-    /// codelist order, with their order by coded value.
     fn indexed(
         source: String,
         path: String,
@@ -392,7 +374,6 @@ impl Decode {
         if value.value_type() != Some(ValueType::from(self.kind)) {
             return Err(self.input_diagnostic(actual(value)));
         }
-        // The first item, in codelist order, whose value equals it.
         let listed = first_equal(&self.order, |item| {
             compare_present_refs((&self.items[item].0).into(), value).unwrap_or(Ordering::Less)
         });

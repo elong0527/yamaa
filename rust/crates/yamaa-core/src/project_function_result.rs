@@ -9,11 +9,11 @@ fn decimal_copy(value: f64, decimals: i64) -> (bool, BigUint) {
     (negative, integer)
 }
 
-/// Invalid negative precision has no comparison success. At 324 or more places,
-/// the decimal unit is smaller than half the minimum binary64 separation, so
-/// quantization cannot merge distinct finite values. Huge requested precision
-/// never allocates a huge power or string. Zero signs compare equally; originals
-/// retain their exact bits for subsequent evaluation and output.
+/// At 324 or more places, the decimal unit is smaller than half the minimum
+/// binary64 separation, so quantization cannot merge distinct finite values.
+/// Huge requested precision never allocates a huge power or string. Zero signs
+/// compare equally; originals retain their exact bits for subsequent
+/// evaluation and output.
 pub fn results_match(actual: &Value, expected: &Value, decimals: i64) -> bool {
     if decimals < 0 {
         return false;

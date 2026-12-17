@@ -1,5 +1,4 @@
 //! Borrowed facts from retained project invocation and activation failures.
-//! Validate retained facts before materializing complete diagnostic contexts.
 use crate::{
     dataset::RowIdentity,
     diagnostic::ConditionCode,
@@ -33,7 +32,6 @@ pub enum Error<'a, E> {
     InvalidContext,
 }
 
-/// A context tree borrows scalar values and text, including nested failures.
 /// Adapters encode these facts but do not choose keys, reasons or causes.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Fact<'a> {
@@ -202,7 +200,6 @@ pub fn binding_diagnostics<'a, 'e, E>(
     selection(definitions)?;
     let mut seen = BTreeSet::new();
     for (failure, host) in failures.iter().zip(details) {
-        // Only a host language binds a callable.
         let Some(source) = definitions.get(failure.function) else {
             return Err(Error::InvalidContext);
         };

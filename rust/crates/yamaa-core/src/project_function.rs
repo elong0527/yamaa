@@ -1,8 +1,4 @@
 //! Static admission of versionless project function definitions.
-//!
-//! This trusted typed service admits lowered definition roots
-//! ([`ast::Function`]). It owns no source reader, lock verifier, import
-//! mechanism or callable port.
 use crate::ast::{self, FunctionTest};
 use crate::value::{ColumnType, Value, ValueType};
 use std::collections::{BTreeMap, BTreeSet};
@@ -13,7 +9,6 @@ pub enum Language {
     R,
 }
 impl Language {
-    /// The project `environments` key that names this host language.
     pub fn key(self) -> &'static str {
         match self {
             Self::Python => "python",
@@ -23,9 +18,6 @@ impl Language {
 }
 
 /// Authored indices survive admission and identify the exact rejected fields.
-/// A function file is refused when it names no callable at all
-/// (`MissingImplementation`, FUNC-4) or one that is not a callable of its
-/// language (`InvalidImplementation`, FUNC-8).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Finding {
     InvalidName,
@@ -77,7 +69,6 @@ pub enum CallFinding {
     },
 }
 
-/// Immutable definition admitted with every inferable coverage obligation.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Function {
     /// The host language whose callable the build binds, or none on an engine
@@ -87,46 +78,34 @@ pub struct Function {
 }
 impl Function {
     /// The environment has already admitted the complete definition collection
-    /// once. Transfer its definitions without repeating admission or copying
-    /// their test cases.
+    /// once.
     pub(crate) fn from_admitted(language: Option<Language>, definition: ast::Function) -> Self {
         Self {
             language,
             definition,
         }
     }
-    /// The host language whose callable the build binds; none on an engine
-    /// that claims no host language, which binds no callable.
     pub fn language(&self) -> Option<Language> {
         self.language
     }
-    /// The lowered definition.
     pub fn definition(&self) -> &ast::Function {
         &self.definition
     }
-    /// The logical name specifications call the function by.
     pub fn name(&self) -> &str {
         &self.definition.name.name
     }
-    /// The callable this host binds. A function file may name none for this
-    /// host, and a call to it then fails before any data is read (FUNC-1).
-    /// An engine that claims no host language binds none, so the callable is
-    /// empty.
     pub fn call(&self) -> &str {
         self.language
             .map_or("", |language| callable_of(language, &self.definition))
     }
     /// The host language this definition names no callable for, so that a
-    /// call to it fails before any data is read (FUNC-1). None when it names
-    /// one, and on an engine that claims no host language, which misses no
-    /// implementation: it runs no project function, and a run that calls one
-    /// is refused instead (D110).
+    /// call to it fails before any data is read (FUNC-1). None on an engine
+    /// that claims no host language: a run that calls one is refused instead
+    /// (D110).
     pub fn missing_implementation(&self) -> Option<Language> {
         self.language
             .filter(|&language| self.definition.implementation(language).is_none())
     }
-    /// Reuse the shared exact-type/default/missing invocation signature without
-    /// inventing versions or a logical-to-host parameter mapping.
     pub fn invocation_plan(
         &self,
     ) -> Result<
@@ -162,7 +141,6 @@ impl Function {
             self.definition.may_return_missing,
         )
     }
-    /// Bind every argument statically before any code activation or study capture.
     /// Missing permissions govern invocation; an explicit missing literal is legal
     /// for a non-accepting parameter and causes a runtime short circuit.
     pub fn bind_call(&self, arguments: &[CallArgument]) -> Vec<CallFinding> {
@@ -212,8 +190,6 @@ impl Function {
     }
 }
 
-/// The callable `language` binds, or nothing to admit when the definition
-/// writes none for it.
 fn callable_of(language: Language, def: &ast::Function) -> &str {
     def.implementation(language)
         .map_or("", |implementation| implementation.callable.text.as_str())

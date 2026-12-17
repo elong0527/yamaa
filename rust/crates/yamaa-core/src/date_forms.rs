@@ -1,9 +1,8 @@
-//! The closed list of date forms that `date_text` reads (TIME-22). Each form
-//! is one shape of the whole text, its numeric fields with the width and
-//! range of VALUE-15, and it reads a text into the collected date text of
-//! TIME-7 that the text denotes. Only `mdy_slash` and `dmy_slash` share a
-//! shape, read in two orders of day and month, and a declared list names at
-//! most one of them, so at most one of its forms reads any text.
+//! The closed list of date forms that `date_text` reads (TIME-22). Each form's
+//! numeric fields have the width and range of VALUE-15, and it reads a text into
+//! the collected date text of TIME-7. Only `mdy_slash` and `dmy_slash` share a
+//! shape, and a declared list names at most one of them, so at most one of its
+//! forms reads any text.
 
 use crate::diagnostic::{ConditionCode, Diagnostic};
 pub use crate::expression_table::DateForm;
@@ -11,18 +10,11 @@ use crate::expression_table::Verb;
 use crate::json::Value;
 use crate::temporal::{Date, Precision};
 
-/// The month abbreviations, January first, each matched in any letter case.
 const MONTHS: [&[u8; 3]; 12] = [
     b"JAN", b"FEB", b"MAR", b"APR", b"MAY", b"JUN", b"JUL", b"AUG", b"SEP", b"OCT", b"NOV", b"DEC",
 ];
 
-/// What each date form reads; the forms themselves are the schema type
-/// `date_form`'s values (`crate::expression_table`).
 impl DateForm {
-    /// The collected date text `text` denotes when the whole of it has this
-    /// form's shape and each field lies in its range: `iso` keeps its text,
-    /// `monyyyy` gives `YYYY-MM` and every other form `YYYY-MM-DD`. Nothing
-    /// is trimmed.
     pub fn read(self, text: &str) -> Option<String> {
         let bytes = text.as_bytes();
         match self {
@@ -58,7 +50,6 @@ impl DateForm {
     }
 }
 
-/// The value of a field written as ASCII digits only.
 fn number(digits: &[u8]) -> Option<u16> {
     digits.iter().try_fold(0u16, |value, byte| {
         byte.is_ascii_digit()
@@ -66,7 +57,6 @@ fn number(digits: &[u8]) -> Option<u16> {
     })
 }
 
-/// The month a three-letter abbreviation names, in any letter case.
 fn month(letters: &[u8]) -> Option<u16> {
     MONTHS
         .iter()
@@ -83,8 +73,6 @@ fn day(year: u16, month: u16, day: u16) -> Option<String> {
         .map(|date| date.to_string())
 }
 
-/// A declared `forms` list that TIME-22 admits: at least one form, each
-/// named once, and at most one of the two slash orders, in written order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DateForms {
     /// The declared forms in written order, then `None`.
@@ -92,7 +80,6 @@ pub struct DateForms {
 }
 
 impl DateForms {
-    /// The admitted list `forms` writes, or each fault that refuses it.
     pub fn new(forms: &[DateForm]) -> Result<Self, Vec<FormsFault>> {
         let faults = faults(forms);
         if !faults.is_empty() {
@@ -105,32 +92,23 @@ impl DateForms {
         Ok(Self { forms: held })
     }
 
-    /// The declared forms, in written order.
     pub fn iter(&self) -> impl Iterator<Item = DateForm> + '_ {
         self.forms.iter().map_while(|form| *form)
     }
 
-    /// The collected date text that the first declared form reading `text`
-    /// gives, or `None` when no declared form reads it.
     pub fn read(&self, text: &str) -> Option<String> {
         self.iter().find_map(|form| form.read(text))
     }
 }
 
-/// Why a written `forms` list is refused (TIME-22).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FormsFault {
-    /// The list names no form.
     Empty,
-    /// The entry at `index` names a form an earlier entry names.
     Repeated { index: usize, form: DateForm },
-    /// The list names both `mdy_slash` and `dmy_slash`.
     BothSlashOrders,
 }
 
 impl FormsFault {
-    /// Where the refusal is reported under the list's own path `forms`: a
-    /// repeated form at its entry, any other fault at the list.
     pub fn path(self, forms: &str) -> String {
         match self {
             Self::Repeated { index, .. } => format!("{forms}[{index}]"),
@@ -138,8 +116,6 @@ impl FormsFault {
         }
     }
 
-    /// The facts the refusal reports: the operation, a repeated form as
-    /// `value`, and what the list must be as `expected`.
     pub fn context(self) -> Vec<(&'static str, String)> {
         let mut context = vec![("operation", Verb::DateText.name().to_owned())];
         if let Self::Repeated { form, .. } = self {
@@ -154,7 +130,6 @@ impl FormsFault {
         context
     }
 
-    /// The refusal at the `forms` of the `date_text` at `path`.
     pub fn diagnostic(self, path: &str) -> Diagnostic {
         Diagnostic::new(
             ConditionCode::DateFormsList,
@@ -167,9 +142,7 @@ impl FormsFault {
     }
 }
 
-/// Each fault of a written `forms` list, the list's own before its
-/// entries': an empty list or both slash orders, then each entry that names
-/// a form again, in written order.
+/// Each fault of a written `forms` list, the list's own before its entries'.
 pub fn faults(forms: &[DateForm]) -> Vec<FormsFault> {
     let mut faults = Vec::new();
     if forms.is_empty() {
@@ -317,8 +290,6 @@ mod tests {
         }
     }
 
-    /// An admitted list keeps its written order and reads with its forms
-    /// only: without `monyyyy`, `MAR2001` is no date.
     #[test]
     fn an_admitted_list_reads_with_its_declared_forms_only() {
         use DateForm as F;

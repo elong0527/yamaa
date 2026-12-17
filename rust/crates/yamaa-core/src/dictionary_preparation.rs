@@ -1,4 +1,3 @@
-//! One planning capture per resolved dictionary identity, with original policy failures.
 use crate::{
     decoder::Decoder,
     inheritance::SourceError,
@@ -14,14 +13,11 @@ use crate::{
 };
 
 /// Only the retained declaring contribution can authorize a relative resource
-/// path: of a resolved 1.x specification, the layer that contributed each
-/// written path, and its layers in contribution order.
+/// path.
 pub struct Origins<'a> {
     pub provenance: &'a [LayerProvenance],
     pub layers: &'a [crate::inheritance::VersionedLayer],
 }
-/// The layer, numbered in contribution order, that contributed `path` or
-/// the nearest written path holding it.
 fn contribution(provenance: &[LayerProvenance], path: &str) -> Option<usize> {
     provenance
         .iter()
@@ -181,13 +177,10 @@ impl<P: Resolver, D: Decoder> Run<'_, P, D> {
             })
     }
 }
-/// The dictionaries a resolved 1.x specification reads, materialized into a
-/// compiler-only copy of it.
 #[derive(Debug)]
 pub struct PreparedDocument<R> {
     /// The specification with each dictionary file's admitted content in
-    /// place of its path. It grants no source IO and is never shown as the
-    /// resolved specification.
+    /// place of its path; it is never shown as the resolved specification.
     pub document: Document,
     /// Parallel to `document`'s nodes: the node of the resolved
     /// specification each copies, or the `dict` path whose file holds it.
@@ -196,12 +189,8 @@ pub struct PreparedDocument<R> {
 }
 pub type DocumentPreparationResult<E, X, R> =
     Result<Option<PreparedDocument<R>>, Box<Error<E, X, R>>>;
-/// Prepare the dictionaries of a resolved 1.x specification held as
-/// `document`: each dictionary file it names is captured from the layer that
-/// wrote its path, admitted, and materialized; `None` when it names none.
-/// Metadata only: a failed parse or admission keeps the entered capture
-/// prefix and the original host error, and no study source, callback or
-/// publication authority is entered.
+/// A failed parse or admission keeps the entered capture prefix and the
+/// original host error.
 pub fn prepare_document<P: Resolver, D: Decoder>(
     schema: &SchemaStructure,
     document: &Document,
@@ -228,8 +217,6 @@ pub fn prepare_document<P: Resolver, D: Decoder>(
     })
 }
 
-/// Capture and admit every dictionary file `document` names, then
-/// `materialize` them.
 #[allow(clippy::type_complexity)]
 fn materialized<P: Resolver, D: Decoder, T>(
     schema: &SchemaStructure,

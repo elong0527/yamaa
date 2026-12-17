@@ -1,6 +1,5 @@
 //! One build's called-function activation through the host-functions port:
-//! locks, bindings, then every test. There is no activation cache and this
-//! service owns no study-data port.
+//! locks, bindings, then every test.
 use crate::function_invocation::{
     invoke_project, Argument, FailureKind, FunctionPort, HostError, InvocationFailure,
 };
@@ -21,10 +20,6 @@ pub enum Failure<E> {
         language: Language,
         actual: LockKind,
     },
-    /// A selected function does not run in the language the build selects.
-    /// No language is selected through the empty port, which keeps no
-    /// project functions (#3030 D110), nor by an engine that claims no host
-    /// language (D123): the build is refused at its first function.
     #[error("project activation function language mismatch: function={function:?}, declared={declared:?}, selected={selected:?}")]
     FunctionLanguageMismatch {
         function: usize,
@@ -125,8 +120,6 @@ pub struct TestObservation {
     pub case: usize,
     pub outcome: TestOutcome,
     pub invoked: bool,
-    /// A retained-text limit can prevent copying a returned value. The observed
-    /// outcome and invocation remain recorded alongside the terminal limit.
     pub actual: Option<Value>,
 }
 /// Indices refer to the immutable selected definitions. No host errors are copied
@@ -143,8 +136,8 @@ pub struct ActivatedFunction<H> {
     pub handle: H,
     pub cases: Vec<CaseObservation>,
 }
-/// Borrow successful activation handles for this run. Dataset execution never
-/// resolves namespaces, verifies versions or re-runs conformance cases here.
+/// Dataset execution never resolves namespaces, verifies versions or re-runs
+/// conformance cases here.
 pub struct Bindings<'a, P: HostFunctions> {
     functions: &'a [ActivatedFunction<P::Handle>],
     port: &'a mut P,
@@ -197,11 +190,9 @@ impl<P: HostFunctions> FunctionPort for BoundPort<'_, P> {
     }
 }
 
-/// The compiler supplies unique called functions in declaration order. Static
-/// admission and argument binding precede this use case. All called bindings
-/// resolve before any test invokes code. Ordinary binding/test failures collect
-/// in declaration order; user interrupts abort immediately with original payloads.
-/// No failure grants study authority, and every later build repeats all gates.
+/// All called bindings resolve before any test invokes code. Ordinary
+/// binding/test failures collect in declaration order; user interrupts abort
+/// immediately with original payloads.
 pub fn activate<P: HostFunctions>(
     language: Language,
     lock: Lock<'_>,
@@ -212,10 +203,8 @@ pub fn activate<P: HostFunctions>(
     activate_references(Some(language), Some(lock), &selected, port)
 }
 
-/// Activate compiler-selected definitions borrowed from the one owned
-/// environment, in the host `language` the build selects: none for an engine
-/// that claims no host language. Selection order defines stable dataset
-/// slots; no test collection is recopied.
+/// Selection order defines stable dataset slots; no test collection is
+/// recopied.
 pub fn activate_references<P: HostFunctions>(
     language: Option<Language>,
     lock: Option<Lock<'_>>,
@@ -226,7 +215,7 @@ pub fn activate_references<P: HostFunctions>(
 }
 
 /// Retain the attempted lock, every binding and every attempted case even when
-/// later activation fails. Each call resets prior evidence before any host port.
+/// later activation fails.
 pub fn activate_references_observed<P: HostFunctions>(
     language: Option<Language>,
     lock: Option<Lock<'_>>,
@@ -238,11 +227,9 @@ pub fn activate_references_observed<P: HostFunctions>(
     activate_observed(language, lock, functions, port, Some(observations))
 }
 
-/// The host language a build's functions run in: the language its
-/// environment selects, through a port that keeps project functions. The
-/// empty port keeps none (#3030 D110), and an engine that claims no host
-/// language selects none (D123): either refuses the first function before
-/// anything is bound.
+/// The empty port keeps no project functions (#3030 D110), and an engine that
+/// claims no host language selects none (D123): either refuses the first
+/// function before anything is bound.
 pub(crate) fn selected_language<P: HostFunctions>(
     language: Option<Language>,
     functions: &[&Function],
@@ -282,7 +269,6 @@ fn activate_observed<P: HostFunctions>(
     let mut names = BTreeSet::new();
     let mut plans = Vec::with_capacity(functions.len());
     for (function, definition) in functions.iter().enumerate() {
-        // A function of no host language runs in none.
         if definition.language() != Some(language) {
             return Err(Failure::FunctionLanguageMismatch {
                 function,

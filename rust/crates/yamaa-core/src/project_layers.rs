@@ -1,11 +1,7 @@
 //! The layers of a project file that names a `parent` (PROJECT-16), composed
-//! by the machinery a specification's layers compose with: the chain is
-//! followed from the entry ([`inheritance::traverse_project`]), each layer
-//! admitted as a partial project and normalized, each relative path it
-//! writes respelled from the entry so that it names the location beside the
-//! file that writes it (PROJECT-4, LAYER-10), and the layers composed root
-//! ancestor first, each after its `clear` (LAYER-5, LAYER-6, LAYER-9). The
-//! composed project is then admitted as a complete project file (LAYER-7).
+//! root ancestor first, each after its `clear` (LAYER-5, LAYER-6, LAYER-9).
+//! Each relative path a layer writes is respelled from the entry so that it
+//! names the location beside the file that writes it (PROJECT-4, LAYER-10).
 use crate::decoder::Decoder;
 use crate::file_preparation::AliasCache;
 use crate::inheritance::{self, Source};
@@ -17,21 +13,14 @@ use crate::schema::{
     VersionedCompositionError,
 };
 
-/// A composed project and the parent layers read for it.
 #[derive(Debug)]
 pub struct Composed<R> {
-    /// The composed project, admitted and normalized as a complete project
-    /// file.
     pub document: Document,
-    /// Each parent layer, from the entry up, as captured and decoded.
     pub parents: Vec<CapturedParent<R>>,
-    /// Each path of the composed project that a layer wrote, with the layer
-    /// whose value it holds (LAYER-3, LAYER-6).
     pub provenance: Vec<Contribution>,
 }
 
-/// A path of a composed project, in the spec path notation, and the identity
-/// of the layer whose value it holds: the latest layer that wrote it, unless
+/// The layer whose value a path holds: the latest layer that wrote it, unless
 /// a later one replaced a value above it whole or cleared it (LAYER-9).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Contribution {
@@ -39,25 +28,18 @@ pub struct Contribution {
     pub source: String,
 }
 
-/// Why the layers of a project do not compose.
 #[derive(Debug)]
 pub enum Failure<E, X> {
     /// A parent could not be followed, read or admitted (LAYER-2, LAYER-3,
     /// LAYER-4).
     Traversal(inheritance::Error<SourceFailure<E, X>>),
-    /// The layer `source`, written as `document`, lists in `clear` a value it
-    /// cannot clear: each finding is `invalid_clear` at its `clear[i]`
-    /// (LAYER-9).
     Clear {
         source: Source,
         document: Document,
         findings: Vec<SchemaDiagnostic>,
     },
-    /// The resolver refused to respell a path a parent layer writes
-    /// (LAYER-10).
     Path(E),
-    /// A layer, or the composed project, is not what its schema admits; the
-    /// findings of the composed project address `document`.
+    /// The findings of the composed project address `document`.
     Normalize {
         document: Option<Document>,
         error: NormalizationError,
@@ -68,19 +50,15 @@ pub enum Failure<E, X> {
     Finding(Box<crate::diagnostic::Diagnostic>),
 }
 
-/// A composed project, or why its layers do not compose, read through the
-/// resolver `R` and the decoder `D`.
 pub type Composition<R, D> = Result<
     Composed<<D as Decoder>::Raw>,
     Failure<<R as Resolver>::Error, <D as Decoder>::DocumentError>,
 >;
 
 /// The nodes of the relative paths a project layer writes that resolve from
-/// the file that writes them (PROJECT-4): each function file, host lock,
-/// codelist file, section specification, Define-XML target and, in `adam`,
-/// analysis results file (DEFINE-32). A section's
-/// `stylesheet` and each document's `link` are relative to the generated
-/// document instead, and are written as they are.
+/// the file that writes them (PROJECT-4), with analysis results files in `adam`
+/// (DEFINE-32). A section's `stylesheet` and each document's `link` are
+/// relative to the generated document instead, and are written as they are.
 fn paths(document: &Document) -> Vec<usize> {
     let texts = |list: Option<usize>| match list.map(|node| &document.nodes()[node]) {
         Some(N::Sequence(items)) => items
@@ -115,9 +93,7 @@ fn paths(document: &Document) -> Vec<usize> {
     paths
 }
 
-/// The layer `source`, written as `document`, with each of its relative
-/// paths respelled from the entry (LAYER-10). Node indices are kept, so
-/// origins addressing the layer still hold.
+/// Node indices are kept, so origins addressing the layer still hold.
 fn rebased<R: Resolver, X>(
     document: &Document,
     source: &Source,
@@ -139,10 +115,6 @@ fn rebased<R: Resolver, X>(
     })
 }
 
-/// Compose the project file `entry`, written as `document`, which names a
-/// `parent`, with its parent chain against `schema`, the 1.0 project closure;
-/// `reads` is the newest version the engine reads. Each parent is located
-/// and captured through `resolver` and decoded through `decoder`.
 pub fn compose<R: Resolver, D: Decoder>(
     schema: &SchemaStructure,
     reads: LanguageVersion,
@@ -166,7 +138,6 @@ pub fn compose<R: Resolver, D: Decoder>(
     })
 }
 
-/// [`compose`] through the resolver `resolver`.
 fn compose_through<R: Resolver, D: Decoder>(
     schema: &SchemaStructure,
     reads: LanguageVersion,

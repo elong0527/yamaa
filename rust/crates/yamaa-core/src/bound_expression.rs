@@ -1,6 +1,3 @@
-//! Immutable numeric/predicate bindings for the shared compiled specification.
-//! Admission inspects names and column availability, never table cells or hosts.
-
 use crate::expression::CompiledExpression;
 use std::collections::BTreeSet;
 
@@ -58,7 +55,6 @@ fn bind_names<'a>(
     Ok(bindings)
 }
 
-/// A predicate owns its plan and complete, unique name-to-column map.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BoundPredicate {
     plan: Box<CompiledExpression>,
@@ -86,8 +82,7 @@ impl BoundPredicate {
         })
     }
     /// Case predicates may read a kept record or lazily reduce a feeding key
-    /// group. Generic donor/output filters retain their narrower constructor.
-    /// Collection ownership is by authored name, not by an invented current row.
+    /// group.
     pub fn new_contextual(
         plan: CompiledExpression,
         bindings: Vec<Binding>,
@@ -131,7 +126,6 @@ impl BoundPredicate {
     }
 }
 
-/// A numeric expression owns the same closed binding representation as predicates.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BoundNumeric {
     expression: CompiledExpression,
@@ -139,7 +133,6 @@ pub struct BoundNumeric {
 }
 
 impl BoundNumeric {
-    /// Bind all names without resolving cells, converting literals or folding arithmetic.
     pub fn new(
         expression: CompiledExpression,
         bindings: Vec<Binding>,
