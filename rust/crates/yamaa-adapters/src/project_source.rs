@@ -12,21 +12,17 @@ pub type SourceFailure<E> = application::SourceFailure<E, CapturedDocument, Erro
 pub type DocumentCapture = application::DocumentCapture<CapturedDocument>;
 pub type RejectedEnvironment<E> =
     application::RejectedEnvironment<E, CapturedDocument, Error, crate::yaml_decode::DecodedYaml>;
-/// The layer each path of a composed project holds the value of (PROJECT-16).
 pub use yamaa_core::project_layers::Contribution;
 
 /// Where one admitted definition is declared: the function file that holds it,
-/// which a path in it starts at the root of, and the project's field that
-/// lists that file (FUNC-2, D8).
+/// which a path in it starts at the root of (FUNC-2, D8).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FunctionOrigin<'a> {
-    /// The identity of the function file.
     pub source: &'a str,
     /// The index in the project's `functions` of the field that lists it.
     pub listed: usize,
 }
 impl FunctionOrigin<'_> {
-    /// The project field that lists the function file, `functions[i]`.
     pub fn declaration(&self) -> String {
         format!("functions[{}]", self.listed)
     }
@@ -34,7 +30,6 @@ impl FunctionOrigin<'_> {
 
 #[derive(Debug)]
 pub struct PreparedEnvironment {
-    /// The project file lowered.
     pub project: ast::Project,
     pub origins: SourceOrigins,
     pub root: CapturedDocument,
@@ -43,17 +38,12 @@ pub struct PreparedEnvironment {
     pub captures: Vec<DocumentCapture>,
     pub lock: Option<LockCapture>,
     pub environment: Environment,
-    /// The analysis results sources the `adam` section declares, in written
-    /// order (DEFINE-32).
     pub analysis_results: Vec<ast::AnalysisResults>,
 }
-/// Preserve captured provenance while moving definitions into immutable shared
-/// execution metadata. Construction performs no recapture or activation.
 #[derive(Debug)]
 pub struct OwnedEnvironment {
     project: Option<ast::Project>,
     origins: SourceOrigins,
-    /// The project file path as preparation was given it.
     written: Option<String>,
     root: Option<CapturedDocument>,
     parents: Vec<CapturedParent>,
@@ -61,14 +51,10 @@ pub struct OwnedEnvironment {
     captures: Vec<DocumentCapture>,
     lock: Option<LockCapture>,
     environment: yamaa_core::project_environment::ExecutionEnvironment,
-    /// The analysis results sources the `adam` section declares, in written
-    /// order (DEFINE-32).
     analysis_results: Vec<ast::AnalysisResults>,
     inventory_documents: Vec<crate::specification_source::PreparedDocument>,
     inventory_captured: bool,
 }
-/// Captured origins and exact bytes move separately from the engine's execution
-/// capability. This contains no replacement definitions or activation state.
 #[derive(Debug)]
 pub struct CapturedEnvironment {
     project: Option<ast::Project>,
@@ -82,7 +68,6 @@ pub struct CapturedEnvironment {
     lock: Option<LockCapture>,
 }
 impl CapturedEnvironment {
-    /// The project file lowered.
     pub fn project(&self) -> Option<&ast::Project> {
         self.project.as_ref()
     }
@@ -92,7 +77,6 @@ impl CapturedEnvironment {
     pub fn origins(&self) -> &SourceOrigins {
         &self.origins
     }
-    /// The caller-supplied project file.
     pub fn root(&self) -> &CapturedDocument {
         self.root.as_ref().expect("explicit project source")
     }
@@ -102,11 +86,9 @@ impl CapturedEnvironment {
     pub fn parents(&self) -> &[CapturedParent] {
         &self.parents
     }
-    /// The layer each path of the composed project holds the value of.
     pub fn provenance(&self) -> &[Contribution] {
         &self.provenance
     }
-    /// The project file path as preparation was given it.
     pub fn written(&self) -> Option<&str> {
         self.written.as_deref()
     }
@@ -116,9 +98,7 @@ impl CapturedEnvironment {
     pub fn lock(&self) -> Option<&LockCapture> {
         self.lock.as_ref()
     }
-    /// Where the admitted definition at `index`, in admission order, is
-    /// declared: by the function file the project lists at `functions[i]`.
-    /// `None` when the held origins name no such definition.
+    /// Where the admitted definition at `index`, in admission order, is declared.
     pub fn function_origin(&self, index: usize) -> Option<FunctionOrigin<'_>> {
         let listed = *self.origins.function_files.get(index)?;
         let capture = self
@@ -169,12 +149,9 @@ impl OwnedEnvironment {
     pub fn inventory_captured(&self) -> bool {
         self.inventory_captured
     }
-    /// The project file path as preparation was given it.
     pub fn written(&self) -> Option<&str> {
         self.written.as_deref()
     }
-    /// The specifications the project lists, captured for the submission
-    /// inventory in listing order.
     pub fn inventory_documents(&self) -> &[crate::specification_source::PreparedDocument] {
         &self.inventory_documents
     }
@@ -194,7 +171,6 @@ impl OwnedEnvironment {
         self.inventory_documents = captured.specifications;
         self.inventory_captured = true;
     }
-    /// Transfer both checked metadata and provenance without copying or reading.
     pub fn into_parts(
         self,
     ) -> (
@@ -219,11 +195,9 @@ impl OwnedEnvironment {
     pub fn origins(&self) -> &SourceOrigins {
         &self.origins
     }
-    /// The project file lowered.
     pub fn project(&self) -> Option<&ast::Project> {
         self.project.as_ref()
     }
-    /// The caller-supplied project file.
     pub fn root(&self) -> &CapturedDocument {
         self.root.as_ref().expect("explicit project source")
     }
@@ -233,7 +207,6 @@ impl OwnedEnvironment {
     pub fn parents(&self) -> &[CapturedParent] {
         &self.parents
     }
-    /// The layer each path of the composed project holds the value of.
     pub fn provenance(&self) -> &[Contribution] {
         &self.provenance
     }
@@ -265,23 +238,13 @@ pub enum Failure<E> {
         findings: Vec<project_function_document::Finding>,
     },
     Rejected(Box<RejectedEnvironment<E>>),
-    /// The project file names a `parent`, and its layers do not compose
-    /// (PROJECT-16): refused as a specification's layers are, with the
-    /// project closure and the project file as the entry.
     Layers(Box<crate::specification_source::InheritanceError<E>>),
 }
 
 /// Decode `source`, a file a project names, and admit it as `target` against
-/// the 1.0 closure of each file type: an engine that reads
-/// [`yamaa_core::language::LANGUAGE_VERSION`] admits the project file against
-/// the project closure, at the version it declares, and each function file
-/// and codelist file it lists against the closure of its type (#3030 D76).
-/// Every file must declare the 1.x header: a project file that declares
-/// `schema_version` is refused as `unsupported_language_version`, naming 0.5,
-/// and one that declares neither `yamaa` nor `schema_version` as
-/// `missing_required_field` at `yamaa`. A listed file whose version the engine
-/// does not read, or whose type is another, is refused at the project's field
-/// that lists it (SCHEMA-2).
+/// the 1.0 closure of each file type (#3030 D76). A listed file whose version
+/// the engine does not read, or whose type is another, is refused at the
+/// project's field that lists it (SCHEMA-2).
 pub(crate) fn admit(
     closures: &Closures,
     source: Source,
@@ -315,8 +278,6 @@ pub(crate) fn admit(
     Ok(document.admit()?.into_captured())
 }
 
-/// Decode through the 1.0 closures `closures`; the engine owns ordering and
-/// admission.
 pub fn prepare<P: yamaa_core::resolver::Resolver>(
     closures: Closures,
     source: Source,
@@ -331,7 +292,6 @@ pub fn prepare<P: yamaa_core::resolver::Resolver>(
     ))
 }
 
-/// Mechanical ownership transfer from the same engine environment preparation.
 pub fn adapt_preparation<E>(
     result: application::PreparationResult<
         E,
@@ -375,8 +335,6 @@ pub fn adapt_preparation<E>(
     }
 }
 
-/// The refusal of a project file, admitted as `root`, whose layers do not
-/// compose, as the refusal of a specification's layers (PROJECT-16).
 fn layers_failure<E>(
     root: &CapturedDocument,
     failure: yamaa_core::project_layers::Failure<E, Error>,

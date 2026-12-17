@@ -2,7 +2,6 @@
 
 use crate::yaml_decode::decode_yaml;
 
-/// Admit both byte documents and prove that the edit preserves typed values.
 pub fn same_value(before: &[u8], after: &[u8]) -> bool {
     // Unchanged bytes need no unordered-map proof work, but still need admission.
     if before == after {

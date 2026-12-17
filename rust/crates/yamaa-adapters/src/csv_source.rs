@@ -1,13 +1,10 @@
 //! The closed CSV input profile's parser over one captured byte snapshot,
-//! and the undeclared-type text table it builds. Pure byte admission: the
-//! profile's models (the text table and its refusals) are core's, and
+//! and the undeclared-type text table it builds. Pure byte admission:
 //! filesystem authority stays with the resolver port (#3030 section 2.10).
 //!
-//! One lexer reads the profile (CSV-1 to CSV-8). The whole read keeps every
-//! record as it scans. A read by partition (#3792) scans every record once,
-//! keeping only where each partition of records begins, and then decodes one
-//! partition's records on demand ([`Partitions::records`]). Both scans report
-//! the same finding at the same record and field.
+//! One lexer reads the profile (CSV-1 to CSV-8). A read by partition (#3792)
+//! scans every record once, keeping only where each partition of records
+//! begins; both scans report the same finding at the same record and field.
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 pub use yamaa_core::csv_source::{CsvSource, Error, Field, FixedWidth, ProfileCause};
@@ -60,9 +57,6 @@ fn coordinates(prefix: &[u8]) -> (usize, usize) {
     (record, field)
 }
 
-/// The coordinates of a positional source's UTF-8 failure (CSV-18): the
-/// line of the first ill-formed byte, every line a record, and the declared
-/// field at that character.
 fn positional_coordinates(prefix: &[u8], layout: &FixedWidth) -> (usize, usize) {
     let line = prefix.iter().rposition(|&byte| byte == b'\n');
     let record = prefix.iter().filter(|&&byte| byte == b'\n').count() + 1;
@@ -75,8 +69,6 @@ fn positional_coordinates(prefix: &[u8], layout: &FixedWidth) -> (usize, usize) 
     (record, layout.field_at(position))
 }
 
-/// Where a decoding failure of `prefix` is reported, under the source's
-/// layout.
 fn decoding_failure(prefix: &[u8], positional: Option<&FixedWidth>) -> Error {
     let (record, field) = match positional {
         Some(layout) => positional_coordinates(prefix, layout),
@@ -85,24 +77,17 @@ fn decoding_failure(prefix: &[u8], positional: Option<&FixedWidth>) -> Error {
     failure(ProfileCause::InvalidText, record, field)
 }
 
-/// The UTF-8 byte-order mark, `EF BB BF` (CSV-10).
 const BYTE_ORDER_MARK: char = '\u{feff}';
 
-/// Read a source whose input declares no byte-order mark: a leading mark is
-/// refused (CSV-10).
 pub fn parse(content: &[u8]) -> Result<CsvSource, Error> {
     parse_declared(content, false)
 }
 
-/// The text of a source, decoded completely before any syntax is admitted:
-/// within the source byte limit, valid UTF-8, beginning with a byte-order
-/// mark exactly when `byte_order_mark` declares one, which is skipped, and
-/// holding a header, unless it is read as positional text, which has none.
+/// The text of a source, decoded completely before any syntax is admitted.
 ///
-/// `byte_order_mark` is the input's declaration (CSV-10): when it is true the
-/// source must begin with one mark, which is skipped, and the first record
-/// starts after it. Any other mark at the start, including a second one after
-/// the declared mark, is refused: the declaration decides, never the file.
+/// `byte_order_mark` is the input's declaration (CSV-10). Any other mark at
+/// the start, including a second one after the declared mark, is refused: the
+/// declaration decides, never the file.
 fn admitted_text<'c>(
     content: &'c [u8],
     byte_order_mark: bool,
@@ -128,10 +113,9 @@ fn admitted_text<'c>(
 }
 
 /// Where the records of a source's `text` end (CSV-11): after the first of
-/// the line terminators that end the source, so the blank lines after it
-/// are no record, whatever the header's width. The lexer stops here only at
+/// the line terminators that end the source. The lexer stops here only at
 /// the start of a record: a quoted field open across it reads on to the end
-/// of the source, every byte of it.
+/// of the source.
 fn records_end(text: &str) -> usize {
     let mut end = text.len();
     let mut last = end;
@@ -142,8 +126,6 @@ fn records_end(text: &str) -> usize {
     last
 }
 
-/// Where a source's `text` ends without the line terminators that end it
-/// (CSV-11): the last character of its last non-blank line ends here.
 fn content_end(text: &str) -> usize {
     let mut end = text.len();
     while let Some(rest) = text[..end].strip_suffix('\n') {
@@ -153,11 +135,8 @@ fn content_end(text: &str) -> usize {
 }
 
 /// Read a source's text from its header on, as the whole read and the scan
-/// by partition both read it, and return where its records end: no record
-/// begins at or after [`records_end`]. The header is always read, a blank
-/// line before the last record is a record of one empty field, and a
-/// quoted field the source never closes reads on through the blank lines
-/// and fails as it would without them.
+/// by partition both read it. A blank line before the last record is a
+/// record of one empty field.
 fn lex_source<'t>(
     text: &'t str,
     positional: Option<&FixedWidth>,
@@ -167,15 +146,13 @@ fn lex_source<'t>(
     match positional {
         None => lex(text, 1, end, sink)?,
         Some(layout) => {
-            // The skipped lines are no records and their content is
-            // ignored, but they end as CSV-11 ends a record: a `U+000D`
-            // stands only before a terminator's `U+000A` (CSV-18).
+            // Skipped lines end as CSV-11 ends a record: a `U+000D` stands
+            // only before a terminator's `U+000A` (CSV-18).
             let start = skipped(text.as_bytes(), 0, layout.skip);
             carriage_returns(&text[..start], layout)?;
             sink.begin(start);
             // A positional source has no header, so blank lines that end
-            // it are no record even when nothing comes before them
-            // (CSV-11): records run only where a non-blank line remains.
+            // it are no record even when nothing comes before them (CSV-11).
             if start < content_end(text) {
                 lex_positional(&text[start..end], layout.skip + 1, layout, start, sink)?;
             }
@@ -186,16 +163,10 @@ fn lex_source<'t>(
 
 /// Decode completely, then scan all syntax before header and row-width findings.
 /// File and table boundaries precede retaining the corresponding bytes or shape.
-///
-/// `byte_order_mark` is the input's declaration (CSV-10), as
-/// [`admitted_text`] reads it.
 pub fn parse_declared(content: &[u8], byte_order_mark: bool) -> Result<CsvSource, Error> {
     parse_layout(content, byte_order_mark, None)
 }
 
-/// Read a source as its input declares it: delimited with a header, or,
-/// under `positional`, as positional text whose declaration names its
-/// fields (CSV-18).
 pub fn parse_layout(
     content: &[u8],
     byte_order_mark: bool,
@@ -211,26 +182,19 @@ pub fn parse_layout(
     })
 }
 
-/// A source read by partition (#3792): its header, and where each partition
-/// of its records begins, from one scan of every record. The scan reports
-/// every finding the whole read reports, in the same order and at the same
-/// record and field. A partition's records then decode on demand.
 #[derive(Debug)]
 pub struct Partitions<'t> {
     text: &'t str,
     names: Vec<String>,
-    /// The records of every partition but the last, which holds the rest.
     rows: usize,
     /// Where each partition's first record begins in `text`, then where the
     /// last one ends: an empty source has one empty partition.
     starts: Vec<usize>,
-    /// The records the scan read.
     count: usize,
     positional: Option<FixedWidth>,
 }
 
 impl Partitions<'_> {
-    /// The header's field names.
     pub fn names(&self) -> &[String] {
         &self.names
     }
@@ -240,18 +204,14 @@ impl Partitions<'_> {
         self.starts.len() - 1
     }
 
-    /// Whether there are no partitions, which never holds.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
 
-    /// The position, among the source's records, of partition `index`'s
-    /// first record: the records of the partitions before it.
     pub fn first_record(&self, index: usize) -> usize {
         index.saturating_mul(self.rows)
     }
 
-    /// Decode partition `index`'s records as the whole read decodes them.
     /// The scan admitted every record, so this finds nothing; a finding
     /// would be the scan's.
     pub fn records(&self, index: usize) -> Result<CsvSource, Error> {
@@ -264,8 +224,6 @@ impl Partitions<'_> {
         self.offsets().range(self.text, 0, first..last)
     }
 
-    /// What decodes any range of the scanned records again from the held
-    /// bytes, without the scan (#3830).
     pub fn offsets(&self) -> Offsets {
         Offsets {
             names: self.names.clone(),
@@ -278,26 +236,21 @@ impl Partitions<'_> {
 }
 
 /// Where each partition of a scanned source's records begins in its text
-/// (#3830): what decodes any range of its records again, the scan having
-/// admitted every record.
+/// (#3830): what decodes any range of its records again without the scan.
 #[derive(Clone, Debug)]
 pub struct Offsets {
     names: Vec<String>,
     rows: usize,
     starts: Vec<usize>,
     count: usize,
-    /// The positional reading the source is read under (CSV-18).
     positional: Option<FixedWidth>,
 }
 
 impl Offsets {
-    /// The records the scan read.
     pub fn count(&self) -> usize {
         self.count
     }
 
-    /// The bytes of the source's text, after any byte-order mark, that hold
-    /// the partitions of records `range`.
     fn span(&self, range: &std::ops::Range<usize>) -> std::ops::Range<usize> {
         let first = range.start / self.rows;
         let last = range
@@ -307,10 +260,8 @@ impl Offsets {
         self.starts[first.min(self.starts.len() - 1)]..self.starts[last]
     }
 
-    /// Decode records `range` as the whole read decodes them, lexed from the
-    /// start of the partition holding the range's first record. `text` is
-    /// the source's text from byte `base` on, through the partitions of the
-    /// range.
+    /// `text` is the source's text from byte `base` on, through the
+    /// partitions of the range.
     fn range(
         &self,
         text: &str,
@@ -348,9 +299,8 @@ impl Offsets {
         })
     }
 
-    /// Decode records `range` of `content`, the bytes the scan read, whose
-    /// input declares `byte_order_mark`. Only the bytes of the range's own
-    /// partitions are decoded again; the scan admitted the rest.
+    /// Decode records `range` of `content`, the bytes the scan read. Only the
+    /// bytes of the range's own partitions are decoded again.
     pub fn records(
         &self,
         content: &[u8],
@@ -381,9 +331,6 @@ pub fn scan(
     scan_layout(content, byte_order_mark, None, rows)
 }
 
-/// Scan a source as [`parse_layout`] reads it, delimited or positional,
-/// keeping its records' partitions of `rows` records each, the last holding
-/// the rest.
 pub fn scan_layout<'c>(
     content: &'c [u8],
     byte_order_mark: bool,
@@ -410,9 +357,8 @@ pub fn scan_layout<'c>(
     })
 }
 
-/// Where a positional source's records begin (CSV-18): after its
-/// byte-order mark, when it begins with one, and its skipped lines. What
-/// comes before reads as the source would, holding no records.
+/// Where a positional source's records begin. What comes before reads as
+/// the source would, holding no records.
 pub fn positional_start(content: &[u8], layout: &FixedWidth) -> usize {
     let mark = if content.starts_with("\u{feff}".as_bytes()) {
         BYTE_ORDER_MARK.len_utf8()
@@ -422,9 +368,6 @@ pub fn positional_start(content: &[u8], layout: &FixedWidth) -> usize {
     skipped(content, mark, layout.skip)
 }
 
-/// Refuse a `U+000D` of the skipped lines `text` that does not begin a
-/// line's terminator (CSV-11, CSV-18), at its line, counted from 1, and the
-/// declared field at its character.
 fn carriage_returns(text: &str, layout: &FixedWidth) -> Result<(), Error> {
     for (index, line) in text.split_inclusive('\n').enumerate() {
         let content = line
@@ -442,8 +385,6 @@ fn carriage_returns(text: &str, layout: &FixedWidth) -> Result<(), Error> {
     Ok(())
 }
 
-/// Where the line after `skip` lines of `content` from byte `start` begins,
-/// or the end of `content` when it holds no more lines (CSV-18).
 fn skipped(content: &[u8], start: usize, skip: usize) -> usize {
     let mut start = start;
     // A count past the source's lines stops at its end, however large.
@@ -459,9 +400,8 @@ fn skipped(content: &[u8], start: usize, skip: usize) -> usize {
     start
 }
 
-/// Where a source's first record, its header, ends: after the first line
-/// feed outside a quoted field, or at the end of the source. The header
-/// alone reads as the source would, holding no records.
+/// Where a source's header ends. The header alone reads as the source
+/// would, holding no records.
 pub fn header_end(content: &[u8]) -> usize {
     let mut quoted = false;
     for (index, &byte) in content.iter().enumerate() {
@@ -474,8 +414,8 @@ pub fn header_end(content: &[u8]) -> usize {
     content.len()
 }
 
-/// One field as the lexer read it: the text of a bare field, or the text
-/// between the quotes of a quoted field, each doubled quote still doubled.
+/// One field as the lexer read it: a quoted field's text is between the
+/// quotes, each doubled quote still doubled.
 #[derive(Clone, Copy)]
 enum Lexed<'t> {
     Bare(&'t str),
@@ -483,7 +423,6 @@ enum Lexed<'t> {
 }
 
 impl Lexed<'_> {
-    /// The field's collected text, missing when it is empty, quoted or not.
     fn value(self) -> Option<String> {
         match self {
             Self::Bare("") | Self::Quoted("") => None,
@@ -493,20 +432,15 @@ impl Lexed<'_> {
     }
 }
 
-/// What one pass of the lexer does with each record it reads.
 trait Sink<'t> {
     /// A positional source's first record begins at byte `start` of the
-    /// text, after its skipped lines; a delimited source's header marks it.
+    /// text; a delimited source's header marks it.
     fn begin(&mut self, _start: usize) {}
-    /// Record `number`, whose fields are `fields`, ending at byte `end` of
-    /// the text: after its line ending, or at the end of the text.
     fn record(&mut self, number: usize, fields: &[Lexed<'t>], end: usize) -> Result<(), Error>;
 }
 
-/// Read `text`, which begins at a record, record by record, numbering the
-/// first record `first`, until a record would begin at or after byte `end`:
-/// a field's count is admitted before it is read, and a finding stops the
-/// pass at its record and field.
+/// Read `text`, which begins at a record, until a record would begin at or
+/// after byte `end`; a finding stops the pass at its record and field.
 fn lex<'t>(text: &'t str, first: usize, end: usize, sink: &mut impl Sink<'t>) -> Result<(), Error> {
     let bytes = text.as_bytes();
     let mut fields = Vec::new();
@@ -579,13 +513,8 @@ fn lex<'t>(text: &'t str, first: usize, end: usize, sink: &mut impl Sink<'t>) ->
     Ok(())
 }
 
-/// Read `text`, a positional source's records from its first on, each line
-/// a record numbered from `first` (CSV-18): every declared field is the
-/// characters at its positions, trimmed of `U+0020`, and missing when none
-/// remain. `U+000D` stands only before a terminator's `U+000A`, and a
-/// record holds at least the last field's last position; a finding stops
-/// the pass at its record and field. `base` is where `text` begins in the
-/// text a record's end is reported in.
+/// Read `text`, a positional source's records, each line a record (CSV-18).
+/// `base` is where `text` begins in the text a record's end is reported in.
 fn lex_positional<'t>(
     text: &'t str,
     first: usize,
@@ -637,25 +566,16 @@ fn lex_positional<'t>(
     Ok(())
 }
 
-/// The records of a scan from the header on: the header's fields, the first
-/// record whose width is not the header's, and either every record (the
-/// whole read) or where each partition begins (a read by partition).
 struct Records {
-    /// The data records of each partition; `usize::MAX` reads the whole
-    /// source as one table.
+    /// `usize::MAX` reads the whole source as one table.
     rows: usize,
-    /// Whether every data record is kept, as the whole read keeps them.
     keep: bool,
     header: Vec<Option<String>>,
     kept: Vec<Vec<Option<String>>>,
-    /// The data records read.
     count: usize,
-    /// Where each partition's first record begins: after the header, then
-    /// after every `rows` data records.
     starts: Vec<usize>,
     width_failure: Option<Error>,
-    /// A positional source's declared names, which stand for its header
-    /// (CSV-18).
+    /// A positional source's declared names, which stand for its header.
     declared: Option<Vec<String>>,
 }
 
@@ -673,8 +593,8 @@ impl Records {
         }
     }
 
-    /// The header's names, refusing an empty or a repeated one, then the
-    /// first width finding: complete syntax precedes both.
+    /// The header's names, then the first width finding: complete syntax
+    /// precedes both.
     fn names(&mut self) -> Result<Vec<String>, Error> {
         if let Some(declared) = self.declared.take() {
             return Ok(declared);
@@ -715,7 +635,6 @@ impl<'t> Sink<'t> for Records {
         let width = self.header.len();
         // A malformed record cannot form a table. Keep its first finding and
         // finish lexical scanning, while retaining only the valid prefix.
-        // A positional record's fields are its declaration's (CSV-18).
         if fields.len() != width && self.declared.is_none() && self.width_failure.is_none() {
             self.width_failure = Some(failure(
                 ProfileCause::RecordWidth,
@@ -735,8 +654,6 @@ impl<'t> Sink<'t> for Records {
     }
 }
 
-/// The records of a range of a scanned source, as the whole read keeps
-/// them: the first `skip` records lexed are passed over, and `take` kept.
 struct Kept {
     skip: usize,
     take: usize,
@@ -762,10 +679,9 @@ pub enum TextTableError {
     Table(crate::column_table::TableError),
 }
 
-/// Decode the undeclared-type CSV case into an owned text table, each column
-/// fitting Arrow Utf8 offsets as a whole. Declared types, producer schemas
-/// and ordinals require their separate admission; callers must not silently
-/// route those declarations through this text-only helper.
+/// Declared types, producer schemas and ordinals require their separate
+/// admission; callers must not silently route those declarations through
+/// this text-only helper.
 pub fn parse_text_table(
     content: &[u8],
 ) -> Result<crate::column_table::ColumnTable, TextTableError> {

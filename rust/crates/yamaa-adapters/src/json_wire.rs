@@ -1,12 +1,6 @@
-//! Wire projection for the core's owned JSON values.
-//!
-//! yamaa-core owns only the pure owned `Number`/`Value` values. Every
-//! serialization responsibility lives here: serde trait impls through
+//! Wire projection for the core's owned JSON values: serde trait impls through
 //! explicit wrappers (the orphan rule bars implementing serde's foreign
-//! traits for the core's foreign types), RawValue admission, JSON
-//! decode/format, and typed projection between serde trees and the owned
-//! tree. There are no compatibility aliases for the removed core helpers:
-//! callers use `WireValue`, `decode`, `encode` and `project` directly.
+//! traits for the core's foreign types).
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::value::RawValue;
@@ -18,7 +12,6 @@ use yamaa_core::limits::{LimitExceeded, Limits};
 // entering a container and rejects zero, admitting 127 nested containers.
 const DEFAULT_JSON_RECURSION_LIMIT: usize = 128;
 
-/// Serialize an owned exact number through its admitted raw token.
 pub struct WireNumber<'a>(pub &'a Number);
 
 impl Serialize for WireNumber<'_> {
@@ -28,7 +21,6 @@ impl Serialize for WireNumber<'_> {
     }
 }
 
-/// Serialize an owned JSON tree with exact number tokens retained.
 pub struct WireValue<'a>(pub &'a Value);
 
 impl Serialize for WireValue<'_> {
@@ -46,7 +38,6 @@ impl Serialize for WireValue<'_> {
     }
 }
 
-/// Deserialize an owned JSON tree from one admitted raw wire value.
 pub struct WireValueOwned(pub Value);
 
 impl<'de> Deserialize<'de> for WireValueOwned {
@@ -58,13 +49,10 @@ impl<'de> Deserialize<'de> for WireValueOwned {
     }
 }
 
-/// Encode an owned JSON tree to its JSON text.
 pub fn encode(value: &Value) -> String {
     serde_json::to_string(&WireValue(value)).expect("owned JSON tree serializes")
 }
 
-/// Encode an owned JSON object to the text `encode` writes for the object
-/// value holding it, without building that value.
 pub fn encode_object(values: &Map<String, Value>) -> String {
     struct WireObject<'a>(&'a Map<String, Value>);
     impl Serialize for WireObject<'_> {
@@ -84,30 +72,25 @@ pub fn decode(text: &str) -> Result<Value, Error> {
     serde_json::from_str::<WireValueOwned>(text).map(|wire| wire.0)
 }
 
-/// Decode JSON bytes into the owned tree; see `decode`.
 pub fn decode_slice(bytes: &[u8]) -> Result<Value, Error> {
     serde_json::from_slice::<WireValueOwned>(bytes).map(|wire| wire.0)
 }
 
-/// Why `decode_unique` refused bytes.
 #[derive(Debug)]
 pub enum Refusal {
-    /// The bytes are no JSON text (RFC 8259), or hold the object `decode`
-    /// refuses.
     Json(Error),
     /// A member name repeats in one object: `name`, decoded, whose second
     /// occurrence opens at byte `offset`.
-    Repeated { offset: usize, name: String },
-    /// A node nests deeper than the depth every decoded document shares
-    /// (`Limits::YAML_DEPTH`, the root at depth 1).
+    Repeated {
+        offset: usize,
+        name: String,
+    },
     Depth(LimitExceeded),
 }
 
-/// Decode JSON bytes into the owned tree as `decode_slice` does, refusing
-/// what a decoded document admits nowhere: a member name repeated in one
-/// object, and a node deeper than `Limits::YAML_DEPTH`. Any UTF-8 text and
-/// any escape RFC 8259 allows, a surrogate pair included, is admitted, but
-/// text holding the object `decode` refuses is refused here too.
+/// Decode as `decode_slice` does, refusing what a decoded document admits
+/// nowhere: a member name repeated in one object, and a node deeper than
+/// `Limits::YAML_DEPTH`.
 pub fn decode_unique(bytes: &[u8]) -> Result<Value, Refusal> {
     serde_json::from_slice::<&RawValue>(bytes).map_err(Refusal::Json)?;
     // Only JSON whitespace may surround the value, so the whole is UTF-8 too.
@@ -126,19 +109,14 @@ pub fn decode_unique(bytes: &[u8]) -> Result<Value, Refusal> {
         })
 }
 
-/// Serde field adapter: serialize an owned tree through the wire wrapper,
-/// for use with `#[serde(serialize_with = "...")]` on a `Value` field.
 pub fn serialize_value<S: Serializer>(value: &Value, serializer: S) -> Result<S::Ok, S::Error> {
     WireValue(value).serialize(serializer)
 }
 
-/// Serde field adapter: decode an owned tree through the wire wrapper,
-/// for use with `#[serde(deserialize_with = "...")]` on a `Value` field.
 pub fn deserialize_value<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Value, D::Error> {
     WireValueOwned::deserialize(deserializer).map(|wire| wire.0)
 }
 
-/// Decode JSON text whose top level is an array, into owned rows.
 pub fn decode_array(text: &str) -> Result<Vec<Value>, Error> {
     match decode(text)? {
         Value::Array(values) => Ok(values),
@@ -146,19 +124,15 @@ pub fn decode_array(text: &str) -> Result<Vec<Value>, Error> {
     }
 }
 
-/// Project any serde value into the owned tree by walking the typed serde
-/// tree directly (never through text). Exactness: integers retain their full
-/// width and floats keep serde's canonical token, matching the previous
-/// text round trip for every value serde itself can represent.
+/// Walks the typed serde tree directly (never through text): integers retain
+/// their full width and floats keep serde's canonical token.
 pub fn project<T: Serialize>(value: &T) -> Result<Value, Error> {
     serde_json::to_value(value).map(from_wire)
 }
 
-/// Leaf conversion used by the `json!` macro. Owned tree values project by
-/// identity (they are already the owned representation); every other leaf
-/// projects through `project`. The two traits share one method name and the
-/// identity impls sit one autoref closer to the receiver, so method
-/// resolution picks identity for owned values and the serde blanket for
+/// Leaf conversion used by the `json!` macro. The two traits share one method
+/// name and the identity impls sit one autoref closer to the receiver, so
+/// method resolution picks identity for owned values and the serde blanket for
 /// everything else (autoref specialization).
 pub trait ProjectIdentity {
     fn project_leaf(&self) -> Value;
@@ -203,7 +177,6 @@ impl ProjectIdentity for Option<Vec<Value>> {
         self.clone().map_or(Value::Null, Value::Array)
     }
 }
-/// Blanket serde leaf projection; see `ProjectIdentity`.
 pub trait ProjectSerialize {
     fn project_leaf(&self) -> Value;
 }
@@ -248,13 +221,9 @@ fn decode_admitted(text: &str) -> Result<Value, Error> {
 
 /// Walk an already validated RawValue once. Revalidating each child container
 /// would multiply the work of materializing large retained table reports.
-/// Every walk keeps serde_json's wire recursion budget.
 struct Decoder<'a> {
     text: &'a str,
     offset: usize,
-    /// Refuse a repeated member name and a node deeper than
-    /// `Limits::YAML_DEPTH` (`decode_unique`), keeping the refusal in
-    /// `refusal`, instead of letting the last repeated member win.
     unique: bool,
     refusal: Option<Refusal>,
 }
@@ -401,8 +370,8 @@ impl Decoder<'_> {
     }
 }
 
-/// Construct an owned context. Interpolated values retain exact numeric
-/// spelling through direct typed projection (never text reparse).
+/// Interpolated values retain exact numeric spelling through direct typed
+/// projection (never text reparse).
 #[macro_export]
 macro_rules! json {
     (null) => { ::yamaa_core::json::Value::Null };
@@ -533,11 +502,9 @@ mod tests {
     #[test]
     fn every_wire_decoder_refuses_only_an_object_opening_with_the_raw_value_token() {
         // Seam: serde_json's `RawValue`, through which `decode`, `decode_slice`
-        // and `decode_unique` admit their text. From serde_json 1.0.157 its
-        // second scan refuses an object, at any depth, whose first member name
-        // is its private RawValue token, written plainly or through an escape,
-        // at the byte column of that name's opening quote in the admitted
-        // text; the Number token and a later member name stay ordinary (#5232).
+        // and `decode_unique` admit their text. From serde_json 1.0.157 it
+        // refuses an object whose first member name is its private RawValue
+        // token at the byte column of that name's opening quote.
         let refused = |column: usize| -> Result<Value, String> {
             Err(format!(
                 "unsupported nesting of RawValue at line 1 column {column}"

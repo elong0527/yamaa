@@ -3,8 +3,8 @@
 //! every read gives back exactly the value that was stored, and a missing
 //! slot holds no payload of its own.
 
-/// Which slots of a column hold a value. No bitmap is kept until a slot is
-/// missing, so a column without missing values carries none.
+/// No bitmap is kept until a slot is missing, so a column without missing
+/// values carries none.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Validity {
     len: usize,
@@ -14,7 +14,6 @@ pub struct Validity {
 }
 
 impl Validity {
-    /// Append one slot.
     pub fn push(&mut self, present: bool) {
         let index = self.len;
         self.len += 1;
@@ -41,8 +40,6 @@ impl Validity {
         }
     }
 
-    /// Whether slot `index`, which must be below [`Validity::len`], holds a
-    /// value.
     pub fn get(&self, index: usize) -> bool {
         debug_assert!(index < self.len);
         self.words
@@ -50,29 +47,22 @@ impl Validity {
             .is_none_or(|words| words[index / 64] >> (index % 64) & 1 == 1)
     }
 
-    /// The number of slots.
     pub fn len(&self) -> usize {
         self.len
     }
 
-    /// Whether the column has no slots.
     pub fn is_empty(&self) -> bool {
         self.len == 0
     }
 
-    /// Whether any slot in `range` is missing.
     pub fn any_missing(&self, range: std::ops::Range<usize>) -> bool {
         self.words.is_some() && range.into_iter().any(|index| !self.get(index))
     }
 
-    /// The bitmap, one bit per slot, least significant first, set when the
-    /// slot holds a value; `None` while every slot does.
     pub fn words(&self) -> Option<&[u64]> {
         self.words.as_deref()
     }
 
-    /// Slots `range`, a word at a time; still no bitmap when none of them
-    /// is missing.
     pub fn slice(&self, range: std::ops::Range<usize>) -> Self {
         let len = range.len();
         let Some(words) = &self.words else {
@@ -128,8 +118,7 @@ impl Extend<bool> for Validity {
 
 impl Validity {
     /// Append a slot for each of `slots`, as [`Validity::push`] does one at
-    /// a time: still no bitmap while every slot holds a value, and whole
-    /// words at a time once there is one.
+    /// a time, but whole words at a time once there is a bitmap.
     pub fn extend_from_slice(&mut self, mut slots: &[bool]) {
         if self.words.is_none() {
             let Some(first) = slots.iter().position(|present| !present) else {
@@ -140,7 +129,6 @@ impl Validity {
             self.push(false);
             slots = &slots[first + 1..];
         }
-        // Up to the next word boundary a slot at a time, then a word of 64.
         let head = (64 - self.len % 64) % 64;
         let (unaligned, rest) = slots.split_at(head.min(slots.len()));
         for &present in unaligned {
@@ -168,7 +156,6 @@ impl Validity {
 }
 
 impl Validity {
-    /// Every one of `len` slots present, as a bitmap.
     fn present_words(len: usize) -> Vec<u64> {
         let mut words = vec![u64::MAX; len / 64];
         if len % 64 != 0 {
@@ -195,8 +182,6 @@ impl Validity {
         self.append_words(&added, len);
     }
 
-    /// Append `len` slots whose bits `added` holds, least significant first,
-    /// to a validity that keeps a bitmap.
     fn append_words(&mut self, added: &[u64], len: usize) {
         let words = self.words.as_mut().expect("a bitmap to append to");
         let shift = self.len % 64;
@@ -214,8 +199,8 @@ impl Validity {
     }
 }
 
-/// Fixed-width values with their validity. A missing slot holds
-/// `T::default()`, so a slot's payload never outlives its value.
+/// A missing slot holds `T::default()`, so a slot's payload never outlives
+/// its value.
 #[derive(Clone, Debug, Default)]
 pub struct Values<T> {
     values: Vec<T>,
@@ -223,7 +208,6 @@ pub struct Values<T> {
 }
 
 impl<T: Copy + Default> Values<T> {
-    /// No slots yet, with room for `len`.
     pub fn with_capacity(len: usize) -> Self {
         Self {
             values: Vec::with_capacity(len),
@@ -231,8 +215,8 @@ impl<T: Copy + Default> Values<T> {
         }
     }
 
-    /// No slots yet, with room for `len`, or `None` when memory refuses the
-    /// room: for values a count claims, which no source bytes hold (#4782).
+    /// `None` when memory refuses the room: for values a count claims, which
+    /// no source bytes hold (#4782).
     pub fn try_with_capacity(len: usize) -> Option<Self> {
         let mut values = Vec::new();
         values.try_reserve_exact(len).ok()?;
@@ -242,40 +226,32 @@ impl<T: Copy + Default> Values<T> {
         })
     }
 
-    /// Every slot's payload with the slots' validity, as [`Values::payloads`]
-    /// and [`Values::validity`] give them back: a missing slot's payload
-    /// must be `T::default()`. `None` when their lengths differ.
+    /// A missing slot's payload must be `T::default()`.
     pub fn from_parts(values: Vec<T>, validity: Validity) -> Option<Self> {
         (values.len() == validity.len()).then_some(Self { values, validity })
     }
 
-    /// The payloads and the validity, as [`Values::from_parts`] takes them.
     pub fn into_parts(self) -> (Vec<T>, Validity) {
         (self.values, self.validity)
     }
 
-    /// Append one value, or a missing slot.
     pub fn push(&mut self, value: Option<T>) {
         self.validity.push(value.is_some());
         self.values.push(value.unwrap_or_default());
     }
 
-    /// The value at `index`, which must be below [`Values::len`].
     pub fn get(&self, index: usize) -> Option<T> {
         self.validity.get(index).then(|| self.values[index])
     }
 
-    /// The number of slots.
     pub fn len(&self) -> usize {
         self.values.len()
     }
 
-    /// Whether the column has no slots.
     pub fn is_empty(&self) -> bool {
         self.values.is_empty()
     }
 
-    /// Every slot's payload, `T::default()` where missing.
     pub fn payloads(&self) -> &[T] {
         &self.values
     }
@@ -284,7 +260,6 @@ impl<T: Copy + Default> Values<T> {
         &self.validity
     }
 
-    /// Slots `range`, copied whole.
     pub fn slice(&self, range: std::ops::Range<usize>) -> Self {
         Self {
             validity: self.validity.slice(range.clone()),
@@ -292,7 +267,6 @@ impl<T: Copy + Default> Values<T> {
         }
     }
 
-    /// Append slots `range` of `other`, copied whole (#4212).
     pub fn extend_from(&mut self, other: &Self, range: std::ops::Range<usize>) {
         self.validity.extend_from(&other.validity, range.clone());
         self.values.extend_from_slice(&other.values[range]);
@@ -340,8 +314,6 @@ impl Exact for f64 {
 }
 
 impl<T: Exact + Default> PartialEq for Values<T> {
-    /// The same slots, missing in the same places, with exactly the same
-    /// values.
     fn eq(&self, other: &Self) -> bool {
         self.validity == other.validity
             && (0..self.len()).all(|index| match (self.get(index), other.get(index)) {
@@ -370,7 +342,6 @@ impl Default for Text {
 }
 
 impl Text {
-    /// No slots yet, with room for `len` and an arena of `bytes`.
     pub fn with_capacity(len: usize, bytes: usize) -> Self {
         let mut offsets = Vec::with_capacity(len + 1);
         offsets.push(0);
@@ -381,12 +352,10 @@ impl Text {
         }
     }
 
-    /// The text of byte arena `bytes`, value `i` being
-    /// `bytes[offsets[i]..offsets[i + 1]]` where `validity` marks slot `i`
-    /// present: `None` unless every value is UTF-8, each offset follows the
-    /// one before it, the last is the arena's end, and a missing slot holds
-    /// no bytes. The arena is UTF-8 and each offset a character boundary
-    /// exactly when every value is UTF-8, so the arena is validated once.
+    /// `None` unless every value is UTF-8, each offset follows the one before
+    /// it, the last is the arena's end, and a missing slot holds no bytes. The
+    /// arena is UTF-8 and each offset a character boundary exactly when every
+    /// value is UTF-8, so the arena is validated once.
     pub fn from_utf8_parts(
         offsets: Vec<usize>,
         bytes: Vec<u8>,
@@ -410,36 +379,30 @@ impl Text {
         })
     }
 
-    /// Append one value, or a missing slot, which holds no bytes.
     pub fn push(&mut self, value: Option<&str>) {
         self.validity.push(value.is_some());
         self.bytes.push_str(value.unwrap_or_default());
         self.offsets.push(self.bytes.len());
     }
 
-    /// The value at `index`, which must be below [`Text::len`].
     pub fn get(&self, index: usize) -> Option<&str> {
         self.validity
             .get(index)
             .then(|| &self.bytes[self.offsets[index]..self.offsets[index + 1]])
     }
 
-    /// The number of slots.
     pub fn len(&self) -> usize {
         self.offsets.len() - 1
     }
 
-    /// Whether the column has no slots.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
 
-    /// The bytes that the slots in `range` hold together.
     pub fn bytes_in(&self, range: std::ops::Range<usize>) -> usize {
         self.offsets[range.end] - self.offsets[range.start]
     }
 
-    /// Each slot's start in [`Text::arena`], then the arena's end.
     pub fn offsets(&self) -> &[usize] {
         &self.offsets
     }
@@ -452,7 +415,6 @@ impl Text {
         &self.validity
     }
 
-    /// Slots `range`, their text copied as one run of the arena.
     pub fn slice(&self, range: std::ops::Range<usize>) -> Self {
         let base = self.offsets[range.start];
         Self {
@@ -465,8 +427,6 @@ impl Text {
         }
     }
 
-    /// Append slots `range` of `other`, their text copied as one run of
-    /// its arena (#4212).
     pub fn extend_from(&mut self, other: &Self, range: std::ops::Range<usize>) {
         let (base, end) = (other.offsets[range.start], other.offsets[range.end]);
         let at = self.bytes.len();
@@ -511,7 +471,6 @@ impl<'a> FromIterator<Option<&'a str>> for Text {
 }
 
 impl PartialEq for Text {
-    /// The same slots, missing in the same places, with the same text.
     fn eq(&self, other: &Self) -> bool {
         self.validity == other.validity
             && (0..self.len()).all(|index| self.get(index) == other.get(index))
@@ -552,9 +511,7 @@ mod tests {
     #[test]
     fn a_validity_extended_by_a_slice_equals_the_one_its_slots_build() {
         // Slots appended after none, after 5 with the third missing, and
-        // after 64 all present, across word boundaries:
-        // none missing, one missing at each end of a word, and every
-        // third missing, in runs that fill whole words and leave a rest.
+        // after 64 all present, across word boundaries.
         type Pattern = (&'static str, fn(usize) -> bool);
         let patterns: [Pattern; 4] = [
             ("all present", |_| true),
@@ -594,10 +551,8 @@ mod tests {
     #[test]
     fn a_validity_extended_from_another_equals_the_one_its_slots_build() {
         // Slots of a validity whose only missing slot is 70, appended after
-        // none, after 5 with the third missing, and after 64 all present:
-        // ranges with and without slot 70, starting and ending inside a
-        // word and on its boundaries, so each case either keeps no bitmap
-        // or shifts whole words into one (#4212).
+        // none, after 5 with the third missing, and after 64 all present, so
+        // each case either keeps no bitmap or shifts whole words into one (#4212).
         let from = (0..150).map(|slot| slot != 70).collect::<Validity>();
         for before in [0, 5, 64] {
             for range in [

@@ -13,7 +13,6 @@ use yamaa_core::{
     table_grouping::GroupingError,
     table_reduction::TableReductionError,
 };
-/// Typed result and boundary failures are not language diagnostics.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DatasetError {
     InvalidObservation,
@@ -23,7 +22,6 @@ pub enum DatasetError {
     Internal,
 }
 impl DatasetError {
-    /// Host adapters distinguish unexpected internal failures from rejected requests.
     pub fn is_internal(self) -> bool {
         matches!(
             self,
@@ -49,32 +47,24 @@ impl fmt::Display for DatasetError {
 impl std::error::Error for DatasetError {}
 type Error = DatasetError;
 
-/// The checked dataset of one execution from held bytes, present only for
-/// success, with its typed outcome and handler evidence.
 pub struct DatasetResponse {
     pub table: Option<dataset::Dataset>,
     pub outcome: Outcome,
-    /// Every handler path the attempt registered, in registration order.
     pub handler_counts: Vec<HandlerCount>,
 }
 
-/// The typed outcome of one execution attempt.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Outcome {
     Success,
     /// Key or verification failures; the response keeps their records.
     Failure,
-    /// One language finding and the row and keys it names.
     Condition(Box<Condition>),
-    /// A resource bound.
     Limit(Limit),
 }
 
-/// One language finding of an execution, with the facts that locate it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Condition {
     pub diagnostic: Diagnostic,
-    /// The output row the finding names.
     pub identity: Option<RowIdentity>,
     /// The partition an ambiguous baseline names, field by field.
     pub partition: Option<Vec<(String, Value)>>,
@@ -82,8 +72,6 @@ pub struct Condition {
     pub matched_key: Option<Vec<(String, Value)>>,
 }
 
-/// An execution bound: its resource, the limit and the rule when
-/// known, and the paths or the source coordinate that own it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Limit {
     pub resource: &'static str,
@@ -116,7 +104,6 @@ fn limit(
 }
 
 /// Read core-owned semantic facts without cloning or classifying any host payload.
-/// Project calls and codelist records retain their separate typed formatters.
 fn semantic_failure<E>(error: &ExecutionError<E>) -> Result<Outcome, Error> {
     Ok(match error {
         ExecutionError::FunctionBinding { .. } => return Err(Error::FunctionBinding),
@@ -243,8 +230,6 @@ fn semantic_failure<E>(error: &ExecutionError<E>) -> Result<Outcome, Error> {
     })
 }
 
-/// One execution attempt as its report reads it: the typed outcome and the
-/// evidence the attempt retained, borrowed from it.
 pub struct Response<'a> {
     pub outcome: Outcome,
     pub retained_verifications: &'a [CheckRecord],
@@ -255,9 +240,6 @@ pub struct Response<'a> {
     )>,
 }
 
-/// Classify one execution attempt without moving or encoding anything. A
-/// project-function failure keeps its own formatter with the original host
-/// payload; any other failure the language does not name is refused.
 pub fn response<E>(attempt: &dataset::ExecutionAttempt<E>) -> Result<Response<'_>, Error> {
     use yamaa_core::verification_diagnostics::Phase;
     let (outcome, intermediate_diagnostics, failed_verifications) = match &attempt.result {
@@ -290,12 +272,10 @@ pub fn response<E>(attempt: &dataset::ExecutionAttempt<E>) -> Result<Response<'_
     })
 }
 
-/// The typed outcome of one execution attempt.
 pub fn outcome<E>(attempt: &dataset::ExecutionAttempt<E>) -> Result<Outcome, Error> {
     response(attempt).map(|response| response.outcome)
 }
 
-/// Classify an execution from held bytes and keep its checked dataset.
 pub fn specification_response(
     attempt: dataset::ExecutionAttempt<CallbackError>,
 ) -> Result<DatasetResponse, Error> {

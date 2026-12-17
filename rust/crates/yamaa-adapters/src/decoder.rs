@@ -1,12 +1,6 @@
-//! The decoder port's one implementation. A parent layer or a dictionary
-//! file decodes with the shared YAML reader, keeping the position of each
-//! node; a file a project names decodes and admits against the 1.0 closure
-//! of its type; and an input's bytes decode by its profile (CSV, Parquet,
-//! SAS, ODM or Dataset-JSON) into a table that keeps a caller's opaque error. A CSV or Parquet
-//! input also decodes by partition (#3792), into a snapshot of its
-//! partitions' tables. Snapshot cells remain infallible; the error type is
-//! only the engine's shared callback boundary. This grants no host access or
-//! activation authority.
+//! The decoder port's one implementation. A CSV or Parquet input also decodes
+//! by partition (#3792). Snapshot cells remain infallible; the error type is
+//! only the engine's shared callback boundary.
 use crate::source_decoding::{Kept, Scanned};
 use crate::{
     column_table::ColumnTable,
@@ -23,13 +17,10 @@ use yamaa_core::{
     table::{CellError, ColumnRef, TableAccess, TableSchema, ValueRef},
 };
 
-/// One decoded input: a table, or an input read by partition (#3792): its
-/// scan's schema and record count, what decodes any range of its records
-/// again from the held bytes (#3830), and the partitions the scan kept for
-/// the run (#4212). The snapshot alone holds them, so the report and its
-/// observation of the input never do. A run that fails after the scan,
-/// before its partitions take them, keeps them with its attempt while the
-/// report is built: about two partitions at the most.
+/// The snapshot alone holds the partitions the scan kept for the run (#4212),
+/// so the report and its observation of the input never do. A run that fails
+/// after the scan, before its partitions take them, keeps them with its
+/// attempt while the report is built: about two partitions at the most.
 pub struct Snapshot<E> {
     storage: Storage<E>,
 }
@@ -48,32 +39,24 @@ impl<E> Snapshot<E> {
             storage: Storage::Scanned(Arc::new(scanned), kept, PhantomData),
         }
     }
-    /// The table of an input read whole; `None` for one read by partition.
     pub fn into_table(self) -> Option<ColumnTable> {
         match self.storage {
             Storage::Whole(table, _) => Some(table),
             Storage::Scanned(..) => None,
         }
     }
-    /// The table of an input read whole, shared without a copy by a clone;
-    /// `None` for one read by partition.
     pub fn as_table(&self) -> Option<&ColumnTable> {
         match &self.storage {
             Storage::Whole(table, _) => Some(table),
             Storage::Scanned(..) => None,
         }
     }
-    /// What the scan of an input read by partition keeps (#3830); `None`
-    /// for one read whole.
     pub fn scan(&self) -> Option<&Arc<Scanned>> {
         match &self.storage {
             Storage::Whole(..) => None,
             Storage::Scanned(scanned, ..) => Some(scanned),
         }
     }
-    /// Decode records `range` of an input read by partition for a run's
-    /// partition: from the partitions its scan kept, and the rest from
-    /// `bytes`, the held bytes the scan read (#4212).
     fn partition(
         &self,
         name: &str,
@@ -103,8 +86,8 @@ impl<E> TableAccess for Snapshot<E> {
             Storage::Scanned(scanned, ..) => scanned.records,
         }
     }
-    /// A cell of an input read whole. An input read by partition holds no
-    /// record: a run reads each range of its records decoded again.
+    /// An input read by partition holds no record: a run reads each range of
+    /// its records decoded again.
     fn cell(&self, row: usize, column: usize) -> Result<ValueRef<'_>, CellError<E>> {
         match &self.storage {
             Storage::Whole(table, _) => table.cell(row, column).map_err(|error| match error {
@@ -114,7 +97,6 @@ impl<E> TableAccess for Snapshot<E> {
             Storage::Scanned(..) => Err(CellError::OutOfBounds { row, column }),
         }
     }
-    /// A column of an input read whole, lent as the table holds it.
     fn column(&self, column: usize) -> Option<ColumnRef<'_>> {
         match &self.storage {
             Storage::Whole(table, _) => TableAccess::column(table, column),
@@ -134,8 +116,7 @@ impl<E> TableAccess for Snapshot<E> {
     }
 }
 pub struct Decoder<E> {
-    /// The closures a project's files admit against, or none until a project
-    /// file is first admitted against the shipped closures.
+    /// None until a project file is first admitted against the shipped closures.
     closures: Option<Closures>,
     error: PhantomData<fn() -> E>,
 }
@@ -148,7 +129,6 @@ impl<E> Default for Decoder<E> {
     }
 }
 impl<E> Decoder<E> {
-    /// A decoder that admits a project's files against `closures`.
     pub fn with_closures(closures: Closures) -> Self {
         Self {
             closures: Some(closures),
@@ -196,7 +176,6 @@ impl<E> yamaa_core::decoder::Decoder for Decoder<E> {
     )> {
         Some((admitted.schema().structure(), &admitted.raw().document))
     }
-    /// The packaging tool whose lock syntax the held bytes parse as.
     fn lock(&mut self, source: &Source) -> Option<LockKind> {
         crate::project_lock::kind(&source.bytes).ok()
     }
@@ -212,8 +191,6 @@ impl<E> yamaa_core::decoder::Decoder for Decoder<E> {
                 .map(Snapshot::whole)
         })
     }
-    /// A profile, typing, ordinal, metadata or document finding in one input
-    /// lets the remaining inputs decode; any other failure ends the attempt.
     fn continue_after(&self, error: &Error) -> bool {
         use crate::{csv_source, dataset_json_source, parquet_source, sas_source};
         use yamaa_core::{source_ordinal, typed_csv};
@@ -259,8 +236,6 @@ impl<E> yamaa_core::decoder::Decoder for Decoder<E> {
         crate::source_decoding::decode_source(source, bytes, interpretation, contract)
             .map(Snapshot::whole)
     }
-    /// A CSV input's header or a Parquet input's footer gives the schema;
-    /// every other profile is read whole.
     fn partition_schema(
         &mut self,
         source: &SourceDeclaration,
@@ -272,8 +247,7 @@ impl<E> yamaa_core::decoder::Decoder for Decoder<E> {
     /// A CSV or Parquet input scans a partition at a time, each table
     /// visited (#3830), a Parquet input's decoding up to `threads` at once
     /// (#4220), and the first Parquet partitions kept for the run within
-    /// the limits of one partition (#4212); every other profile is read
-    /// whole.
+    /// the limits of one partition.
     fn partitioned(
         &mut self,
         source: &SourceDeclaration,

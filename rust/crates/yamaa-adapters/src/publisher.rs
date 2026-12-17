@@ -1,10 +1,5 @@
 //! The publisher port (#3030 section 2.10): the target of one file a save
-//! writes, and its stage, commit and abort, implemented by the file
-//! publisher (Unix and Windows) and by a caller's resolver (a memory
-//! resolver or an embedder's bridge). The file resolver anchors each
-//! target; the application's save stages every file of an outcome through
-//! it, then commits them in order. A file staged a partition at a time
-//! (D264) is asked between two partitions whether to go on.
+//! writes, and its stage, commit and abort.
 use crate::{
     file_publication as file,
     host_resources::{Failure, Kind, Operation, Request, Resolver},
@@ -62,8 +57,6 @@ impl AnchoredTarget {
             }
         }
     }
-    /// The path a save reports for this target: a file's absolute path with
-    /// forward slashes, or the reference a caller's resolver gave its object.
     pub fn path(&self) -> &str {
         match self {
             Self::File(target) => target.path(),
@@ -71,9 +64,8 @@ impl AnchoredTarget {
         }
     }
 }
-/// A caller's resolver's refusal of a target: a kind it reports is the walk's
-/// refusal, as the local file resolver's is (FILE-7, FILE-8), and any other
-/// failure stays the resolver's own.
+/// A kind a caller's resolver reports is the walk's refusal, as the local file
+/// resolver's is (FILE-7, FILE-8).
 fn target_refusal(failure: Failure) -> file::Error {
     failure
         .resource_kind()
@@ -82,13 +74,10 @@ fn target_refusal(failure: Failure) -> file::Error {
         })
         .map_or(file::Error::Host(failure), file::Error::Unreachable)
 }
-/// A staged file: the file publisher's private temporary file, or the staging
-/// token a caller's resolver returned.
 pub enum Staging {
     File(file::Staged),
     Host(String),
 }
-/// What a staged file left behind when it could not be removed.
 pub enum Leftover {
     File(PathBuf, std::io::Error),
     Host,
@@ -112,7 +101,6 @@ impl Publisher {
             _ => Ok(false),
         }
     }
-    /// Stage and commit one file on its own, as a save of that one file.
     pub fn publish(&mut self, declared: &str, bytes: &[u8]) -> Result<(), file::Error> {
         let mut locks = file::Locks::default();
         let staging = match self.stage(&mut locks, declared, bytes, &[], &mut |_| Ok(())) {
@@ -152,11 +140,9 @@ impl Publisher {
     }
     /// Stage `bytes` one partition at a time, where `ends` marks each
     /// partition's end (D264), calling `between` with each partition after
-    /// the first before it is written. The file publisher appends each
-    /// partition to the one staged file it opened, checking the saved-file
-    /// bound as the file grows; a caller's resolver stages complete bytes, so
-    /// it is asked once every partition has passed. A cancellation or a
-    /// failure between two partitions removes the partial staged file.
+    /// the first before it is written. A caller's resolver stages complete
+    /// bytes, so it is asked once every partition has passed. A cancellation
+    /// or a failure between two partitions removes the partial staged file.
     pub fn stage(
         &self,
         locks: &mut file::Locks,
@@ -276,8 +262,6 @@ pub fn keeping(error: file::Error, leftover: Leftover) -> file::Error {
     }
 }
 
-/// `bytes` cut where `ends` marks each partition's end, in order; whole when
-/// `ends` marks no partition, or anything but consecutive pieces of `bytes`.
 fn pieces<'b>(bytes: &'b [u8], ends: &[usize]) -> Vec<&'b [u8]> {
     if ends.last() != Some(&bytes.len()) || ends.windows(2).any(|pair| pair[0] > pair[1]) {
         return vec![bytes];
@@ -292,9 +276,7 @@ fn pieces<'b>(bytes: &'b [u8], ends: &[usize]) -> Vec<&'b [u8]> {
         .collect()
 }
 
-/// What a save's call between two partitions of a file it stages asks.
 pub enum Interruption {
-    /// The save was cancelled.
     Cancelled,
     /// The file cannot be staged, as a test injects a failure.
     Failed(file::Error),

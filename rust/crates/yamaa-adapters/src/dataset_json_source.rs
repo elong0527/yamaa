@@ -3,11 +3,8 @@
 //! A `.json` input is a Dataset-JSON 1.1 file in its single-object
 //! representation and an `.ndjson` input one in its newline-delimited
 //! representation: a first line holding the metadata object without `rows`,
-//! then one row per line. The file alone is the source. Each column's
-//! `dataType` supplies its field's type through one closed table, which a
-//! `types` entry may only narrow, and every value is read as that type or
-//! the read fails. The input is read whole, from its captured bytes, in its
-//! stored field and record order.
+//! then one row per line. Each column's `dataType` supplies its field's type
+//! through one closed table, which a `types` entry may only narrow.
 use crate::column_table::{Column, ColumnTable, TableError, UTF8_OFFSETS};
 use serde::de::{self, DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde_json::value::RawValue;
@@ -21,10 +18,8 @@ use yamaa_core::{
     value::{ColumnType, Value},
 };
 
-/// Why a Dataset-JSON input was not read.
 #[derive(Debug)]
 pub enum Error {
-    /// One closed cause of DSJSON-5.
     Invalid(Invalid),
     /// A value that does not parse as its field's type (DSJSON-3): the type
     /// its `dataType` supplies, or the one a `types` entry `declared`.
@@ -36,18 +31,18 @@ pub enum Error {
         declared: bool,
     },
     /// A `types` entry naming no field the file stores (INPUT-6).
-    UnknownField { field: String },
-    /// The fixed limit the file's bytes exceed.
+    UnknownField {
+        field: String,
+    },
     Limit {
         resource: &'static str,
         limit: usize,
         actual: Option<usize>,
     },
-    /// The table its values make cannot be held.
     Table(TableError),
 }
 
-/// The closed causes of DSJSON-5, with the facts that locate each.
+/// The closed causes of DSJSON-5.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Invalid {
     Malformed,
@@ -77,8 +72,6 @@ pub enum Invalid {
 }
 
 impl Error {
-    /// The registered finding of a refusal of the file or of one of its
-    /// values; `None` for a limit or a table the engine cannot hold.
     pub fn finding<'a>(&'a self, dataset: &'a str, path: &'a str) -> Option<SourceFinding<'a>> {
         let cause = match self {
             Self::Invalid(invalid) => match invalid {
@@ -202,9 +195,6 @@ impl DataType {
         !matches!(self, Self::Integer | Self::Float | Self::Double)
     }
 
-    /// The narrowing table: a `types` entry may restate the supplied type,
-    /// narrow text as a delimited field narrows, narrow a number other than
-    /// an integer to `int`, and read any other text as `str`.
     fn admits(self, declared: ColumnType) -> bool {
         declared == self.supplies()
             || match self {
@@ -217,8 +207,6 @@ impl DataType {
     }
 }
 
-/// One stored field: its name, its `dataType`, the type it is read as and
-/// whether a `types` entry declared that type.
 struct Stored {
     name: String,
     data_type: DataType,
@@ -230,9 +218,8 @@ const VERSION: usize = 0;
 const RECORDS: usize = 3;
 const COLUMNS: usize = 6;
 const ROWS: usize = 7;
-/// The members of the file's object the profile reads, in the order it
-/// checks them: the version, then the standard's other required members,
-/// then `rows`.
+/// The members the profile reads, in the order it checks them: the version,
+/// then the standard's other required members, then `rows`.
 const MEMBERS: &[&str] = &[
     "datasetJSONVersion",
     "datasetJSONCreationDateTime",
@@ -243,12 +230,10 @@ const MEMBERS: &[&str] = &[
     "columns",
     "rows",
 ];
-/// The members of a `columns` entry the profile reads: the standard's
-/// required ones. `targetDataType`, `length`, `displayFormat` and
-/// `keySequence` select nothing.
+/// The standard's required members of a `columns` entry. `targetDataType`,
+/// `length`, `displayFormat` and `keySequence` select nothing.
 const COLUMN_MEMBERS: &[&str] = &["itemOID", "name", "label", "dataType"];
 
-/// Read a Dataset-JSON input's captured bytes into its table (DSJSON-1).
 pub fn parse(bytes: &[u8], source: &SourceDeclaration) -> Result<ColumnTable, Error> {
     Limits::source_bytes(bytes.len())?;
     match source.profile {
@@ -293,8 +278,6 @@ pub fn parse(bytes: &[u8], source: &SourceDeclaration) -> Result<ColumnTable, Er
     }
 }
 
-/// The member at `index` of [`MEMBERS`] is absent, repeated or of another
-/// JSON kind.
 fn member(index: usize) -> Invalid {
     Invalid::Member {
         member: MEMBERS[index],
@@ -302,8 +285,8 @@ fn member(index: usize) -> Invalid {
     }
 }
 
-/// A JSON string's text, or `None` for any other JSON value. A string whose
-/// escapes name no Unicode scalar value is no JSON text the profile reads.
+/// A string whose escapes name no Unicode scalar value is no JSON text the
+/// profile reads.
 fn text(raw: &RawValue) -> Result<Option<String>, Invalid> {
     if !raw.get().starts_with('"') {
         return Ok(None);
@@ -313,23 +296,19 @@ fn text(raw: &RawValue) -> Result<Option<String>, Invalid> {
         .map_err(|_| Invalid::Malformed)
 }
 
-/// The admitted header and the values read so far.
 struct Table<'s> {
     source: &'s SourceDeclaration,
     fields: Vec<Stored>,
     columns: Vec<Column>,
     /// The rows `records` counts.
     records: usize,
-    /// The rows read so far.
     rows: usize,
-    /// The finding that stopped a read of the rows.
     failure: Option<Error>,
 }
 
 impl<'s> Table<'s> {
     /// Admit the file's object, its columns and the input's `types` in the
-    /// order DSJSON-5 states, before any row is read. A newline-delimited
-    /// file's first line holds no `rows` (JSON-7).
+    /// order DSJSON-5 states, before any row is read.
     fn new(object: &Object<'_>, source: &'s SourceDeclaration, lines: bool) -> Result<Self, Error> {
         let present = |index: usize| match object.values[index] {
             Some(raw) if object.repeated != Some(index) => Ok(raw),
@@ -339,7 +318,6 @@ impl<'s> Table<'s> {
         if !version_1_1(&version) {
             return Err(Invalid::Version.into());
         }
-        // The other members in the standard's order, each of its JSON kind.
         let mut records = 0;
         for index in 1..ROWS {
             let raw = present(index)?;
@@ -392,13 +370,11 @@ impl<'s> Table<'s> {
         }
     }
 
-    /// Stop reading the rows with `error`.
     fn fail<E: de::Error>(&mut self, error: impl Into<Error>) -> E {
         self.failure = Some(error.into());
         E::custom("dataset_json")
     }
 
-    /// Read one value of the row being read into its column.
     fn value(&mut self, raw: &RawValue, column: usize) -> Result<(), Error> {
         let record = self.rows + 1;
         let field = &self.fields[column];
@@ -449,7 +425,6 @@ impl<'s> Table<'s> {
         })
     }
 
-    /// The table, once every row is read and `records` counts them.
     fn finish(self) -> Result<ColumnTable, Error> {
         if self.rows != self.records {
             return Err(Invalid::Records.into());
@@ -492,8 +467,6 @@ fn version_1_1(version: &str) -> bool {
     }
 }
 
-/// The stored fields `columns` declares, with each one's type and the
-/// input's `types` admitted against them.
 fn fields(columns: &RawValue, source: &SourceDeclaration) -> Result<Vec<Stored>, Error> {
     let entries: Vec<&RawValue> =
         serde_json::from_str(columns.get()).map_err(|_| Error::from(member(COLUMNS)))?;
@@ -539,8 +512,6 @@ fn fields(columns: &RawValue, source: &SourceDeclaration) -> Result<Vec<Stored>,
         };
         fields.push((name, kind, data_type));
     }
-    // The input's `types` entries in written order, each naming a stored
-    // field its `dataType` admits the declared type of.
     for (name, declared) in &source.types {
         let Some((_, data_type, written)) = fields.iter().find(|(field, ..)| field == name) else {
             return Err(Error::UnknownField {
@@ -574,15 +545,11 @@ fn fields(columns: &RawValue, source: &SourceDeclaration) -> Result<Vec<Stored>,
         .collect())
 }
 
-/// The members of one JSON object the profile reads, each unparsed, and the
-/// first in the profile's member order that is written twice.
 struct Object<'a> {
     values: Vec<Option<&'a RawValue>>,
     repeated: Option<usize>,
 }
 
-/// Read a JSON object, keeping only the members `.0` names; any other value
-/// is skipped unread.
 struct ObjectSeed(&'static [&'static str]);
 
 impl<'de> DeserializeSeed<'de> for ObjectSeed {
@@ -620,7 +587,6 @@ impl<'de> Visitor<'de> for ObjectSeed {
     }
 }
 
-/// A member name: its position among the names the profile reads, if any.
 struct KeySeed(&'static [&'static str]);
 
 impl<'de> DeserializeSeed<'de> for KeySeed {
@@ -643,7 +609,6 @@ impl<'de> Visitor<'de> for KeySeed {
     }
 }
 
-/// The single-object form's `rows`: each entry one row.
 struct RowsSeed<'t, 's>(&'t mut Table<'s>);
 
 impl<'de> DeserializeSeed<'de> for RowsSeed<'_, '_> {
@@ -664,8 +629,7 @@ impl<'de> Visitor<'de> for RowsSeed<'_, '_> {
     }
 }
 
-/// One row: an array of one value per column, in `columns` order. A row
-/// beyond the ones `records` counts is refused before it is read.
+/// A row beyond the ones `records` counts is refused before it is read.
 struct RowSeed<'t, 's>(&'t mut Table<'s>);
 
 impl<'de> DeserializeSeed<'de> for RowSeed<'_, '_> {
@@ -700,7 +664,6 @@ impl<'de> Visitor<'de> for RowSeed<'_, '_> {
         table.rows = record;
         Ok(())
     }
-    // Any other JSON value is not a row.
     fn visit_map<A: MapAccess<'de>>(self, _: A) -> Result<(), A::Error> {
         Err(self.not_a_row())
     }

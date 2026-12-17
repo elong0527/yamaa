@@ -1,11 +1,9 @@
-//! Resource refusals of typed schema preparation. Semantic findings stay
-//! diagnostic records; a stage is the caller's.
+//! Resource refusals of typed schema preparation.
 #[derive(Debug)]
 pub(crate) enum Error {
     Internal,
     InvalidQuery,
 }
-// Stable outcomes keep language findings, policy refusal and transport defects separate.
 
 use crate::specification_diagnostics::{bound, fault, Rejection};
 use yamaa_core::application_issue::{Fault, Step};
@@ -66,7 +64,7 @@ pub(crate) fn normalization(error: NormalizationError, step: Step) -> Result<Rej
             maximum,
         ),
         // A mapping key that is not a scalar reports the projection fault of
-        // the preparation stage it has always reported.
+        // the preparation stage.
         NormalizationError::Document(DocumentError::NonScalarKey) => {
             fault(Step::Prepare, Fault::IssueProjection)
         }

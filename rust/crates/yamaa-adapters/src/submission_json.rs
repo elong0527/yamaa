@@ -1,9 +1,5 @@
 //! Dataset-JSON documents and their byte writer over a held published table.
 //!
-//! yamaa-core owns the composed metadata model (`submission_composition`) and
-//! semantic field/codelist admission (`submission_transport::admit`); this
-//! module builds the typed document from that model and owns its byte
-//! projection: quoted strings, streamed escaping and the output-byte boundary.
 //! One writer produces both representations of the standard (JSON-4): the
 //! single-object form and the newline-delimited form differ only in their
 //! framing ([`Layout`]), never in a member, a spelling or a row.
@@ -18,7 +14,6 @@ use yamaa_core::{
     table::{TableAccess, ValueRef},
 };
 
-/// One Dataset-JSON column declaration, composed from the study's metadata.
 /// `length` retains its admitted numeric token spelling; the writer emits it
 /// unquoted exactly as composition produced it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,18 +22,12 @@ pub struct DatasetJsonColumn {
     pub name: String,
     pub label: String,
     pub data_type: String,
-    /// `integer` for a date or datetime an `adam` document submits as a SAS
-    /// numeric date (JSON-10); absent otherwise.
     pub target_data_type: Option<String>,
     pub length: Option<String>,
     pub display_format: Option<String>,
     pub key_sequence: Option<usize>,
 }
 
-/// The complete typed Dataset-JSON document header over one held table.
-/// Field selection, ordering and values come from the composed study; the
-/// writer owns only their byte projection. Row cells are read by the writer
-/// directly from the held table after transport admission passed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DatasetJsonDocument {
     pub path: String,
@@ -57,7 +46,6 @@ pub struct DatasetJsonDocument {
     pub columns: Vec<DatasetJsonColumn>,
 }
 
-/// The representation a section's `transport` selects (JSON-4, JSON-13).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Layout {
     /// `dataset_json`: one object, one member per line, `rows` last.
@@ -81,9 +69,6 @@ fn data_type(data_type: DataType) -> &'static str {
     }
 }
 
-/// The typed document for an admitted dataset of `study`, whose define.xml is
-/// named `define_name`. Callers run transport admission over the same held
-/// table before encoding it.
 pub fn document(study: &Study, dataset: &Dataset, define_name: &str) -> DatasetJsonDocument {
     let adam = study.section().family == Submission::Adam;
     let columns = dataset
@@ -166,14 +151,12 @@ fn list(values: &[String]) -> String {
             .join(",\n")
     )
 }
-/// A member array on one line, its entries separated by a comma and one
-/// space, as the newline-delimited form's first line writes `columns`.
 fn inline_list(values: &[String]) -> String {
     format!("[{}]", values.join(", "))
 }
 
-/// One saved file, checked before every physical buffer extension. JSON strings
-/// stream through serde so escaping cannot allocate an oversized intermediate.
+/// Checked before every physical buffer extension. JSON strings stream through
+/// serde so escaping cannot allocate an oversized intermediate.
 struct Writer<'a> {
     output: Vec<u8>,
     path: &'a str,
@@ -227,8 +210,7 @@ impl Writer<'_> {
             .with("value", value)),
         }
     }
-    /// One row as JSON-11 and JSON-13 fix it: `[`, its cells separated by a
-    /// comma and one space, `]`; the same bytes in either layout.
+    /// One row as JSON-11 and JSON-13 fix it; the same bytes in either layout.
     fn row<T: TableAccess>(
         &mut self,
         document: &DatasetJsonDocument,
@@ -254,10 +236,8 @@ impl Writer<'_> {
     }
 }
 
-/// Encode an admitted typed document over its held table in the selected
-/// representation. Callers run the core admission
-/// (`yamaa_core::submission_transport::admit`) over the same table first; this
-/// writer repeats no semantic validation.
+/// Callers run the core admission (`yamaa_core::submission_transport::admit`)
+/// over the same table first; this writer repeats no semantic validation.
 pub fn render<T: TableAccess>(
     document: &DatasetJsonDocument,
     table: &T,

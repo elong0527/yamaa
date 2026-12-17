@@ -1,6 +1,5 @@
 //! Decode a specification's held sources into tables, whole or by partition,
-//! for the decoder port, and the error a specification run reports: a
-//! source refused, or a preparation, binding or execution failure.
+//! for the decoder port.
 use crate::{
     column_table::ColumnTable,
     csv_source::{self, TextTableError},
@@ -11,7 +10,7 @@ use yamaa_core::specification::{BindError, PrepareError, SourceDeclaration};
 pub enum Error {
     ResourceLimit(crate::resource_diagnostics::Refusal),
     /// Memory refused a reservation the read made before building what it
-    /// reserved for, at the paths that asked for it (LIMIT-2).
+    /// reserved for (LIMIT-2).
     Allocation {
         spec_paths: Vec<String>,
     },
@@ -20,19 +19,15 @@ pub enum Error {
     TypedSource(crate::typed_csv::Error),
     ParquetSource(crate::parquet_source::Error),
     SasSource(crate::sas_source::Error),
-    /// The Dataset-JSON profiles' read of a `.json` or `.ndjson` input
-    /// (DSJSON-1).
+    /// The Dataset-JSON profiles' read (DSJSON-1).
     DatasetJsonSource(crate::dataset_json_source::Error),
     Ordinal(yamaa_core::source_ordinal::Error),
     OdmFields(Vec<yamaa_core::odm_source::SchemaError>),
     OdmValues(Vec<yamaa_core::odm_source::MissingValues>),
-    /// The ODM XML profile's read of an `.xml` input (ODM-1), or a build
-    /// without its reader.
+    /// The ODM XML profile's read (ODM-1), or a build without its reader.
     OdmSource(crate::odm_xml::Error),
     ProducerContract(yamaa_core::producer_contract::Error),
     ProducerMetadata(yamaa_core::diagnostic::Diagnostic),
-    /// A host frame's column of another type than the input declares for it
-    /// (INPUT-5), at `inputs.<alias>`.
     FrameType(yamaa_core::diagnostic::Diagnostic),
     Sources(Vec<(SourceDeclaration, Error)>),
     Bind(BindError),
@@ -63,15 +58,8 @@ fn stored_contract(
     }
 }
 
-/// A frame has already admitted physical types at the Arrow boundary. Preserve
-/// those values, enforce explicit source declarations and reuse ODM/ordinal,
-/// empty-string and producer-contract admission before ordinary binding and
-/// execution. A frame stands in for the declared dataset, so each `types`
-/// entry names a column of the declared type (INPUT-5); a column that holds
-/// no value, such as one of the Arrow null type, contradicts no declaration
-/// and is missing in the declared type. A frame standing in for an input
-/// whose declarations decide every stored field holds only those fields
-/// ([`held`]).
+/// A frame stands in for the declared dataset, so each `types` entry names a
+/// column of the declared type (INPUT-5).
 pub(crate) fn decode_frame(
     source: &SourceDeclaration,
     table: ColumnTable,
@@ -111,7 +99,6 @@ pub(crate) fn decode_frame(
     crate::source_ordinal::append(source, empty_string_convention(source, table)?)
 }
 
-/// The position of the frame column `name`.
 fn frame_position(table: &ColumnTable, name: &str) -> Option<usize> {
     use yamaa_core::table::TableAccess;
     table
@@ -152,8 +139,7 @@ fn declared_kind(
 /// A frame standing in for an input whose declarations decide every field
 /// it stores (`stored`), held to them: each such field it holds, in stored
 /// order and of its declared type, and no other column, so a read of any
-/// other field is refused as `check()` refuses it. A declared field the
-/// frame does not hold stays absent.
+/// other field is refused as `check()` refuses it.
 fn held(
     source: &SourceDeclaration,
     table: ColumnTable,
@@ -217,8 +203,6 @@ pub fn decode_source(
             }
         }
         yamaa_core::specification::SourceProfile::OdmXml => {
-            // The fixed clinical-item table, whose fields the profile names
-            // and types; an `odm` read binds its eleven fields (NAME-8).
             let table = crate::odm_xml::read_input(bytes).map_err(Error::OdmSource)?;
             let table = if odm { project_odm(table)? } else { table };
             empty_string_convention(source, table)?
@@ -267,8 +251,6 @@ fn odm_header(names: &[String]) -> Result<yamaa_core::odm_source::FieldBinding, 
         .map_err(Error::OdmFields)
 }
 
-/// CSV records as the fixed ODM table: the eleven fields `binding` locates,
-/// in their canonical order, as text.
 fn odm_records(
     parsed: csv_source::CsvSource,
     binding: &yamaa_core::odm_source::FieldBinding,
@@ -298,8 +280,6 @@ fn odm_records(
     .map_err(typed_source_error)
 }
 
-/// A linked CSV artifact's raw header against its producer's output contract
-/// (INPUT-11), before any typed cell conversion.
 fn producer_header(
     source: &SourceDeclaration,
     contract: Option<&yamaa_core::producer_contract::Contract>,
@@ -321,9 +301,7 @@ fn producer_header(
 /// An input read by partition (#3792): what its scan admitted, holding no
 /// record, from which any range of its records decodes again (#3830).
 pub struct Scanned {
-    /// The schema of the table the input decodes to.
     pub schema: yamaa_core::table::TableSchema,
-    /// The input's records.
     pub records: usize,
     /// The record ranges admitted separately by the scan. Decoding a report
     /// must not combine them into a table with larger text offsets.
@@ -334,18 +312,14 @@ pub struct Scanned {
 
 /// The partitions of a Parquet input its scan decoded and kept for the
 /// run's partitions (#4212): the first ones, while together they hold no
-/// more records than one partition of the run (LIMIT-3). The run holds a partition decoded anyway, so
-/// keeping one costs no more than the read by partition holds (#3830), and
-/// the run decodes those records once. Each table is the one the scan
-/// admitted and visited, and is dropped once every one of its records has
-/// been taken; any record no table holds decodes again from the held bytes.
+/// more records than one partition of the run (LIMIT-3). The run holds a
+/// partition decoded anyway, so keeping one costs no more than the read by
+/// partition holds (#3830).
 #[derive(Default)]
 pub struct Kept {
     tables: std::sync::Mutex<Vec<KeptTable>>,
 }
 
-/// One kept partition: its first record among the input's, its table, and
-/// how many of its records the run has taken.
 struct KeptTable {
     start: usize,
     table: ColumnTable,
@@ -353,9 +327,6 @@ struct KeptTable {
 }
 
 impl Kept {
-    /// Keep `table`, whose first record is `start`, when it is the input's
-    /// first or follows the tables kept so far, and they stay within `fits`
-    /// together with it.
     fn offer(&mut self, start: usize, table: &ColumnTable, fits: impl Fn(usize) -> bool) {
         use yamaa_core::table::TableAccess;
         let tables = self
@@ -366,7 +337,6 @@ impl Kept {
             .iter()
             .map(|kept| kept.table.row_count())
             .sum::<usize>();
-        // Only the first partitions are kept, each following the last.
         let follows = tables.last().map_or(start == 0, |kept| {
             kept.start + kept.table.row_count() == start
         });
@@ -380,9 +350,7 @@ impl Kept {
         }
     }
 
-    /// Take the kept records `range` holds: each kept table it overlaps,
-    /// in order, with its first record and the rows of it in `range`. A
-    /// table all of whose records have been taken is no longer kept.
+    /// A table all of whose records have been taken is no longer kept.
     fn take(&self, range: &std::ops::Range<usize>) -> Vec<Taken> {
         use yamaa_core::table::TableAccess;
         let mut tables = self
@@ -412,7 +380,6 @@ impl Kept {
 /// the input's, the table, and the rows of it the range holds.
 type Taken = (usize, ColumnTable, std::ops::Range<usize>);
 
-/// What decodes a range of a scanned input's records.
 enum Reader {
     Csv {
         offsets: csv_source::Offsets,
@@ -427,7 +394,6 @@ enum Reader {
 struct First(Option<((u8, usize), Error)>);
 
 impl First {
-    /// A finding of `stage`, in partition `partition`.
     fn offer(&mut self, stage: u8, partition: usize, error: Error) {
         if self
             .0
@@ -440,21 +406,17 @@ impl First {
 }
 
 /// The checks the whole read makes once its profile has decoded the whole
-/// table, in their order: the empty-string convention, the producer
-/// contract over the stored fields, then the generated ordinal.
+/// table, in their order.
 const CONVENTION: u8 = 0;
 const CONTRACT: u8 = 1;
 const ORDINAL: u8 = 2;
 
 /// Scan `source`'s held bytes by partition (#3792): a CSV source in
-/// partitions of `rows` records, the last holding the rest, and a Parquet
-/// source in runs of whole row groups of at most `rows` records, a larger
-/// row group being a partition of its own. Each partition's table is decoded
-/// once, given to `visit` on the calling thread, in order, with the position
-/// of its first record among the input's records, and dropped (#3830). A
-/// Parquet source's partitions decode up to `threads` at once, each on a
-/// thread of its own (#4220); a CSV source's convert on the calling thread
-/// in turn, since its records are not row groups. `None` for any other
+/// partitions of `rows` records, and a Parquet source in runs of whole row
+/// groups of at most `rows` records, a larger row group being a partition of
+/// its own. Each partition's table is decoded once, given to `visit` on the
+/// calling thread, in order, and dropped (#3830). A Parquet source's
+/// partitions decode up to `threads` at once (#4220). `None` for any other
 /// profile, which is read whole.
 ///
 /// Every finding [`decode_source`] reports is reported in the same order, at
@@ -462,8 +424,7 @@ const ORDINAL: u8 = 2;
 /// reads every record before any converts, records convert in order, and the
 /// checks the whole read makes after converting wait until every partition
 /// has converted. Only the text-offset bound of each column differs: each
-/// partition, not the whole table, is admitted within it. A partition's generated ordinal is its records' positions in
-/// the whole source.
+/// partition, not the whole table, is admitted within it.
 pub(crate) fn scan_partitions(
     source: &SourceDeclaration,
     bytes: &[u8],
@@ -480,10 +441,9 @@ pub(crate) fn scan_partitions(
     let mut schema = None;
     let mut admitted = Vec::new();
     let mut partition = 0usize;
-    // The checks the whole read makes once the table has decoded, each
-    // partition's on its own, and its visit. A Parquet partition's table
-    // comes with the empty-string convention applied, on the thread that
-    // built it (#4220), or with the convention's finding.
+    // A Parquet partition's table comes with the empty-string convention
+    // applied, on the thread that built it (#4220), or with the convention's
+    // finding.
     let mut finish = |converted: Result<ColumnTable, Error>, start: usize, first: &mut First| {
         let table = match converted {
             Ok(table) => table,
@@ -508,8 +468,6 @@ pub(crate) fn scan_partitions(
                 }
                 if first.0.is_none() {
                     visit(&table, start);
-                    // The first Parquet partitions are kept for the run, up
-                    // to one partition's records (#4212); CSV decodes again.
                     if source.profile == SourceProfile::Parquet {
                         kept.offer(start, &table, |records| records <= rows.get());
                     }
@@ -592,7 +550,6 @@ pub(crate) fn scan_partitions(
                 Err(error) => return Some(Err(parquet_error(error))),
             }
         }
-        // Every other profile is read whole.
         SourceProfile::Xport
         | SourceProfile::Sas7bdat
         | SourceProfile::OdmXml
@@ -614,12 +571,9 @@ pub(crate) fn scan_partitions(
     )))
 }
 
-/// Decode records `range` of an input [`scan_partitions`] scanned for a
-/// run's partition (#4212): the records `kept` holds are taken from the
-/// tables the scan kept and the rest decoded again from the held bytes, as
-/// [`decode_range`] decodes them, joined in order. When the joined records
-/// do not admit as one table, the range decodes again whole, so it gives
-/// what [`decode_range`] gives, finding and all.
+/// The records `kept` holds are taken from the tables the scan kept (#4212).
+/// When the joined records do not admit as one table, the range decodes again
+/// whole, so it gives what [`decode_range`] gives, finding and all.
 pub fn decode_partition(
     scanned: &Scanned,
     kept: &Kept,
@@ -636,9 +590,6 @@ pub fn decode_partition(
     }
 }
 
-/// Records `range` from the kept tables `taken` holds them in, and the rest
-/// decoded from the held bytes, joined in order; `None` when a part does
-/// not decode or the parts do not admit as one table.
 fn joined(
     scanned: &Scanned,
     bytes: &[u8],
@@ -663,7 +614,6 @@ fn joined(
     if at < range.end {
         parts.push(decoded(at..range.end)?);
     }
-    // A kept table the range holds whole is the range's table.
     if let [(table, rows)] = &parts[..] {
         if *rows == (0..table.row_count()) {
             return Some(table.clone());
@@ -706,10 +656,9 @@ pub fn decode_range(
 }
 
 /// The schema `source`'s held bytes decode to, read from a CSV source's
-/// header or a Parquet source's footer alone (#3792): the fields
-/// [`decode_source`] gives the table when it finds nothing, the generated
-/// ordinal included. `None` for any other profile, or a header or footer
-/// that does not read, whose source is read whole.
+/// header or a Parquet source's footer alone (#3792). `None` for any other
+/// profile, or a header or footer that does not read, whose source is read
+/// whole.
 pub(crate) fn source_schema(
     source: &SourceDeclaration,
     bytes: &[u8],
@@ -802,9 +751,6 @@ fn parquet_error(error: crate::parquet_source::Error) -> Error {
 
 /// Apply the dataset's empty-string convention after the profile decodes, so
 /// equal logical input yields equal values whichever transport carried it.
-/// Only a text column holding a convention-missing value is rebuilt, with
-/// that value missing; every other column stays shared, and an unaffected
-/// table is returned unchanged.
 fn empty_string_convention(
     source: &SourceDeclaration,
     table: ColumnTable,
@@ -829,7 +775,6 @@ mod kept_tests {
     use super::*;
     use yamaa_core::table::{Column as Field, TableAccess, TableSchema};
 
-    /// A table of `ID` values `range`, the records `range` of an input.
     fn records(range: std::ops::Range<usize>) -> ColumnTable {
         let schema = TableSchema::new(vec![Field {
             name: "ID".into(),
@@ -848,10 +793,8 @@ mod kept_tests {
     /// Partitions of 4, 4 and 2 records offered within 8 records: the
     /// first two are kept, the third is not, and neither is one that does
     /// not follow them; past a first partition that does not fit, none is
-    /// kept. Each range then takes the kept records it holds,
-    /// with each table's first record and its rows in the range, and a
-    /// table is no longer kept once its every record is taken, so a range
-    /// taken again finds none.
+    /// kept. A table is no longer kept once its every record is taken, so a
+    /// range taken again finds none.
     #[test]
     fn a_scan_keeps_its_first_partitions_within_the_budget_until_the_run_takes_them() {
         let mut kept = Kept::default();
@@ -921,7 +864,6 @@ mod kept_scan_tests {
         }
     }
 
-    /// `ID` 1 to 15 in five row groups of three.
     fn fifteen() -> Vec<u8> {
         let schema =
             std::sync::Arc::new(Schema::new(vec![Field::new("ID", DataType::Int64, true)]));
@@ -940,9 +882,6 @@ mod kept_scan_tests {
         bytes
     }
 
-    /// The first record and the records of each table `bytes` keeps when
-    /// scanned as `profile` in partitions of `rows` records, `threads` at
-    /// once.
     fn kept(
         profile: SourceProfile,
         bytes: &[u8],
@@ -971,10 +910,8 @@ mod kept_scan_tests {
     /// A Parquet input's partitions take whole row groups of three while
     /// they fit in a partition's records, and the scan keeps the first
     /// partitions while together they hold no more than one partition's
-    /// records: in partitions of 6 (6, 6, 3) the first; of 3 (five of 3)
-    /// the first; of 9 (9, 6) the first; of 15 the one, whether the scan
-    /// runs on one thread or on four (#4220). A CSV input's partitions are
-    /// all decoded again, so its scan keeps none.
+    /// records, whether the scan runs on one thread or on four (#4220). A CSV
+    /// input's partitions are all decoded again, so its scan keeps none.
     #[test]
     fn a_scan_keeps_a_parquet_inputs_first_partitions_up_to_one_partitions_records() {
         let parquet = fifteen();
@@ -1058,7 +995,6 @@ mod frame_tests {
         }
     }
 
-    /// A host frame of these named columns, through a C stream.
     fn frame(columns: Vec<(&str, ArrayRef)>) -> ColumnTable {
         let schema = Arc::new(Schema::new(
             columns
@@ -1107,13 +1043,10 @@ mod frame_tests {
     }
 
     /// An `odm` read binds the eleven fields by name, ignoring ASCII case
-    /// (NAME-8), and takes them in their canonical order and spelling,
-    /// whatever text layout the frame holds them in.
+    /// (NAME-8).
     #[test]
     fn an_odm_frame_binds_the_eleven_canonical_fields_whatever_their_case_and_layout() {
         use yamaa_core::odm_source::FIELDS;
-        // Lower-cased and in reverse order, as large strings, each holding
-        // its own name with a suffix.
         let names = FIELDS
             .iter()
             .rev()

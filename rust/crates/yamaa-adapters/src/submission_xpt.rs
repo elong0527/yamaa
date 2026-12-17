@@ -1,12 +1,6 @@
 //! SAS Transport version 5 documents, their file-level refusals and their
 //! byte writer over a held published table (XPT-1 through XPT-10): the public
 //! TS-140 record layout, blank padding and IBM System/360 doubles.
-//!
-//! yamaa-core owns the composed metadata model (`submission_composition`),
-//! value admission and the measured lengths (`submission_transport`) and the
-//! findings XPT-10 raises (`define_diagnostics`); this module builds the typed
-//! document from that model, refuses a file the transport cannot carry and
-//! owns the byte projection.
 use yamaa_core::{
     application_issue::{Fault, Step},
     define_diagnostics::{xpt_file_too_large, xpt_last_row_blank},
@@ -17,14 +11,11 @@ use yamaa_core::{
     table::{TableAccess, ValueRef},
 };
 
-/// One record of the transport layout (XPT-2).
 pub const RECORD: usize = 80;
-/// One NAMESTR, the variable descriptor (XPT-4).
 pub const NAMESTR: usize = 140;
 /// The library, member and NAMESTR headers and the four header data records
 /// before the NAMESTRs: eight records (XPT-2).
 pub const HEADER_BYTES: u64 = 8 * RECORD as u64;
-/// The largest file a transport writes, in bytes (XPT-10).
 pub const FILE_BYTES: u64 = 5_000_000_000;
 
 /// How a variable's cells are encoded (XPT-6).
@@ -52,26 +43,19 @@ pub struct XptVariable {
     pub width: usize,
     pub format: Option<SasFormat>,
 }
-/// The complete typed transport document over one held table.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct XptDocument {
     pub path: String,
-    /// The member name: the dataset name.
     pub name: String,
-    /// The member label: the dataset's `submission.label`.
     pub label: String,
     /// The selected creation time as `ddMMMyy:hh:mm:ss`, upper-case month.
     pub created: String,
     pub variables: Vec<XptVariable>,
 }
 impl XptDocument {
-    /// Bytes in one observation.
     pub fn observation(&self) -> usize {
         self.variables.iter().map(|variable| variable.width).sum()
     }
-    /// The complete file size, computed before any byte is written (XPT-10):
-    /// headers, NAMESTRs padded to a record, the observation header and the
-    /// observations padded to a record.
     pub fn file_bytes(&self, rows: usize) -> u64 {
         let records = |bytes: u64| bytes.div_ceil(RECORD as u64) * RECORD as u64;
         HEADER_BYTES
@@ -98,9 +82,8 @@ pub fn header_time(created: &str) -> String {
     )
 }
 
-/// The typed document for an admitted dataset of `study` whose transport
-/// lengths were measured. Callers run `submission_transport::admit` and
-/// `measure`, and [`admit`] here, over the same held table before encoding it.
+/// Callers run `submission_transport::admit` and `measure`, and [`admit`]
+/// here, over the same held table before encoding it.
 pub fn document(study: &Study, dataset: &Dataset) -> XptDocument {
     let adam = study.section().family == Submission::Adam;
     let variables = dataset
@@ -187,14 +170,13 @@ pub fn admit<T: TableAccess>(
 const VERSION: &str = "9.4";
 const SYSTEM: &str = "yamaa";
 
-/// Text left aligned and blank padded to `width` bytes. Admission already
-/// bounded every name, label and value to printable ASCII within its field.
+/// Admission already bounded every name, label and value to printable ASCII
+/// within its field.
 fn padded(text: &str, width: usize) -> Vec<u8> {
     let mut bytes = text.as_bytes()[..text.len().min(width)].to_vec();
     bytes.resize(width, b' ');
     bytes
 }
-/// A header record: the fixed prefix, the record kind and its counts.
 fn header(kind: &str, counts: &str) -> Vec<u8> {
     let mut record =
         format!("HEADER RECORD*******{kind:<8}HEADER RECORD!!!!!!!{counts}").into_bytes();
@@ -238,8 +220,6 @@ pub fn ibm(value: f64) -> Option<[u8; 8]> {
     Some(bytes)
 }
 
-/// One output buffer, checked before every extension against the shared
-/// output boundary.
 struct Writer<'a> {
     output: Vec<u8>,
     path: &'a str,
@@ -259,8 +239,7 @@ impl Writer<'_> {
         };
         Finding::limit(self.path, Step::Define, Fault::OutputLimit, bound).with_detail(detail)
     }
-    /// Admit `required` output bytes against the shared output bound; a size
-    /// with no representation exceeds it.
+    /// A size with no representation exceeds the shared output bound.
     fn admit(&self, required: Option<usize>) -> Result<usize, Finding> {
         required
             .ok_or(LimitExceeded {
@@ -277,7 +256,6 @@ impl Writer<'_> {
         self.output.extend_from_slice(bytes);
         Ok(())
     }
-    /// Blank padding to the next whole record.
     fn pad(&mut self) -> Result<(), Finding> {
         let remainder = self.output.len() % RECORD;
         if remainder > 0 {
@@ -291,8 +269,6 @@ impl Writer<'_> {
     }
 }
 
-/// Encode an admitted typed document over its held table. Callers run the
-/// core admissions over the same table first.
 pub fn render<T: TableAccess>(document: &XptDocument, table: &T) -> Result<Vec<u8>, Finding> {
     let size = document.file_bytes(table.row_count());
     let mut writer = Writer {
@@ -312,7 +288,6 @@ pub fn render<T: TableAccess>(document: &XptDocument, table: &T) -> Result<Vec<u
     );
     writer.bytes(&padded(&first, RECORD))?;
     writer.bytes(&padded(created, RECORD))?;
-    // Member and descriptor headers, then the two member records.
     writer.bytes(&header("MEMBER", "000000000000000001600000000140"))?;
     writer.bytes(&header("DSCRPTR", &"0".repeat(30)))?;
     let member = format!(

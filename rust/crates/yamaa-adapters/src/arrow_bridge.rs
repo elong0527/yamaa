@@ -1,14 +1,11 @@
 //! Arrow at the hosts' edge: a public table's Arrow form and its C Stream
 //! export, and the import of a host frame's C Stream into a column table.
 //!
-//! A public table builds its Arrow form once; every export shares that
-//! form's immutable buffers. A stream owns its reader, and every emitted C
-//! Data array owns independent Arc references to its buffers, so releasing
-//! the stream never invalidates already imported arrays. Arrow-rs callbacks
-//! clear release on move/release, and dropping either an unconsumed or a
-//! moved-from header is safe. An import copies the frame's values into the
-//! engine's own columns and releases the stream. Foreign streams must
-//! satisfy the Arrow C Data/Stream producer contract.
+//! Every emitted C Data array owns independent Arc references to its buffers,
+//! so releasing the stream never invalidates already imported arrays. Arrow-rs
+//! callbacks clear release on move/release, and dropping either an unconsumed
+//! or a moved-from header is safe. Foreign streams must satisfy the Arrow C
+//! Data/Stream producer contract.
 use crate::column_table::{Column, ColumnTable, TableError, ValueCause, RECORD_COUNT};
 use crate::columns::{Text, Validity};
 use crate::epoch::{date_from_days, datetime_from_seconds, time_from_seconds};
@@ -37,7 +34,6 @@ use yamaa_core::{
     value::{ColumnType, FiniteFloat},
 };
 
-/// A public table's Arrow form: its schema and record batches.
 #[derive(Debug)]
 pub struct ArrowView {
     schema: SchemaRef,
@@ -45,10 +41,6 @@ pub struct ArrowView {
 }
 
 impl ArrowView {
-    /// Build `table`'s Arrow form: a nullable field for each column, and a
-    /// record batch for each of the table's batches. A missing value holds
-    /// no payload, and a batch without missing values has no validity
-    /// buffer.
     pub(crate) fn of(table: &PublicTable) -> Self {
         let schema = Arc::new(Schema::new(
             (0..table.width())
@@ -85,7 +77,6 @@ impl ArrowView {
     }
 }
 
-/// The Arrow type of a public column.
 fn data_type(column: &PublicColumn) -> DataType {
     match column {
         PublicColumn::Str(_) => DataType::Utf8,
@@ -100,14 +91,12 @@ fn data_type(column: &PublicColumn) -> DataType {
     }
 }
 
-/// The validity of `rows`, or none when no value there is missing.
 fn nulls(validity: &Validity, rows: Range<usize>) -> Option<NullBuffer> {
     validity
         .any_missing(rows.clone())
         .then(|| NullBuffer::from(rows.map(|row| validity.get(row)).collect::<Vec<_>>()))
 }
 
-/// `offsets` rebased to start at zero, as Arrow's signed 32-bit offsets.
 fn rebased(offsets: &[usize]) -> OffsetBuffer<i32> {
     let base = offsets[0];
     OffsetBuffer::new(ScalarBuffer::from(
@@ -120,7 +109,6 @@ fn rebased(offsets: &[usize]) -> OffsetBuffer<i32> {
     ))
 }
 
-/// The Arrow array of `rows` of `column`.
 fn array(column: &PublicColumn, rows: Range<usize>) -> ArrayRef {
     fn text(values: &Text, rows: Range<usize>) -> StringArray {
         let offsets = &values.offsets()[rows.start..=rows.end];
@@ -172,14 +160,10 @@ pub fn export_stream(schema: SchemaRef, batches: Vec<RecordBatch>) -> FFI_ArrowA
     )))
 }
 
-/// Import the public result form, including diagnostic list columns. Unlike
-/// an input frame this preserves public epoch values without interpreting them
-/// as specification columns. Nonfinite floats are missing, and temporal
-/// values outside years 1 to 9999 and text whose bytes are not UTF-8 are
-/// refused. The stream is read as an input frame's is (`StreamReader`): a
-/// missing callback, a failed one, and a schema that nests deeper than
-/// [`NESTING_DEPTH`] are refused, and an under-aligned buffer is copied
-/// before it is read. Used to restore a host's serialized result table.
+/// Import the public result form. Unlike an input frame this preserves public
+/// epoch values without interpreting them as specification columns. Nonfinite
+/// floats are missing, and temporal values outside years 1 to 9999 and text
+/// whose bytes are not UTF-8 are refused.
 pub fn import_result_stream(
     stream: FFI_ArrowArrayStream,
 ) -> Result<PublicTable, crate::public_table::TableError> {
@@ -239,8 +223,6 @@ fn result_column(array: &dyn Array) -> Result<PublicColumn, crate::public_table:
     }
     Ok(match array.data_type() {
         DataType::Utf8 => {
-            // A producer may export text that is not UTF-8, which no import
-            // checks: the input frame's judgement refuses it.
             let mut text = Text::default();
             let bytes = BinaryArray::from(cast::<StringArray>(array)?.clone());
             append_text(&mut text, &bytes, (0, 0)).map_err(|_| Error::InvalidTable)?;
@@ -284,20 +266,11 @@ fn result_column(array: &dyn Array) -> Result<PublicColumn, crate::public_table:
 }
 
 /// Consume a standard stream of public Arrow types into the engine's column
-/// table: UTF-8 (including large and view arrays) as text, `Int64`,
-/// `Float64`, `Date32`, the null type as text that is missing in every
-/// record, zone-free timestamps and times in seconds,
-/// milliseconds, microseconds or nanoseconds, a date with day and a datetime
-/// with second precision, and a time of day. A timestamp or time count in
-/// milliseconds, microseconds or nanoseconds must name a whole second, as a
-/// stored count does under PARQUET-9; a count short of a whole second, or
-/// outside the years 1 to 9999, is refused, as is text whose bytes are not
-/// UTF-8. Other types require an explicit preserving conversion by the
-/// caller before exporting. A nonfinite float
-/// is missing. The whole stream is read before its values are converted,
-/// and the stream is released before this returns. A refused column is
-/// named by its field, with its Arrow type and, for a value, its one-based
-/// record in the stream.
+/// table. A timestamp or time count in milliseconds, microseconds or
+/// nanoseconds must name a whole second, as a stored count does under
+/// PARQUET-9; a count short of a whole second, or outside the years 1 to 9999,
+/// is refused, as is text whose bytes are not UTF-8. A nonfinite float is
+/// missing.
 pub fn import_public_stream(stream: FFI_ArrowArrayStream) -> Result<ColumnTable, TableError> {
     let reader = StreamReader::try_new(stream).map_err(TableError::Arrow)?;
     let schema = reader.schema();
@@ -306,10 +279,9 @@ pub fn import_public_stream(stream: FFI_ArrowArrayStream) -> Result<ColumnTable,
     let mut batches = Vec::new();
     for batch in reader {
         let batch = batch.map_err(TableError::Arrow)?;
-        // A batch's arrays hold its records, so held records add up within
-        // memory. A batch without arrays claims a count it does not hold,
-        // and a stream of such batches may claim more records together than
-        // the platform counts: no table holds those (#4782).
+        // A batch without arrays claims a count it does not hold, and a stream
+        // of such batches may claim more records together than the platform
+        // counts (#4782).
         rows = rows
             .checked_add(batch.num_rows())
             .ok_or(TableError::Representation {
@@ -338,10 +310,7 @@ pub fn import_public_stream(stream: FFI_ArrowArrayStream) -> Result<ColumnTable,
     ColumnTable::new(logical, columns, rows)
 }
 
-/// The frame column that `error` locates by position, named: its field's
-/// name and Arrow type, and for a value, its one-based record in the
-/// stream, whose batches before the value's hold `start` records. Any other
-/// failure is returned as it is.
+/// The stream's batches before the value's hold `start` records.
 fn named(error: TableError, schema: &Schema, start: usize) -> TableError {
     let (column, record) = match error {
         TableError::ArrayType { column, .. } => (column, None),
@@ -367,7 +336,6 @@ fn named(error: TableError, schema: &Schema, start: usize) -> TableError {
     }
 }
 
-/// The column type of each public Arrow field.
 fn public_schema(schema: &Schema) -> Result<TableSchema, TableError> {
     TableSchema::new(
         schema
@@ -378,7 +346,7 @@ fn public_schema(schema: &Schema) -> Result<TableSchema, TableError> {
                 let kind = match field.data_type() {
                     // A column of the null type holds no value: text that
                     // is missing in every record, which a declared type
-                    // retypes (`source_decoding::decode_frame`).
+                    // retypes.
                     DataType::Utf8 | DataType::LargeUtf8 | DataType::Utf8View | DataType::Null => {
                         ColumnType::Str
                     }
@@ -404,7 +372,6 @@ fn public_schema(schema: &Schema) -> Result<TableSchema, TableError> {
     .map_err(|_| TableError::SchemaMismatch { batch: 0 })
 }
 
-/// How many counts of `unit` make one second.
 const fn per_second(unit: &TimeUnit) -> i64 {
     match unit {
         TimeUnit::Second => 1,
@@ -414,11 +381,6 @@ const fn per_second(unit: &TimeUnit) -> i64 {
     }
 }
 
-/// Append the counts of `array`, column `at.1` of batch `at.0`, each a whole
-/// second in `unit`, as the seconds `into` reads. A count short of a whole
-/// second (`whole_second`, the judgement a stored count meets under
-/// PARQUET-9), or a second `into` refuses, for `beyond`, is refused at its
-/// row; a missing value stays missing, whatever its slot holds.
 fn append_temporal<T, V>(
     values: &mut Vec<Option<V>>,
     array: &dyn Array,
@@ -453,11 +415,8 @@ where
     Ok(())
 }
 
-/// Append the bytes of text `array`, column `at.1` of batch `at.0`, each as
-/// the text it spells. A producer may export text that is not UTF-8, which
-/// no import checks: a value that is not is refused at its row, so no such
-/// text reaches a table. A missing value stays missing, whatever its slot
-/// holds.
+/// A producer may export text that is not UTF-8, which no import checks: a
+/// value that is not is refused at its row, so no such text reaches a table.
 fn append_text<'a, A>(text: &mut Text, array: &'a A, at: (usize, usize)) -> Result<(), TableError>
 where
     &'a A: ArrayAccessor<Item = &'a [u8]>,
@@ -480,9 +439,6 @@ where
     Ok(())
 }
 
-/// Append `array`, column `column` of batch `batch`, to `values`: a
-/// temporal value outside the years 1 to 9999, a timestamp or time count
-/// short of a whole second, or text whose bytes are not UTF-8, is refused.
 fn append(
     values: &mut Column,
     array: &dyn Array,

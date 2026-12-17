@@ -114,8 +114,8 @@ fn append(
     Ok(())
 }
 
-/// Inspect retained errors only. Missing declaration authority refuses without
-/// fabricating identities; any reached opaque/resource barrier keeps precedence.
+/// Missing declaration authority refuses without fabricating identities; any
+/// reached opaque/resource barrier keeps precedence.
 pub fn findings(
     error: &Error,
     source: Option<&SourceDeclaration>,
@@ -123,8 +123,6 @@ pub fn findings(
     findings_in(&[(error, source)])
 }
 
-/// [`findings`] of several sources' failures read as one failure that lists
-/// them, each with its own declaration.
 pub fn findings_of(
     failures: &[(&SourceDeclaration, &Error)],
 ) -> Result<Option<Vec<Diagnostic>>, SourceProjectionError> {

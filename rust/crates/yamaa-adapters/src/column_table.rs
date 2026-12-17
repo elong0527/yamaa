@@ -1,12 +1,10 @@
 //! The engine's own table behind the core's table port: what every source
-//! decodes to (CSV, typed CSV, SAS, ODM, Parquet and host frames), held
-//! column by column in [`crate::columns`] storage.
+//! decodes to, held column by column in [`crate::columns`] storage.
 //!
-//! A table is admitted whole before any evaluator reads it: its geometry is
-//! within the fixed limits, each column holds values of its declared type, a
-//! nonfinite float is missing, and a temporal value keeps its collected
-//! precision. Tables share columns, so a projection, an added field or a new
-//! validity copies no other column.
+//! A table is admitted whole before any evaluator reads it: each column holds
+//! values of its declared type and a nonfinite float is missing. Tables share
+//! columns, so a projection, an added field or a new validity copies no other
+//! column.
 use crate::columns::{Text, Values};
 use crate::epoch::{date_from_days, datetime_from_seconds, time_from_seconds};
 use std::{convert::Infallible, sync::Arc};
@@ -16,8 +14,8 @@ use yamaa_core::{
     value::{ColumnType, FiniteFloat},
 };
 
-/// Why a table was not admitted. A host frame's failures name the batch,
-/// column and row of its stream; every other table is one batch.
+/// A host frame's failures name the batch, column and row of its stream;
+/// every other table is one batch.
 #[derive(Debug)]
 pub enum TableError {
     SchemaMismatch {
@@ -36,7 +34,6 @@ pub enum TableError {
     Representation {
         representation: &'static str,
     },
-    /// A host frame's text value whose bytes are not UTF-8.
     #[cfg(feature = "arrow")]
     TextEncoding {
         batch: usize,
@@ -63,16 +60,14 @@ pub enum TableError {
         arrow_type: String,
         record: Option<(usize, ValueCause)>,
     },
-    /// A host frame's Arrow stream failed.
     #[cfg(feature = "arrow")]
     Arrow(arrow_schema::ArrowError),
 }
 
-/// Why a table refused a value: the stable name each refusal records as its
-/// `reason`, which selects the message that says what to fix.
+/// The stable name each refusal records as its `reason`, which selects the
+/// message that says what to fix.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ValueCause {
-    /// Text whose bytes are not UTF-8.
     Encoding,
     /// A timestamp or time count short of a whole second.
     Fraction,
@@ -83,7 +78,6 @@ pub enum ValueCause {
 }
 
 impl ValueCause {
-    /// The cause's stable name.
     pub fn name(self) -> &'static str {
         match self {
             Self::Encoding => "encoding",
@@ -94,17 +88,13 @@ impl ValueCause {
     }
 }
 
-/// The representation a decoded text column fits, as the public tables'
-/// Arrow form needs it: Arrow Utf8 addresses a column's bytes with signed
-/// 32-bit offsets.
 pub(crate) const UTF8_OFFSETS: &str = "Arrow Utf8 signed 32-bit offsets";
 
-/// The representation a table's records fit: one count of them all, which
-/// the batches of a host frame without columns may claim past (#4782).
+/// One count of a table's records, which the batches of a host frame without
+/// columns may claim past (#4782).
 #[cfg(feature = "arrow")]
 pub(crate) const RECORD_COUNT: &str = "record count in the platform's unsigned word";
 
-/// Whether text values of these lengths fit [`UTF8_OFFSETS`] together.
 pub fn fits_utf8_offsets(lengths: impl IntoIterator<Item = usize>) -> bool {
     lengths
         .into_iter()
@@ -116,7 +106,6 @@ pub fn fits_utf8_offsets(lengths: impl IntoIterator<Item = usize>) -> bool {
         .is_some()
 }
 
-/// One column of a table, of one column type.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Column {
     Str(Text),
@@ -129,7 +118,6 @@ pub enum Column {
 }
 
 impl Column {
-    /// An empty column of `kind`.
     pub fn empty(kind: ColumnType) -> Self {
         match kind {
             ColumnType::Str => Self::Str(Text::default()),
@@ -141,7 +129,6 @@ impl Column {
         }
     }
 
-    /// Floats, each nonfinite one missing.
     pub fn floats(values: impl IntoIterator<Item = Option<f64>>) -> Self {
         Self::Float(
             values
@@ -162,7 +149,6 @@ impl Column {
         }
     }
 
-    /// The number of rows.
     pub fn len(&self) -> usize {
         match self {
             Self::Str(values) => values.len(),
@@ -178,7 +164,6 @@ impl Column {
         self.len() == 0
     }
 
-    /// A column of `kind` whose `rows` values are all missing.
     pub fn missing(kind: ColumnType, rows: usize) -> Self {
         let mut column = Self::empty(kind);
         for _ in 0..rows {
@@ -187,13 +172,10 @@ impl Column {
         column
     }
 
-    /// Whether every value of the column is missing.
     pub fn holds_no_value(&self) -> bool {
         (0..self.len()).all(|row| matches!(self.cell(row), ValueRef::Missing))
     }
 
-    /// Append one cell: a missing one, or a value of the column's type.
-    /// A value of another type is missing.
     pub fn push(&mut self, value: ValueRef<'_>) {
         match self {
             Self::Str(values) => values.push(match value {
@@ -237,7 +219,6 @@ impl Column {
         value.unwrap_or(ValueRef::Missing)
     }
 
-    /// Rows `range`, copied whole (#4190).
     fn slice(&self, range: std::ops::Range<usize>) -> Self {
         match self {
             Self::Str(values) => Self::Str(values.slice(range)),
@@ -249,7 +230,6 @@ impl Column {
         }
     }
 
-    /// The column's storage, lent whole to the engine (#4190).
     fn storage(&self) -> Option<ColumnRef<'_>> {
         let (values, validity) = match self {
             Self::Str(text) => (
@@ -274,8 +254,6 @@ impl Column {
         ColumnRef::new(values, validity)
     }
 
-    /// The same column with each nonfinite float missing, or `None` when no
-    /// value is nonfinite.
     fn finite(&self) -> Option<Self> {
         let Self::Float(values) = self else {
             return None;
@@ -287,7 +265,6 @@ impl Column {
     }
 }
 
-/// An admitted immutable table, cheap to clone: clones share the columns.
 #[derive(Clone, Debug)]
 pub struct ColumnTable {
     schema: TableSchema,
@@ -296,9 +273,8 @@ pub struct ColumnTable {
 }
 
 impl ColumnTable {
-    /// Admit `columns` as the table `schema` declares, with `rows` records:
-    /// a table without columns still has its records. Each column's type
-    /// and length is checked in order.
+    /// Admit `columns` as the table `schema` declares, with `rows` records: a
+    /// table without columns still has its records.
     pub fn new(schema: TableSchema, columns: Vec<Column>, rows: usize) -> Result<Self, TableError> {
         Self::shared(schema, columns.into_iter().map(Arc::new).collect(), rows)
     }
@@ -329,9 +305,6 @@ impl ColumnTable {
         })
     }
 
-    /// Copy every cell of `table` into its own columns. A value whose type
-    /// is not its column's is missing, and each text column fits
-    /// [`UTF8_OFFSETS`] as a whole.
     pub fn from_access<T: TableAccess<Error = Infallible>>(table: &T) -> Result<Self, TableError> {
         let schema = table.schema().clone();
         let rows = table.row_count();
@@ -353,10 +326,8 @@ impl ColumnTable {
         Self::new(schema, columns, rows)
     }
 
-    /// The engine's table of a public table, such as one a caller saves: a
-    /// date with day and a datetime with second precision. A list column,
-    /// which no specification column has, is refused at the first one, and
-    /// a temporal value outside the years 1 to 9999 names its batch and row.
+    /// A list column, which no specification column has, is refused at the
+    /// first one.
     pub fn from_public(table: &crate::public_table::PublicTable) -> Result<Self, TableError> {
         use crate::public_table::PublicColumn;
         let fields = (0..table.width())
@@ -406,15 +377,12 @@ impl ColumnTable {
         Self::new(schema, columns, table.rows())
     }
 
-    /// The same table with `column` appended as the last field of `schema`,
-    /// which declares the existing fields before it.
     pub fn appended(&self, schema: TableSchema, column: Column) -> Result<Self, TableError> {
         let mut columns = self.columns.clone();
         columns.push(Arc::new(column));
         Self::shared(schema, columns, self.rows)
     }
 
-    /// The columns at `indices`, in that order, as `schema` declares them.
     pub fn project(&self, schema: TableSchema, indices: &[usize]) -> Result<Self, TableError> {
         let columns = indices
             .iter()
@@ -424,8 +392,6 @@ impl ColumnTable {
         Self::shared(schema, columns, self.rows)
     }
 
-    /// The same table with each column that `replace` gives a new one for
-    /// replaced, or `None` when it gives none.
     pub fn replaced(
         &self,
         replace: impl Fn(&Column) -> Option<Column>,
@@ -445,8 +411,6 @@ impl ColumnTable {
         changed.then(|| Self::shared(self.schema.clone(), columns, self.rows))
     }
 
-    /// The same table with field `index`, which must be below the schema's
-    /// width, holding `column` and typed as it is.
     pub fn retyped(&self, index: usize, column: Column) -> Result<Self, TableError> {
         let mut fields = self.schema.columns().to_vec();
         fields[index].kind = column.kind();
@@ -457,12 +421,10 @@ impl ColumnTable {
         Self::shared(schema, columns, self.rows)
     }
 
-    /// Column `index`, which must be below the schema's width.
     pub fn column(&self, index: usize) -> &Column {
         &self.columns[index]
     }
 
-    /// Records `range` of the table, copied into a table of their own.
     pub fn rows(&self, range: std::ops::Range<usize>) -> Result<Self, TableError> {
         let rows = range.len();
         if range.end > self.rows {
@@ -476,12 +438,10 @@ impl ColumnTable {
         Self::new(self.schema.clone(), columns, rows)
     }
 
-    /// Records `range` of each of `pieces`, tables of one schema, in order,
-    /// copied into one table of their own (#4212). Each text column fits
-    /// [`UTF8_OFFSETS`] as a whole, and the table is admitted within the
-    /// fixed limits as [`ColumnTable::new`] admits one. A first piece that
-    /// is its table whole lends its columns, extended in place where no
-    /// other table shares them, so its records are not copied.
+    /// Records `range` of each of `pieces`, tables of one schema, in order
+    /// (#4212). A first piece that is its table whole lends its columns,
+    /// extended in place where no other table shares them, so its records are
+    /// not copied.
     pub fn concat(
         mut pieces: Vec<(ColumnTable, std::ops::Range<usize>)>,
     ) -> Result<Self, TableError> {
@@ -533,8 +493,6 @@ impl ColumnTable {
 }
 
 impl Column {
-    /// Append rows `range` of `other`, a column of the same type, copied
-    /// whole (#4212).
     fn extend_from(&mut self, other: &Self, range: std::ops::Range<usize>) {
         match (self, other) {
             (Self::Str(into), Self::Str(from)) => into.extend_from(from, range),
@@ -548,9 +506,8 @@ impl Column {
     }
 }
 
-/// Decode each present value of `values`, a column of a table whose rows
-/// split into batches of `chunks` rows; a value `decode` refuses names its
-/// batch, `column` and row within that batch.
+/// A value `decode` refuses names its batch, `column` and row within that
+/// batch.
 fn located<V: Copy + Default, T>(
     values: &Values<V>,
     chunks: &[usize],
@@ -579,12 +536,10 @@ fn located<V: Copy + Default, T>(
 impl TableAccess for ColumnTable {
     type Error = Infallible;
 
-    /// The declared schema, independent of the row count.
     fn schema(&self) -> &TableSchema {
         &self.schema
     }
 
-    /// The records, also of a table without columns.
     fn row_count(&self) -> usize {
         self.rows
     }

@@ -1,18 +1,9 @@
 //! The one document decoder (#2845 PR 18).
 //!
 //! It decodes a document's YAML once and reads the header its root declares
-//! before any schema closure is chosen (SCHEMA-2). A root that declares
-//! `yamaa` and `type` is a 1.x document: the declared type selects its 1.0
-//! closure, and the document is admitted at the version it declares; a
-//! specification's layers are each admitted at their own version, the chain
-//! needs the newest (P-VER-1), and the layers compose into one resolved
-//! specification, each layer's `clear` applied before it (LAYER-9). A root
-//! that declares `schema_version` is written in language version 0.5, which
-//! the engine does not read: it is refused as `unsupported_language_version`.
-//!
-//! The engine reads language version 1.0 (#3030 D76, P1-9): every public call
-//! decodes the files it reads here, and a specification is prepared by
-//! [`VersionedDocument::prepare_specification`].
+//! before any schema closure is chosen (SCHEMA-2). The engine reads language
+//! version 1.0 (#3030 D76, P1-9): every public call decodes the files it reads
+//! here.
 use crate::shipped_schema;
 use crate::specification_source::{
     CapturedFindings, CapturedParent, CapturedSchema, Error, Source, SourceFailure,
@@ -30,7 +21,6 @@ use yamaa_core::schema::{
     SchemaDiagnostic, SchemaSource,
 };
 
-/// The 1.0 closure of each file type.
 #[derive(Clone, Debug)]
 pub struct Closures {
     spec: Arc<CapturedSchema>,
@@ -41,8 +31,6 @@ pub struct Closures {
 }
 
 impl Closures {
-    /// The closures the schema files in `yaml/` define, embedded in the
-    /// package.
     pub fn shipped() -> Result<Self, Error> {
         Ok(Self {
             spec: shipped_schema::capture_versioned(FileType::Spec)?,
@@ -78,7 +66,6 @@ impl Closures {
     }
 }
 
-/// A 1.x document, its header read and the 1.0 closure of its type chosen.
 #[derive(Debug)]
 pub struct VersionedDocument {
     source: Source,
@@ -88,13 +75,11 @@ pub struct VersionedDocument {
     schema: Arc<CapturedSchema>,
 }
 
-/// Decode one document that a call or a referencing field reads, expecting a
-/// file of type `expected`, by an engine whose newest language version is
-/// `reads`; public calls read [`yamaa_core::language::LANGUAGE_VERSION`]
-/// (#3030 D76). The header is read before any
-/// closure is chosen: a version the engine does not read fails as
-/// `unsupported_language_version`, 0.5 at `schema_version` and any other at
-/// `yamaa`, and another type as `unexpected_file_type` at `type`.
+/// Public calls read [`yamaa_core::language::LANGUAGE_VERSION`] (#3030 D76).
+/// The header is read before any closure is chosen: a version the engine does
+/// not read fails as `unsupported_language_version`, 0.5 at `schema_version`
+/// and any other at `yamaa`, and another type as `unexpected_file_type` at
+/// `type`.
 pub fn decode(
     source: Source,
     expected: FileType,
@@ -122,14 +107,11 @@ pub fn decode(
     }
 }
 
-/// Decode one file a referencing field names, expecting a file of type
-/// `expected`, by an engine whose newest language version is `reads`: a
-/// function file or codelist file a 1.0 project lists (SCHEMA-2). The file
-/// must declare the 1.x header. A missing or malformed header is a finding in
-/// the file, at its own field, as [`decode`] reports it; a version the engine
-/// does not read, or another type, is refused at the field instead
-/// ([`Error::Reference`]), which the reader of the field names with
-/// `yamaa_core::language::Reference::refuse`.
+/// Decode one file a referencing field names: a function file or codelist file
+/// a 1.0 project lists (SCHEMA-2). A missing or malformed header is a finding
+/// in the file, at its own field, as [`decode`] reports it; a version the
+/// engine does not read, or another type, is refused at the field instead
+/// ([`Error::Reference`]).
 pub fn decode_referenced(
     source: Source,
     expected: FileType,
@@ -160,13 +142,9 @@ pub fn decode_referenced(
     }
 }
 
-/// Read the type `source` declares, expecting none, by an engine whose newest
-/// language version is `reads`: what the command line dispatches on before
-/// any call reads the file (#3030 D122). The document is decoded once and
-/// its header read as [`language::read_declared_header`] reads it. A
-/// document that declares `schema_version` declares no type, and a refused
-/// header is a finding in the document, at its own field, as [`decode`]
-/// reports one.
+/// Read the type `source` declares, expecting none: what the command line
+/// dispatches on before any call reads the file (#3030 D122). A document that
+/// declares `schema_version` declares no type.
 pub fn file_type(source: Source, reads: LanguageVersion) -> Result<FileType, Error> {
     let raw = decode_yaml(&source.bytes).map_err(|error| Error::Decode {
         identity: source.identity.clone(),
@@ -204,7 +182,6 @@ pub(crate) fn findings(
     )))
 }
 
-/// A complete 1.x document admitted at the version it declares.
 #[derive(Debug)]
 pub struct AdmittedDocument {
     source: Source,
@@ -230,7 +207,6 @@ impl AdmittedDocument {
     pub fn normalized(&self) -> &NormalizedDocument {
         &self.normalized
     }
-    /// The document held as the class its declared type selects.
     pub fn into_captured(self) -> crate::specification_source::CapturedDocument {
         crate::specification_source::CapturedDocument::admitted(
             self.schema,
@@ -242,10 +218,8 @@ impl AdmittedDocument {
     }
 }
 
-/// A 1.x specification: its layers, each admitted at its own version, the
-/// version the chain needs, and the resolved specification they compose
-/// into, pruned and ordered (LAYER-1, LAYER-14), with the provenance of every
-/// value.
+/// A 1.x specification: its layers and the resolved specification they
+/// compose into, pruned and ordered (LAYER-1, LAYER-14).
 #[derive(Debug)]
 pub struct PreparedSpecification {
     schema: Arc<CapturedSchema>,
@@ -266,8 +240,7 @@ pub struct PrunedValue {
     /// The layer, numbered in contribution order, that wrote it, if a layer
     /// did.
     pub layer: Option<usize>,
-    /// Where that layer wrote it, at the line and column its reader decoded,
-    /// and the exclusive scanner end.
+    /// Where that layer wrote it, and the exclusive scanner end.
     pub start: Option<Span>,
     pub end: Option<Span>,
 }
@@ -284,10 +257,8 @@ impl PreparedSpecification {
     pub fn version(&self) -> LanguageVersion {
         self.chain.version
     }
-    /// The resolved specification: the layers composed, each layer's `clear`
-    /// applied before it, pruned, ordered and normalized at the chain's
-    /// version, which `yamaa` records, with every named window expanded
-    /// (LAYER-9, LAYER-14).
+    /// The layers composed, each layer's `clear` applied before it, pruned,
+    /// ordered and normalized at the chain's version (LAYER-9, LAYER-14).
     pub fn resolved(&self) -> &Document {
         &self.resolved.document
     }
@@ -297,14 +268,13 @@ impl PreparedSpecification {
     pub fn lowered(&self) -> &Lowered {
         &self.lowered
     }
-    /// The lowered specification, owned.
     pub fn into_lowered(self) -> Lowered {
         self.lowered
     }
     /// Parallel to [`PreparedSpecification::resolved`]'s nodes: where the
     /// layer that wrote each node, numbered by [`Span::file`] in contribution
-    /// order, wrote it, at the line and column its reader decoded, or none
-    /// for a schema default or a node composition made (P-ISSUE-1).
+    /// order, wrote it, or none for a schema default or a node composition
+    /// made.
     pub fn positions(&self) -> &Positions {
         &self.positions
     }
@@ -318,10 +288,10 @@ impl PreparedSpecification {
         &self.pruned
     }
     /// Lower `materialized`, the resolved specification with each dictionary
-    /// file's admitted content in place of its path, in place of the lowering
-    /// of the resolved specification: binding reads the dictionary's entries
-    /// as it reads an inline one. Each node keeps the position of the node it
-    /// copies, and a dictionary's content the position of its `dict` path.
+    /// file's admitted content in place of its path: binding reads the
+    /// dictionary's entries as it reads an inline one. Each node keeps the
+    /// position of the node it copies, and a dictionary's content the position
+    /// of its `dict` path.
     pub fn lower_materialized(&mut self, materialized: &Document, sources: &[usize]) {
         let positions = Positions {
             files: self.positions.files.clone(),
@@ -332,24 +302,16 @@ impl PreparedSpecification {
         };
         self.lowered = front_end::lower(materialized, Some(&positions));
     }
-    /// Parallel to [`PreparedSpecification::resolved`]'s nodes: the layer and
-    /// occurrence each node was written at, or the schema default it came
-    /// from.
+    /// Parallel to [`PreparedSpecification::resolved`]'s nodes.
     pub fn origins(&self) -> &[LayerNodeOrigin] {
         &self.resolved.origins
     }
-    /// The layer, numbered in contribution order, that contributed each
-    /// written path, keyed members named by identity.
     pub fn provenance(&self) -> &[LayerProvenance] {
         &self.resolved.provenance
     }
-    /// The identity of the layer that wrote the value at `path`, a finding's
-    /// spec path, or the nearest value holding it.
     pub fn declaring_source(&self, path: &str) -> Option<&str> {
         Some(&self.declaring_layer(path)?.source.identity)
     }
-    /// The layer that wrote the value at `path`, or the nearest value
-    /// holding it, as that layer was written.
     pub fn declaring_layer(&self, path: &str) -> Option<&graph::VersionedLayer> {
         self.chain
             .layers
@@ -371,65 +333,43 @@ fn declaring_layer(provenance: &[LayerProvenance], path: &str) -> Option<usize> 
         .map(|origin| origin.layer)
 }
 
-/// Why a 1.x specification is refused.
 #[derive(Debug)]
 pub enum SpecificationError<E> {
-    /// The file is not a specification, or the specification its layers
-    /// compose into is not valid at the chain's version: findings in the
-    /// resolved specification, whose provenance names each layer.
     Entry(Error),
     /// A layer fails admission, or its parent cannot be read (LAYER-2, LAYER-4).
     Traversal(graph::Error<SourceFailure<E>>),
-    /// A layer lists in `clear` a value it cannot clear: findings in that
-    /// layer, each `invalid_clear` at its `clear[i]` (LAYER-9).
+    /// A layer lists in `clear` a value it cannot clear (LAYER-9).
     Clear {
         source: graph::Source,
         document: Document,
         findings: Vec<SchemaDiagnostic>,
     },
-    /// The host could not respell a layer's path from the entry (LAYER-10).
     Path(SourceFailure<E>),
-    /// A copy entry names a dataset that is not an input linked through
-    /// `schema`, or a column its producer does not output: findings in the
-    /// layer that writes it (SPEC-9).
     Copy {
         source: graph::Source,
         document: Document,
         findings: Vec<SchemaDiagnostic>,
     },
-    /// The producing specification a copy entry copies from, or a `schema`
-    /// link names, could not be read (SPEC-9, INPUT-10).
     Producer(ProducerFailure<E>),
     /// A parent the port refused as written, or a layer it would not respell,
-    /// with the finding it classified, for a project file's layers
-    /// (PROJECT-16).
+    /// for a project file's layers (PROJECT-16).
     Finding(Box<yamaa_core::diagnostic::Diagnostic>),
 }
 
-/// Why the producing specification a copy entry copies from was not read
-/// (SPEC-9), as a `schema` link reports it (INPUT-10).
 #[derive(Debug)]
 pub enum ProducerFailure<E> {
-    /// Findings at the link, `input.<dataset>.schema`: a file the port
-    /// classified, an invalid output contract, a link to the consuming
-    /// specification, or copies that lead back to a specification being
-    /// resolved.
+    /// Findings at the link, `input.<dataset>.schema`.
     Findings(Vec<yamaa_core::diagnostic::Diagnostic>),
-    /// The producer did not prepare: its own findings, in the producer
-    /// whose identity is `producer`, reached through the link `field`,
-    /// `input.<dataset>.schema`.
     Preparation {
         field: String,
         producer: String,
         error: Box<crate::specification_source::InheritanceError<E>>,
     },
-    /// The port failed with an opaque host error.
     Host(E),
 }
 
-/// A 1.x specification prepared with the files it was read from: the entry
-/// as captured and decoded, and each parent layer and included fragment in
-/// first-capture order.
+/// A 1.x specification prepared with the files it was read from, each parent
+/// layer and included fragment in first-capture order.
 #[derive(Debug)]
 pub struct PreparedSources {
     pub specification: PreparedSpecification,
@@ -448,7 +388,6 @@ impl VersionedDocument {
     pub fn header(&self) -> Header {
         self.header
     }
-    /// The 1.0 closure the declared type selected.
     pub fn schema(&self) -> &Arc<CapturedSchema> {
         &self.schema
     }
@@ -456,8 +395,7 @@ impl VersionedDocument {
     /// Admit a complete document against the view of its closure at the
     /// version it declares: a field newer than that version fails as
     /// `unknown_field`, with context naming the version that introduced it
-    /// (SCHEMA-2, P-VER-1). A specification that names a parent is a layer;
-    /// [`VersionedDocument::prepare_specification`] admits it.
+    /// (SCHEMA-2, P-VER-1).
     pub fn admit(self) -> Result<AdmittedDocument, Error> {
         let view = self.schema.structure().at_version(self.header.version);
         match view.normalize_root(&self.raw.document) {
@@ -478,11 +416,10 @@ impl VersionedDocument {
         }
     }
 
-    /// Admit one layer of a project file's chain, a project file that names a
-    /// `parent`, against the view of its closure at the version it declares,
-    /// as a specification's layers are admitted: a layer need not be
-    /// complete, and inside a section requiredness and defaults wait for the
-    /// composed project (LAYER-4, PROJECT-16).
+    /// Admit one layer of a project file's chain as a specification's layers
+    /// are admitted: a layer need not be complete, and inside a section
+    /// requiredness and defaults wait for the composed project (LAYER-4,
+    /// PROJECT-16).
     pub fn admit_layer(self) -> Result<AdmittedDocument, Error> {
         let view = self.schema.structure().at_version(self.header.version);
         match view.validate_layer(&self.raw.document) {
@@ -509,11 +446,9 @@ impl VersionedDocument {
         })
     }
 
-    /// Prepare a 1.x specification. Its layers are followed from this entry,
-    /// each admitted at the version it declares before its parent or its
-    /// fragments are read, and every layer must declare `type: spec`
-    /// (LAYER-3, LAYER-4); the chain needs the newest version a layer
-    /// declares (P-VER-1). A specification of one layer must also be complete
+    /// Each layer is admitted at the version it declares before its parent or
+    /// its fragments are read, and every layer must declare `type: spec`
+    /// (LAYER-3, LAYER-4). A specification of one layer must also be complete
     /// at its version.
     pub fn prepare_specification<P: Resolver>(
         self,
@@ -524,9 +459,6 @@ impl VersionedDocument {
             .map(|prepared| prepared.specification)
     }
 
-    /// [`VersionedDocument::prepare_specification`], keeping the entry as
-    /// captured and decoded and each parent layer and fragment the traversal
-    /// read.
     pub fn prepare_sources<P: Resolver>(
         self,
         display_path: String,
@@ -535,11 +467,9 @@ impl VersionedDocument {
         self.prepare_sources_within(display_path, port, &[], None)
     }
 
-    /// [`VersionedDocument::prepare_sources`] for a producer that a copy
-    /// entry copies from while the specifications and layers `resolving`
-    /// names, entry first, are being resolved: a copy that leads back to one
-    /// of them fails (SPEC-9). With a `parent` the caller names, this entry
-    /// is a fragment checked on that file as its parent (#3694).
+    /// A copy that leads back to one of the specifications and layers
+    /// `resolving` names fails (SPEC-9). With a `parent` the caller names, this
+    /// entry is a fragment checked on that file as its parent (#3694).
     pub(crate) fn prepare_sources_within<P: Resolver>(
         self,
         display_path: String,
@@ -576,7 +506,6 @@ impl VersionedDocument {
             &mut crate::decoder::Decoder::<std::convert::Infallible>::default(),
         )
         .map_err(SpecificationError::Traversal)?;
-        // Why the last producer that could not be read was not read.
         let mut producer = None;
         let prepared = lifecycle::prepare_versioned(
             schema,
@@ -639,8 +568,7 @@ impl VersionedDocument {
                 return Err(SpecificationError::Entry(Error::Dependencies(*error)))
             }
         };
-        // Lower once, each node located where its layer wrote it, and check
-        // what the 1.0 schema cannot state before any input is read.
+        // Check what the 1.0 schema cannot state before any input is read.
         let locations = |layer: &graph::VersionedLayer| {
             layer_locations(&self.source, &self.raw, &parents, layer)
         };
@@ -672,12 +600,9 @@ impl VersionedDocument {
     }
 }
 
-/// The layers of `chain`, read through `port`, as preparation composes them
-/// ([`lifecycle::contributed_layers`]): each copy entry replaced by the
-/// columns it declares, read from its producer as preparation reads it
-/// (SPEC-9), and each relative path respelled from the entry (LAYER-10).
-/// None when a layer does not normalize or a producer cannot be read:
-/// preparation then reports why.
+/// The layers of `chain` as preparation composes them, each relative path
+/// respelled from the entry (LAYER-10). None when a layer does not normalize
+/// or a producer cannot be read: preparation then reports why.
 #[cfg(feature = "yaml")]
 pub(crate) fn contributed_layers<P: Resolver>(
     schema: &yamaa_core::schema::SchemaStructure,
@@ -696,10 +621,7 @@ pub(crate) fn contributed_layers<P: Resolver>(
     .ok()
 }
 
-/// The resolved specification of `chain`, read through `port` as
-/// preparation resolves it ([`lifecycle::prepare_versioned`]), with the
-/// declarations pruning removed. None when it does not resolve: preparation
-/// then reports why.
+/// None when it does not resolve: preparation then reports why.
 #[cfg(feature = "yaml")]
 pub(crate) fn resolved_chain<P: Resolver>(
     schema: &yamaa_core::schema::SchemaStructure,
@@ -718,8 +640,6 @@ pub(crate) fn resolved_chain<P: Resolver>(
     .ok()
 }
 
-/// Where `layer` was decoded: `raw`, the entry read as `source`, or the
-/// parent or fragment of `parents` read under its identity.
 fn layer_locations<'a>(
     source: &Source,
     raw: &'a DecodedYaml,
@@ -736,10 +656,6 @@ fn layer_locations<'a>(
     }
 }
 
-/// Where each resolved node was written: the decoded position of the node
-/// its layer wrote, or none for a schema default or a node composition made;
-/// and each value of each pruned declaration, located alike. `locations`
-/// gives each layer's decoded positions.
 fn positions<'a, 'b>(
     chain: &'b VersionedChain,
     resolved: &ResolvedVersioned,
@@ -798,15 +714,10 @@ fn positions<'a, 'b>(
     )
 }
 
-/// The output contract of the producer that input `dataset`'s link,
-/// `written` in `declaring`, names, read through `port` and resolved as a
-/// specification (INPUT-10, D115). `resolving` names the specifications
-/// whose copies are being resolved, entry first, ending with this one, and
-/// `layers` are this specification's layers that count as being resolved
-/// while the producer is read, entry first (SPEC-9). A producer that copies
-/// from its own producers reads them in turn; a link back to a specification
-/// or layer being resolved fails, as a link to the consuming specification
-/// when it names one of `layers`.
+/// The output contract of the producer that input `dataset`'s link names,
+/// resolved as a specification (INPUT-10, D115). A link back to a
+/// specification or layer being resolved fails, as a link to the consuming
+/// specification when it names one of `layers`.
 fn read_producer<P: Resolver>(
     port: &mut P,
     resolving: &[String],

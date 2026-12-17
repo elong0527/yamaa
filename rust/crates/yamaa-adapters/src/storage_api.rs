@@ -4,21 +4,11 @@
 //! with the workspace's minimum Rust. Adapting another release changes this
 //! module, rather than the readers, writer or core type policy.
 //!
-//! A Parquet file's embedded Arrow schema is an Arrow IPC message, which
-//! `arrow-ipc` verifies and gives access to. Its fields convert here
-//! (`ipc_schema`), as Arrow 55's own conversion (`fb_to_schema`) converted
-//! them, with one difference: where that conversion panicked on a verified
-//! but semantically malformed schema, such as a missing field list, name or
-//! child, or a type parameter outside the type's range, this one refuses
-//! the schema.
-//!
-//! Arrow 55 has no 32- or 64-bit decimal, and its IPC conversion reads no
-//! list view, all of which later Arrow writers name in a Parquet file's
-//! embedded schema. So `ipc_schema` holds each as its nearest Arrow 55 type
-//! (a 128-bit decimal, a list or a large list) and returns where it did
-//! (`LaterType`). An embedded schema chooses a layout, never a field type
-//! (PARQUET-7), and the stored type of a refused field still names the type
-//! the file names (`parquet_source::type_name`).
+//! A Parquet file's embedded Arrow schema converts here (`ipc_schema`), as
+//! Arrow 55's own conversion (`fb_to_schema`) converted it, with one
+//! difference: where that conversion panicked on a verified but semantically
+//! malformed schema, this one refuses the schema. An embedded schema chooses
+//! a layout, never a field type (PARQUET-7).
 //!
 //! Importing a C stream also lives here (`StreamReader`): 55's
 //! `ArrowArrayStreamReader` unwraps the producer's callbacks and its
@@ -26,13 +16,10 @@
 //! each batch with `RecordBatch::from`, which panics when the producer's
 //! struct array has a null. 55's import also keeps buffers where the producer
 //! placed them, while the interface only recommends alignment, so the reader
-//! copies any under-aligned buffer before typed arrays read it (later
-//! releases align on import). The import itself reads two buffers before
-//! that copy, a text or binary array's offsets and a view array's buffer
-//! lengths, so the reader gives the import an aligned copy of an
-//! under-aligned one first. 55's schema import recurses over the producer's
-//! schema and unwraps its child pointers, so the reader refuses a schema
-//! nested deeper than `NESTING_DEPTH` or missing a child it counts first.
+//! copies any under-aligned buffer before typed arrays read it. 55's schema
+//! import recurses over the producer's schema and unwraps its child pointers,
+//! so the reader refuses a schema nested deeper than `NESTING_DEPTH` or
+//! missing a child it counts first.
 #[cfg(feature = "parquet")]
 use std::sync::Arc;
 
@@ -44,12 +31,8 @@ use std::sync::Arc;
 #[cfg_attr(not(feature = "parquet"), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum LaterType {
-    /// A 32- or 64-bit decimal, held as a 128-bit one of the same precision
-    /// and scale.
     Decimal { bits: i32, precision: u8, scale: i8 },
-    /// A list view, held as a list.
     ListView,
-    /// A large list view, held as a large list.
     LargeListView,
 }
 
@@ -59,13 +42,10 @@ pub(crate) enum LaterType {
 #[cfg(feature = "parquet")]
 pub(crate) type LaterTypes = Vec<(Vec<usize>, LaterType)>;
 
-/// A verified IPC schema that does not convert to an Arrow schema.
 #[cfg(feature = "parquet")]
 #[derive(Debug, PartialEq)]
 pub(crate) struct Unconvertible;
 
-/// Convert a verified IPC schema to Arrow 55's types, holding each later
-/// type as its nearest one, and say where it held one.
 #[cfg(feature = "parquet")]
 pub(crate) fn ipc_schema(
     schema: arrow_ipc::Schema<'_>,
@@ -99,7 +79,6 @@ pub(crate) fn ipc_schema(
     Ok((arrow_schema::Schema::new(fields), Vec::new()))
 }
 
-/// Whether `field`'s type, or a type below it, is a later one.
 #[cfg(feature = "parquet")]
 fn names_later(field: arrow_ipc::Field<'_>) -> bool {
     use arrow_ipc::Type;
@@ -116,7 +95,6 @@ fn names_later(field: arrow_ipc::Field<'_>) -> bool {
             .is_some_and(|children| children.iter().any(names_later))
 }
 
-/// Whether `field`'s type, or a type below it, is a decimal.
 #[cfg(feature = "parquet")]
 fn holds_decimal(field: arrow_ipc::Field<'_>) -> bool {
     field.type_type() == arrow_ipc::Type::Decimal
@@ -125,11 +103,9 @@ fn holds_decimal(field: arrow_ipc::Field<'_>) -> bool {
             .is_some_and(|children| children.iter().any(holds_decimal))
 }
 
-/// Convert `field`, at `path`, holding each later type below it as its
-/// nearest Arrow 55 type and noting it in `later`. Only a decimal, and the
-/// lists, structs and maps above one or above a list view, are held: `None`
-/// refuses any other type with a later type below it, as Arrow 55 does, and
-/// a malformed field.
+/// Only a decimal, and the lists, structs and maps above one or above a list
+/// view, are held: `None` refuses any other type with a later type below it,
+/// as Arrow 55 does, and a malformed field.
 #[cfg(feature = "parquet")]
 fn hold(
     field: arrow_ipc::Field<'_>,
@@ -199,9 +175,8 @@ fn hold(
     ))
 }
 
-/// An IPC field as Arrow 55 converts it (`From<arrow_ipc::Field>`): its
-/// name, type and nullability, and a dictionary's ordering; `None` where
-/// that conversion panics. Its custom metadata, which nothing reads, is
+/// An IPC field as Arrow 55 converts it (`From<arrow_ipc::Field>`), `None`
+/// where that conversion panics. Its custom metadata, which nothing reads, is
 /// left out.
 #[cfg(feature = "parquet")]
 fn ipc_field(field: arrow_ipc::Field<'_>) -> Option<arrow_schema::Field> {
@@ -214,9 +189,7 @@ fn ipc_field(field: arrow_ipc::Field<'_>) -> Option<arrow_schema::Field> {
 }
 
 /// An IPC field's type as Arrow 55 converts it (`get_data_type`), or `None`
-/// where that conversion panics: a type it does not know, a missing type
-/// table, child or index type, a width, unit or mode it does not know, a
-/// decimal's precision or scale out of range, or a union's repeated type id.
+/// where that conversion panics.
 #[cfg(feature = "parquet")]
 fn ipc_type(field: arrow_ipc::Field<'_>, dictionary: bool) -> Option<arrow_schema::DataType> {
     use arrow_ipc::{DateUnit, IntervalUnit as Interval, Precision, TimeUnit as Time, Type};
@@ -359,7 +332,6 @@ fn ipc_type(field: arrow_ipc::Field<'_>, dictionary: bool) -> Option<arrow_schem
     })
 }
 
-/// An IPC integer type of `bits` bits, signed or not, as Arrow 55 knows one.
 #[cfg(feature = "parquet")]
 fn integer(bits: i32, signed: bool) -> Option<arrow_schema::DataType> {
     use arrow_schema::DataType;
@@ -399,12 +371,10 @@ mod stream {
 
     /// The deepest a stream's column may nest types below it, counting each
     /// child and dictionary: a column of a list of a list of text nests two.
-    /// An engine-built table nests one (an issue's paths and routes); the
-    /// bound keeps every walk of a foreign schema, Arrow's and the engine's,
-    /// far from the stack's reach.
+    /// The bound keeps every walk of a foreign schema, Arrow's and the
+    /// engine's, far from the stack's reach.
     pub const NESTING_DEPTH: usize = 32;
 
-    /// Owns a live C stream; dropping it releases the stream.
     pub(crate) struct StreamReader {
         stream: FFI_ArrowArrayStream,
         schema: SchemaRef,
@@ -488,8 +458,7 @@ mod stream {
     }
 
     /// The C Data interface's schema header (`struct ArrowSchema`), whose
-    /// layout the interface fixes; arrow-rs keeps its fields private. Only
-    /// the fields this consumer reads are named without an underscore.
+    /// layout the interface fixes; arrow-rs keeps its fields private.
     #[repr(C)]
     struct SchemaHeader {
         _format: *const c_char,
@@ -525,9 +494,7 @@ mod stream {
     }
 
     /// The C Data interface's array header (`struct ArrowArray`), whose
-    /// layout the interface fixes; arrow-rs keeps its fields private. Only
-    /// the fields this consumer reads or writes are named without an
-    /// underscore.
+    /// layout the interface fixes; arrow-rs keeps its fields private.
     #[repr(C)]
     struct ArrayHeader {
         length: i64,
@@ -542,12 +509,10 @@ mod stream {
         private_data: *mut c_void,
     }
 
-    /// What `prepare` changed in a batch's headers: the buffer count of each
-    /// child header it set to none, and each buffer pointer it replaced by
-    /// an aligned copy. The copies are held until the batch is released;
-    /// the imported arrays read them through the replaced pointers. Each
-    /// change is recorded before the header is written, so a release after
-    /// any early exit restores every change made.
+    /// The copies are held until the batch is released; the imported arrays
+    /// read them through the replaced pointers. Each change is recorded before
+    /// the header is written, so a release after any early exit restores every
+    /// change made.
     #[derive(Default)]
     struct Changes {
         counts: Vec<(*mut ArrayHeader, i64)>,
@@ -555,8 +520,6 @@ mod stream {
         copies: Vec<Vec<u64>>,
     }
 
-    /// What a batch's producer gave it before `prepare` changed it: its
-    /// release callback and private data, and the changes to undo.
     struct Producer {
         release: unsafe extern "C" fn(*mut ArrayHeader),
         private_data: *mut c_void,
@@ -586,14 +549,10 @@ mod stream {
         unsafe { (producer.release)(array) };
     }
 
-    /// Ready `array`, a batch of the struct type `kind`, for the import:
-    /// give each null column no buffer (`null_columns_without_buffers`) and
-    /// each buffer the import reads an aligned copy (`align_read_buffers`).
     /// The producer's release callback may read what changed, so the
     /// batch's release is wrapped to restore it first (`release_restored`),
     /// before the first change: a refusal, or a panic, part way through
-    /// leaves a batch whose release restores what changed. A batch that
-    /// needs no change gets its producer's release back.
+    /// leaves a batch whose release restores what changed.
     fn prepare(array: &mut FFI_ArrowArray, kind: &DataType) -> Result<(), ArrowError> {
         let header = std::ptr::from_mut(array).cast::<ArrayHeader>();
         // SAFETY: `FFI_ArrowArray` is the interface's `struct ArrowArray`
@@ -626,8 +585,6 @@ mod stream {
         Ok(())
     }
 
-    /// The live child headers of `header`, one for each of `count` types,
-    /// or none when the header does not hold that many.
     fn children(header: &ArrayHeader, count: usize) -> Vec<*mut ArrayHeader> {
         if header.children.is_null() || usize::try_from(header.n_children) != Ok(count) {
             return Vec::new();
@@ -638,10 +595,9 @@ mod stream {
             .collect()
     }
 
-    /// Give each column of the null type in `header`, a batch of `fields`,
-    /// no buffer for the import to read. The null type has none, but a
-    /// producer may export one, as Polars exports an absent validity
-    /// buffer, and the import refuses any buffer it does not expect.
+    /// The null type has no buffer, but a producer may export one, as Polars
+    /// exports an absent validity buffer, and the import refuses any buffer it
+    /// does not expect.
     fn null_columns_without_buffers(
         header: &ArrayHeader,
         fields: &arrow_schema::Fields,
@@ -662,11 +618,10 @@ mod stream {
         }
     }
 
-    /// Replace each buffer the import reads in `header`, an array of
-    /// `kind`, and below it, by an aligned copy where the producer's is
-    /// under-aligned: the import reads a text or binary array's last offset
-    /// and a view array's buffer lengths to size its other buffers. Its
-    /// depth is the schema's, which `nests_within` bounds.
+    /// Replace each buffer the import reads by an aligned copy where the
+    /// producer's is under-aligned: the import reads a text or binary array's
+    /// last offset and a view array's buffer lengths to size its other
+    /// buffers. Its depth is the schema's, which `nests_within` bounds.
     fn align_read_buffers(
         header: &mut ArrayHeader,
         kind: &DataType,
@@ -722,9 +677,7 @@ mod stream {
         Ok(())
     }
 
-    /// Replace buffer `index` of `header`, `count` elements of `width`
-    /// bytes, by an aligned copy when the producer's is not aligned to
-    /// `width`. A copy no allocation can hold refuses the batch.
+    /// A copy no allocation can hold refuses the batch.
     fn align_buffer(
         header: &mut ArrayHeader,
         index: usize,
@@ -788,7 +741,6 @@ mod stream {
     }
 }
 
-/// Writer properties capping each row group at `rows` rows.
 #[cfg(all(test, feature = "parquet"))]
 pub(crate) fn writer_properties_max_rows(
     rows: usize,

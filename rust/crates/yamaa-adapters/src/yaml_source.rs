@@ -3,11 +3,10 @@
 //! The parser cannot represent escaped surrogates in a Rust string. For error
 //! reporting only, scan a repaired copy, then compare it with a second copy
 //! whose repairs use different code points. Equal positions remain original
-//! text; differing positions recover the exact invalid code point. This does
-//! not reserve a sentinel character, normalize text, or return repaired values.
-//! Full syntax scanning precedes Unicode diagnostics, as in the reference
-//! reader. Mapping admission must still check duplicates and forbidden YAML
-//! constructs before reporting invalid text. These events are not documents.
+//! text; differing positions recover the exact invalid code point. Full syntax
+//! scanning precedes Unicode diagnostics, as in the reference reader. Mapping
+//! admission must still check duplicates and forbidden YAML constructs before
+//! reporting invalid text.
 
 use std::borrow::Cow;
 use yamaa_core::limits::{LimitExceeded, Limits};
@@ -15,14 +14,12 @@ use yamaa_core::limits::{LimitExceeded, Limits};
 use yamaa_saphyr_parser::{Event, Marker, Parser, ScalarStyle, ScanError, Span, Tag};
 
 /// An invalid string retains code points solely for key equality and diagnostics.
-/// It cannot be mistaken for successfully decoded Unicode text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SourceText {
     Unicode(String),
     Invalid(Vec<u32>),
 }
 
-/// Source events retain all information needed by subsequent YAML admission.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SourceEvent {
     StreamStart,
@@ -39,10 +36,8 @@ pub enum SourceEvent {
 
 pub use crate::yaml_decode::{Encoding, SourcePosition};
 
-/// Where the scanner's positions fall in the source's bytes. The scanner
-/// counts characters; an ASCII source holds one byte per character, and a
-/// UTF-8 source keeps the byte at which each character starts, with its
-/// length last.
+/// The scanner counts characters; a UTF-8 source keeps the byte at which each
+/// character starts, with its length last.
 enum Offsets {
     Ascii,
     Utf8(Vec<usize>),
@@ -74,7 +69,6 @@ pub struct LocatedEvent {
     pub end: SourcePosition,
 }
 
-/// Resource refusal is distinct from language errors and invalid Unicode.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ScanFailure {
     NonAscii(SourcePosition, Encoding),
@@ -196,8 +190,7 @@ fn parse_pass(
 
 /// A node event starts after its tag/anchor prefix in the pinned parser. Between
 /// the preceding node boundary and this event, only punctuation, whitespace,
-/// comments and metadata can occur. Skip comments and retain the first prefix
-/// marker (also when a tag precedes an anchor). Never search inside scalar text.
+/// comments and metadata can occur.
 fn metadata_start(
     source: &str,
     offsets: &Offsets,
@@ -243,13 +236,11 @@ fn replace_escape(source: &mut [u8], repair: Repair, base: u32) {
     }
 }
 
-/// Every surrogate escape the source may hold, found in one forward scan
-/// with the double-quoted escape rules: a backslash takes the next byte, or
-/// `u`/`U` and the hex digits after it. A double-quoted scalar opens on a
-/// quote no escape outside it can reach past, so the scan is aligned at each
-/// one and finds all of their surrogate escapes; the candidates outside one
-/// (plain, single-quoted or block text, comments) change no token, and the
-/// caller restores them before the passes that recover code points.
+/// A double-quoted scalar opens on a quote no escape outside it can reach past,
+/// so the scan is aligned at each one and finds all of their surrogate escapes;
+/// the candidates outside one (plain, single-quoted or block text, comments)
+/// change no token, and the caller restores them before the passes that recover
+/// code points.
 fn surrogate_escapes(source: &[u8]) -> Vec<Repair> {
     let mut repairs = Vec::new();
     let mut index = 0;
@@ -290,7 +281,6 @@ fn surrogate_escapes(source: &[u8]) -> Vec<Repair> {
     repairs
 }
 
-/// The byte ranges of the double-quoted scalars among `events`.
 fn double_quoted(events: &[(Event<'static>, Span)], offsets: &Offsets) -> Vec<(usize, usize)> {
     events
         .iter()
@@ -354,37 +344,27 @@ fn convert(event: Event<'static>, text: Option<SourceText>) -> Result<SourceEven
     })
 }
 
-/// Scan one retained ASCII or declared UTF-8 snapshot. No host decoder,
-/// numeric conversion, mapping collapse, or lossy Unicode replacement
-/// participates in this step.
-/// Multiple documents and forbidden constructs are retained for admission.
 #[cfg(test)]
 pub fn scan(source: &[u8]) -> Result<Vec<LocatedEvent>, ScanFailure> {
     scan_impl(source, false)
 }
 
 /// Reject composition-time restrictions as their events arrive, before later
-/// syntax/constructor errors. Mapping and Unicode admission follows scanning.
+/// syntax/constructor errors.
 pub fn scan_strict(source: &[u8]) -> Result<Vec<LocatedEvent>, ScanFailure> {
     scan_impl(source, true)
 }
 
-/// Whether the root mapping of the first document declares `encoding:
-/// utf-8` (SPEC-8).
 fn declares_utf8(text: &str) -> bool {
     header_encoding(text) == Some(true)
 }
 
-/// Whether the root mapping of the first document declares `encoding`, and
-/// if so whether its value is `utf-8` (SPEC-8). A source the scanner cannot
-/// read as far as that entry declares nothing, so it stays ASCII. A leading
-/// byte-order mark does not hide the declaration, so the refusal of the
-/// mark names the right remedy.
+/// A source the scanner cannot read as far as the `encoding` entry declares
+/// nothing, so it stays ASCII. A leading byte-order mark does not hide the
+/// declaration, so the refusal of the mark names the right remedy.
 fn header_encoding(text: &str) -> Option<bool> {
     let text = text.strip_prefix('\u{FEFF}').unwrap_or(text);
     let mut depth = 0_usize;
-    // Whether the next node at depth one is a key, and whether the value
-    // being read belongs to the key `encoding`.
     let mut key = true;
     let mut encoding = false;
     for item in Parser::new_from_str(text) {
@@ -446,8 +426,7 @@ fn escaped_only(character: char) -> bool {
     )
 }
 
-/// Admit the source's bytes under the encoding its header declares
-/// (SPEC-8): ASCII, or UTF-8 after `encoding: utf-8`.
+/// ASCII, or UTF-8 after `encoding: utf-8` (SPEC-8).
 fn admit(source: &[u8]) -> Result<Offsets, ScanFailure> {
     let Some(first) = source.iter().position(|byte| !byte.is_ascii()) else {
         return Ok(Offsets::Ascii);
@@ -487,8 +466,8 @@ fn admit(source: &[u8]) -> Result<Offsets, ScanFailure> {
     ))
 }
 
-/// One parse of `source`: a syntax error is the source's own, since the
-/// repairs change only hex digits and so no token.
+/// A syntax error is the source's own, since the repairs change only hex
+/// digits and so no token.
 fn pass(
     source: &[u8],
     strict: bool,

@@ -100,9 +100,8 @@ pub fn source_findings(
     }
     Ok(Some(findings))
 }
-/// The findings of several sources' failures, as [`source_findings`] reports
-/// one failure that lists them: every finding when all are language findings,
-/// otherwise each source's own findings or bound, in order.
+/// Every finding when all are language findings, otherwise each source's own
+/// findings or bound, in order.
 pub fn sources_findings(
     failures: &[(&SourceDeclaration, &Error)],
 ) -> Result<Option<Vec<Diagnostic>>, crate::source_diagnostics::SourceProjectionError> {
@@ -133,7 +132,6 @@ pub fn run_limit<E>(
     ))
 }
 
-/// The refusal of one execution bound, at the paths that own it.
 pub fn outcome(bound: &crate::dataset_result::Limit) -> Option<Refusal> {
     if bound.resource != "text_bytes" {
         return None;

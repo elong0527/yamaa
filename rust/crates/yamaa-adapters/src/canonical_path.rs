@@ -1,21 +1,18 @@
 //! One canonical spelling for the host paths the adapters record.
 //!
 //! `std::fs::canonicalize` returns a verbatim path on Windows: `\\?\C:\x` for
-//! a local drive and `\\?\UNC\server\share\x` for a network share. Recorded
-//! origins, roots and resource identities render with forward slashes, where
-//! that prefix becomes `//?/`: a spelling no other host produces and one the
-//! resource grammar refuses, because `//` reads as an empty segment
-//! (FILE-5). Every adapter canonicalization goes through [`canonicalize`],
-//! which drops the prefix when Windows can address the path without it and
-//! keeps it for the paths that need it: those whose plain spelling reaches
-//! the legacy `MAX_PATH` limit, and the device and volume namespaces, which
-//! have no plain spelling at all.
+//! a local drive and `\\?\UNC\server\share\x` for a network share. Rendered
+//! with forward slashes, that prefix becomes `//?/`: a spelling the resource
+//! grammar refuses, because `//` reads as an empty segment (FILE-5).
+//! [`canonicalize`] drops the prefix when Windows can address the path without
+//! it and keeps it for the paths that need it: those whose plain spelling
+//! reaches the legacy `MAX_PATH` limit, and the device and volume namespaces,
+//! which have no plain spelling at all.
 //!
 //! Resource identities are lexical and every open goes through a held
 //! directory handle, so an identity never carries the prefix, whatever its
 //! length: `without_verbatim_prefix` is the same rule without the length
-//! guard. Both are string transformations, checked on every host with literal
-//! `\\?\` spellings.
+//! guard.
 use std::{
     io,
     path::{Path, PathBuf},
@@ -25,7 +22,6 @@ use std::{
 /// spelling of at most 259 UTF-16 units stays addressable without the prefix.
 const MAX_PATH: usize = 260;
 
-/// `std::fs::canonicalize` without a removable Windows verbatim prefix.
 pub fn canonicalize(path: impl AsRef<Path>) -> io::Result<PathBuf> {
     let canonical = std::fs::canonicalize(path)?;
     Ok(match canonical.to_str().and_then(strip_verbatim_prefix) {
@@ -34,20 +30,11 @@ pub fn canonicalize(path: impl AsRef<Path>) -> io::Result<PathBuf> {
     })
 }
 
-/// The spelling a verbatim path has once Windows can address it without the
-/// prefix: `\\?\C:\x` becomes `C:\x` and `\\?\UNC\server\share\x` becomes
-/// `\\server\share\x`. `None` keeps the spelling: a path without the prefix,
-/// a device or volume namespace (`\\?\Volume{...}\x`), and a plain spelling
-/// that would reach `MAX_PATH`.
 pub fn strip_verbatim_prefix(path: &str) -> Option<String> {
     without_verbatim_prefix(path).filter(|plain| plain.encode_utf16().count() < MAX_PATH)
 }
 
-/// The plain spelling of a verbatim path, when it has one: a local drive
-/// (`\\?\C:\x` is `C:\x`) or a network share (`\\?\UNC\server\share\x` is
-/// `\\server\share\x`). Other verbatim shapes and paths without the prefix
-/// have none. Only `\` introduces the prefix: `//?/` is not a verbatim path
-/// on Windows.
+/// Only `\` introduces the prefix: `//?/` is not a verbatim path on Windows.
 pub fn without_verbatim_prefix(path: &str) -> Option<String> {
     let rest = path.strip_prefix(r"\\?\")?;
     if let Some(unc) = rest.strip_prefix(r"UNC\") {

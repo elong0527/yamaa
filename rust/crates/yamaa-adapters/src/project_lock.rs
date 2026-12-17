@@ -12,9 +12,6 @@ pub use yamaa_core::diagnostic::{LockFinding as Finding, LockReason as Reason};
 pub enum Error {
     Limit(yamaa_core::limits::LimitExceeded),
     Json(serde_json::Error),
-    /// JSON that no decoded document admits: a member name repeated in one
-    /// object (`InvalidYaml`, at the repeated name) or nesting beyond the
-    /// shared document depth (`Limit`).
     Document(DecodeFailure),
     Shape(&'static str),
 }
@@ -32,11 +29,9 @@ fn text(value: Option<&Value>, field: &'static str) -> Result<String, Error> {
     }
     Ok(text.clone())
 }
-/// Read an renv lock: RFC 8259 JSON in any UTF-8 text, as `renv` writes
-/// it, under the bounds of every decoded document (unique member names, the
-/// shared depth and specification size), without an object whose first
-/// member name is serde_json's `$serde_json::private::RawValue`
-/// (`json_wire::decode`). No YAML admission (SPEC-8) applies.
+/// Read an renv lock: RFC 8259 JSON under the bounds of every decoded
+/// document (unique member names, the shared depth and specification size).
+/// No YAML admission (SPEC-8) applies.
 pub fn decode_renv(bytes: &[u8]) -> Result<RenvLock, Error> {
     yamaa_core::limits::Limits::spec_bytes(bytes.len()).map_err(Error::Limit)?;
     let root = json_wire::decode_unique(bytes).map_err(|refusal| match refusal {
@@ -78,8 +73,8 @@ pub fn decode_renv(bytes: &[u8]) -> Result<RenvLock, Error> {
     })
 }
 
-/// Static lock-format classification from held bytes. Installed-version and
-/// target-marker selection remain activation-time packaging responsibilities.
+/// Installed-version and target-marker selection remain activation-time
+/// packaging responsibilities.
 pub fn kind(bytes: &[u8]) -> Result<yamaa_core::project_environment::LockKind, Error> {
     use yamaa_core::project_environment::LockKind;
     yamaa_core::limits::Limits::spec_bytes(bytes.len()).map_err(Error::Limit)?;
@@ -118,18 +113,15 @@ pub fn kind(bytes: &[u8]) -> Result<yamaa_core::project_environment::LockKind, E
     Ok(LockKind::Uv)
 }
 
-/// What a Python host observes of its installation for uv lock verification.
 /// The engine reads the lock and compares versions; the host only reports.
 pub trait PythonInstallation {
     type Error;
-    /// The installed distributions that provide each of the top-level
-    /// `modules`, by module. A module that no distribution provides may be
-    /// absent or have no distributions.
+    /// A module that no distribution provides may be absent or have no
+    /// distributions.
     fn providers(
         &mut self,
         modules: &[String],
     ) -> Result<BTreeMap<String, Vec<String>>, Self::Error>;
-    /// Whether `module` belongs to the interpreter's standard library.
     fn standard_library(&mut self, module: &str) -> Result<bool, Self::Error>;
     /// The installed version of the distribution with the normalized name
     /// `distribution`.
@@ -142,12 +134,9 @@ pub trait PythonInstallation {
     fn integer_digits(&mut self) -> Result<Option<usize>, Self::Error>;
 }
 
-/// An installed distribution's version, as its metadata records it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Installed {
-    /// No distribution of that name is installed.
     Missing,
-    /// The version text that its metadata records.
     Version(String),
     /// Its metadata records no version text.
     Unreadable,
@@ -157,11 +146,8 @@ pub enum Installed {
 /// (`sys.int_info.default_max_str_digits`).
 pub const VERSION_DIGITS: usize = version::DIGITS;
 
-/// Why uv lock verification refused instead of reporting findings.
 #[derive(Debug, PartialEq, Eq)]
 pub enum UvFailure<E> {
-    /// The lock is no uv lock that verification can read; the field says
-    /// which part.
     Lock(&'static str),
     /// The host reported an installed distribution whose name is no valid
     /// distribution name.
@@ -174,7 +160,6 @@ pub enum UvFailure<E> {
         digits: usize,
         limit: usize,
     },
-    /// A host observation failed.
     Host(E),
 }
 
@@ -189,10 +174,8 @@ fn read_limit<H: PythonInstallation>(host: &mut H) -> Result<version::Limit, UvF
     ))
 }
 
-/// Read a version under the interpreter's integer limit, asking the host for
-/// the limit when a number of the version needs it, so the refusal is never
-/// `Refusal::Unread`. A version that is no version, or whose number the limit
-/// refuses, is the caller's to judge.
+/// Read a version, asking the host for the integer limit when a number of the
+/// version needs it, so the refusal is never `Refusal::Unread`.
 fn read_version<H: PythonInstallation>(
     text: &str,
     host: &mut H,
@@ -203,10 +186,9 @@ fn read_version<H: PythonInstallation>(
     }
 }
 
-/// Print a locked version as a finding names it, as `packaging` did: it
-/// converted each number back to text under the interpreter's limit of that
-/// moment, which a host observation since the version was read may have
-/// lowered. The limit is asked for only when a number needs it.
+/// Print a locked version as `packaging` did: it converted each number back
+/// to text under the interpreter's limit of that moment, which a host
+/// observation since the version was read may have lowered.
 fn print_version<H: PythonInstallation>(
     locked: &version::Version,
     host: &mut H,
@@ -232,7 +214,6 @@ fn print_version<H: PythonInstallation>(
 /// arrays and inline tables as invalid TOML.
 const TOML_RUN: usize = 80;
 
-/// Parse a lock's TOML, or `None` when it is no TOML the reader admits.
 /// toml_parser 1.0, the newest that the workspace's minimum Rust builds,
 /// recurses once for each extra `=` token of a run and once for each
 /// redundant sign of a number, so a long run overflows the stack; 1.1.1 reads
@@ -270,11 +251,9 @@ fn read_uv(bytes: &[u8]) -> Result<toml::Table, &'static str> {
     Ok(root)
 }
 
-/// Whether a package record applies to this interpreter: it has no
-/// `resolution-markers`, or one of them holds. Every marker is evaluated, and
-/// the host's marker environment is read once, when the first is. A marker
-/// whose version comparison needs the interpreter's integer limit is
-/// evaluated again under the limit as it is then.
+/// Whether a package record applies to this interpreter. Every marker is
+/// evaluated, and the host's marker environment is read once, when the first
+/// is.
 fn selected<H: PythonInstallation>(
     record: &toml::Table,
     environment: &mut Option<marker::Environment>,
@@ -321,13 +300,8 @@ fn selected<H: PythonInstallation>(
 ///
 /// Findings come first for each call's module that no distribution provides,
 /// then for each needed distribution in the order of its normalized name. The
-/// host is asked in that order too: for the providers once, after the lock's
-/// syntax is read; for the marker environment at most once, when the first
-/// marker is evaluated; for the interpreter's integer limit each time a
-/// version it converts has a number of more than 640 digits, as `packaging`
-/// converted each under the limit of that moment; and for a distribution's
-/// version only when the lock selects exactly one version of it. A refusal about one distribution comes
-/// after the earlier ones were asked about. No calls means neither a lock
+/// host is asked in that order too, and for a distribution's version only when
+/// the lock selects exactly one version of it. No calls means neither a lock
 /// read nor an observation.
 pub fn verify_uv<H: PythonInstallation>(
     bytes: &[u8],

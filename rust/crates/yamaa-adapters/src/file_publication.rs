@@ -1,10 +1,4 @@
 //! Atomic byte publication to one explicit caller-selected file target.
-//!
-//! This module holds what publication decides on every platform: its
-//! errors, the walk to an anchored target and the staging of one whole
-//! file. The platform module holds the filesystem calls: `unix` through
-//! retained descriptors, `windows` through retained root, parent and source
-//! handles.
 use std::{
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
@@ -29,15 +23,13 @@ static NEXT: AtomicU64 = AtomicU64::new(0);
 /// saves behave alike everywhere.
 pub(crate) const LOCK_NAME: &str = ".yamaa-output.lock";
 
-/// Whether `name` is [`LOCK_NAME`] in some case. Its letters have no
-/// non-ASCII case alias, so ASCII folding covers Windows' comparison. An 8.3
-/// short alias of a held entry, such as `YAMAA-~1.LOC`, needs no refusal:
-/// replacing the entry through it fails on the lock's exclusive open.
+/// Its letters have no non-ASCII case alias, so ASCII folding covers Windows'
+/// comparison. An 8.3 short alias of a held entry, such as `YAMAA-~1.LOC`,
+/// needs no refusal: replacing the entry through it fails on the lock's
+/// exclusive open.
 fn reserved(name: &str) -> bool {
     name.eq_ignore_ascii_case(LOCK_NAME)
 }
-/// Admit the final name of a target: not the reserved lock name, and one
-/// the platform admits.
 fn admit_target_name(name: &str) -> Result<(), Error> {
     if reserved(name) {
         return Err(Error::InvalidTarget);
@@ -49,11 +41,7 @@ fn admit_target_name(name: &str) -> Result<(), Error> {
 pub enum Error {
     Host(crate::host_resources::Failure),
     InvalidTarget,
-    /// The walk to the target stopped at an entry FILE-7 or FILE-8 refuses:
-    /// a directory on its way that is missing (`Missing`), is not a
-    /// directory (`NotRegularFile`) or is a link or a Windows reparse point
-    /// (`Symlink`), or a target that is a link, a reparse point or another
-    /// entry that is not a regular file.
+    /// The walk to the target stopped at an entry FILE-7 or FILE-8 refuses.
     Unreachable(ResourceFailure),
     PathMismatch,
     Limit(yamaa_core::limits::LimitExceeded),
@@ -98,7 +86,6 @@ impl From<std::io::Error> for Error {
     }
 }
 
-/// An entry on the walk to a target, as FILE-7 and FILE-8 sort it.
 enum Entry {
     Directory,
     /// A link, or a Windows reparse point.
@@ -126,8 +113,7 @@ impl AnchoredTarget {
             target,
         }
     }
-    /// The target's absolute path in the engine's spelling, with forward
-    /// slashes.
+    /// The target's absolute path with forward slashes.
     pub(crate) fn path(&self) -> &str {
         &self.target
     }
@@ -199,7 +185,6 @@ impl AnchoredTarget {
     }
 }
 impl Publisher {
-    /// Stage and commit one file on its own, as a save of that one file.
     pub fn publish(&mut self, declared: &str, content: &[u8]) -> Result<(), Error> {
         let mut locks = Locks::default();
         let staged = self.stage(&mut locks, declared, content)?;
@@ -207,9 +192,7 @@ impl Publisher {
     }
     /// Write `content` completely into a temporary file in a private
     /// directory beside the target, flushed and synced, without making it
-    /// visible: [`Self::open`], one [`Writing::append`] and
-    /// [`Writing::finish`]. The saved-file bound is checked before anything
-    /// is staged.
+    /// visible.
     pub fn stage(
         &self,
         locks: &mut Locks,
@@ -227,16 +210,12 @@ impl Publisher {
         }
     }
 }
-/// The next number of a staging directory's name in this process.
 fn next_number() -> u64 {
     NEXT.fetch_add(1, Ordering::Relaxed)
 }
-/// The name of the private staging directory numbered `number`.
 fn staging_name(number: u64) -> String {
     format!(".yamaa-output-{}-{number}.stage", std::process::id())
 }
-/// `error`, or, when its cleanup failed, `error` with the cleanup's cause
-/// and the staging location it left behind.
 fn with_cleanup(error: Error, staging: PathBuf, cleanup: std::io::Result<()>) -> Error {
     match cleanup {
         Ok(()) => error,
@@ -251,7 +230,6 @@ fn with_cleanup(error: Error, staging: PathBuf, cleanup: std::io::Result<()>) ->
 mod tests {
     use super::*;
     static NEXT_STUDY: AtomicU64 = AtomicU64::new(0);
-    /// A scratch directory of publication tests, removed when dropped.
     pub(super) struct Study(pub(super) PathBuf);
     impl Study {
         pub(super) fn new() -> Self {
@@ -263,7 +241,6 @@ mod tests {
             std::fs::create_dir(&path).unwrap();
             Self(crate::canonical_path::canonicalize(path).unwrap())
         }
-        /// A held handle of the directory, as an anchored target's root.
         pub(super) fn root(&self) -> platform::Handle {
             #[cfg(unix)]
             {
@@ -280,8 +257,7 @@ mod tests {
                 crate::windows_file::Directory::open(&self.0).unwrap()
             }
         }
-        /// The publisher of `target` in this directory; only the Windows
-        /// module's tests publish through it.
+        /// Only the Windows module's tests publish through it.
         #[cfg(windows)]
         pub(super) fn publisher(&self, target: &str) -> Publisher {
             Publisher::new("output.csv", self.0.join(target).to_str().unwrap()).unwrap()
