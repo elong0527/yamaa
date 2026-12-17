@@ -1,7 +1,4 @@
-//! ISO 8601 fixed-length durations, read and written. Decimal components
-//! combine exactly before the one conversion to binary64, and a written
-//! duration splits the seconds its amount gives, a float's rounded to the
-//! declared places.
+//! ISO 8601 fixed-length durations, read and written.
 use super::ElapsedUnit;
 use crate::decimal_rounding::rounded_magnitude;
 use crate::value::{FiniteFloat, Value};
@@ -140,14 +137,10 @@ pub(super) fn read(text: &str, unit: ElapsedUnit) -> Option<Value> {
     value.is_finite().then(|| Value::float(value))
 }
 
-/// The one canonical text of `value`, a number of `unit`s (TIME-21): `P`,
-/// the days, then `T` and the hours, minutes and seconds, each zero component
-/// omitted and any fraction on the seconds alone; zero is `PT0S`, and a
-/// negative amount takes one leading `-`. Weeks are never written, so one
-/// amount has one text. An `int` is scaled to seconds exactly. A `float` is
-/// multiplied by the unit's seconds once as binary64, and that product is
-/// rounded to `decimals` places by the one rounding (FORMULA-16), trailing
-/// zeros dropped; `None` when those seconds leave the binary64 range.
+/// The one canonical text of `value`, a number of `unit`s (TIME-21). Weeks
+/// are never written, so one amount has one text. A `float` is multiplied by
+/// the unit's seconds once as binary64, and that product is rounded to
+/// `decimals` places by the one rounding (FORMULA-16).
 pub(super) fn write(value: &Value, unit: ElapsedUnit, decimals: u16) -> Option<String> {
     let (negative, whole, fraction) = match value {
         Value::Int(amount) => {

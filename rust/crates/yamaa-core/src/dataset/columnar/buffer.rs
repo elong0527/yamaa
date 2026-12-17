@@ -12,7 +12,6 @@ use crate::{
 use std::collections::TryReserveError;
 use std::ops::Range;
 
-/// A growable bit vector.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Bits {
     words: Vec<u64>,
@@ -20,7 +19,6 @@ pub(crate) struct Bits {
 }
 
 impl Bits {
-    /// Room for `additional` more bits.
     pub(super) fn try_reserve(&mut self, additional: usize) -> Result<(), TryReserveError> {
         let words = self
             .len
@@ -40,8 +38,6 @@ impl Bits {
         bits
     }
 
-    /// `len` bits, bit `index` set when `set(index)` holds, asked in order
-    /// and built a word at a time.
     fn from_fn(len: usize, mut set: impl FnMut(usize) -> bool) -> Result<Self, TryReserveError> {
         let mut words = Vec::new();
         words.try_reserve_exact(len.div_ceil(64))?;
@@ -58,7 +54,6 @@ impl Bits {
         Ok(Self { words, len })
     }
 
-    /// Grow to `len` bits, each new one clear.
     pub(super) fn grow(&mut self, len: usize) {
         if len > self.len {
             self.words.resize(len.div_ceil(64), 0);
@@ -66,20 +61,16 @@ impl Bits {
         }
     }
 
-    /// Whether any bit is set.
     fn any(&self) -> bool {
         self.words.iter().any(|&word| word != 0)
     }
 
-    /// Append bits `range` of `other`, a word at a time.
     pub(super) fn extend_from(&mut self, other: &Bits, range: Range<usize>) {
         let start = self.len;
         self.grow(start + range.len());
         self.copy_from(start, other, range);
     }
 
-    /// The `count` bits from `start`, at most 64, in the low bits of one
-    /// word.
     fn word_at(&self, start: usize, count: usize) -> u64 {
         debug_assert!(count <= 64 && start + count <= self.len);
         if count == 0 {
@@ -93,8 +84,6 @@ impl Bits {
         word & low_mask(count)
     }
 
-    /// Overwrite the `count` bits from `start`, at most 64, with the low
-    /// bits of `word`.
     fn put_word(&mut self, start: usize, count: usize, word: u64) {
         debug_assert!(count <= 64 && start + count <= self.len);
         if count == 0 {
@@ -111,8 +100,6 @@ impl Bits {
         }
     }
 
-    /// Overwrite the bits from `at` with bits `range` of `other`, a word at
-    /// a time.
     fn copy_from(&mut self, at: usize, other: &Bits, range: Range<usize>) {
         let mut offset = 0;
         while offset < range.len() {
@@ -123,7 +110,6 @@ impl Bits {
         }
     }
 
-    /// Set every bit of `range` to `value`, a word at a time.
     pub(super) fn fill(&mut self, range: Range<usize>, value: bool) {
         let word = if value { u64::MAX } else { 0 };
         let mut start = range.start;
@@ -134,7 +120,6 @@ impl Bits {
         }
     }
 
-    /// Whether any bit of `range` is set, read a word at a time.
     pub(super) fn any_in(&self, range: Range<usize>) -> bool {
         let mut start = range.start;
         while start < range.end {
@@ -147,7 +132,6 @@ impl Bits {
         false
     }
 
-    /// The set bits, ascending.
     fn ones(&self) -> Ones<'_> {
         Ones {
             words: &self.words,
@@ -156,7 +140,6 @@ impl Bits {
         }
     }
 
-    /// The unset bits below the length, ascending, found a word at a time.
     fn zeros(&self) -> Vec<usize> {
         let mut zeros = Vec::new();
         for (index, &word) in self.words.iter().enumerate() {
@@ -169,7 +152,6 @@ impl Bits {
         zeros
     }
 
-    /// The first set bit, found a word at a time.
     fn first_set(&self) -> Option<usize> {
         self.words
             .iter()
@@ -177,8 +159,6 @@ impl Bits {
             .map(|index| index * 64 + self.words[index].trailing_zeros() as usize)
     }
 
-    /// Keep, from `first` on, only the bits at `kept`, ascending rows from
-    /// `first` on, moved down in place.
     pub(super) fn retain(&mut self, first: usize, kept: &[usize]) {
         // Each write lands at or below the row it reads, and every later
         // read is above it.
@@ -237,7 +217,6 @@ impl Bits {
         }
     }
 
-    /// Whether every bit is set, read a word at a time.
     fn all(&self) -> bool {
         let mut start = 0;
         while start < self.len {
@@ -250,26 +229,21 @@ impl Bits {
         true
     }
 
-    /// Keep the bits at `rows`, in that order.
     pub(super) fn gather(&self, rows: &[usize]) -> Result<Self, TryReserveError> {
         Self::from_fn(rows.len(), |index| self.get(rows[index]))
     }
 }
 
-/// Append to `bytes` the text of each span of `from`, in order, and hand
-/// `place` each key with the span its text takes in `bytes`. Spans lying end
-/// to end are copied as one run, and an empty span joins any run, as it
-/// copies nothing; a span equal to the one before it, as a repeated value
-/// lends, shares that one's copy.
+/// Spans lying end to end are copied as one run, and an empty span joins any
+/// run, as it copies nothing; a span equal to the one before it, as a
+/// repeated value lends, shares that one's copy.
 fn append_runs(
     bytes: &mut String,
     from: &str,
     spans: impl Iterator<Item = (usize, (usize, usize))>,
     mut place: impl FnMut(usize, (usize, usize)),
 ) {
-    // The source bytes of the run not yet copied.
     let mut run = (0, 0);
-    // The last span copied, and where its text went.
     let mut last = None;
     for (key, span) in spans {
         if let Some((source, placed)) = last {
@@ -294,8 +268,6 @@ fn append_runs(
     bytes.push_str(&from[run.0..run.1]);
 }
 
-/// The bytes `spans` cover when each begins where the one before it ends,
-/// as a buffer filled in row order holds them.
 fn end_to_end(spans: &[(usize, usize)]) -> Option<(usize, usize)> {
     let (&(first, _), &(_, last)) = (spans.first()?, spans.last()?);
     spans
@@ -304,7 +276,6 @@ fn end_to_end(spans: &[(usize, usize)]) -> Option<(usize, usize)> {
         .then_some((first, last))
 }
 
-/// The set bits of a bitmap, ascending, found a word at a time.
 struct Ones<'b> {
     words: &'b [u64],
     index: usize,
@@ -325,7 +296,6 @@ impl Iterator for Ones<'_> {
     }
 }
 
-/// The low `count` bits of a word, `count` at most 64.
 fn low_mask(count: usize) -> u64 {
     if count >= 64 {
         u64::MAX
@@ -334,7 +304,6 @@ fn low_mask(count: usize) -> u64 {
     }
 }
 
-/// Text in one byte arena; each row lends a slice of it.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Strings {
     spans: Vec<(usize, usize)>,
@@ -342,8 +311,6 @@ pub(crate) struct Strings {
 }
 
 impl Strings {
-    /// Room for `additional` more rows; their text grows the arena as it
-    /// arrives.
     fn try_reserve(&mut self, additional: usize) -> Result<(), TryReserveError> {
         self.spans.try_reserve(additional)
     }
@@ -371,10 +338,8 @@ impl Strings {
         self.spans.push((end, end));
     }
 
-    /// The rows `rows` of `self`, their text copied once into an arena
-    /// reserved to its size. A row lending the very span the row before it
-    /// lends, as the rows of a repeated record do, shares that row's copy
-    /// (#5086).
+    /// A row lending the very span the row before it lends, as the rows of a
+    /// repeated record do, shares that row's copy (#5086).
     fn gather(&self, rows: &[usize]) -> Result<Self, TryReserveError> {
         let repeats =
             |index: usize| index > 0 && self.spans[rows[index - 1]] == self.spans[rows[index]];
@@ -418,8 +383,6 @@ impl Strings {
         compact
     }
 
-    /// Append rows `range` of `other`, their text in one copy per run of
-    /// rows lying end to end in its arena.
     fn extend_from(&mut self, other: &Strings, range: Range<usize>) {
         let spans = &other.spans[range];
         if let Some((first, last)) = end_to_end(spans) {
@@ -444,12 +407,11 @@ impl Strings {
         );
     }
 
-    /// Overwrite row `to` with row `from`'s text, sharing its span.
     fn copy_row(&mut self, to: usize, from: usize) {
         self.spans[to] = self.spans[from];
     }
 
-    /// Overwrite one row; the replaced bytes stay in the arena.
+    /// The replaced bytes stay in the arena.
     fn set(&mut self, index: usize, value: &str) {
         let start = self.bytes.len();
         self.bytes.push_str(value);
@@ -458,8 +420,7 @@ impl Strings {
 
     /// Overwrite the rows from `start` with the rows of `from` that `valid`
     /// marks, each reading as `set` of it leaves it, and every other row
-    /// untouched: their text is appended in row order, one copy per run of
-    /// rows lying end to end in `from`'s arena.
+    /// untouched.
     fn set_from(&mut self, start: usize, from: &Strings, valid: &Bits) {
         if let (true, Some((first, last))) = (valid.all(), end_to_end(&from.spans)) {
             let base = self.bytes.len();
@@ -477,7 +438,6 @@ impl Strings {
         });
     }
 
-    /// Grow to `len` rows, each new one empty.
     fn resize_empty(&mut self, len: usize) {
         let end = self.bytes.len();
         self.spans.resize(len, (end, end));
@@ -496,7 +456,6 @@ impl Strings {
 /// type; the first value of another type turns the buffer mixed.
 #[derive(Clone, Debug)]
 pub(crate) enum Values {
-    /// Every row is missing.
     Missing(usize),
     Int(Vec<i64>, Bits),
     Float(Vec<FiniteFloat>, Bits),
@@ -535,8 +494,6 @@ impl Values {
         Self::Missing(len)
     }
 
-    /// Room for `additional` more rows: a missing buffer holds only its
-    /// length.
     pub(super) fn try_reserve(&mut self, additional: usize) -> Result<(), TryReserveError> {
         match self {
             Self::Missing(_) => Ok(()),
@@ -572,8 +529,6 @@ impl Values {
         }
     }
 
-    /// The same value on every row; text is held once, and every row lends
-    /// it.
     pub(super) fn repeat(value: ValueRef<'_>, len: usize) -> Self {
         if len == 0 {
             return Self::Missing(0);
@@ -597,10 +552,8 @@ impl Values {
         }
     }
 
-    /// The values of `column` at `rows`, positions in it, in that order,
-    /// each the `ValueRef` the column lends; `None` when a row is outside
-    /// the column. The buffer is sized to `rows` before it is filled, and is
-    /// missing when no row holds a value, as one pushed a row at a time is.
+    /// The buffer is sized to `rows` before it is filled, and is missing when
+    /// no row holds a value, as one pushed a row at a time is.
     pub(super) fn from_column(
         column: ColumnRef<'_>,
         rows: &[usize],
@@ -767,8 +720,6 @@ impl Values {
         }
     }
 
-    /// The same buffer, a text buffer's arena holding only its rows' text
-    /// once they lend fewer than half of its bytes (#5086).
     pub(super) fn compacted(self) -> Self {
         match self {
             Self::Str(strings, valid) => Self::Str(strings.compacted(), valid),
@@ -776,7 +727,6 @@ impl Values {
         }
     }
 
-    /// The bytes a text buffer's arena holds; zero for any other buffer.
     #[cfg(test)]
     pub(super) fn arena_len(&self) -> usize {
         match self {
@@ -785,8 +735,7 @@ impl Values {
         }
     }
 
-    /// The buffer's layout, validity, payloads and every row's text, with
-    /// text in an arena of its own row order, where each row's text lies
+    /// Text in an arena of its own row order, where each row's text lies
     /// once: what a test compares when only the arena may differ.
     #[cfg(test)]
     pub(super) fn canonical(&self) -> String {
@@ -816,7 +765,6 @@ impl Values {
         }
     }
 
-    /// Lend one row's value.
     pub(crate) fn get(&self, index: usize) -> ValueRef<'_> {
         match self {
             Self::Missing(len) => {
@@ -916,13 +864,10 @@ impl Values {
         ColumnRef::lend(values, Some(&valid.words))
     }
 
-    /// An owned copy of one row's value.
     pub(crate) fn value(&self, index: usize) -> Value {
         own(self.get(index))
     }
 
-    /// Append one value, keeping the buffer typed while its present values
-    /// share one type.
     pub(crate) fn push(&mut self, value: ValueRef<'_>) {
         match (&mut *self, value) {
             (Self::Missing(len), ValueRef::Missing) => *len += 1,
@@ -1022,8 +967,7 @@ impl Values {
         }
     }
 
-    /// A typed buffer of the value's type holding `missing` missing rows;
-    /// placeholders behind unset validity bits copy the value.
+    /// Placeholders behind unset validity bits copy the value.
     fn typed_like(value: ValueRef<'_>, missing: usize) -> Self {
         let valid = Bits::new(missing, false);
         match value {
@@ -1050,7 +994,6 @@ impl Values {
         *self = Self::Mixed(values);
     }
 
-    /// Overwrite one row, keeping the buffer typed when the value fits.
     pub(super) fn set(&mut self, index: usize, value: ValueRef<'_>) {
         match (&mut *self, value) {
             (Self::Missing(_), ValueRef::Missing) => (),
@@ -1108,9 +1051,7 @@ impl Values {
     /// Overwrite the rows from `start` with `values`, leaving the buffer as
     /// `set` of each row in order does: its layout, validity, payloads and
     /// placeholders, and each row's text, though the arena may hold a
-    /// repeated text once. Payloads of one type are copied under their
-    /// validity a word at a time, and text in runs. Any other pairing of
-    /// layouts, which widens the buffer, sets one row at a time.
+    /// repeated text once.
     pub(super) fn set_range(&mut self, start: usize, values: &Values) {
         debug_assert!(start + values.len() <= self.len());
         if let Self::Missing(len) = *self {
@@ -1163,7 +1104,6 @@ impl Values {
         }
     }
 
-    /// The first value present, in row order.
     fn first_present(&self) -> Option<ValueRef<'_>> {
         match self {
             Self::Missing(_) => None,
@@ -1235,9 +1175,8 @@ impl Values {
         }
     }
 
-    /// Overwrite row `to` with row `from`'s value: a text row shares the
-    /// other's text rather than copying it (#5086), and the buffer keeps its
-    /// layout, as `set` of the value leaves it.
+    /// A text row shares the other's text rather than copying it (#5086),
+    /// and the buffer keeps its layout, as `set` of the value leaves it.
     pub(super) fn copy_row(&mut self, to: usize, from: usize) {
         fn copy<T: Copy>(values: &mut [T], valid: &mut Bits, to: usize, from: usize) {
             values[to] = values[from];
@@ -1318,7 +1257,6 @@ impl Values {
         }
     }
 
-    /// Whether every present value has the column type `kind`.
     pub(super) fn has_type(&self, kind: crate::value::ColumnType) -> bool {
         use crate::value::ColumnType as K;
         matches!(
@@ -1368,9 +1306,7 @@ impl Values {
         }
     }
 
-    /// The values at `rows`, in that order, in a buffer sized to them: a
-    /// typed buffer gathers its payloads in one pass, and stays typed while
-    /// any gathered row holds a value.
+    /// A typed buffer stays typed while any gathered row holds a value.
     pub(crate) fn gather(&self, rows: &[usize]) -> Result<Self, TryReserveError> {
         fn pick<T: Copy>(values: &[T], rows: &[usize]) -> Result<Vec<T>, TryReserveError> {
             let mut picked = Vec::new();
@@ -1403,9 +1339,6 @@ impl Values {
         Ok(gathered.or_missing())
     }
 
-    /// Append rows `range` of `other`: payloads copied in bulk when both
-    /// buffers hold one type, or into an empty buffer; a row at a time
-    /// otherwise, as `push` keeps the buffer typed.
     pub(super) fn extend_from(&mut self, other: &Values, range: Range<usize>) {
         if range.is_empty() {
             return;
@@ -1469,19 +1402,15 @@ impl Values {
     /// For each of `rows`, whether its value equals the previous row's as
     /// grouping keys compare them (`Key::from`): a missing value equals a
     /// missing one, and values of one type compare by value, temporal ones
-    /// by their civil fields. The first row repeats none. Each layout is
-    /// compared in one pass, with no value lent.
+    /// by their civil fields. The first row repeats none.
     pub(super) fn repeats(&self, rows: &[usize]) -> Result<Vec<bool>, TryReserveError> {
         self.repeats_by(rows.len(), |index| rows[index])
     }
 
-    /// [`Values::repeats`] over the rows of a range, in order.
     pub(super) fn repeats_in(&self, rows: Range<usize>) -> Result<Vec<bool>, TryReserveError> {
         self.repeats_by(rows.len(), |index| rows.start + index)
     }
 
-    /// [`Values::repeats`] over `count` rows, `row(index)` the row at each
-    /// index.
     fn repeats_by(
         &self,
         count: usize,
@@ -1537,7 +1466,6 @@ impl Values {
         Ok(repeats)
     }
 
-    /// An empty buffer of the same layout.
     fn empty_like(&self) -> Self {
         match self {
             Self::Missing(_) => Self::Missing(0),
@@ -1553,9 +1481,8 @@ impl Values {
     }
 }
 
-/// Whether two byte strings are equal. Text up to 16 bytes, as most key
-/// text is, compares in at most two overlapping reads of each, not through
-/// a call to `memcmp`.
+/// Text up to 16 bytes, as most key text is, compares in at most two
+/// overlapping reads of each, not through a call to `memcmp`.
 fn same_bytes(left: &[u8], right: &[u8]) -> bool {
     let len = left.len();
     if len != right.len() {
@@ -1580,9 +1507,7 @@ fn same_bytes(left: &[u8], right: &[u8]) -> bool {
     }
 }
 
-/// Overwrite `to` from `start` with the values of `from` that `from_valid`
-/// marks, and the validity of those rows with `from_valid`, a word at a
-/// time. A row `from` holds missing keeps its placeholder, as `set` does.
+/// A row `from` holds missing keeps its placeholder, as `set` does.
 fn put_valid<T: Copy>(to: &mut [T], valid: &mut Bits, start: usize, from: &[T], from_valid: &Bits) {
     let mut offset = 0;
     while offset < from.len() {
@@ -1612,8 +1537,6 @@ pub(super) struct Assembly {
 }
 
 impl Assembly {
-    /// An assembly of `len` rows, its slots reserved before they are
-    /// written.
     pub(super) fn new(len: usize) -> Result<Self, TryReserveError> {
         let mut slots = Vec::new();
         slots.try_reserve_exact(len)?;
@@ -1624,7 +1547,6 @@ impl Assembly {
         })
     }
 
-    /// The part `values` answers the selection positions `positions`.
     pub(super) fn part(&mut self, positions: &[usize], values: Values) {
         let part = self.parts.len() as u32;
         for (index, &position) in positions.iter().enumerate() {
@@ -1655,7 +1577,6 @@ impl Assembly {
     }
 }
 
-/// Copy a lent value, keeping temporal precision.
 pub(super) fn own(value: ValueRef<'_>) -> Value {
     Value::from(value)
 }
@@ -1813,7 +1734,6 @@ mod tests {
         assert_eq!(values.get(3), ValueRef::Int(1));
     }
 
-    /// Every row's value of a buffer.
     fn read(values: &Values) -> Vec<ValueRef<'_>> {
         (0..values.len()).map(|row| values.get(row)).collect()
     }
@@ -1955,7 +1875,6 @@ mod tests {
         ));
     }
 
-    /// A buffer of `values` pushed one row at a time.
     fn pushed(values: &[ValueRef<'_>]) -> Values {
         let mut buffer = Values::missing(0);
         for &value in values {
@@ -1964,7 +1883,6 @@ mod tests {
         buffer
     }
 
-    /// `len` values, every `gap`-th missing, the rest `value(row)`.
     fn every<'v>(
         len: usize,
         gap: usize,

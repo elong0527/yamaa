@@ -1,15 +1,8 @@
-//! A named intermediate's column read over a selection (LOOKUP-25): each
-//! row's record choice, then the column's value from the chosen record.
-//!
-//! A choice is resolved once per row identity and cached for every read of
-//! the relation, a candidate's by its number, so a read over any rows, such
-//! as a `case` branch's or another column's, finds the choices it holds
-//! without hashing. When every row chooses among the same records, the
-//! donor is prepared once, the rows still to resolve match each distinct
-//! combination of their match values once, and the column is gathered from
-//! the records' storage. Rows are visited in order and each is answered as a
-//! one-row read answers it, so the first failure, and the handler counts
-//! before it, are those of one-row reads.
+//! A named intermediate's column read over a selection (LOOKUP-25). A choice
+//! is resolved once per row identity and cached for every read of the
+//! relation. Rows are visited in order and each is answered as a one-row read
+//! answers it, so the first failure, and the handler counts before it, are
+//! those of one-row reads.
 use super::buffer::Values;
 use super::donor::{self, Built, Donor};
 use super::index::Combinations;
@@ -25,7 +18,6 @@ use crate::dataset::{Intermediate, MatchRead, MatchValue};
 use crate::numeric_lifecycle::HandlerKind;
 use crate::table::ValueRef;
 
-/// An intermediate read node over rows, as one column.
 pub(super) fn read<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -66,9 +58,6 @@ pub(super) fn read<E>(
     gather.finish()
 }
 
-/// Whether every row of a relation chooses among the same records: those of
-/// its source, of its pairs, or of a donor built once. Derivations that read
-/// the current record build them per row instead.
 fn shared_records(item: &Intermediate) -> bool {
     item.source.pairs().is_some()
         || item
@@ -77,9 +66,7 @@ fn shared_records(item: &Intermediate) -> bool {
             .is_none_or(|derived| derived.current.is_empty())
 }
 
-/// The rows of a read whose rows all choose among the same records: the
-/// donor prepared once, as the first row's read prepares it, then each row
-/// in order, its choice cached or resolved now.
+/// The donor is prepared once, as the first row's read prepares it.
 fn shared<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -120,13 +107,10 @@ fn shared<E>(
     gather.gathered(lent)
 }
 
-/// How the rows still to resolve read their match values, and the choice of
-/// each distinct combination of them.
 struct Matcher<'k> {
-    /// The key pairs in the order the match values resolve (outputs, then
-    /// record fields), each a donor column and where its value is lent
-    /// from; none when a key is an expression or another input's field,
-    /// whose rows resolve alone.
+    /// In the order the match values resolve (outputs, then record fields);
+    /// none when a key is an expression or another input's field, whose rows
+    /// resolve alone.
     keys: Option<Vec<(usize, Lent<'k>)>>,
     probe: Vec<(usize, ValueRef<'k>)>,
     /// The choice of each combination of match values met, when only they
@@ -135,9 +119,6 @@ struct Matcher<'k> {
     combinations: Option<Combinations<'k, Choice>>,
 }
 
-/// Where a match value is lent from: a completed output column, or a field
-/// of the row's one driver record, from its storage when the driver holds
-/// the field whole.
 #[derive(Clone, Copy)]
 enum Lent<'k> {
     Output(usize),
@@ -209,9 +190,6 @@ impl<'k> Matcher<'k> {
         Ok(true)
     }
 
-    /// The choice of a row not yet chosen, resolved as `resolve_choice`
-    /// resolves it, or taken from an earlier row with the same match values
-    /// when only they decide, and cached under the row's identity.
     fn choose<E>(
         &mut self,
         run: &mut Run<'_, '_, E>,
@@ -270,27 +248,20 @@ impl<'k> Matcher<'k> {
     }
 }
 
-/// One read column under construction: each row's value read from its
-/// chosen record, or the absent value, and each row's handler counted under
-/// the read's site, in row order. Rows that all read one table lend it, and
-/// their values are gathered from its storage once every row is chosen.
 struct Gather<'i, 's> {
     item: &'i Intermediate,
     column: usize,
     rows: usize,
     values: Values,
     reserved: bool,
-    /// Whether the rows' table lends its storage of the column, and each
-    /// row's chosen record, or `usize::MAX` for the absent value.
     lending: bool,
     sources: Vec<usize>,
     site: Site<'s>,
     observe: bool,
-    /// Firings counted so far, of each kind, in the order each first fired.
+    /// Firings of each kind, in the order each first fired.
     fired: Vec<(HandlerKind, u64)>,
 }
 
-/// A column's values as the records hold them.
 enum Storage<'t> {
     Column(crate::table::ColumnRef<'t>),
     Frame { values: &'t Values, start: usize },
@@ -318,7 +289,6 @@ impl<'i, 's> Gather<'i, 's> {
         }
     }
 
-    /// The next row's value, read from `table` by its choice.
     fn push<E>(&mut self, table: Table<'_, E>, choice: Choice) -> Result<(), Fail<E>> {
         if self.lending {
             if self.sources.is_empty() {
@@ -355,7 +325,6 @@ impl<'i, 's> Gather<'i, 's> {
         Ok(())
     }
 
-    /// Count the firings gathered so far at the read's sites.
     fn fire<E>(&mut self, run: &mut Run<'_, '_, E>) -> Result<(), Fail<E>> {
         for (kind, count) in std::mem::take(&mut self.fired) {
             let path = format!("{}.{}", self.site.path, kind.name());
@@ -364,14 +333,12 @@ impl<'i, 's> Gather<'i, 's> {
         Ok(())
     }
 
-    /// The column.
     fn finish<E>(self) -> Result<Values, Fail<E>> {
         Ok(self.values)
     }
 
-    /// The column gathered from `table`'s storage of it once every row is
-    /// chosen, when the table lends it, each value the one a one-row read
-    /// pushes.
+    /// Gathered from the table's storage once every row is chosen, each value
+    /// the one a one-row read pushes.
     fn gathered<E>(&mut self, lent: Option<Storage<'_>>) -> Result<(), Fail<E>> {
         if !std::mem::take(&mut self.lending) {
             return Ok(());
@@ -408,8 +375,6 @@ impl<'i, 's> Gather<'i, 's> {
     }
 }
 
-/// A table's storage of one column for a read of `rows` of its records:
-/// a source port's when lending it repays (`Table::lent`), a frame's always.
 fn storage<E>(table: Table<'_, E>, column: usize, rows: usize) -> Option<Storage<'_>> {
     match table {
         Table::Source(_) => table.lent(column, rows).map(Storage::Column),
@@ -421,7 +386,7 @@ fn storage<E>(table: Table<'_, E>, column: usize, rows: usize) -> Option<Storage
     }
 }
 
-/// The values of `sources` pushed in order, `usize::MAX` the absent value.
+/// `usize::MAX` is the absent value.
 fn pushed<'v>(
     sources: &[usize],
     absent: ValueRef<'_>,

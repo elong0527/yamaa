@@ -13,7 +13,6 @@ use crate::table::{CellError, TableAccess, TableSchema, ValueRef};
 use crate::value::{ColumnType, Value};
 use std::convert::Infallible;
 
-/// The completed frame as a table of output rows.
 pub(super) struct Completed<'f> {
     pub frame: &'f Frame,
     pub schema: &'f TableSchema,
@@ -58,7 +57,6 @@ fn inventory_selects(scope: &InventoryScope, frame: &Frame, row: usize) -> bool 
         .map_or(scope.default, |(_, enabled)| *enabled)
 }
 
-/// The output keys of the dataset region, as frame columns.
 pub(super) fn key_columns(plan: &ResolvedPlan) -> Vec<usize> {
     let first = plan
         .region_columns(RegionId::DATASET)
@@ -67,7 +65,6 @@ pub(super) fn key_columns(plan: &ResolvedPlan) -> Vec<usize> {
     plan.keys().iter().map(|key| key.index() - first).collect()
 }
 
-/// A row's output keys once every key is complete.
 fn failure_identity(frame: &Frame, keys: &[usize], row: usize) -> Option<RowIdentity> {
     if keys.iter().any(|&key| !frame.is_completed(row, key)) {
         return None;
@@ -118,10 +115,9 @@ pub(super) fn check_columns<E>(
             .map(|(index, _)| CheckId::try_from(index).expect("a check slot"))
             .collect();
         if !group.is_empty() {
-            // A check reads the completed columns it selects its rows by: a
-            // value-level check's where columns and a `not_missing`'s `when`
-            // columns. A later one delays the declared check prefix until its
-            // value is complete; it never silently selects from a partial row.
+            // A check reads the completed columns it selects its rows by. A
+            // later one delays the declared check prefix until its value is
+            // complete; it never silently selects from a partial row.
             if group.iter().any(|&check| {
                 plan.check_reads(check).iter().any(|read| {
                     matches!(read, Read::Column(column) if !completed[column.index() - first])
@@ -154,7 +150,6 @@ fn declared(plan: &ResolvedPlan, check: CheckId) -> &Check {
     }
 }
 
-/// The severity of the check at a path.
 fn severity(plan: &ResolvedPlan, path: &str) -> VerificationSeverity {
     plan.checks()
         .iter()
@@ -428,8 +423,7 @@ pub(super) struct KeyFindings {
     pub repeated: Vec<usize>,
 }
 
-/// Why one partition's run could not group its output keys (#4219): its
-/// grouping, or the table of its groups' sizes, was refused memory.
+/// Why one partition's run could not group its output keys (#4219).
 #[derive(Clone, Copy, Debug)]
 pub(super) enum KeyFault {
     Grouping,
@@ -454,10 +448,7 @@ impl KeyFault {
 /// after the column phase, so it reads window results, and before the
 /// column checks, the output keys and every dataset check, which see only
 /// the kept rows. A key grouping the run kept numbers every candidate, so a
-/// frame that loses a row is grouped afresh, and SELF then holds the kept
-/// rows, which a dataset check's intermediate reads select among again. A
-/// fault evaluating the filter is a row predicate's fault, as a row
-/// template's `filter` reports one.
+/// frame that loses a row is grouped afresh.
 pub(super) fn filter_output<E>(
     run: &mut Run<'_, '_, E>,
     frame: &mut Frame,
@@ -521,8 +512,6 @@ pub(super) fn filter_output<E>(
         run.key_partitions = None;
         run.relations.publish_self(plan);
     }
-    // The column checks the column phase deferred, over the kept rows, with
-    // every column complete.
     let completed = vec![true; frame.width()];
     let mut next = 0;
     check_columns(run, frame, &completed, &mut next, records)
@@ -553,8 +542,6 @@ fn widened<E>(
     }
 }
 
-/// Check output key completeness and uniqueness, then run every declared
-/// dataset check over the completed rows.
 pub(super) fn verify_output<'a: 's, 's, E>(
     run: &mut Run<'_, 'a, E>,
     frame: &Frame,
@@ -744,11 +731,7 @@ pub(super) fn verify_output<'a: 's, 's, E>(
 }
 
 /// Check the output keys of a run that published its partitions (#4219),
-/// whose plan declares no dataset check: `findings` gives what the check
-/// finds over the output's `rows` rows, and `identities` the output keys of
-/// rows by their positions. Then the verification phase checks the records
-/// the run already holds, as [`verify_output`] does once its dataset checks
-/// are done.
+/// whose plan declares no dataset check.
 pub(super) fn verify_published<'p, 'a, E>(
     run: &mut Run<'p, 'a, E>,
     rows: usize,
@@ -762,10 +745,7 @@ pub(super) fn verify_published<'p, 'a, E>(
 }
 
 /// The output key check, in its phase: entered once the derivation has
-/// succeeded, and a checkpoint (#2822). `findings` gives what it finds over
-/// the output's `rows` rows, and `identities` the output keys of rows by
-/// their positions. A key missing from some row, or repeated, fails the
-/// run; otherwise the verification phase begins.
+/// succeeded, and a checkpoint (#2822).
 fn check_keys<'p, 'a, E>(
     run: &mut Run<'p, 'a, E>,
     rows: usize,
@@ -828,9 +808,8 @@ fn check_keys<'p, 'a, E>(
     Ok(())
 }
 
-/// What the output key check finds over the completed frame: its missing
-/// keys, then its groups, from the key grain's (#4188), grouped apart in
-/// the units no key group spans (#4211), or grouped over every row.
+/// Groups from the key grain's (#4188), grouped apart in the units no key
+/// group spans (#4211), or grouped over every row.
 fn frame_keys<E>(
     run: &mut Run<'_, '_, E>,
     frame: &Frame,
@@ -870,10 +849,9 @@ fn frame_keys<E>(
 
 /// What the output key check finds over one partition's candidates
 /// (#4219), its rows numbered from 0, when no key group spans two
-/// partitions: its missing keys, then its groups, from the key grain's
-/// groups when it kept them (#4211), or else grouped in `units`, each the
-/// rows of a template or every row, that no key group spans. The admission
-/// of the grouping is the whole output's, which the run makes once.
+/// partitions: its groups from the key grain's when it kept them (#4211),
+/// or else grouped in `units`. The admission of the grouping is the whole
+/// output's, which the run makes once.
 pub(super) fn partition_keys(
     plan: &ResolvedPlan,
     frame: &Frame,
@@ -993,7 +971,6 @@ fn validate_predicate<E>(
     }
 }
 
-/// The completed rows as an infallible table port.
 struct DatasetTable<'d, 'f>(&'d Completed<'f>);
 impl TableAccess for DatasetTable<'_, '_> {
     type Error = Infallible;
@@ -1008,8 +985,6 @@ impl TableAccess for DatasetTable<'_, '_> {
     }
 }
 
-/// One row's truth of a verification predicate that reads completed columns
-/// alone.
 fn completed_truth<E>(
     dates: &super::TextDates,
     predicate: &BoundPredicate,
@@ -1033,16 +1008,11 @@ fn completed_truth<E>(
     })
 }
 
-/// The rows a dataset check reads: the completed rows, as a table over the
-/// output schema, and the secondary inputs a predicate that reads a lookup
-/// reaches through the case evaluator.
 struct CheckRows<'c, 's, E> {
     dataset: &'c Completed<'c>,
     secondary: &'c [Table<'s, E>],
 }
 
-/// One row's truth of a verification predicate: over the completed values,
-/// or through the case evaluator when it reads a lookup.
 fn evaluate_predicate<'a: 's, 's, E>(
     run: &mut Run<'_, 'a, E>,
     checked: &CheckRows<'_, 's, E>,
@@ -1188,9 +1158,7 @@ fn row_count_check<'a: 's, 's, E>(
     })
 }
 
-/// Partition rows by columns in first-occurrence order: missing values
-/// compare equal, text is exact, temporal precision and float zero signs do
-/// not affect equality (ROW-4).
+/// Partition rows by columns in first-occurrence order (ROW-4).
 pub(super) fn partition(
     frame: &Frame,
     columns: &[usize],
@@ -1205,10 +1173,8 @@ pub(super) fn partition(
 /// The group of each frame row by `columns`, admitted as [`partition`]
 /// admits them, when no group spans two of `units`, each the frame rows
 /// of a template or of a partition (#4211). Each unit is grouped on its
-/// own: a column at a time without hashing when it is one range of rows in
-/// key order, or else hashed in a table sized to it; its groups are
-/// numbered after every earlier unit's. These are the groups [`partition`]
-/// forms over every row.
+/// own, its groups numbered after every earlier unit's. These are the
+/// groups [`partition`] forms over every row.
 fn partition_apart(
     frame: &Frame,
     columns: &[usize],
@@ -1219,9 +1185,8 @@ fn partition_apart(
 }
 
 /// The group of each frame row by `columns`, a nonempty list of the
-/// frame's columns, when no group spans two of `units`, each grouped on its
-/// own as [`partition_apart`] groups it, without its admission. The units
-/// cover every row of the frame.
+/// frame's columns, as [`partition_apart`] groups it, without its
+/// admission. The units cover every row of the frame.
 fn group_apart(
     frame: &Frame,
     columns: &[usize],
@@ -1230,7 +1195,6 @@ fn group_apart(
     let mut key_groups = Vec::new();
     key_groups.try_reserve_exact(frame.rows())?;
     key_groups.resize(frame.rows(), 0usize);
-    // Each key column's typed storage, when every one has it.
     let typed: Option<Vec<_>> = columns
         .iter()
         .map(|&column| frame.column(column).column())
@@ -1260,12 +1224,11 @@ fn group_apart(
     Ok(key_groups)
 }
 
-/// The output key groups the key grain found (#4188), given the group of
-/// each row: how many there are, and the first row of each that repeats a
-/// key, in row order, as `partition` over the keys would answer. A key-grain
-/// candidate repeats its key only when the key is missing, as each
-/// missing-key record is its own candidate. Groups formed apart in units
-/// that no group spans, numbered after each other, count the same (#4211).
+/// The output key groups the key grain found (#4188), as `partition` over
+/// the keys would answer. A key-grain candidate repeats its key only when
+/// the key is missing, as each missing-key record is its own candidate.
+/// Groups formed apart in units that no group spans, numbered after each
+/// other, count the same (#4211).
 fn repeated_keys(
     key_groups: &[usize],
 ) -> Result<(usize, Vec<usize>), std::collections::TryReserveError> {
@@ -1294,9 +1257,6 @@ pub(super) fn output_order<E>(plan: &ResolvedPlan, frame: &Frame) -> Result<Vec<
     order_rows(plan, frame.rows(), |row, column| frame.get(row, column))
 }
 
-/// [`output_order`] over `rows` rows in construction order, `value(row,
-/// column)` reading a row's value of an output column by its place in the
-/// region.
 pub(super) fn order_rows<'v, E>(
     plan: &ResolvedPlan,
     rows: usize,
@@ -1315,7 +1275,6 @@ pub(super) fn order_rows<'v, E>(
     Ok(order)
 }
 
-/// The output's order terms, each column by its place in the region.
 fn order_terms(plan: &ResolvedPlan) -> Vec<crate::dataset::OrderTerm> {
     let first = plan
         .region_columns(RegionId::DATASET)

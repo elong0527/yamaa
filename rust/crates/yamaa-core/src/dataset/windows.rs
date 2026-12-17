@@ -1,4 +1,3 @@
-//! Pure dataset declarations. No study data or host effects.
 use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WindowKind {
@@ -37,8 +36,6 @@ pub struct OrderTerm {
 }
 
 /// Window dependencies bind only completed output columns, never qualified source reads.
-/// `order_by` orders each partition; for `baseline_flag` it holds the optional
-/// `tie_break` terms, compared only between eligible rows sharing a date.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Window {
     pub kind: WindowKind,
@@ -47,8 +44,7 @@ pub struct Window {
     pub filter: Option<BoundPredicate>,
 }
 
-/// Window operands read either completed output columns or the candidate's original
-/// driver membership. Source operands occupy typed virtual slots after output fields.
+/// Source operands occupy typed virtual slots after output fields.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContextWindow {
     pub window: Window,

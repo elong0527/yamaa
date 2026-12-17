@@ -1,5 +1,5 @@
 //! Borrowed Compact Protocol framing for Parquet metadata and pages.
-//! Format: https://github.com/apache/thrift/blob/master/doc/specs/thrift-compact-protocol.md
+//! Format: <https://github.com/apache/thrift/blob/master/doc/specs/thrift-compact-protocol.md>
 //! Parquet still validates its own schema.
 
 use std::{borrow::Cow, ops::Range};

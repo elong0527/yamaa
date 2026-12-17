@@ -1,4 +1,3 @@
-//! Admit causal column feedback once, before the immutable plan is lowered.
 use super::*;
 use crate::{column_dependencies, dependency_analysis};
 use std::collections::BTreeSet;
@@ -111,9 +110,7 @@ impl<'a> Reads<'a> {
     }
 }
 
-/// Preserve the existing column policy except for admitted feedback components
-/// and forward references that read a strictly earlier position. A column's
-/// programs are its bindings, one per row-template driver, which together
+/// A column's programs are its bindings, one per row-template driver, which together
 /// cover every output row; their reads are judged together (#4744). `None`
 /// programs are incomplete declarations or bindings that leave some rows
 /// uncovered, never feedback state.

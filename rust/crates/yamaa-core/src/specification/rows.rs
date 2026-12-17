@@ -725,7 +725,7 @@ fn bind_assignment(
 /// edges no column keeps): a read of a lookup, of another input through its
 /// row join, of the driver or of a column the template derives in the row
 /// phase; then whether a read waits for a window the row filter cannot
-/// (`row_filter_phase_boundary`).
+/// (ROW-6).
 fn bind_template_filter(
     cx: &mut BindContext<'_, '_>,
     predicate: Option<&crate::expression::CompiledExpression>,

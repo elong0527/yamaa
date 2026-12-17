@@ -1,4 +1,3 @@
-//! Donor narrowing retains endpoint policy, read effects and exact numeric comparison.
 use super::*;
 use crate::{
     expression_table::Closed,
@@ -87,8 +86,7 @@ pub struct RelationRange {
     upper: Option<RelationRangeBound>,
     closed: Closed,
     /// The variable of the source binding whose implicit join the range
-    /// narrows, which findings about the range name; none for another kind of
-    /// lookup.
+    /// narrows, which findings about the range name.
     variable: Option<String>,
 }
 fn comparable(a: ValueType, b: ValueType) -> bool {
@@ -141,7 +139,6 @@ impl RelationRange {
             variable: None,
         })
     }
-    /// Name the source binding whose implicit join the range narrows.
     pub fn for_variable(mut self, variable: &str) -> Self {
         self.variable = Some(variable.into());
         self
@@ -149,7 +146,6 @@ impl RelationRange {
     pub fn path(&self) -> &str {
         &self.path
     }
-    /// The variable of the source binding that declares the range.
     pub fn variable(&self) -> Option<&str> {
         self.variable.as_deref()
     }
@@ -216,8 +212,6 @@ impl RelationRange {
         Ok(true)
     }
 
-    /// Whether a present lower bound admits `value` under `closed`; none
-    /// when the two cannot compare.
     pub fn lower_admits(&self, lower: ValueRef<'_>, value: ValueRef<'_>) -> Option<bool> {
         let order = compare_present_refs(lower, value).ok()?;
         Some(
@@ -226,8 +220,6 @@ impl RelationRange {
         )
     }
 
-    /// Whether a present upper bound admits `value` under `closed`; none
-    /// when the two cannot compare.
     pub fn upper_admits(&self, value: ValueRef<'_>, upper: ValueRef<'_>) -> Option<bool> {
         let order = compare_present_refs(value, upper).ok()?;
         Some(

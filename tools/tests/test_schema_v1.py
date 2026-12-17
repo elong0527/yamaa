@@ -362,10 +362,10 @@ EXPECTED = {
     "new.project.transport=dataset_ndjson": [
         Values("submission_section_class", "transport", ("dataset_ndjson",))
     ],
-    # #4769 (D-next on #4064): a section may declare the document's Study
+    # D354 on #4769: a section may declare the document's Study
     # OID (DEFINE-9).
     "new.project.study_oid": [Field("submission_section_class", "study_oid", "str")],
-    # #5024 (D-next on #4064): a section that lists reproduced metadata may
+    # D417 on #5024: a section that lists reproduced metadata may
     # declare the received MetaDataVersion OID (DEFINE-9, DEFINE-30).
     "new.project.metadata_version_class.oid": [
         Field("metadata_version_class", "oid", "str")
@@ -441,7 +441,7 @@ EXPECTED = {
             values=("error", "warning"),
         )
     ],
-    # D-next on #4310: a named intermediate's pivot exposes each listed value
+    # D339 on #4310: a named intermediate's pivot exposes each listed value
     # of one donor field as a field of its selection (LOOKUP-28).
     "new.spec.intermediate.pivot": [
         Field("intermediate_class", "pivot", "pivot_class"),
@@ -477,7 +477,7 @@ EXPECTED = {
         Field("repeat_class", "count", "match_value", True, kind="expression"),
         Field("repeat_class", "index", "identifier", True, kind="identifier"),
     ],
-    # #4750 (D-next on #4064): a file may declare that its own bytes are
+    # D352 on #4750: a file may declare that its own bytes are
     # UTF-8 (SPEC-8).
     "new.spec.encoding": [
         Field("root_class", "encoding", "file_encoding", values=("ascii", "utf-8"))

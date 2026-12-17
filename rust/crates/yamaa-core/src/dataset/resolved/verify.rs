@@ -2,8 +2,6 @@
 //! topological validity. Every data edge reads a cell that an earlier step of
 //! the reading cell's template completed, windows and output scans read
 //! complete relations, and every cell is completed.
-//!
-//! The first failure refuses the plan and names the step that fails.
 use super::schedule::step_exprs;
 use super::*;
 
@@ -16,8 +14,6 @@ pub(super) fn verify(plan: &ResolvedPlan) -> Result<(), ResolutionError> {
 
 const NEVER: usize = usize::MAX;
 
-/// The templates a read is evaluated for, and whether the template's window
-/// stage has begun.
 #[derive(Clone, Copy)]
 enum Scope<'a> {
     Row {
@@ -28,7 +24,6 @@ enum Scope<'a> {
     Candidates,
 }
 
-/// Topological validity of one region's schedule.
 fn topology(plan: &ResolvedPlan, region: RegionId) -> Result<(), ResolutionError> {
     let entry = plan.region(region);
     let steps = plan.region_schedule(region);
@@ -97,7 +92,6 @@ fn topology(plan: &ResolvedPlan, region: RegionId) -> Result<(), ResolutionError
         }
         check.complete_step(step)?;
     }
-    // Every cell of every template is completed by the end of the region.
     for (row, &template) in templates.iter().enumerate() {
         for offset in 0..width {
             if check.complete[row * width + offset] == NEVER {
@@ -148,7 +142,6 @@ impl Topology<'_> {
             .map(|offset| offset as usize)
             .filter(|&offset| offset < self.width)
     }
-    /// Record the cells this step completes, checking each against its cell binding.
     fn complete_step(&mut self, step: Step) -> Result<(), ResolutionError> {
         let bindings: Vec<BindingId> = match step {
             Step::Row(binding) | Step::Window(binding) => vec![binding],
@@ -199,7 +192,6 @@ impl Topology<'_> {
         }
         Ok(())
     }
-    /// A completed cell read by every template in scope, before this step.
     fn cell(
         &self,
         step: Step,
@@ -303,9 +295,6 @@ impl Topology<'_> {
         }
         Ok(())
     }
-    /// A relation reads the current row through its keys, the reference of
-    /// its nearest selection and its correlated operands; an output
-    /// aggregate also scans every candidate.
     fn relation(
         &self,
         step: Step,

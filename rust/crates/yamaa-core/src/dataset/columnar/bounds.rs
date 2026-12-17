@@ -2,12 +2,9 @@
 //! finds the records whose bounds hold its range value by a search instead
 //! of comparing every record of the bucket (LOOKUP-9).
 //!
-//! The order is built once per bucket and range columns, the first time a
-//! row probes the bucket. It holds the records whose stated bounds are all
-//! present, the only ones a range can keep. It answers a row only when no
-//! record can refuse the comparison: every stated bound holds one type, and
-//! the range value's type compares with each. That check is one per bucket;
-//! any other row, and any bucket that mixes types, is left to the
+//! The order answers a row only when no record can refuse the comparison:
+//! every stated bound holds one type, and the range value's type compares
+//! with each. Any other row, and any bucket that mixes types, is left to the
 //! per-record comparison, which reports the refusal where it meets it. A
 //! bucket whose bound cannot be read builds no order either, so the
 //! per-record path reports that failure in its own place among the
@@ -23,7 +20,6 @@ use std::cmp::Ordering;
 /// cost more to build than it saves.
 pub(super) const ORDERED: usize = 16;
 
-/// A max-end tree node whose span holds no record.
 const EMPTY: usize = usize::MAX;
 
 /// One bucket's records with every stated bound present, by their first
@@ -34,13 +30,8 @@ pub(super) struct Bounded {
     /// (#5086): node 1 is the root, node `n` has children `2n` and `2n + 1`,
     /// and the leaves start at the first power of two that holds every
     /// position. Each node holds the position, within its span, of the
-    /// greatest upper bound, or [`EMPTY`] when its span holds no record. A
-    /// probe descends only into spans whose greatest upper bound admits it,
-    /// so one wide early record no longer makes every later probe walk back
-    /// to the bucket's start.
+    /// greatest upper bound, or [`EMPTY`] when its span holds no record.
     reach: Vec<usize>,
-    /// The type every lower and every upper bound holds; none when no
-    /// record holds that bound.
     lower: Option<ValueType>,
     upper: Option<ValueType>,
 }
@@ -56,10 +47,7 @@ struct Bounds {
 impl Bounded {
     /// Order `rows` by their bounds, reading each record's lower bound, then
     /// its upper bound unless the lower one is missing, as the per-record
-    /// comparison reads them. None when a bound holds values of types that
-    /// do not compare, or a bound cannot be read: the per-record comparison
-    /// then meets that failure where it would, after any earlier record's
-    /// filter.
+    /// comparison reads them.
     pub(super) fn build<'t, E>(
         rows: &[usize],
         range: &RelationRange,
@@ -119,9 +107,7 @@ impl Bounded {
         Ok(Some(bounded))
     }
 
-    /// The records whose bounds hold `value`, in stored order; none when a
-    /// record could refuse to compare with it, which the per-record
-    /// comparison then reports.
+    /// The records whose bounds hold `value`, in stored order.
     pub(super) fn within(&self, range: &RelationRange, value: ValueRef<'_>) -> Option<Vec<usize>> {
         let actual = value.value_type()?;
         if RelationRangeTypes::incomparable(actual, self.lower, self.upper).is_some() {
@@ -152,7 +138,6 @@ impl Bounded {
         Some(rows)
     }
 
-    /// The upper bound of the record at `position`, both bounds stated.
     fn second(&self, position: usize) -> &Value {
         self.records[position]
             .second
@@ -160,12 +145,10 @@ impl Bounded {
             .expect("both bounds stated")
     }
 
-    /// The number of leaves of the max-end tree.
     fn leaves(&self) -> usize {
         self.records.len().next_power_of_two()
     }
 
-    /// The max-end tree over the records, ordered by their lower bounds.
     fn greatest_ends<E>(&self) -> Result<Vec<usize>, Fail<E>> {
         let leaves = self.leaves();
         let mut tree = Vec::new();
@@ -191,8 +174,6 @@ impl Bounded {
         Ok(tree)
     }
 
-    /// Push the row of every record at a position below `admitted`, within
-    /// the span `span` of `node`, whose upper bound `admits` the value.
     fn descend(
         &self,
         node: usize,
@@ -249,7 +230,6 @@ mod tests {
         .unwrap()
     }
 
-    /// The records' lower and upper bounds, column 0 and column 1.
     fn order(records: &[[Value; 2]], range: &RelationRange) -> Option<Bounded> {
         let rows: Vec<usize> = (0..records.len()).collect();
         Bounded::build(&rows, range, |row, column| {
@@ -258,8 +238,6 @@ mod tests {
         .unwrap()
     }
 
-    /// Windows `[r, r + 5]` for r = 19 down to 0 in stored order, then one
-    /// window `[0, 100]` and one missing its upper bound.
     fn windows() -> Vec<[Value; 2]> {
         let mut records: Vec<[Value; 2]> = (0..20)
             .rev()
@@ -296,11 +274,12 @@ mod tests {
     #[test]
     fn a_wide_early_record_keeps_the_narrow_records_and_their_ties_in_stored_order() {
         // The seam: the max-end tree's descent (#5086), which no benchmark's
-        // key bucket is large enough to reach. Row 0 spans [0, 10000], as a baseline record spanning the study
-        // does; row r of 1..=40 holds [10r, 10r + 10], so a multiple of ten
-        // is the upper bound of one window and the lower bound of the next;
-        // row 41 repeats row 5's [50, 60]. Every row before row 41 is
-        // reached by the max-end tree only through row 0's span (#5086).
+        // key bucket is large enough to reach. Row 0 spans [0, 10000], as a
+        // baseline record spanning the study does; row r of 1..=40 holds
+        // [10r, 10r + 10], so a multiple of ten is the upper bound of one
+        // window and the lower bound of the next; row 41 repeats row 5's
+        // [50, 60]. Every row before row 41 is reached by the max-end tree
+        // only through row 0's span.
         let mut records = vec![[Value::Int(0), Value::Int(10_000)]];
         records.extend((1..=40).map(|r| [Value::Int(10 * r), Value::Int(10 * r + 10)]));
         records.push([Value::Int(50), Value::Int(60)]);
@@ -354,12 +333,10 @@ mod tests {
     #[test]
     fn a_comparison_that_could_fail_is_left_to_the_records() {
         let range = range(true, true, Closed::Both);
-        // A value whose type no bound compares with.
         let found = order(&windows(), &range)
             .unwrap()
             .within(&range, ValueRef::Str("7"));
         assert_eq!(found, None, "a text value against integer bounds");
-        // A bound column that mixes types builds no order.
         let mut mixed = windows();
         mixed[3][0] = Value::Str("16".into());
         assert!(

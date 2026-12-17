@@ -1,4 +1,3 @@
-//! Immutable aggregate relation and field bindings, admitted without study cells.
 use super::*;
 use crate::expression::CompiledExpression;
 use crate::value::ColumnType;
@@ -10,8 +9,6 @@ pub enum AggregateSource {
 }
 
 impl DatasetPlan {
-    /// Retain authored grouped-row identities for later column diagnostics.
-    /// These facts grant no new source reads or expression bindings.
     pub(crate) fn with_row_contexts(mut self, contexts: Vec<Option<AggregateRowContext>>) -> Self {
         self.row_contexts = contexts;
         self
@@ -23,7 +20,6 @@ impl DatasetPlan {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum AggregateRelation {
-    /// Only the enclosing grouped row's original driver membership.
     CurrentGroup,
     /// Qualified aggregates reduce a donor relation before joining to this row.
     Matched {
@@ -31,8 +27,9 @@ pub enum AggregateRelation {
         keys: Vec<IntermediateKey>,
         group_by: Vec<usize>,
     },
-    /// Completed constructed output rows, broadcast within these columns.
-    Output { group_by: Vec<usize> },
+    Output {
+        group_by: Vec<usize>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -80,12 +77,10 @@ pub struct BoundAggregate {
     /// The order `STR_JOIN` joins the group's values in: columns of the
     /// relation, a binding's after the relation's own (LOOKUP-10).
     order: Vec<OrderTerm>,
-    /// The text `STR_JOIN` writes between two values (FORMULA-18).
     separator: String,
     /// Whether `STR_JOIN` and `COUNT(x)` take each value once (FORMULA-18).
     distinct: bool,
-    /// The probability, from 0 to 1, at which `QUANTILE` reads its quantile
-    /// (FORMULA-18).
+    /// The probability, from 0 to 1, at which `QUANTILE` reads its quantile (FORMULA-18).
     quantile: f64,
 }
 #[derive(Clone, Debug, PartialEq)]
@@ -142,9 +137,6 @@ impl BoundAggregate {
             quantile: 0.0,
         })
     }
-    /// The fields a reducer reads besides its argument (FORMULA-18): the
-    /// order and separator of `STR_JOIN`, `distinct`, and the probability
-    /// of `QUANTILE`.
     pub fn with_reducer_fields(
         mut self,
         order: Vec<OrderTerm>,

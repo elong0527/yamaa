@@ -1,4 +1,3 @@
-//! Exact authored count bounds, independent of machine integer width.
 use std::cmp::Ordering;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -23,7 +22,6 @@ impl RowCountBound {
         &self.0
     }
 
-    /// Compare the bound to a count without narrowing or allocating a bigint.
     pub fn compare_count(&self, mut count: usize) -> Ordering {
         let mut digits = [0; std::mem::size_of::<usize>() * 3];
         let mut start = digits.len();
@@ -64,7 +62,6 @@ impl PartialOrd for RowCountBound {
     }
 }
 
-/// Inclusive bounds and row predicates over one completed output relation.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RowCount {
     pub min: Option<RowCountBound>,
@@ -76,9 +73,7 @@ pub struct RowCount {
     pub filter: Option<crate::bound_expression::BoundPredicate>,
     pub when: Option<crate::bound_expression::BoundPredicate>,
 }
-/// The share `count` is of `total`, zero when `total` is: the share a
-/// `row_count` fraction bound and a `not_missing`'s `max_fraction` compare
-/// (CHECK-13, CHECK-5).
+/// Zero when `total` is (CHECK-13, CHECK-5).
 pub fn share(count: usize, total: usize) -> f64 {
     if total == 0 {
         0.0

@@ -1,4 +1,3 @@
-//! Derive template-local prewindow and window-dependent stages from admitted reads.
 use super::*;
 use crate::bound_expression::Read;
 fn intermediate_deferred(index: usize, deferred: &[bool], intermediates: &[Intermediate]) -> bool {
@@ -60,7 +59,6 @@ pub fn read_requires_window(
 fn read_deferred(read: Read, deferred: &[bool], intermediates: &[Intermediate]) -> bool {
     read_requires_window(&read, deferred, intermediates)
 }
-/// A range value read after the window stage defers the lookup that reads it.
 fn range_deferred(
     range: Option<&RelationRange>,
     deferred: &[bool],

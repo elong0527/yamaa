@@ -3,12 +3,10 @@
 //! named or joined read counts its handler once per occurrence.
 //!
 //! A selection of several rows first evaluates as a column program
-//! (#4199): the expression's column form reads each occurrence once over
-//! the selection and applies each operator over the operand columns. If any
-//! row fails, the program's reads are undone and the selection evaluates
-//! through the row evaluator, one row at a time, which reports the failure.
-//! One row, and a unit that may call the host, whose calls cannot be
-//! undone, evaluate through the row evaluator from the start.
+//! (#4199). If any row fails, the program's reads are undone and the
+//! selection evaluates through the row evaluator, one row at a time, which
+//! reports the failure. One row, and a unit that may call the host, whose
+//! calls cannot be undone, evaluate through the row evaluator from the start.
 use super::buffer::Values;
 use super::eval::owned;
 use super::relations::{JoinSite, Site};
@@ -26,7 +24,6 @@ use crate::table_grouping::Key;
 use crate::value::{Selection, Value};
 use std::collections::BTreeSet;
 
-/// How a named read inside an expression observes its handlers.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Observe {
     /// A formula operand: counts at the owner's path; joins count `absent`.
@@ -35,8 +32,6 @@ pub(super) enum Observe {
     Predicate,
 }
 
-/// Resolve one bound read of an expression node for one row: the plan's read
-/// and the binding it reads through.
 pub(super) fn resolve_read<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -104,10 +99,8 @@ pub(super) fn resolve_read<E>(
     }
 }
 
-/// Run a column program over `rows` when the selection shares one: several
-/// rows, in a unit that cannot call the host. A program that stops leaves
-/// no handler count or relation entry behind, and answers None, so the
-/// caller evaluates the rows one at a time.
+/// A program that stops leaves no handler count or relation entry behind,
+/// and answers None, so the caller evaluates the rows one at a time.
 fn columnwise<'p, 'a, E, T>(
     run: &mut Run<'p, 'a, E>,
     rows: &[usize],
@@ -126,11 +119,8 @@ fn columnwise<'p, 'a, E, T>(
     }
 }
 
-/// One operand's values over the selection: lent from the frame or from a
-/// source port's typed storage where they are held, otherwise gathered.
 pub(super) enum Operand<'r> {
     Values(Values),
-    /// A frame column, at the selected rows.
     Frame(&'r Values, &'r [usize]),
     /// A frame column, at the selected records of frame rows from `start`.
     Records {
@@ -177,8 +167,7 @@ impl Column for Operand<'_> {
     }
 }
 
-/// One raw field of each selected row's driver record, lent from the port's
-/// typed storage when it holds the field (#4190).
+/// Lent from the port's typed storage when it holds the field (#4190).
 fn driver_operand<'r, E>(
     cx: &'r Cx<'_, E>,
     field: usize,
@@ -196,9 +185,8 @@ fn driver_operand<'r, E>(
     super::eval::driver_field(cx, field, rows, path).map(Operand::Values)
 }
 
-/// One bound read of an expression node over the selection: a driver field
-/// and a completed column lent whole; any other read row by row, as
-/// `resolve_read` reads it, counting the same handlers.
+/// A driver field and a completed column lent whole; any other read row by
+/// row, as `resolve_read` reads it, counting the same handlers.
 fn read_column<'r, E>(
     run: &mut Run<'_, '_, E>,
     cx: &'r Cx<'_, E>,
@@ -234,7 +222,6 @@ fn read_column<'r, E>(
     }
 }
 
-/// The collection of one source read over the selection, row by row.
 fn collect_column<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -376,7 +363,6 @@ pub(super) fn project_result<E>(
     }
 }
 
-/// Compiled scalar arithmetic, resolved in written order.
 pub(super) fn compute<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -684,8 +670,6 @@ impl<'r, E> ColumnResolver for ConditionColumns<'r, '_, '_, '_, E> {
     }
 }
 
-/// The truths of one condition over the selection as a column program, or
-/// None when the rows evaluate one at a time.
 fn condition_column<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -712,8 +696,6 @@ fn condition_column<E>(
     })
 }
 
-/// The truth of one condition evaluated through the case evaluator: named
-/// reads, joined reads and collections resolve through the run.
 fn condition_truth<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -760,7 +742,6 @@ fn condition_truth<E>(
         })
 }
 
-/// The truth of a case condition for each row.
 pub(super) fn case_truth<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -785,8 +766,7 @@ pub(super) fn case_truth<E>(
     Ok(truths)
 }
 
-/// The truth of a dataset verification's predicate that reads a lookup,
-/// through the case evaluator; named reads report under the check's path.
+/// Named reads report under the check's path.
 pub(super) fn verification_truth<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -801,8 +781,6 @@ pub(super) fn verification_truth<E>(
     condition_truth(run, cx, site, predicate, row)
 }
 
-/// The truth of a template filter for each row: through the case evaluator
-/// when it reads a lookup, otherwise over the row's driver record and values.
 pub(super) fn filter<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -936,11 +914,9 @@ impl<'r, E> ColumnResolver for RowColumns<'r, '_, E> {
 }
 
 /// The truth of a predicate on each of `records`, records of `table`, as
-/// [`row_truth`] reads one: a source read reads the record, and
-/// `columns(column)` lends a completed column's values, one per record. The
-/// column program (#4199) answers when every record evaluates; otherwise
-/// none, and each record evaluates through [`row_truth`], which reports the
-/// failure. Nothing is counted either way.
+/// [`row_truth`] reads one. The column program (#4199) answers when every
+/// record evaluates; otherwise none, and each record evaluates through
+/// [`row_truth`], which reports the failure. Nothing is counted either way.
 pub(super) fn record_truths<'r, E>(
     dates: &super::TextDates,
     predicate: &'r BoundPredicate,
@@ -967,13 +943,11 @@ pub(super) fn record_truths<'r, E>(
 }
 
 /// [`record_truths`] for a program that asks about more records than its
-/// rows may come to ask about one at a time: every position of a window's
-/// scope or of an output aggregate's range, where a row asks only about its
-/// own partition or group. What text order decides between date texts on a
-/// record no row comes to is not the run's to report (CHECK-27), so the
-/// program records apart from the run, and one that met such a pair answers
-/// none: each record is then asked, and its pair recorded, as a row reaches
-/// it.
+/// rows may come to ask about one at a time. What text order decides between
+/// date texts on a record no row comes to is not the run's to report
+/// (CHECK-27), so the program records apart from the run, and one that met
+/// such a pair answers none: each record is then asked, and its pair
+/// recorded, as a row reaches it.
 pub(super) fn record_truths_ahead<'r, E>(
     predicate: &'r BoundPredicate,
     table: Table<'r, E>,
@@ -1060,7 +1034,6 @@ pub(super) fn row_truth<'r, E>(
     })
 }
 
-/// One source read across the records feeding a row.
 pub(super) struct Collection<'c> {
     pub column: usize,
     pub identifier: &'c str,
@@ -1085,7 +1058,6 @@ pub(super) fn collect_row<E>(
     collect_lent(run, cx, collection, row).map(owned)
 }
 
-/// The reading [`collect_row`] answers, lent from the records' table.
 pub(super) fn collect_lent<'a, E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'a, E>,
@@ -1095,11 +1067,9 @@ pub(super) fn collect_lent<'a, E>(
     collect_kept(run, cx, collection, row).map(|kept| kept.unwrap_or(ValueRef::Missing))
 }
 
-/// The reading [`collect_lent`] answers, or `None` when the row keeps no
-/// record: its filter kept none of the row's records. Reading no record is
-/// an absent match, which the read's declared `absent` answers (NAME-6); a
-/// kept record whose field is missing is a missing reading, not an absent
-/// one.
+/// `None` when the row keeps no record: reading no record is an absent
+/// match, which the read's declared `absent` answers (NAME-6); a kept record
+/// whose field is missing is a missing reading, not an absent one.
 pub(super) fn collect_kept<'a, E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'a, E>,

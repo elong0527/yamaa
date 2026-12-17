@@ -1,4 +1,3 @@
-//! Fixed ODM item reads bound to an admitted original input and authored row scope.
 use super::*;
 use crate::{bound_expression::BoundPredicate, odm_source};
 
@@ -28,8 +27,7 @@ pub struct OdmRead {
     pub row: Option<String>,
     pub phase: AggregatePhase,
     pub scope: OdmScope,
-    /// None borrows the active row driver. A whole-column read retains the
-    /// original admitted source independently of the current template port.
+    /// None borrows the active row driver.
     pub source: Option<AggregateSource>,
     /// Study event, form, and item group selectors, respectively.
     pub selectors: [Option<Vec<String>>; 3],
@@ -74,8 +72,7 @@ impl BoundOdm {
     pub fn read(&self) -> &OdmRead {
         &self.0
     }
-    /// Defer a column-phase read to the scope of each row's template. The
-    /// read was bound against one binding's catalog, whose own dataset is the
+    /// The read was bound against one binding's catalog, whose own dataset is the
     /// driver that binding reads through: `port`, the primary input at 0 or
     /// one past a secondary input's position (#2829).
     pub(crate) fn defer(

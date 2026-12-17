@@ -7,10 +7,7 @@ use super::*;
 
 /// A partitioned run polls once at admission, at every checkpoint of each
 /// partition's derivation, then at the checkpoints of its output keys and
-/// checks. [`graded`] over five one-record partitions polls its five
-/// derivation checkpoints in each, then its output keys and its row count.
-/// Cancelled at any of those polls, the run keeps nothing any partition
-/// built, and its observer exits the phase it stopped in.
+/// checks.
 #[test]
 fn a_run_cancelled_between_partitions_keeps_nothing_and_names_its_phase() {
     let (plan, input) = graded();
@@ -38,7 +35,6 @@ fn a_run_cancelled_between_partitions_keeps_nothing_and_names_its_phase() {
     assert_cancelled_at_every_poll(&run, (5, derivation, total));
 }
 
-/// The events of `run`, with its attempt.
 fn observed_run(
     run: impl FnOnce(&mut dyn FnMut(ExecutionEvent)) -> ExecutionAttempt<Infallible>,
 ) -> (ExecutionAttempt<Infallible>, Vec<ExecutionEvent>) {
@@ -48,12 +44,8 @@ fn observed_run(
 }
 
 /// Four partitions deriving at once report what one at a time reports
-/// (#4193): the same events in the same order, each partition the serial
-/// run decodes reported once, in order, and the same attempt, whichever
-/// thread decodes them. [`graded`] over five one-record partitions reports
-/// partitions 1 to 5 and succeeds; [`conversions`] over a, a, then b, under
-/// its two keys, reports both partitions and fails in the first, at a2's
-/// 3.5, so the second partition's run stops where the first failed.
+/// (#4193): the same events in the same order and the same attempt,
+/// whichever thread decodes them.
 #[test]
 fn a_run_on_four_threads_reports_the_events_and_attempt_of_a_run_on_one() {
     let (plan, input) = graded();
@@ -129,12 +121,7 @@ fn a_run_on_four_threads_reports_the_events_and_attempt_of_a_run_on_one() {
 
 /// Four partitions deriving at once poll the probe on the calling thread
 /// alone, which the probe's `Cell` holds it to (#4193): at admission, then
-/// each time the calling thread hands out a partition or waits for one,
-/// so at least once for each of [`graded`]'s five one-record partitions and
-/// once more before the run combines them. Cancelled at any of its first
-/// six polls, the run keeps nothing, polls no more, and its observer exits
-/// admission at the first poll and derivation at the others.
-/// So it is whichever thread decodes the partitions.
+/// each time the calling thread hands out a partition or waits for one.
 #[test]
 fn a_run_on_four_threads_cancelled_in_derivation_keeps_nothing_and_names_its_phase() {
     let (plan, input) = graded();
@@ -184,12 +171,7 @@ fn a_run_on_four_threads_cancelled_in_derivation_keeps_nothing_and_names_its_pha
 /// A partition that does not decode on the thread deriving it is decoded
 /// again on the calling thread in the serial run's turn (#4193), so a
 /// decode that fails only on a thread changes nothing, and one that fails
-/// on every thread ends the run where the serial run ends it. [`graded`]
-/// over five one-record partitions: when the third does not decode on its
-/// thread, the run succeeds with the authored attempt and reports
-/// partitions 1 to 5; when it does not decode at all, the run keeps
-/// nothing, as a cancelled run, and reports partitions 1 to 3, the third
-/// being the one the serial run was decoding when it ended.
+/// on every thread ends the run where the serial run ends it.
 #[test]
 fn a_partition_that_does_not_decode_on_its_thread_decodes_again_in_turn() {
     let (plan, input) = graded();
@@ -224,8 +206,6 @@ fn a_partition_that_does_not_decode_on_its_thread_decodes_again_in_turn() {
         retained_verifications: Vec::new(),
         template_rows: Vec::new(),
     };
-    // Each case: whether the third partition decodes on the calling
-    // thread, the threads, and the partitions that do not decode on theirs.
     let cases: [(&str, bool, NonZeroUsize, &'static [usize]); 4] = [
         ("on one thread", true, NonZeroUsize::MIN, &[]),
         ("only on its thread", true, FOUR, &[2]),

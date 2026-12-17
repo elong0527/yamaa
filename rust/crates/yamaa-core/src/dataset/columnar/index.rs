@@ -2,14 +2,6 @@
 //! key, built once and probed per row. A bucket keeps its records in stored
 //! order, so every later step of a match (range, filter, selection) sees the
 //! records the scan would reach, in its order.
-//!
-//! A key index groups by key equality (VALUE-19), as
-//! [`Key::matching`] encodes it: numbers by value, so an integral float
-//! shares the integer's bucket and both zeros share one; temporal values by
-//! their civil fields, whatever their precision; text by its bytes. A missing
-//! key is in no bucket. A grouping index groups by grouping equality instead
-//! (`Key::from`), where a missing value is a key of its own and `int` and
-//! `float` never meet.
 use super::bounds::Bounded;
 use super::{Fail, Table};
 use crate::dataset::resolved::ExprId;
@@ -19,19 +11,13 @@ use crate::table_grouping::Key;
 use crate::value::{comparable_types, ValueType};
 use std::collections::HashMap;
 
-/// The records of a donor grouped by the values of some of its columns.
 pub(super) struct Index {
     columns: Vec<usize>,
     buckets: HashMap<Vec<u8>, Bucket, ahash::RandomState>,
-    /// Reused to encode a probe without allocating.
     probe: std::cell::RefCell<Vec<u8>>,
-    /// Each large bucket's records ordered by a range's bounds, by the
-    /// bucket's first record and the range's lower and upper columns; none
-    /// where its bounds mix types.
     ranges: std::cell::RefCell<RangeOrders>,
 }
 
-/// The range orders of an index's buckets.
 type RangeOrders =
     HashMap<(usize, Option<usize>, Option<usize>), Option<Bounded>, ahash::RandomState>;
 
@@ -68,7 +54,6 @@ impl Bucket {
 }
 
 impl Index {
-    /// An empty index with room for `rows` keys.
     fn new<E>(columns: &[usize], rows: usize) -> Result<Self, Fail<E>> {
         let mut buckets = HashMap::with_hasher(Key::hasher());
         super::reserved(buckets.try_reserve(rows))?;
@@ -94,7 +79,6 @@ impl Index {
     }
 }
 
-/// How a key component compares.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Equality {
     /// Key equality (VALUE-19): a missing key matches nothing.
@@ -104,9 +88,8 @@ pub(super) enum Equality {
 }
 
 impl Index {
-    /// Index `rows` on `columns` under key equality, or answer none when a
-    /// cell's type cannot compare with its column's declared type in
-    /// `kinds`: the scan owns that shape's refusal.
+    /// None when a cell's type cannot compare with its column's declared
+    /// type in `kinds`: the scan owns that shape's refusal.
     pub(super) fn keys<'t, E>(
         columns: &[usize],
         kinds: &[Option<ValueType>],
@@ -135,8 +118,8 @@ impl Index {
         Ok(Some(index))
     }
 
-    /// Index `rows` on `columns` by their exact text, or answer none when a
-    /// cell holds a value of another type, whose equality the scan owns.
+    /// None when a cell holds a value of another type, whose equality the
+    /// scan owns.
     pub(super) fn texts<'t, E>(
         columns: &[usize],
         rows: impl ExactSizeIterator<Item = usize>,
@@ -157,7 +140,6 @@ impl Index {
         Ok(Some(index))
     }
 
-    /// Index `rows` on `columns` under grouping equality.
     pub(super) fn groups<'t, E>(
         columns: &[usize],
         rows: impl ExactSizeIterator<Item = usize>,
@@ -174,8 +156,6 @@ impl Index {
         Ok(index)
     }
 
-    /// The records whose values equal `values`, one per indexed column in
-    /// order, in stored order.
     pub(super) fn matching<'v>(
         &self,
         values: impl IntoIterator<Item = ValueRef<'v>>,
@@ -232,8 +212,6 @@ impl Index {
         )
     }
 
-    /// The records whose key pairs equal `keys`, in stored order: each pair
-    /// is a donor column and the value it must equal.
     pub(super) fn matching_pairs(&self, keys: &[(usize, ValueRef<'_>)]) -> &[usize] {
         let mut key = self.probe.borrow_mut();
         key.clear();
@@ -251,10 +229,8 @@ impl Index {
 /// every read that matches the same columns of the same port, in any region.
 /// A port is known by its address: it outlives the attempt.
 pub(super) struct Ports {
-    /// Per port, each key index by its columns: found without allocating.
     keys: HashMap<usize, Indexes, ahash::RandomState>,
     texts: HashMap<usize, Indexes, ahash::RandomState>,
-    /// Per reading node and port, whether its filter keeps each record.
     filters: HashMap<(ExprId, usize), Vec<Option<bool>>, ahash::RandomState>,
 }
 
@@ -268,8 +244,6 @@ impl Default for Ports {
     }
 }
 
-/// A port's indexes, each with the columns it indexes, or none where a
-/// record cannot be indexed exactly.
 type Indexes = Vec<(Vec<usize>, Option<Index>)>;
 
 /// The address of a source port; none for frame rows, which change.
@@ -281,7 +255,6 @@ pub(super) fn port<E>(table: Table<'_, E>) -> Option<usize> {
 }
 
 impl Ports {
-    /// The key index over `columns` of a port, built on first use.
     pub(super) fn keys<'t, E>(
         &mut self,
         table: Table<'t, E>,
@@ -314,7 +287,6 @@ impl Ports {
         Ok(indexes[position].1.as_ref())
     }
 
-    /// The text index over `columns` of a port, built on first use.
     pub(super) fn texts<'t, E>(
         &mut self,
         table: Table<'t, E>,
@@ -336,8 +308,7 @@ impl Ports {
         Ok(indexes[position].1.as_ref())
     }
 
-    /// Whether the filter of the reading node `expr` keeps record `row` of a
-    /// port: evaluated once per record, since it reads only the record.
+    /// Evaluated once per record, since it reads only the record.
     pub(super) fn kept<E>(
         &mut self,
         expr: ExprId,
@@ -377,8 +348,6 @@ impl Ports {
 /// values of one type and equal value, the same match.
 pub(super) struct Combinations<'k, V> {
     combination: Vec<Key<'k>>,
-    /// The previous row's values, which compare as their keys do, and
-    /// their answer once known.
     previous: Vec<ValueRef<'k>>,
     answer: Option<V>,
     seen: Option<HashMap<Vec<Key<'k>>, V, ahash::RandomState>>,
@@ -429,14 +398,10 @@ impl<'k, V: Copy> Combinations<'k, V> {
         self.answer
     }
 
-    /// The previous row's answer, for a row whose values are known to
-    /// repeat its values.
     pub(super) fn again(&self) -> Option<V> {
         self.answer
     }
 
-    /// Remember the answer of the current combination, the one `find` last
-    /// found none for.
     pub(super) fn remember<E>(&mut self, answer: V) -> Result<(), Fail<E>> {
         self.answer = Some(answer);
         if self.hashing {
@@ -467,7 +432,6 @@ pub(super) fn exact(keys: &[(usize, ValueRef<'_>)], kinds: &[Option<ValueType>])
         .all(|(&(_, value), &kind)| exact_pair(value, kind))
 }
 
-/// Whether one key pair can be answered from a key index, as [`exact`].
 pub(super) fn exact_pair(value: ValueRef<'_>, kind: Option<ValueType>) -> bool {
     match (value.value_type(), kind) {
         (Some(actual), Some(kind)) => comparable_types(actual, kind),
@@ -476,14 +440,10 @@ pub(super) fn exact_pair(value: ValueRef<'_>, kind: Option<ValueType>) -> bool {
     }
 }
 
-/// Append `value`'s bytes under grouping equality, for a map keyed by values
-/// that are equal only when they are of one type and equal value.
 pub(super) fn encode_grouping(key: &mut Vec<u8>, value: ValueRef<'_>) {
     encode(key, value, Equality::Grouping);
 }
 
-/// Append `value`'s bytes under `equality`: the [`Key`] it is, as key
-/// matching or grouping compares it.
 fn encode(key: &mut Vec<u8>, value: ValueRef<'_>, equality: Equality) {
     let value = match equality {
         Equality::Key => Key::matching(value),
@@ -548,7 +508,6 @@ mod tests {
         |row, _| Ok(ValueRef::from(&cells[row]))
     }
 
-    /// One column of `cells` indexed under key equality with a declared type.
     fn keyed(cells: &[Value], kind: ValueType) -> Option<Index> {
         Index::keys(&[0], &[Some(kind)], 0..cells.len(), read(cells)).unwrap()
     }

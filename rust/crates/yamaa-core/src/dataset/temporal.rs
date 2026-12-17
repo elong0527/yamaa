@@ -1,4 +1,3 @@
-//! Bound complete-date operations retain authored operands and calendar semantics.
 use crate::json::Value as JsonValue;
 use crate::{
     diagnostic::{ConditionCode, Diagnostic},
@@ -47,9 +46,6 @@ pub enum TemporalKind {
     DurationValue {
         unit: ElapsedUnit,
     },
-    /// `duration_text`: a number of `unit`s as canonical ISO 8601 duration
-    /// text, the inverse of `DurationValue`; a `float`'s seconds are rounded
-    /// to `decimals` places first.
     DurationText {
         unit: ElapsedUnit,
         decimals: u16,
@@ -62,12 +58,9 @@ pub enum TemporalKind {
         depth: u8,
         placeholders: bool,
     },
-    /// `time_of_day`: a datetime's whole seconds since midnight.
     TimeOfDay,
-    /// `to_time`: a datetime's time of day.
     ToTime,
 }
-/// The parts `dtc` assembles, coarsest first.
 pub static DATE_PARTS: [&str; 6] = ["year", "month", "day", "hour", "minute", "second"];
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ElapsedUnit {
@@ -134,8 +127,6 @@ impl Temporal {
             operand_paths: Vec::new(),
         })
     }
-    /// This operation with each operand's path as its specification writes
-    /// it, one for each of [`TemporalKind::fields`].
     pub fn with_operand_paths(mut self, paths: Vec<String>) -> Self {
         debug_assert_eq!(paths.len(), self.kind.fields().len());
         self.operand_paths = paths;
@@ -159,7 +150,6 @@ impl Temporal {
             .get(index)
             .map(|field| format!("{}.{}", self.path, field))
     }
-    /// A `unit` the declared `type` does not count in.
     pub(crate) fn unit_diagnostic(path: &str, value: &str, permitted: &[&str]) -> Diagnostic {
         Diagnostic::new(
             ConditionCode::TemporalUnit,
@@ -180,8 +170,6 @@ impl Temporal {
             .collect(),
         )
     }
-    /// A field the declared `type` requires but the operation omits, or one
-    /// the declared `type` does not take, which is the identifier written.
     pub(crate) fn type_field_diagnostic(
         required: bool,
         path: &str,
@@ -205,8 +193,6 @@ impl Temporal {
                 .collect(),
         )
     }
-    /// A `dtc` part declared without a coarser part, which it would never
-    /// follow in the assembled text.
     pub(crate) fn date_part_gap_diagnostic(path: &str, field: &str, finer: &str) -> Diagnostic {
         Diagnostic::new(
             ConditionCode::DateTextGap,
@@ -217,8 +203,7 @@ impl Temporal {
                 .collect(),
         )
     }
-    /// TIME-5's refusal of the endpoints a `diff` counts, at the field that
-    /// writes them, naming the written value and the one value permitted.
+    /// TIME-5's refusal of the endpoints a `diff` counts.
     pub(crate) fn bounds_diagnostic(
         path: &str,
         field: &str,
@@ -307,8 +292,7 @@ impl TemporalKind {
     }
     /// Whether the operands are read in order up to the first missing one:
     /// `dtc` without placeholders reads no part after its first missing part
-    /// (TIME-19). Every other operation, and `dtc` writing placeholders,
-    /// reads each of its operands.
+    /// (TIME-19).
     pub fn stops_at_missing(self) -> bool {
         matches!(
             self,
@@ -336,9 +320,8 @@ fn whole_units(start: Date, end: Date, unit: CalendarUnit, bounds: DateBounds) -
     }
 }
 /// The monthly anniversary of `start` that falls `months` whole months after
-/// it, its day clamped to its month's length (TIME-4): the one calendar step
-/// `diff` counts by and `calendar_duration` measures its days from. `months`
-/// is not negative, and the anniversary's year is at most 9999.
+/// it, its day clamped to its month's length (TIME-4). `months` is not
+/// negative, and the anniversary's year is at most 9999.
 fn anniversary(start: Date, months: i64) -> Date {
     month_shift(start, months).expect("an anniversary within the calendar")
 }
@@ -372,11 +355,6 @@ fn whole_months(start: Date, end: Date) -> i64 {
         months
     }
 }
-/// The calendar duration from `start` to `end` as ISO 8601 text (TIME-24):
-/// the whole months `diff` counts, written as years and months, then the days
-/// from that monthly anniversary of `start` to `end`, each zero component
-/// omitted; equal dates give `P0D`, and an earlier `end` gives the duration
-/// of the exchanged dates after one leading `-`.
 fn calendar_duration(start: Date, end: Date) -> String {
     if end < start {
         return format!("-{}", calendar_duration(end, start));

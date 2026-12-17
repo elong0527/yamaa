@@ -1,9 +1,7 @@
 //! Partition frame rows by key values, as `table_grouping::partition_keys`
 //! does: groups in first-occurrence order and members in row order (ROW-4).
-//! Missing values compare equal; text is exact; temporal precision and
-//! float zero signs do not affect equality, as `table_grouping::Key`
-//! defines it. A partitioned run (#3830) groups each partition on its own:
-//! its partitions never split a group (`ResolvedPlan::cut_fields`).
+//! A partitioned run (#3830) groups each partition on its own: its
+//! partitions never split a group (`ResolvedPlan::cut_fields`).
 use super::buffer::Values;
 use crate::table::ValueRef;
 pub(super) use crate::table_grouping::Groups;
@@ -12,7 +10,7 @@ use std::collections::TryReserveError;
 use std::ops::Range;
 
 /// The admission checks of `table_grouping::partition`, before any value is
-/// read: a nonempty list of distinct, bound columns.
+/// read.
 pub(super) fn admit(
     columns: &[usize],
     width: usize,
@@ -32,8 +30,6 @@ pub(super) fn admit(
     Ok(())
 }
 
-/// Partition items `0..count`; `value(item, position)` is the item's key
-/// value at a key position, for `width` positions, under grouping equality.
 pub(super) fn partition<'v>(
     count: usize,
     width: usize,
@@ -44,8 +40,6 @@ pub(super) fn partition<'v>(
     })
 }
 
-/// The group of each item `0..count`, as [`partition`] forms the groups,
-/// and how many groups there are.
 pub(super) fn assign<'v>(
     count: usize,
     width: usize,
@@ -56,8 +50,7 @@ pub(super) fn assign<'v>(
     })
 }
 
-/// The group of each item `0..count` and how many groups there are, as
-/// [`assign`] answers, every key read once first: the grouping compares
+/// As [`assign`] answers, every key read once first: the grouping compares
 /// and merges keys more than once.
 fn assign_read<'v>(
     count: usize,
@@ -74,8 +67,6 @@ fn assign_read<'v>(
     })
 }
 
-/// The groups of items `0..count`, as [`partition`] forms them, and the
-/// group of each item.
 pub(super) struct Grouping {
     pub(super) groups: Groups,
     pub(super) group_of: Vec<usize>,
@@ -84,7 +75,6 @@ pub(super) struct Grouping {
 }
 
 impl Grouping {
-    /// Every item in one group.
     pub(super) fn whole(count: usize) -> Result<Self, TryReserveError> {
         let mut group_of = Vec::new();
         group_of.try_reserve_exact(count)?;
@@ -96,7 +86,6 @@ impl Grouping {
         })
     }
 
-    /// Partition items `0..count` as [`partition`] does.
     pub(super) fn partition<'v>(
         count: usize,
         width: usize,
@@ -172,13 +161,11 @@ impl Grouping {
         })
     }
 
-    /// The coarser grouping of the same items by fewer keys: `value(item,
-    /// position)` is the item's value at one of the fewer key positions, of
-    /// `width`, which every item of one of this grouping's groups shares.
-    /// Only each group's first item is read: groups that share their values
-    /// merge, in the order of their first items, which is first occurrence,
-    /// and members stay in item order, as [`Grouping::partition`] over the
-    /// fewer keys would answer.
+    /// The coarser grouping of the same items by fewer keys, which every item
+    /// of one of this grouping's groups shares. Only each group's first item
+    /// is read: groups that share their values merge, in the order of their
+    /// first items, which is first occurrence, and members stay in item
+    /// order, as [`Grouping::partition`] over the fewer keys would answer.
     pub(super) fn coarsen<'v>(
         &self,
         width: usize,

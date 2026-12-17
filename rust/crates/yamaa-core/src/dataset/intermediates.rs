@@ -1,4 +1,3 @@
-//! Pure dataset declarations. No study data or host effects.
 use super::*;
 use crate::value::ColumnType;
 
@@ -8,21 +7,18 @@ pub struct RecordMatchKey {
     pub driver_column: usize,
     pub identifier: String,
 }
-/// Immutable normalized source schemas, independent of any host buffers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SourceSchemas {
     pub primary: TableSchema,
     pub secondary: Vec<SecondarySource>,
 }
 
-/// Eager equality checks over the complete filtered donor relation.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IntermediateUnique {
     pub path: String,
     pub columns: Vec<usize>,
     pub identity: Option<String>,
-    /// An `error` check fails the run; a `warning` one is a row of the run
-    /// report and fails nothing (LOOKUP-17).
+    /// An `error` check fails the run; a `warning` one fails nothing (LOOKUP-17).
     pub severity: VerificationSeverity,
     /// The intermediate's position among those the specification declares,
     /// which orders its warning rows (CHECK-23).
@@ -79,14 +75,10 @@ pub struct IntermediateDerivations {
     pub typed_columns: Vec<usize>,
 }
 impl IntermediateDerivations {
-    /// A field's type: a stored field's, a typed derivation's declared type,
-    /// or an untyped derivation's one result type (EXPR-14), and none for a
-    /// result type decided per value.
+    /// None for a result type an untyped derivation decides per value (EXPR-14).
     pub fn column_kind(&self, column: usize) -> Option<ColumnType> {
         self.plan.output_kind(column)
     }
-    /// A field's result type: [`Self::column_kind`]'s one type, or the
-    /// types an untyped derivation decides per value (EXPR-14).
     pub fn column_type(&self, column: usize) -> crate::result_type::ResultType {
         self.plan.output_type(column)
     }
@@ -94,16 +86,11 @@ impl IntermediateDerivations {
 
 /// A selection by distance (LOOKUP-26): of the candidates, the one whose
 /// `source` lies nearest the current row's reference, counted in the
-/// declared unit as `diff` counts it (TIME-4). A tie goes to the earlier
-/// `source`, then to stored order, and a candidate whose distance is missing
-/// is never chosen.
+/// declared unit as `diff` counts it (TIME-4).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Nearest {
-    /// The donor column, stored or derived, whose type is `date` or
-    /// `datetime`.
     pub source: usize,
-    /// The current row's value, read as a key match value is: its
-    /// `source_column` is [`Self::source`] and its path is the `to` field's.
+    /// The current row's value, read as a key match value is.
     pub reference: IntermediateKey,
     /// The signed difference from a candidate's `source` to the reference,
     /// in the declared unit (TIME-4).
@@ -111,16 +98,12 @@ pub struct Nearest {
 }
 
 impl Nearest {
-    /// The type of the source, which the reference shares.
     pub fn source_type(&self) -> crate::value::ValueType {
         match self.difference.kind() {
             TemporalKind::DateTimeDifference { .. } => crate::value::ValueType::DateTime,
             _ => crate::value::ValueType::Date,
         }
     }
-    /// A candidate's distance to the reference: the absolute value of the
-    /// difference from its `source` to `reference`, missing when either is
-    /// missing.
     pub fn distance(
         &self,
         source: &Value,
@@ -140,21 +123,11 @@ impl Nearest {
 
 /// The pivot of a named intermediate (LOOKUP-28): each listed name is a
 /// field of the selection, holding the `value` of the one candidate whose
-/// `name` equals it, selected among the candidates of that name alone. The
-/// fields follow the relation's stored and derived columns in its layout,
-/// from `base`. A field relation of the resolved plan stands for one listed
-/// name, `field`, and shares the records, match index and donor of the
-/// intermediate's own relation; the listed names and the layout are shared
-/// too, so a pivot of many names costs each field relation one position.
+/// `name` equals it, selected among the candidates of that name alone.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pivot {
-    /// The donor column, stored or derived, whose `str` value names the
-    /// field a candidate holds.
     pub name: usize,
-    /// The donor column, stored or derived, each listed field reads from the
-    /// candidate selected for its name.
     pub value: usize,
-    /// The listed names, in written order.
     pub fields: std::sync::Arc<[String]>,
     /// The layout column of the first listed name.
     pub base: usize,
@@ -167,19 +140,16 @@ pub struct Pivot {
 }
 
 impl Pivot {
-    /// The listed name a layout column stands for, by its position.
     pub fn field_of(&self, column: usize) -> Option<usize> {
         column
             .checked_sub(self.base)
             .filter(|&field| field < self.fields.len())
     }
-    /// The listed name this relation selects for.
     pub fn selected(&self) -> Option<&str> {
         self.field.map(|field| self.fields[field].as_str())
     }
 }
 
-/// A named secondary record selector with literal absence handling.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Intermediate {
     pub identifier: String,
@@ -191,15 +161,12 @@ pub struct Intermediate {
     /// The selection by distance, which a declaration writes instead of
     /// `order_by` and `keep` (LOOKUP-26).
     pub nearest: Option<Nearest>,
-    /// The pivot, whose listed names are the only fields a read of the
-    /// intermediate addresses (LOOKUP-28).
     pub pivot: Option<Pivot>,
     pub range: Option<RelationRange>,
     /// Visible selected fields; donor keys, filters and order still see every slot.
     pub columns: Option<Vec<usize>>,
     /// The declared absence answer, written `absent`; `None` answers absence
-    /// with missing. Either way each read counts the answer under the
-    /// `absent` handler at its path (LOOKUP-24, D202).
+    /// with missing (LOOKUP-24, D202).
     pub no_match: Option<Value>,
     /// `require_match: true` fails an absence as `unmatched_key` instead;
     /// the compiler refuses it beside a declared absence answer.
@@ -262,11 +229,10 @@ impl Intermediate {
     pub fn has_expression_keys(&self) -> bool {
         self.keys.iter().any(|key| key.value.is_expression())
     }
-    /// Whether derivations that read the current record evaluate only for the
-    /// donor records whose stored keys match the current row (LOOKUP-15). A
-    /// key or `between` bound on a derived field, or a window among the
-    /// derivations, reads every record's derived values, so every record is
-    /// augmented; so it is without keys, where every record matches.
+    /// Whether derivations that read the current record evaluate only for the donor
+    /// records whose stored keys match the current row (LOOKUP-15). A key or `between`
+    /// bound on a derived field, or a window among the derivations, reads every
+    /// record's derived values, so every record is augmented.
     pub fn derives_matched_records(&self) -> bool {
         let Some(derived) = &self.derivations else {
             return false;
@@ -289,7 +255,6 @@ impl Intermediate {
     }
 }
 
-/// Whether an expression is, or holds, a window over the donor records.
 fn contains_window(expression: &Expression) -> bool {
     match expression {
         Expression::Window(_) | Expression::ContextWindow(_) => true,
@@ -332,14 +297,12 @@ fn contains_window(expression: &Expression) -> bool {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ReadHandlers {
     pub multiple_matches: bool,
-    /// Whether the read counts its absence under `absent`; false when the
-    /// read requires a match.
     pub absent: bool,
 }
 
-/// The handlers a read of each intermediate counts. An intermediate its
-/// `between` value, filter or derivation operands read answers uncounted, as
-/// in a predicate, so only the read's own answer counts (COLUMN-14).
+/// An intermediate its `between` value, filter or derivation operands read
+/// answers uncounted, as in a predicate, so only the read's own answer counts
+/// (COLUMN-14).
 pub fn read_handlers(intermediates: &[Intermediate]) -> Vec<ReadHandlers> {
     intermediates
         .iter()
@@ -351,7 +314,6 @@ pub fn read_handlers(intermediates: &[Intermediate]) -> Vec<ReadHandlers> {
 }
 
 /// Kept current-side reads carry the dependencies of the earlier selector too.
-/// The lookup borrows either a complete plan or still-binding optional declarations.
 pub fn visit_output_dependencies<'a>(
     index: usize,
     lookup: impl Fn(usize) -> Option<&'a Intermediate>,
@@ -406,7 +368,6 @@ mod tests {
         })
     }
 
-    /// An aggregate whose one derive binding evaluates `derivation`.
     fn aggregate(derivation: Expression) -> Expression {
         let bound = BoundAggregate::new(
             compile(

@@ -1,7 +1,6 @@
 //! A partitioned run's failure on a record of another input (#5086): no
 //! partitioning divides a secondary input, so the failing record keeps its
-//! own position, which a whole-table run reports; only a driver record or a
-//! candidate moves to the whole input's position.
+//! own position, which a whole-table run reports.
 //!
 //! The seam is `partitions::rebase` over `ExecutionError::Predicate`, whose
 //! row no host diagnostic names: no benchmark or host fixture can tell a
@@ -12,9 +11,6 @@ use crate::dataset::{
     SourceSchemas,
 };
 
-/// Four driver records keyed K = 1..=4, and a column V read from the
-/// intermediate L over the input SEC, matched on K and filtered by
-/// `V * 2^62 > 0`, which overflows on SEC's third record, where V is 2.
 /// The filter reads only SEC's records, so a run that partitions its
 /// driver records reads L whole in each partition.
 fn secondary_filter() -> (DatasetPlan, Rows, Rows) {
@@ -90,13 +86,9 @@ fn secondary_filter() -> (DatasetPlan, Rows, Rows) {
     (plan, input, secondary)
 }
 
-/// The third driver record, K = 3, is the first whose match reads SEC's
-/// third record, row 2, where `V * 2^62` is 2^63, past the integer range:
-/// the arithmetic, the left operand of `>`, spanning the filter's first 23
-/// characters, overflows. The failure stops the record template before it
-/// completes, so no template's rows are counted. The read of L in V's
-/// derivation counts its absences under its `absent` handler (LOOKUP-24):
-/// none, as K = 1 and K = 2 each matched a record.
+/// SEC's third record, row 2, is where `V * 2^62` is 2^63, past the integer
+/// range. The read of L in V's derivation counts its absences under its
+/// `absent` handler (LOOKUP-24).
 #[test]
 fn a_filter_failing_on_another_inputs_record_names_its_own_row_over_any_partitions() {
     let (plan, input, secondary) = secondary_filter();

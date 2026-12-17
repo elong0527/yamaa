@@ -1,8 +1,6 @@
-//! Donor predicates carry explicit current-driver coordinates without changing scalar reads.
 use super::*;
 use crate::bound_expression::Binding;
 
-/// Explicit current-side ownership shared by correlated relation operations.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CurrentRead {
     /// Zero identifies the original driver; positive indices identify secondary inputs.
@@ -16,9 +14,8 @@ pub enum CurrentRead {
         column: usize,
     },
     /// A filter field or range value deferred to a reading donor record
-    /// (LOOKUP-16), bare or qualified by that record's dataset. Binding
-    /// refuses a row's read of an unresolved name (LOOKUP-7, LOOKUP-9),
-    /// so only a rebased donor plan evaluates it.
+    /// (LOOKUP-16). Binding refuses a row's read of an unresolved name
+    /// (LOOKUP-7, LOOKUP-9), so only a rebased donor plan evaluates it.
     Contextual,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -102,7 +99,6 @@ impl RelationPredicate {
     }
 }
 
-/// Visit every named selection, including lazy and nested alternatives.
 pub(crate) fn visit(expression: &Expression, visitor: &mut impl FnMut(usize)) {
     let mut read = |read: &Read| {
         if let Read::Intermediate { index, .. } = read {
@@ -178,7 +174,6 @@ pub(crate) fn visit(expression: &Expression, visitor: &mut impl FnMut(usize)) {
                 visit(&binding.assignment.expression, visitor);
             }
         }
-        // An implicit join's range value may read a selection for the row.
         Expression::SourceLookup { range, .. } | Expression::JoinedSource { range, .. } => {
             if let Some(CurrentRead::Intermediate { index, .. }) =
                 range.as_ref().map(|range| range.current().read)
@@ -197,9 +192,7 @@ pub(crate) fn visit(expression: &Expression, visitor: &mut impl FnMut(usize)) {
         | Expression::Column(_) => (),
     }
 }
-/// Visit the range of every lookup the current row evaluates directly, a
-/// qualified aggregate's included, through lazy and nested alternatives. A
-/// named intermediate's range is reached through its reads, and a derive
+/// A named intermediate's range is reached through its reads, and a derive
 /// binding evaluates for a donor record instead.
 pub(crate) fn visit_ranges(expression: &Expression, visitor: &mut impl FnMut(&RelationRange)) {
     match expression {

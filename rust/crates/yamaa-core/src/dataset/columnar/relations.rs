@@ -2,12 +2,8 @@
 //! whose keys equal the current row's match values and whose bounds hold its
 //! range value, narrow them by the filter, select one, and answer absence.
 //! One choice per row and intermediate is cached for every read of the row.
-//!
-//! The records whose keys equal the match values come from a key index
-//! (#2842) when every key pair can be answered exactly, and otherwise from a
-//! scan that compares every pair on every record; the range, the filter and
-//! the selection then run on those records in stored order. An index over a
-//! SELF relation is dropped at each template barrier (LOOKUP-12).
+//! An index over a SELF relation is dropped at each template barrier
+//! (LOOKUP-12).
 use super::donor::{self, Built, Donor};
 use super::eval::owned;
 use super::frame::{Frame, Identity, IdentityMap};
@@ -30,19 +26,14 @@ pub(super) use super::joins::{join, joined_value, JoinSite};
 pub(super) use super::odm::odm;
 pub(super) use super::reads::read;
 
-/// A row's match values: each key's donor column and the value it must equal.
 pub(super) type MatchValues = Vec<(usize, Value)>;
 
-/// One row's record choice: immutable donor coordinates and whether
-/// several records competed.
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Choice {
     Record { row: usize, multiple: bool },
     Absent,
 }
 
-/// The read whose path counts a named read's handlers and locates its
-/// nested reads: a node's own path, or an owner path such as a range's.
 #[derive(Clone, Copy)]
 pub(super) struct Site<'s> {
     pub expr: Option<ExprId>,
@@ -50,7 +41,6 @@ pub(super) struct Site<'s> {
 }
 
 impl<'s> Site<'s> {
-    /// A node's own path.
     pub(super) fn node(plan: &'s ResolvedPlan, expr: ExprId) -> Self {
         Self {
             expr: Some(expr),
@@ -59,25 +49,17 @@ impl<'s> Site<'s> {
     }
 }
 
-/// Run-local state of one named intermediate.
 #[derive(Default)]
 struct Named {
     /// Per record, whether a filter that reads only the donor records keeps
     /// it, decided the first time the record matches (LOOKUP-8).
     narrowed: Option<Vec<Option<bool>>>,
-    /// The key index over the records the match reads, when they are the
-    /// source's: none for a derived intermediate, whose donor owns it.
+    /// None for a derived intermediate, whose donor owns it.
     index: Option<Option<Index>>,
-    /// The key index over the source's stored keys that selects the records
-    /// derivations reading the current record augment (LOOKUP-15).
     source_index: Option<Option<Index>>,
     choices: Choices,
     materialized: IdentityMap<Option<Identity>, Built>,
-    /// Whether derivations reading the current record augment only the
-    /// matched records (LOOKUP-15), decided on first use.
     matched: Option<bool>,
-    /// Whether a pair relation's records were released once its port held
-    /// them, no reader reading them again (#5107).
     released: bool,
 }
 
@@ -130,29 +112,22 @@ impl Choices {
     }
 }
 
-/// A cache entry a batch unit added, removed if the unit replays.
 enum Entry {
     Choice(RelationId, Identity),
     Materialized(RelationId, Option<Identity>),
 }
 
-/// The relation state of one region: fresh for every attempt, and for every
-/// donor materialization.
+/// Fresh for every attempt, and for every donor materialization.
 pub(super) struct State {
     first: usize,
     named: Vec<Named>,
     /// Each relation's slot of shared state: its own, or that of the
-    /// relation it shares, whose records, match index, narrowing and donor
-    /// a pivot's field relation reads (LOOKUP-28). Choices stay the
-    /// relation's own.
+    /// relation it shares (LOOKUP-28). Choices stay the relation's own.
     base: Vec<usize>,
     journal: Vec<Entry>,
-    /// The records the last shareable join reads chose for their
-    /// selections, the latest last.
     joined: Vec<super::joins::Shared>,
 }
 
-/// The journal position before a batch unit.
 pub(super) struct Mark(usize);
 
 impl State {
@@ -183,8 +158,6 @@ impl State {
         }
     }
 
-    /// The records a recent shareable join read chose that `matches`, taken
-    /// out until they are kept again.
     pub(super) fn take_joined(
         &mut self,
         matches: impl Fn(&super::joins::Shared) -> bool,
@@ -193,8 +166,8 @@ impl State {
         Some(self.joined.remove(position))
     }
 
-    /// Keep the records a join read chose, dropping the oldest beyond the
-    /// few selections a column's bindings or templates read in turn.
+    /// Drops the oldest beyond the few selections a column's bindings or
+    /// templates read in turn.
     pub(super) fn keep_joined(&mut self, shared: super::joins::Shared) {
         const KEPT: usize = 8;
         if self.joined.len() == KEPT {
@@ -203,20 +176,15 @@ impl State {
         self.joined.push(shared);
     }
 
-    /// The shared state a relation reads: its own, or the relation's it
-    /// shares (LOOKUP-28).
     fn named(&mut self, relation: RelationId) -> &mut Named {
         let slot = self.base[relation.index() - self.first];
         &mut self.named[slot]
     }
 
-    /// A relation's own record choices.
     fn choices(&mut self, relation: RelationId) -> &mut Choices {
         &mut self.named[relation.index() - self.first].choices
     }
 
-    /// Whether a relation's derivations augment only the records its match
-    /// values select (LOOKUP-15).
     fn derives_matched(&mut self, plan: &ResolvedPlan, relation: RelationId) -> bool {
         *self
             .named(relation)
@@ -242,12 +210,10 @@ impl State {
         }
     }
 
-    /// A row identity's cached record choice of a relation, if any.
     pub(super) fn choice(&mut self, relation: RelationId, identity: Identity) -> Option<Choice> {
         self.choices(relation).get(identity)
     }
 
-    /// Cache a row identity's record choice, removed if the unit replays.
     pub(super) fn insert_choice<E>(
         &mut self,
         relation: RelationId,
@@ -260,7 +226,6 @@ impl State {
         Ok(())
     }
 
-    /// A donor materialized for a key, if any.
     pub(super) fn materialized(
         &mut self,
         relation: RelationId,
@@ -287,7 +252,6 @@ impl State {
         named.released = true;
     }
 
-    /// Whether a pair relation's records were released.
     pub(super) fn released(&mut self, relation: RelationId) -> bool {
         self.named(relation).released
     }
@@ -308,20 +272,15 @@ impl State {
     }
 
     /// The SELF rows changed: a template completed, or the output filter
-    /// kept some of them (OUTPUT-13). Each SELF intermediate selects again
-    /// over the rows SELF now holds, and so does every intermediate that
-    /// reads one, directly or through further intermediates, for the
-    /// current row.
+    /// kept some of them (OUTPUT-13). Each SELF intermediate selects again,
+    /// and so does every intermediate that reads one for the current row.
     pub(super) fn publish_self(&mut self, plan: &ResolvedPlan) {
         self.joined.clear();
         self.invalidate(plan, |item| item.source.is_self());
     }
 
-    /// Forget every cached selection of each intermediate `changed` holds
-    /// for, and of each intermediate whose filter, range value or
-    /// derivations read one for the current row, directly or through
-    /// further intermediates: one pass in declaration order, in which a read
-    /// of an intermediate the pass has not reached yet counts as changed.
+    /// One pass in declaration order, in which a read of an intermediate the
+    /// pass has not reached yet counts as changed.
     fn invalidate(&mut self, plan: &ResolvedPlan, changed: impl Fn(&Intermediate) -> bool) {
         let items: Vec<&Intermediate> = (0..self.named.len())
             .map(|index| {
@@ -352,7 +311,6 @@ impl State {
     }
 }
 
-/// The bound declaration of a named relation.
 pub(super) fn item(plan: &ResolvedPlan, relation: RelationId) -> &Intermediate {
     plan.relation(relation)
         .named
@@ -360,7 +318,6 @@ pub(super) fn item(plan: &ResolvedPlan, relation: RelationId) -> &Intermediate {
         .expect("a named relation holds its declaration")
 }
 
-/// The dataset a named intermediate reads, as diagnostics name it.
 pub(super) fn source_name<'i>(
     item: &'i Intermediate,
     secondary: &'i [crate::dataset::SecondarySource],
@@ -374,8 +331,6 @@ pub(super) fn source_name<'i>(
     }
 }
 
-/// The table a named intermediate's records come from: its input, the
-/// driver, the completed rows of earlier templates, or a pair relation's port.
 pub(super) fn source_table<'t, E>(item: &Intermediate, cx: &Cx<'t, E>) -> Table<'t, E> {
     match &item.source {
         IntermediateSource::Input(index) => cx.secondary[*index],
@@ -391,7 +346,6 @@ pub(super) fn source_table<'t, E>(item: &Intermediate, cx: &Cx<'t, E>) -> Table<
     }
 }
 
-/// Preserve each opaque donor read and its source coordinates.
 pub(super) fn cell<'t, E>(
     table: Table<'t, E>,
     item: &Intermediate,
@@ -433,8 +387,6 @@ pub(super) fn check_deferred_filter_types<E>(item: &Intermediate) -> Result<(), 
     }
 }
 
-/// A selector hidden by an empty input or a lazy branch still reports its
-/// known filter-type refusal before a successful result can publish.
 pub(super) fn check_unobserved_filter_types<E>(plan: &ResolvedPlan) -> Result<(), Fail<E>> {
     for relation in plan.region_relations(RegionId::DATASET) {
         if let Some(item) = plan.relation(relation).named.as_deref() {
@@ -444,9 +396,6 @@ pub(super) fn check_unobserved_filter_types<E>(plan: &ResolvedPlan) -> Result<()
     Ok(())
 }
 
-/// Whether a filter that reads only the donor records keeps one of them:
-/// those of `table`, which holds the records of the secondary input
-/// `source`, if any (`ExecutionError::Predicate`).
 pub(super) fn keeps<E>(
     dates: &super::TextDates,
     (table, source): (Table<'_, E>, Option<usize>),
@@ -466,7 +415,6 @@ pub(super) fn keeps<E>(
     })
 }
 
-/// Every donor record a filter that reads only the donor records keeps.
 pub(super) fn eligibility<E>(
     dates: &super::TextDates,
     table: Table<'_, E>,
@@ -491,7 +439,6 @@ pub(super) fn eligibility<E>(
     Ok(eligible)
 }
 
-/// A table restricted to some of its records.
 struct Filtered<'t, E> {
     table: Table<'t, E>,
     rows: &'t [usize],
@@ -509,7 +456,6 @@ impl<E> TableAccess for Filtered<'_, E> {
     }
 }
 
-/// A named driver's eligible records, grouped by the template's group fields.
 pub(super) fn driver_groups<E>(
     table: Table<'_, E>,
     eligible: &[usize],
@@ -529,14 +475,11 @@ pub(super) fn driver_groups<E>(
         .map_err(|error| Box::new(ExecutionError::Grouping(error)))
 }
 
-/// A template's driver relation: the donor records a named driver
-/// materializes and the records its filter keeps.
 pub(super) struct Driver {
     pub materialized: Option<Built>,
     pub eligible: Option<Vec<usize>>,
 }
 
-/// Row drivers consume the complete source-only donor set without executing a match.
 pub(super) fn driver<'a: 's, 's, E>(
     run: &mut Run<'_, 'a, E>,
     template: crate::dataset::resolved::TemplateId,
@@ -571,12 +514,11 @@ pub(super) fn driver<'a: 's, 's, E>(
     })
 }
 
-/// Intermediate `unique` verifications. Source-only checks are eager even
-/// when no output expression reads the selector; the check narrows every
-/// record, and a later match reuses each answer. A violated `error` check
-/// fails the run; each `warning` check, held or violated, is a record in
-/// `records`, those of one pass in declaration order, and a `SELF` check's
-/// one record holds its last evaluation (LOOKUP-17, CHECK-23).
+/// Intermediate `unique` verifications (LOOKUP-17, CHECK-23). Source-only
+/// checks are eager even when no output expression reads the selector. A
+/// violated `error` check fails the run; each `warning` check, held or
+/// violated, is a record in `records`, and a `SELF` check's one record holds
+/// its last evaluation.
 pub(super) fn verify<'a: 's, 's, E>(
     run: &mut Run<'_, 'a, E>,
     frame: &Frame,
@@ -695,9 +637,8 @@ pub(super) fn enclosed<'c, E>(cx: &Cx<'c, E>) -> Option<Cx<'c, E>> {
     })
 }
 
-/// One row's read of a named intermediate's column. `owner` is the node
-/// whose path counts the read's handlers and locates nested reads; a
-/// predicate read counts nothing.
+/// `owner` is the node whose path counts the read's handlers and locates
+/// nested reads; a predicate read counts nothing.
 pub(super) fn named_value<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -727,8 +668,6 @@ pub(super) fn named_value<E>(
     Ok(value)
 }
 
-/// A row's value of a named intermediate's column by its choice, read from
-/// the records it chose among, and the handler the read fires.
 pub(super) fn chosen<'v, E>(
     table: Table<'v, E>,
     item: &'v Intermediate,
@@ -751,9 +690,6 @@ pub(super) fn chosen<'v, E>(
     })
 }
 
-/// One row's record choice, from the relation's cache or resolved now and
-/// cached under the row's identity, with the records it chose among: a
-/// materialized donor's, or none for the source's own.
 pub(super) fn choose<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -861,9 +797,6 @@ fn matched_attempt<E>(
 
 /// LOOKUP-15 for a read over several rows: the choices of the rows not yet
 /// chosen, resolved together over one donor of every row's matched records.
-/// Each row's current fields, match values and matched records resolve in
-/// row order, every matched record is augmented in one build with its own
-/// row's current values, and then each row selects among its own records.
 /// Any failure undoes all of it and leaves the rows to one-row resolution,
 /// which finds the first failure in row order where the build would find it
 /// column by column. As for one row, only derivations that read nothing but
@@ -981,7 +914,6 @@ fn prepare_rows<E>(
     Ok(())
 }
 
-/// Retain exact key values separately from output-row identity in join diagnostics.
 fn matched_key(
     table: &dyn TableAccess<Error = impl Sized>,
     keys: &[(usize, ValueRef<'_>)],
@@ -991,10 +923,6 @@ fn matched_key(
         .collect()
 }
 
-/// One row's read of a named intermediate, as its record is chosen: the
-/// node whose path counts the read's handlers, the relation and its
-/// intermediate, the name its dataset is known by, and the row with its
-/// identity, under which the choice is kept.
 #[derive(Clone, Copy)]
 pub(super) struct Reading<'r> {
     pub site: Site<'r>,
@@ -1005,8 +933,6 @@ pub(super) struct Reading<'r> {
     pub identity: Identity,
 }
 
-/// Resolve and cache the record choice for one read: match the records on
-/// the resolved keys and range, narrow them by the filter, then select.
 pub(super) fn resolve_choice<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -1056,17 +982,12 @@ pub(super) fn resolve_choice<E>(
     Ok(choice)
 }
 
-/// One row's side of a named intermediate's match: its match values, each
-/// a donor column and the value it must equal, its range value and the
-/// reference of a nearest selection.
 pub(super) struct Sought<'v> {
     pub keys: &'v [(usize, ValueRef<'v>)],
     pub range: Option<ValueRef<'v>>,
     pub reference: Option<&'v Value>,
 }
 
-/// Match the records on a row's sought values, narrow them by the filter,
-/// then select (LOOKUP-25): the row's record choice, not yet cached.
 pub(super) fn resolve_sought<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -1269,8 +1190,7 @@ fn pivot_candidates<E>(
     Ok(rows)
 }
 
-/// LOOKUP-8 over every record at once, the first time a match narrows: a
-/// filter that reads only the donor records keeps each record or not, as
+/// LOOKUP-8 over every record at once, the first time a match narrows, as
 /// the column program (#4199) answers for all of them. A program that does
 /// not answer every record leaves each to be decided when it first matches,
 /// where its failure, if any, is reported.
@@ -1278,8 +1198,7 @@ fn pivot_candidates<E>(
 /// The filter is asked only about matched records (LOOKUP-8), so what text
 /// order decides between date texts on a record no row matches is not the
 /// run's to report (CHECK-27). The program therefore records apart from the
-/// run, and one that met such a pair answers nothing: each record is then
-/// decided, and its pair recorded, when it first matches.
+/// run, and one that met such a pair answers nothing.
 fn narrow_all<E>(
     run: &mut Run<'_, '_, E>,
     relation: RelationId,
@@ -1307,7 +1226,6 @@ fn narrow_all<E>(
         if dates.borrow().is_empty() {
             narrowed.extend(truths.iter().map(|&truth| Some(truth == Truth::True)));
         } else {
-            // No answer is kept, and the program does not run again.
             narrowed.resize(count, None);
         }
         run.relations.named(relation).narrowed = Some(narrowed);
@@ -1335,10 +1253,9 @@ pub(super) fn match_values<E>(
     }
 }
 
-/// The current row's reference for the nearest selection of `item`, read as
-/// a key's match value is, or none without one (LOOKUP-26). A value whose
-/// type is not its source's fails, as a key pair whose types cannot compare
-/// does.
+/// Read as a key's match value is, or none without one (LOOKUP-26). A value
+/// whose type is not its source's fails, as a key pair whose types cannot
+/// compare does.
 pub(super) fn reference_value<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -1375,10 +1292,9 @@ pub(super) fn reference_value<E>(
     }
 }
 
-/// The records of a named intermediate's source whose stored keys equal the
-/// match values, in stored order: from the source's key index when every
-/// pair can be answered exactly, otherwise from a scan that refuses a key
-/// pair whose types cannot compare as the match would, on the same record.
+/// From the source's key index when every pair can be answered exactly,
+/// otherwise from a scan that refuses a key pair whose types cannot compare
+/// as the match would, on the same record.
 pub(super) fn matched_records<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -1445,8 +1361,6 @@ pub(super) fn matched_records<E>(
     Ok(())
 }
 
-/// The finding of a named intermediate's match that stopped before its
-/// candidates were complete.
 fn refusal<E>(
     refusal: Refusal<E>,
     item: &Intermediate,
@@ -1483,7 +1397,6 @@ fn refusal<E>(
     }
 }
 
-/// The declared types of the donor columns that key pairs compare with.
 fn schema_kinds<E>(
     table: Table<'_, E>,
     columns: impl Iterator<Item = usize>,
@@ -1499,12 +1412,9 @@ fn schema_kinds<E>(
         .collect()
 }
 
-/// The records whose keys equal the match values, from a key index when
-/// every pair can be answered exactly, or none for the scan to find; narrowed
-/// by the range already when the bucket's order answers it. An input,
-/// primary or SELF relation's index is the relation's; a derived relation's
-/// records are built once and own theirs. Derivations that read the current
-/// record build records per row, which are scanned.
+/// From a key index when every pair can be answered exactly, or none for the
+/// scan to find. Derivations that read the current record build records per
+/// row, which are scanned.
 fn key_bucket<E>(
     run: &mut Run<'_, '_, E>,
     relation: RelationId,
@@ -1554,7 +1464,6 @@ fn key_bucket<E>(
     }
 }
 
-/// A correlated filter over one donor record and the current row.
 fn correlated<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -1654,10 +1563,8 @@ fn correlated<E>(
         })
 }
 
-/// One current field of the row: a record read collected over the row's
-/// records, a completed value, or another intermediate's read. `row` is
-/// none for a probe, whose named reads are refused. A named read made for
-/// another relation is never a handler site.
+/// `row` is none for a probe, whose named reads are refused. A named read
+/// made for another relation is never a handler site.
 pub(super) fn current_value<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -1762,7 +1669,6 @@ fn resolve_operands<'k, E>(
     Ok(values)
 }
 
-/// One match operand of the current row.
 fn match_read<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -1811,8 +1717,6 @@ fn match_read<E>(
     }
 }
 
-/// An aggregate's match values: expression keys after their operands are
-/// resolved, otherwise the ordinary traversal.
 pub(super) fn match_keys<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -1856,8 +1760,7 @@ fn ordinary_keys<E>(
     Ok(resolved)
 }
 
-/// Evaluate every key before considering missingness, each expression key by
-/// its node in `lowered`, which holds the keys' lowered values in order.
+/// Evaluate every key before considering missingness.
 fn evaluate_keys<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -1912,13 +1815,10 @@ fn evaluate_keys<E>(
     Ok(resolved)
 }
 
-/// The value of a match operand inside a match expression.
 pub(super) fn operand_value(index: usize, operands: &[Value]) -> &Value {
     &operands[index]
 }
 
-/// The key pair's authored source in a key-type finding: the match variable,
-/// or `key[FIELD]` for a match value written as an expression.
 pub(super) fn key_source(key: &crate::dataset::IntermediateKey, field: &str) -> String {
     if key.value.is_expression() {
         format!("key[{field}]")
@@ -1929,7 +1829,6 @@ pub(super) fn key_source(key: &crate::dataset::IntermediateKey, field: &str) -> 
     }
 }
 
-/// The current row's side of one match, resolved before any record is read.
 pub(super) struct Probe<'p> {
     pub keys: &'p [(usize, ValueRef<'p>)],
     pub kinds: &'p [Option<ValueType>],
@@ -1948,7 +1847,6 @@ impl Probe<'_> {
     }
 }
 
-/// Why a match stopped before its candidates were complete.
 pub(super) enum Refusal<E> {
     Failed(Fail<E>),
     Key {
@@ -1965,8 +1863,6 @@ impl<E> From<Fail<E>> for Refusal<E> {
     }
 }
 
-/// The candidates in offer order, and the first record whose keys matched
-/// before the range and the filter.
 pub(super) struct Candidates {
     pub rows: Vec<usize>,
     pub first_key_match: Option<usize>,
@@ -1984,7 +1880,6 @@ fn key_equal(donor: ValueRef<'_>, current: ValueRef<'_>) -> Result<bool, ()> {
     }
 }
 
-/// Whether a key pair's types are known to compare before its record value is read.
 fn known_comparable(current: ValueRef<'_>, donor: Option<ValueType>) -> bool {
     current
         .value_type()
@@ -2049,17 +1944,14 @@ pub(super) fn candidates<'t, S, E>(
     Ok(found)
 }
 
-/// The path of the `order_by` of the selection declared at `path`, where
-/// [`select`] records what text order decided between date texts (CHECK-27).
 pub(super) fn order_path(path: &str) -> String {
     format!("{path}.order_by")
 }
 
 /// The first or last of several candidates by `order_by`; the earlier
-/// stored record wins a tie under `first`, the later one under `last`.
-/// Each candidate is compared with the one chosen so far, and a term whose
-/// text order decides that comparison between collected date texts is
-/// recorded at the `order_by` of `path` (CHECK-27).
+/// stored record wins a tie under `first`, the later one under `last`. A
+/// term whose text order decides a comparison between collected date texts
+/// is recorded at the `order_by` of `path` (CHECK-27).
 pub(super) fn select<'t, E>(
     candidates: &[usize],
     selection: &SourceSelection,
@@ -2137,11 +2029,9 @@ pub(super) fn nearest<'t, E>(
 }
 
 /// Compare two values of one order term (VALUE-22): missing values by the
-/// term's placement, and present ones in the term's direction under VALUE-19,
-/// whose one comparison (`value::compare_present_refs`) orders a mixed `int`
-/// and `float` pair by exact value. Binding refuses a term whose type holds
-/// two types that do not compare (`ResultType::unordered`); a pair whose
-/// types no source decided before the run fails here, and is never ordered.
+/// term's placement, and present ones in the term's direction under VALUE-19.
+/// A pair whose types no source decided before the run fails here, and is
+/// never ordered.
 pub(super) fn compare(
     left: ValueRef<'_>,
     right: ValueRef<'_>,
@@ -2174,11 +2064,9 @@ pub(super) fn compare(
     })
 }
 
-/// Sort `items` by the order terms (VALUE-22), `value` reading an item's
-/// value of the term at an index; items equal on every term keep their
-/// order (VALUE-23). Every two present values of a term must compare
-/// ([`comparable`]), or the sort fails before any item moves, so the order
-/// the sort reads is total.
+/// Items equal on every term keep their order (VALUE-23). Every two present
+/// values of a term must compare ([`comparable`]), or the sort fails before
+/// any item moves, so the order the sort reads is total.
 pub(super) fn sort<'v, T>(
     items: &mut [T],
     terms: &[OrderTerm],
@@ -2199,10 +2087,10 @@ pub(super) fn sort<'v, T>(
     Ok(())
 }
 
-/// Fails unless every two present values of each of the `terms` order terms
-/// compare under VALUE-19 (`value::comparable_types`). Comparability holds
-/// within `int` and `float` and otherwise within one type, `bool` aside, so
-/// each value is checked against the term's first present value.
+/// Fails unless every two present values of each order term compare under
+/// VALUE-19. Comparability holds within `int` and `float` and otherwise
+/// within one type, `bool` aside, so each value is checked against the term's
+/// first present value.
 pub(super) fn comparable<'v, T>(
     items: &[T],
     terms: usize,
@@ -2222,7 +2110,6 @@ pub(super) fn comparable<'v, T>(
 }
 
 impl<'p, 'a, E> Run<'p, 'a, E> {
-    /// The source position of a template's driver, the primary being 0.
     pub(super) fn template_source(&self, region: RegionId, template: usize) -> usize {
         let id = self
             .plan
@@ -2238,8 +2125,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         source.index() - first.index()
     }
 
-    /// A destination-free context with no current row, for driver and
-    /// verification materializations.
     pub(super) fn probe_cx<'f>(
         &self,
         frame: &'f Frame,

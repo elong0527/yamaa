@@ -1,4 +1,3 @@
-//! Declarative rounding retains the source field rather than inventing formula text.
 use crate::json::Value as JsonValue;
 use crate::{
     diagnostic::{ConditionCode, Diagnostic},
@@ -10,7 +9,6 @@ use crate::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct InvalidDigits;
 
-/// An integer digits declaration and the original operand's diagnostic geometry.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rounding {
     source: String,
@@ -18,8 +16,7 @@ pub struct Rounding {
     digits: i64,
 }
 impl Rounding {
-    /// Admit integer spelling before any source resolution. Arbitrary-width
-    /// digits retain the same binary64 result as the corresponding i64 extreme;
+    /// Arbitrary-width digits retain the same binary64 result as the corresponding i64 extreme;
     /// only the arithmetic bound is saturated, never an input value or identity.
     pub fn new(source: &str, path: &str, digits: &str) -> Result<Self, InvalidDigits> {
         let magnitude = digits

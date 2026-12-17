@@ -1,7 +1,5 @@
 //! The outcome of executing a dataset plan: the dataset, the evidence an
 //! attempt retains on success and failure, and the failures it reports.
-//! Binding resolves the plan once (`dataset/resolved`), and each run executes
-//! that resolved plan column at a time over typed buffers (`dataset/columnar`).
 
 mod diagnostics;
 
@@ -65,29 +63,21 @@ pub enum Division {
 /// rest. With `leading_keys` (#3763), into key-bounded partitions:
 /// consecutive partitions that never split a group of the specification's
 /// first `leading_keys` declared keys, each holding as many whole groups as
-/// fit in `rows` records, a larger group alone; a window or aggregate
-/// that groups by every one of those keys is then partition-safe. A
-/// specification that declares no key runs over consecutive partitions.
-/// Each partition runs through every derivation step before the next, one
-/// decoded partition at a time (#3830), and the run combines only the state
-/// the partition inventory marks combinable. A step that needs the whole
-/// table refuses the run at admission, unless `whole_table_fallback` runs it
-/// over the whole input instead.
+/// fit in `rows` records, a larger group alone; a window or aggregate that
+/// groups by every one of those keys is then partition-safe. A specification
+/// that declares no key runs over consecutive partitions. One partition is
+/// decoded at a time (#3830). A step that needs the whole table refuses the
+/// run at admission, unless `whole_table_fallback` runs it over the whole
+/// input instead.
 ///
-/// A run whose plan is safe under its partitions and whose one input is CSV
-/// or Parquet reads that input by partition (#3792), each partition decoded
-/// on its own: a CSV input scanned in partitions of `rows`
-/// records, a Parquet input in runs of whole row groups of at most `rows`
-/// records, a larger row group being a partition of its own. Partitions cut
-/// between runs of fields are cut as the scan reads the records (#3830).
+/// A Parquet input is read in runs of whole row groups of at most `rows`
+/// records, a larger row group being a partition of its own (#3792).
 ///
 /// A run that divides every step encodes its output a partition at a time
 /// too (D264), with the bytes of the output encoded whole.
 ///
-/// Up to `threads` partitions derive at once (#4193), each on a thread of
-/// its own, while the calling thread decodes the next partitions, polls the
-/// cancellation probe and reports progress; the attempt, its events in
-/// order, and every count are a run on one thread's. A plan that calls a
+/// Up to `threads` partitions derive at once (#4193); the attempt, its events
+/// in order, and every count are a run on one thread's. A plan that calls a
 /// project function runs on the calling thread alone (FUNC-8).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Partitioning {
@@ -100,22 +90,18 @@ pub struct Partitioning {
 /// Fixed boundary failures remain distinct from normative language conditions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Resource {
-    /// One text value a verb builds (`Limits::TEXT_BYTES`).
     TextBytes,
 }
 
 /// Complete owned rows are exposed only after output identity and checks succeed.
 ///
 /// The rows are held a column at a time in the executor's typed buffers
-/// (#3870): every present value of a column in one closed type, text in one
-/// arena, so the dataset takes about what its values do. A clone shares
-/// them, so one output's encoders and observations, and the build of its
-/// host view, read one copy.
+/// (#3870). A clone shares them, so one output's encoders and observations,
+/// and the build of its host view, read one copy.
 ///
 /// A partitioned run that publishes a partition at a time (#4219) keeps
-/// each partition's columns as its run built them, and the dataset reads
-/// the output's rows as runs of one partition's rows, in output order: no
-/// partition's rows are copied into another's.
+/// each partition's columns as its run built them: no partition's rows are
+/// copied into another's.
 #[derive(Clone)]
 pub struct Dataset {
     inner: std::sync::Arc<Columns>,
@@ -123,14 +109,11 @@ pub struct Dataset {
 
 struct Columns {
     schema: TableSchema,
-    /// The columns of each stored part: the whole output's, or each
-    /// partition's.
     parts: Vec<Vec<super::columnar::buffer::Values>>,
-    /// The output's rows in order, as runs of one part's rows.
     runs: Vec<PartRun>,
     rows: usize,
-    /// The run the last cell read was in, where the next read of a pass in
-    /// row order looks first. A hint only: any value reads the same cells.
+    /// The run the last cell read was in. A hint only: any value reads the
+    /// same cells.
     hint: std::sync::atomic::AtomicUsize,
 }
 
@@ -143,7 +126,7 @@ struct PartRun {
 
 impl Dataset {
     /// Every accepted row in template/group/source order and declared column
-    /// order, each an owned copy.
+    /// order.
     pub fn rows(&self) -> Vec<Vec<Value>> {
         let width = self.inner.schema.columns().len();
         (0..self.inner.rows)
@@ -157,7 +140,6 @@ impl Dataset {
             })
             .collect()
     }
-    /// Complete owned rows in their final order.
     #[cfg(test)]
     pub(crate) fn from_rows(schema: TableSchema, rows: Vec<Vec<Value>>) -> Self {
         let width = schema.columns().len();
@@ -172,7 +154,6 @@ impl Dataset {
             .collect();
         Self::from_columns(schema, columns, rows.len())
     }
-    /// The columns `columns`, each holding `rows` values in output order.
     pub(crate) fn from_columns(
         schema: TableSchema,
         columns: Vec<super::columnar::buffer::Values>,
@@ -181,9 +162,6 @@ impl Dataset {
         debug_assert!(columns.iter().all(|column| column.len() == rows));
         Self::from_parts(schema, vec![columns], std::iter::once((0, 0..rows)))
     }
-    /// The columns of each of `parts`, read as `runs`, in output order:
-    /// each run rows of one part (#4219). Empty runs hold no row, and a run
-    /// that continues the one before it in the same part joins it.
     pub(crate) fn from_parts(
         schema: TableSchema,
         parts: Vec<Vec<super::columnar::buffer::Values>>,
@@ -221,7 +199,7 @@ impl Dataset {
 }
 
 impl Columns {
-    /// The run that holds output row `row`, which must be below `rows`.
+    /// `row` must be below `rows`.
     #[inline]
     fn run(&self, row: usize) -> &PartRun {
         use std::sync::atomic::Ordering::Relaxed;
@@ -240,8 +218,6 @@ impl Columns {
         &self.runs[index]
     }
 
-    /// The buffer and position of output row `row` of column `column`,
-    /// both in bounds.
     #[inline]
     fn locate(&self, row: usize, column: usize) -> (&super::columnar::buffer::Values, usize) {
         let run = self.run(row);
@@ -282,15 +258,13 @@ impl std::fmt::Debug for Dataset {
 
 impl TableAccess for Dataset {
     type Error = Infallible;
-    /// Retain declared schema even when every template produces zero rows.
     fn schema(&self) -> &TableSchema {
         &self.inner.schema
     }
-    /// Count completed rows independently of missing cells.
     fn row_count(&self) -> usize {
         self.inner.rows
     }
-    /// Borrow a checked owned cell; missing is never an out-of-bounds substitute.
+    /// Missing is never an out-of-bounds substitute.
     fn cell(&self, row: usize, column: usize) -> Result<ValueRef<'_>, CellError<Self::Error>> {
         if row >= self.inner.rows || column >= self.inner.schema.columns().len() {
             return Err(CellError::OutOfBounds { row, column });
@@ -298,9 +272,8 @@ impl TableAccess for Dataset {
         let (values, index) = self.inner.locate(row, column);
         Ok(values.get(index))
     }
-    /// Lend a typed column's buffer whole, so that the output's encoders,
-    /// host view and report read it without a call per cell (#4201): the
-    /// rows of one part, which a dataset of several runs does not have.
+    /// Lend a typed column's buffer whole (#4201): the rows of one part, which
+    /// a dataset of several runs does not have.
     fn column(&self, column: usize) -> Option<ColumnRef<'_>> {
         let inner = &*self.inner;
         match inner.runs.as_slice() {
@@ -317,8 +290,8 @@ impl TableAccess for Dataset {
             _ => None,
         }
     }
-    /// Lend each run's rows of a typed column, for a dataset of several
-    /// runs (#4219): what [`Dataset::column`] lends a dataset of one.
+    /// For a dataset of several runs (#4219): what [`Dataset::column`] lends a
+    /// dataset of one.
     fn column_runs(&self, column: usize) -> Option<Vec<crate::table::ColumnRun<'_>>> {
         let inner = &*self.inner;
         if inner.runs.len() < 2 || column >= inner.schema.columns().len() {
@@ -337,8 +310,8 @@ impl TableAccess for Dataset {
                 .collect(),
         )
     }
-    /// The dataset as threads share it: its columns are only read, so the
-    /// output's encoder reads them on the run's threads (#4220).
+    /// Its columns are only read, so the output's encoder reads them on the
+    /// run's threads (#4220).
     fn shared(&self) -> Option<&(dyn TableAccess<Error = Infallible> + Sync)> {
         Some(self)
     }
@@ -401,19 +374,14 @@ pub struct Execution {
     /// Each selection among the base records of an implicit template's row
     /// that chose nothing, in path order (LOOKUP-10).
     pub unchosen_selections: Vec<crate::unchosen_selection::UnchosenSelection>,
-    /// The most rows one partition of the output holds (D264). A
-    /// partitioned run that divided every step holds its output in
-    /// consecutive partitions of at most as many rows as its largest driver
-    /// partition holds, and the output is encoded and published one such
-    /// partition at a time; none when the run encodes its output whole.
+    /// The most rows one partition of the output holds (D264); none when the
+    /// run encodes its output whole.
     pub partition_rows: Option<std::num::NonZeroUsize>,
 }
 
 impl Execution {
-    /// The output's partitions, in order (D264): consecutive ranges of at
-    /// most [`Self::partition_rows`] rows, the last holding the rest, or one
-    /// range of the whole output. An empty output is one empty partition, so
-    /// its columns are still encoded.
+    /// The output's partitions, in order (D264). An empty output is one empty
+    /// partition, so its columns are still encoded.
     pub fn output_partitions(&self) -> Vec<std::ops::Range<usize>> {
         let rows = self.dataset.row_count();
         let size = self
@@ -426,8 +394,7 @@ impl Execution {
     }
 }
 
-/// One completed row template: the rows it emitted and the driver records it
-/// read, counted where its candidates become final.
+/// Counted where a row template's candidates become final.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TemplateRows {
     pub emitted: usize,
@@ -448,7 +415,6 @@ pub struct ExecutionAttempt<E> {
 
 #[derive(Debug, PartialEq)]
 pub enum ExecutionError<E> {
-    /// A pure scalar operation's already classified cause and original field path.
     ScalarDiagnostic(crate::diagnostic::Diagnostic),
     IntermediateVerifications(Vec<crate::diagnostic::Diagnostic>),
     IntermediateFilterTypes(Vec<crate::diagnostic::Diagnostic>),
@@ -493,11 +459,8 @@ pub enum ExecutionError<E> {
         path: String,
         dataset: String,
         intermediate: String,
-        /// The pivot's `name` field.
         name: String,
-        /// The candidate's name: text, or missing.
         value: Value,
-        /// The names the pivot lists.
         fields: Vec<String>,
         matched_key: Vec<(String, Value)>,
         identity: Option<RowIdentity>,
@@ -541,11 +504,10 @@ pub enum ExecutionError<E> {
     },
     Predicate {
         /// The secondary input, by position, whose record `source_row`
-        /// numbers when a relation read failed on it: a lookup's, an
-        /// aggregate's, an intermediate's or an ODM read's. None when it
-        /// numbers a record a row is built from, or a candidate row. A
-        /// partitioned run moves only those to the whole input's positions,
-        /// as no partitioning divides another input (#5086).
+        /// numbers when a relation read failed on it. None when it numbers a
+        /// record a row is built from, or a candidate row. A partitioned run
+        /// moves only those to the whole input's positions, as no
+        /// partitioning divides another input (#5086).
         source: Option<usize>,
         source_row: usize,
         error: crate::expression::EvaluationError<CellError<E>>,
@@ -589,9 +551,7 @@ pub enum ExecutionError<E> {
         identity: Option<RowIdentity>,
     },
     /// A value of one record of a derived intermediate that did not convert
-    /// or compute: the intermediate's key fields with the record's values,
-    /// which a lookup of the intermediate matches it with (LOOKUP-14). The
-    /// record belongs to no output row.
+    /// or compute (LOOKUP-14). The record belongs to no output row.
     DonorRecord {
         key: Vec<(String, Value)>,
         error: Box<ExecutionError<E>>,
@@ -599,22 +559,18 @@ pub enum ExecutionError<E> {
     KeyFailures(Vec<CheckRecord>),
     VerificationFailures(Vec<CheckRecord>),
     OutputGrouping(GroupingError<Infallible>),
-    /// The run was cancelled (#2822): its probe answered true at a
-    /// checkpoint of the schedule, between two partitions of a unit, or
-    /// before a batch of project-function calls. The attempt keeps no output
-    /// and no evidence.
+    /// The run was cancelled (#2822). The attempt keeps no output and no
+    /// evidence.
     Cancelled,
     /// A partitioned run without the whole-table fallback was refused at
     /// admission (#3697): the step at `path`, the first in the schedule,
-    /// needs the whole table, so the run cannot divide it.
+    /// needs the whole table.
     PartitionGlobal {
         path: String,
     },
 }
 
 impl<E> ExecutionError<E> {
-    /// The refusal of a text value longer than `Limits::TEXT_BYTES`, owned by
-    /// the operation at `path` that would build it.
     pub(crate) fn text(limit: crate::limits::LimitExceeded, path: &str) -> Self {
         Self::ScopedLimit {
             resource: Resource::TextBytes,
@@ -639,7 +595,6 @@ mod tests {
     use crate::table::{Column, ColumnReader};
     use crate::value::ColumnType;
 
-    /// A buffer of `values`, pushed one row at a time.
     fn pushed(values: &[ValueRef<'_>]) -> Values {
         let mut buffer = Values::missing(0);
         for &value in values {
@@ -674,8 +629,6 @@ mod tests {
             ],
             vec![pushed(&[Int(10), Int(20)]), pushed(&[Missing, Missing])],
         ];
-        // Part 1's first row, part 0's first two, an empty run, part 1's
-        // second row and part 0's third.
         let runs = [(1, 0..1), (0, 0..2), (1, 1..1), (1, 1..2), (0, 2..3)];
         let dataset = Dataset::from_parts(schema.clone(), parts, runs);
         let expected: [[ValueRef<'_>; 2]; 5] = [

@@ -1,6 +1,5 @@
-//! Expression evaluation over a selection of rows. Each node answers one
-//! value per selected row, in selection order; lazy operands are evaluated
-//! only for the rows that reach them.
+//! Each node answers one value per selected row, in selection order; lazy
+//! operands are evaluated only for the rows that reach them.
 use super::buffer::{Assembly, Values};
 use super::{Cx, Fail, Run};
 use crate::dataset::execution::{ExecutionError, RowIdentity};
@@ -12,8 +11,8 @@ use crate::table::ValueRef;
 use crate::value::Value;
 
 impl<'p, 'a, E> Run<'p, 'a, E> {
-    /// Evaluate one expression over `rows`. `retained` is set while the
-    /// value flows unchanged into the binding's completed result.
+    /// `retained` is set while the value flows unchanged into the binding's
+    /// completed result.
     pub(super) fn eval(
         &mut self,
         cx: &Cx<'_, E>,
@@ -65,7 +64,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         }
     }
 
-    /// The operand of `role` at its position among the node's operands of that role.
     pub(super) fn operand(&self, expr: ExprId, role: OperandRole, position: usize) -> ExprId {
         self.plan
             .operands(expr)
@@ -76,7 +74,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
             .expr
     }
 
-    /// The node's site of one handler kind.
     pub(super) fn site(&self, expr: ExprId, kind: HandlerKind) -> Option<HandlerSiteId> {
         self.plan
             .sites(expr)
@@ -85,8 +82,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
             .find(|&site| self.plan.handler(site).kind == kind)
     }
 
-    /// Count one firing at a node's site of `kind`; `path` names the site
-    /// when the node lists none.
     pub(super) fn fire_node(
         &mut self,
         expr: ExprId,
@@ -99,9 +94,8 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         }
     }
 
-    /// Count `firings` firings at a full site path, through the node's site
-    /// when it lists one: what as many one-row firings count. No firing
-    /// counts nothing, and registers no site.
+    /// Count `firings` firings at a full site path: what as many one-row
+    /// firings count. No firing counts nothing, and registers no site.
     pub(super) fn fire_many(
         &mut self,
         expr: Option<ExprId>,
@@ -126,8 +120,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         .map_err(|error| Box::new(ExecutionError::HandlerAccounting(error)))
     }
 
-    /// Count one firing at a full site path, through the node's site when
-    /// it lists one.
     pub(super) fn fire_at(
         &mut self,
         expr: Option<ExprId>,
@@ -151,7 +143,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         self.fire_path(path, kind)
     }
 
-    /// A completed current value of the row.
     fn column_read(
         &mut self,
         cx: &Cx<'_, E>,
@@ -180,8 +171,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         Ok(values)
     }
 
-    /// A raw field of the row's driver record, of the record a derivation
-    /// enriches, or a match expression's operand.
     fn field_read(
         &mut self,
         cx: &Cx<'_, E>,
@@ -220,7 +209,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         Ok(values)
     }
 
-    /// A source binding evaluates its bound read.
     fn source_binding(
         &mut self,
         cx: &Cx<'_, E>,
@@ -295,9 +283,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         Ok(assembly.finish())
     }
 
-    /// The first present operand in authored order, each later one read only
-    /// for the rows every earlier one left missing; then the declared answer
-    /// for rows all missing, counted either way.
     fn first_available(
         &mut self,
         cx: &Cx<'_, E>,
@@ -383,7 +368,6 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
         })
     }
 
-    /// A semantic diagnostic, with the row's keys when its phase retains them.
     pub(super) fn retained_diagnostic(
         &self,
         cx: &Cx<'_, E>,
@@ -403,9 +387,8 @@ impl<'p, 'a, E> Run<'p, 'a, E> {
     }
 }
 
-/// One raw field of each selected row's driver record. A port that holds
-/// the field as typed storage lends it whole, and the selection's values are
-/// gathered from it in one pass (#4190); a cell that fails names `path`.
+/// A port that holds the field as typed storage lends it whole, and the
+/// selection's values are gathered from it in one pass (#4190).
 pub(super) fn driver_field<E>(
     cx: &Cx<'_, E>,
     field: usize,
@@ -433,7 +416,6 @@ pub(super) fn driver_field<E>(
     Ok(values)
 }
 
-/// An owned copy of one value.
 pub(super) fn owned(value: ValueRef<'_>) -> Value {
     super::buffer::own(value)
 }

@@ -1,9 +1,7 @@
 //! Donor materialization: a derived intermediate's records, each stored
 //! field copied and every derivation evaluated in declaration order over the
-//! donor records, on the same units as the dataset. Derivations that read
-//! the current record rebuild the donor records for each current row and
-//! augment only the records whose stored keys match it (LOOKUP-15); every
-//! donor handler counts each time the records are built.
+//! donor records, on the same units as the dataset. Every donor handler
+//! counts each time the records are built.
 use super::frame::{Frame, Identity};
 use super::index::Index;
 use super::relations::{self, Site};
@@ -16,8 +14,6 @@ use crate::value::Value;
 use std::cell::OnceCell;
 use std::rc::Rc;
 
-/// A materialized donor: its completed records, and the key index over
-/// them once a match builds it.
 pub(super) struct Donor {
     frame: Frame,
     schema: TableSchema,
@@ -34,7 +30,6 @@ pub(super) struct Built {
 }
 
 impl Built {
-    /// Records `start..start + rows` of a shared donor.
     pub(super) fn part(donor: &Rc<Donor>, start: usize, rows: usize) -> Self {
         Self {
             donor: Rc::clone(donor),
@@ -67,8 +62,7 @@ impl Built {
 }
 
 impl Donor {
-    /// The key index over the records, built on first use; none when a
-    /// record's key cannot be indexed exactly.
+    /// None when a record's key cannot be indexed exactly.
     pub(super) fn index<E>(
         &self,
         build: impl FnOnce() -> Result<Option<Index>, Fail<E>>,
@@ -116,11 +110,10 @@ pub(super) fn materialize<E>(
     Ok(Some(data))
 }
 
-/// LOOKUP-15: the donor records that derivations reading the current record
-/// augment for one current row, with the row's match values. The current
-/// fields resolve first, as for every build, then the match values, and only
-/// the records whose stored keys match them are augmented. The others keep
-/// no derived value: no later step of the match reads one.
+/// LOOKUP-15: the current fields resolve first, as for every build, then the
+/// match values, and only the records whose stored keys match them are
+/// augmented. The others keep no derived value: no later step of the match
+/// reads one.
 ///
 /// `compact` builds the matched records alone, at positions of their own;
 /// otherwise every record keeps its source position and only the matched
@@ -155,7 +148,6 @@ pub(super) fn materialize_matched<E>(
     Ok((data, keys))
 }
 
-/// The current record's fields a derived intermediate's derivations read.
 pub(super) fn current_fields<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -181,10 +173,8 @@ pub(super) fn current_fields<E>(
     Ok(current)
 }
 
-/// The donor records a build augments.
 #[derive(Clone, Copy)]
 enum Records<'r> {
-    /// Every record.
     All,
     /// Every record at its source position, only these augmented.
     Matched(&'r [usize]),
@@ -214,9 +204,8 @@ pub(super) fn build_matched<E>(
     )
 }
 
-/// A pair relation's records (LOOKUP-27): `records` of its joined
-/// records `joined`, the matching pairs its filter keeps, each at a position
-/// of its own, with every derivation evaluated over them.
+/// A pair relation's records (LOOKUP-27): the matching pairs its filter
+/// keeps, each at a position of its own.
 pub(super) fn build_pairs<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -227,8 +216,6 @@ pub(super) fn build_pairs<E>(
     build(run, cx, relation, joined, &[], 0, Records::Compact(records))
 }
 
-/// A derived intermediate's donor records: their stored fields copied, then
-/// each derivation evaluated in declaration order for the records augmented.
 /// `current` is one set of current values, or one set per record when
 /// `stride` is its width.
 fn build<E>(
@@ -338,10 +325,6 @@ fn build<E>(
     }))
 }
 
-/// What a donor's bindings read besides its frame: the current values its
-/// records read (`current`, one set for every record, or one set per record
-/// when `stride` is its width), the donor's input schema, and the secondary
-/// ports.
 pub(super) struct DonorInput<'c, 't, E> {
     pub(super) current: &'c [Value],
     pub(super) stride: usize,
@@ -349,8 +332,6 @@ pub(super) struct DonorInput<'c, 't, E> {
     pub(super) secondary: &'c [Table<'t, E>],
 }
 
-/// Evaluate every derivation over the donor records `rows`, in declaration
-/// order, reading `input`.
 pub(super) fn derive<E>(
     run: &mut Run<'_, '_, E>,
     region: RegionId,
@@ -505,10 +486,8 @@ fn failure<E>(
     error
 }
 
-/// The key of the donor record at `row` of `frame`: each key field of the
-/// intermediate `item` with the record's value. None for an intermediate
-/// matching every record, or while a key field of the record is not
-/// complete, as a partial key names no record.
+/// None for an intermediate matching every record, or while a key field of
+/// the record is not complete, as a partial key names no record.
 fn record_key(
     plan: &crate::dataset::resolved::ResolvedPlan,
     item: &Intermediate,

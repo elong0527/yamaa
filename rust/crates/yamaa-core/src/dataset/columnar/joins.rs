@@ -8,9 +8,6 @@
 //! nothing else of the row. Each row is then answered as one-row reads
 //! answer it: its handler counted, or its failure raised, in row order, so
 //! the first failure and the counts before it are those of one-row reads.
-//! A read without a range or a filter keeps the records it chose for its
-//! selection, and the next read of the same match over the same rows, such
-//! as another field of the same donor, answers from them.
 use super::buffer::Values;
 use super::eval::owned;
 use super::frame::Identity;
@@ -25,8 +22,6 @@ use crate::numeric_lifecycle::HandlerKind;
 use crate::table::{TableAccess, ValueRef};
 use crate::value::{Value, ValueType};
 
-/// Where a read through an implicit join is made, and so what answers a row
-/// the join finds no record for.
 #[derive(Clone, Copy)]
 pub(super) enum JoinSite<'s> {
     /// A source binding or a bound operand: its own answer, counted at its
@@ -48,7 +43,6 @@ impl<'s> JoinSite<'s> {
     }
 }
 
-/// A source binding's options on its implicit join.
 #[derive(Clone, Copy, Default)]
 pub(super) struct Options<'o> {
     pub range: Option<&'o RelationRange>,
@@ -56,31 +50,22 @@ pub(super) struct Options<'o> {
     pub selection: Option<&'o SourceSelection>,
 }
 
-/// Where one match value of a row comes from: a completed output column,
-/// or a raw field of the row's driver record.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum From {
     Output(usize),
     Record(usize),
 }
 
-/// One join read: its donor, the donor field it answers, its key pairs
-/// (each a donor column and where the row's match value comes from), the
-/// range, filter and selection that narrow and choose the record, and the
-/// site that answers a row without one.
 struct Shape<'s, 't, E> {
     donor: Donor<'t, 's, E>,
     column: usize,
     keys: Vec<(usize, From)>,
-    /// The donor columns of the key pairs, in order.
     columns: Vec<usize>,
     options: Options<'s>,
     site: JoinSite<'s>,
 }
 
 impl<'s, 't, E> Shape<'s, 't, E> {
-    /// The read of a qualified implicit join: row templates match raw
-    /// driver fields, column joins match completed output keys.
     fn joined(
         cx: &Cx<'t, E>,
         joined: &'s JoinedRead,
@@ -117,7 +102,6 @@ impl<'s, 't, E> Shape<'s, 't, E> {
         }
     }
 
-    /// The read a join node makes.
     fn node(cx: &Cx<'t, E>, op: &'s Op, path: &'s str) -> Self {
         let site = |absence: &'s Option<JoinAbsence>| {
             absence
@@ -172,9 +156,8 @@ impl<'s, 't, E> Shape<'s, 't, E> {
         }
     }
 
-    /// What another read must match to share this one's records: the same
-    /// donor, key pairs and selection, with no range or filter, whose
-    /// answers are the read's own.
+    /// What another read must match to share this one's records, with no
+    /// range or filter, whose answers are the read's own.
     fn signature(&self) -> Option<Signature> {
         (self.options.range.is_none() && self.options.filter.is_none()).then(|| Signature {
             source: self.donor.source,
@@ -184,8 +167,6 @@ impl<'s, 't, E> Shape<'s, 't, E> {
     }
 }
 
-/// The record a row's match chose: none, the one it matched, or the one
-/// the selection chose among several.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Pick {
     Absent,
@@ -193,7 +174,6 @@ pub(super) enum Pick {
     Several(usize),
 }
 
-/// The match a shared selection's records answer.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Signature {
     source: usize,
@@ -201,16 +181,13 @@ pub(super) struct Signature {
     selection: Option<SourceSelection>,
 }
 
-/// The records the last shareable join read chose for its selection, by
-/// the rows' identities, kept in the region's relation state and dropped
-/// with its other choices.
+/// Kept in the region's relation state and dropped with its other choices.
 pub(super) struct Shared {
     signature: Signature,
     identities: Vec<Identity>,
     picks: Vec<Pick>,
 }
 
-/// An implicit join node over rows.
 pub(super) fn join<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -223,9 +200,6 @@ pub(super) fn join<E>(
     read_rows(run, cx, Site::node(plan, expr), &shape, rows)
 }
 
-/// One row's read through a qualified implicit join: row templates match
-/// raw driver fields, column joins match completed output keys. `owner` is
-/// the node whose path names the read.
 pub(super) fn joined_value<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -239,10 +213,8 @@ pub(super) fn joined_value<E>(
     Ok(read_rows(run, cx, owner, &shape, &[row])?.value(0))
 }
 
-/// A join read over `rows`, in order: each row's record, matched once per
-/// distinct combination of match values or taken from a shared selection,
-/// then its answer, counted or refused. The handler counts gathered before
-/// a failure are counted before it is raised.
+/// The handler counts gathered before a failure are counted before it is
+/// raised.
 fn read_rows<'c, E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'c, E>,
@@ -281,8 +253,7 @@ fn read_rows<'c, E>(
         (None, Some(signature)) => {
             // A selection whose order text order decided between date
             // texts is not shared: another read of it then compares for
-            // itself, and so reports at its own path what this read
-            // reports at its own (CHECK-27).
+            // itself (CHECK-27).
             let decided = signature.selection.is_some() && {
                 let dates = run.dates.borrow();
                 !dates.is_empty() && dates.met(&super::relations::order_path(owner.path))
@@ -300,18 +271,14 @@ fn read_rows<'c, E>(
     Ok(values)
 }
 
-/// Each distinct combination of a read's match values matched once: the
-/// previous row's combination, then every earlier one, before a match.
 struct Matcher<'k> {
     kinds: Vec<Option<ValueType>>,
     probe: Vec<(usize, ValueRef<'k>)>,
-    /// The record of each combination of match values met, when rows may
-    /// share a match: several rows and no range, whose value is the row's
-    /// own.
+    /// Only when rows may share a match: several rows and no range, whose
+    /// value is the row's own.
     combinations: Option<Combinations<'k, Pick>>,
-    /// Per row, whether every match value, each read from a completed
-    /// output column, repeats the previous row's: such a row takes the
-    /// previous row's record without reading them.
+    /// Per row, whether every match value repeats the previous row's: such a
+    /// row takes the previous row's record without reading them.
     repeats: Vec<bool>,
 }
 
@@ -406,7 +373,6 @@ impl<'k> Matcher<'k> {
     }
 }
 
-/// One match value of a row, lent by the frame or the row's driver record.
 fn match_value<'c, E>(
     cx: &Cx<'c, E>,
     path: &str,
@@ -428,25 +394,17 @@ fn match_value<'c, E>(
     }
 }
 
-/// The rows' answers under construction, in row order: each row's chosen
-/// record, the values read from them, and the handlers counted.
 struct Answers<'a, 's, 't, E> {
     shape: &'a Shape<'s, 't, E>,
-    /// The path of the read's node, which counts `multiple_matches` and
-    /// names a failing cell.
     path: &'a str,
-    /// The donor field's typed storage, gathered once every row is
-    /// answered; otherwise each row's value is read as it is answered.
     storage: Option<crate::table::ColumnRef<'t>>,
     values: Values,
     /// With typed storage, each row's chosen record, or `usize::MAX`.
     sources: Vec<usize>,
     picks: Vec<Pick>,
-    /// The answer of a row without a record, and whether it fails instead.
     absent: Option<Value>,
     required: bool,
     dataset: String,
-    /// Whether the read counts `absent`, and the site paths it counts at.
     counts: bool,
     absent_path: &'a str,
     /// Firings gathered so far, of each kind, in the order each first fired.
@@ -500,7 +458,6 @@ impl<'a, 's, 't, E> Answers<'a, 's, 't, E> {
         })
     }
 
-    /// Answer every row in order from the record `pick` chooses for it.
     fn all<'c>(
         &mut self,
         run: &mut Run<'_, '_, E>,
@@ -568,7 +525,6 @@ impl<'a, 's, 't, E> Answers<'a, 's, 't, E> {
         Ok(())
     }
 
-    /// The `unmatched_key` failure of a row, with its match values.
     fn unmatched(&self, run: &Run<'_, '_, E>, cx: &Cx<'_, E>, row: usize) -> Fail<E> {
         let shape = self.shape;
         let keys: Vec<(usize, ValueRef<'_>)> = shape
@@ -596,7 +552,6 @@ impl<'a, 's, 't, E> Answers<'a, 's, 't, E> {
         })
     }
 
-    /// Count the firings gathered so far at the read's sites.
     fn fire(&mut self, run: &mut Run<'_, '_, E>, owner: Site<'_>) -> Result<(), Fail<E>> {
         for (kind, count) in std::mem::take(&mut self.fired) {
             let path = match kind {
@@ -608,8 +563,6 @@ impl<'a, 's, 't, E> Answers<'a, 's, 't, E> {
         Ok(())
     }
 
-    /// The rows' values, gathered from the donor's typed storage when it
-    /// holds them, and the rows' picks.
     fn finish(self) -> Result<(Values, Vec<Pick>), Fail<E>> {
         let Some(storage) = self.storage else {
             return Ok((self.values, self.picks));
@@ -635,15 +588,12 @@ impl<'a, 's, 't, E> Answers<'a, 's, 't, E> {
     }
 }
 
-/// The donor of one implicit join: its port, its position (`usize::MAX`
-/// for the primary) and its name when the read declares one.
 struct Donor<'t, 'n, E> {
     table: Table<'t, E>,
     source: usize,
     name: Option<&'n str>,
 }
 
-/// Retain the donor and its row coordinates on opaque port failures.
 fn cell<'t, E>(
     donor: &Donor<'t, '_, E>,
     path: &str,
@@ -668,8 +618,7 @@ fn cell<'t, E>(
     })
 }
 
-/// Match, narrow and select on the implicit join (LOOKUP-25) for one row's
-/// match values `keys` and range value, preserving raw match-key evidence.
+/// Match, narrow and select on the implicit join (LOOKUP-25).
 fn resolve<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -689,8 +638,6 @@ fn resolve<E>(
     // A bucket's records are the candidates when no range or filter narrows
     // them: one or none is the pick, read from the index where it lies.
     if range.is_none() && filter.is_none() && !keys.is_empty() && exact(keys, kinds) {
-        // An index built now reads each key column from the port's storage
-        // of it, lent once, where the port holds one.
         let mut lent: Option<Vec<Option<crate::table::ColumnRef<'_>>>> = None;
         let read = |source_row: usize, field: usize| {
             let lent = lent.get_or_insert_with(|| {
@@ -834,16 +781,12 @@ fn pick<E>(
     Ok(Pick::Several(chosen))
 }
 
-/// A failure's evidence of the match: each key pair's donor column and the
-/// row's match value.
 fn matched_key<E>(table: Table<'_, E>, keys: &[(usize, ValueRef<'_>)]) -> Vec<(String, Value)> {
     keys.iter()
         .map(|&(column, value)| (table.schema().columns()[column].name.clone(), owned(value)))
         .collect()
 }
 
-/// The records a match reads, in stored order: an index bucket, or every
-/// record for the scan.
 pub(super) enum Rows<'b> {
     Bucket(std::slice::Iter<'b, usize>),
     Scan(std::ops::Range<usize>),
@@ -859,9 +802,8 @@ impl Iterator for Rows<'_> {
     }
 }
 
-/// The records of a port whose keys equal the match values, from the port's
-/// key index when every pair can be answered exactly, or none for the scan;
-/// narrowed by the range already when the bucket's order answers it.
+/// None for the scan; narrowed by the range already when the bucket's order
+/// answers it.
 pub(super) fn bucket<'t, E>(
     run: &mut Run<'_, '_, E>,
     table: Table<'t, E>,
@@ -879,7 +821,6 @@ pub(super) fn bucket<'t, E>(
     }
 }
 
-/// The name a join's donor is known by in diagnostics.
 fn donor_name<E>(
     plan: &crate::dataset::resolved::ResolvedPlan,
     cx: &Cx<'_, E>,

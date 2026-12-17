@@ -2,21 +2,10 @@
 //! signatures.
 //!
 //! Every handler site is registered at zero before any row is read, so a site
-//! that never fires reports zero (COLUMN-14). The handler table is the
-//! executor's registration walk (`DatasetPlan::register_handlers`). The
-//! dataset's own sites come first: its conversion handlers, then every site of
-//! each derivation in evaluation order (template assignments, column
-//! bindings in the order their column steps run them, intermediate key
-//! expressions). Then each intermediate with derivations in turn, in the same
-//! order: its donor plan's conversion handlers, every site of each derivation
-//! in declaration order, then the key expressions of the intermediates its
-//! derivations read. Each derivation's sites come in expression order: a
-//! node's own sites, then its operands' in written order. A site registers
-//! once, where the walk first reaches it.
+//! that never fires reports zero (COLUMN-14).
 use super::build::Sites;
 use super::*;
 
-/// One callback site found while lowering, in lowering order.
 pub(super) struct Call {
     pub(super) expr: ExprId,
     pub(super) slot: usize,
@@ -30,8 +19,7 @@ pub(super) fn build(
 ) -> Result<(), ResolutionError> {
     let count = sites.entries.len();
     let mut order = registration_order(plan, count);
-    // A site the walk does not reach still registers up front; the check
-    // against the executor's walk then names it.
+    // A site the walk does not reach still registers up front.
     let mut placed = vec![false; count];
     for &site in &order {
         placed[site] = true;
@@ -90,11 +78,7 @@ fn registration_order(plan: &ResolvedPlan, count: usize) -> Vec<usize> {
         }
     }
     walk.keys(dataset);
-    // Each intermediate's derivations in its turn, in the dataset's order:
-    // their conversion handlers, each derivation in declaration order, then
-    // the key expressions of the intermediates they read, as bound for the
-    // donor records. A nested donor plan is an earlier intermediate's, walked
-    // in its turn.
+    // A nested donor plan is an earlier intermediate's, walked in its turn.
     for &relation in &named {
         if let Some(donor) = plan.relation(relation).derivations {
             for &site in plan.conversions(donor) {
@@ -111,9 +95,8 @@ fn registration_order(plan: &ResolvedPlan, count: usize) -> Vec<usize> {
     walk.order
 }
 
-/// The expressions a column step evaluates, once each, in the order its
-/// bindings run: a column binding of the bound plan is one expression,
-/// however many driver contexts share it.
+/// A column binding of the bound plan is one expression, however many driver
+/// contexts share it.
 fn column_exprs(plan: &ResolvedPlan, column: ColumnId) -> Vec<ExprId> {
     super::schedule::step_exprs(plan, Step::Column(column))
 }
@@ -129,8 +112,6 @@ impl Walk<'_> {
             self.order.push(site.index());
         }
     }
-    /// The key expressions of a region's named intermediates, in order,
-    /// each intermediate's keys before its nearest reference.
     fn keys(&mut self, region: RegionId) {
         let plan = self.plan;
         for relation in plan.region_relations(region) {
@@ -144,8 +125,6 @@ impl Walk<'_> {
             }
         }
     }
-    /// A node's own sites in node order, then its operands' in operand order.
-    /// Predicate operands carry no sites.
     fn node(&mut self, expr: ExprId) {
         for index in 0..self.plan.sites(expr).len() {
             let site = self.plan.sites(expr)[index];
@@ -158,8 +137,7 @@ impl Walk<'_> {
     }
 }
 
-/// Callback sites in the order the function port admits them: each plan's
-/// template and column assignments, then its donor plans, last found first.
+/// Callback sites in the order the function port admits them.
 fn functions(plan: &ResolvedPlan, calls: Vec<Call>) -> Vec<FunctionSlot> {
     let mut found = Vec::new();
     let mut pending = vec![RegionId::DATASET];

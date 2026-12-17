@@ -278,7 +278,6 @@ pub(crate) fn classify_expr(spec: &ast::Spec, expr: ExprId, reads: &Reads) -> De
     }
 }
 
-/// [`recode`] over a derivation of the typed tree.
 fn recode_expr(spec: &ast::Spec, expr: ExprId, reads: &Reads, strict: bool) -> bool {
     let reads_variable =
         |expr: ExprId| variable_of(spec, expr).is_some_and(|name| reads.reads(name, strict));
@@ -318,7 +317,6 @@ fn recode_expr(spec: &ast::Spec, expr: ExprId, reads: &Reads, strict: bool) -> b
     }
 }
 
-/// [`nested`] over an expression of the typed tree.
 fn nested_expr(spec: &ast::Spec, expr: ExprId, reads: &Reads, strict: bool) -> bool {
     match &spec.expr(expr).kind {
         ExprKind::Literal(_) | ExprKind::Odm(_) => true,

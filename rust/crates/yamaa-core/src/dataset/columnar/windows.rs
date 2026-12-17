@@ -15,21 +15,18 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 use std::sync::Arc;
 
-/// The window runs of the unit being evaluated.
 #[derive(Default)]
 pub(super) struct Runs {
     runs: IdentityMap<WindowId, WindowRun>,
     /// Output aggregates' indexes and filter answers, kept for the unit as
     /// window runs are: the frame values they read do not change in one.
     pub(super) outputs: super::aggregates::Outputs,
-    /// The groupings of frame rows the windows and output aggregates share,
-    /// one per key list and range of rows: the unit's, and in a window stage
-    /// or the column phase, every later unit's whose key columns have not
-    /// changed since.
+    /// The groupings the windows and output aggregates share: the unit's, and
+    /// in a window stage or the column phase, every later unit's whose key
+    /// columns have not changed since.
     groupings: Vec<Shared>,
 }
 
-/// One grouping of frame rows `rows` by the frame columns `columns`.
 struct Shared {
     columns: Vec<usize>,
     rows: Range<usize>,
@@ -37,10 +34,6 @@ struct Shared {
 }
 
 impl Runs {
-    /// The state of a new unit of the window stage or the column phase: no
-    /// window run or output answer yet, and the groupings of the units
-    /// before it, whose frame rows are the same and whose key columns no
-    /// unit has written since.
     pub(super) fn step(&mut self) {
         let groupings = std::mem::take(&mut self.groupings);
         *self = Self {
@@ -49,17 +42,14 @@ impl Runs {
         };
     }
 
-    /// Frame column `column` was written: no grouping by it stays.
     pub(super) fn written(&mut self, column: usize) {
         self.groupings
             .retain(|shared| !shared.columns.contains(&column));
     }
 
-    /// The grouping of frame rows `rows` by the frame columns `columns`
-    /// under grouping equality, items numbered from `rows.start`: built on
-    /// first use, while the rows and key columns do not change. A grouping
-    /// of the same rows by more keys, these among them, is merged into it
-    /// rather than reading every row again.
+    /// Items numbered from `rows.start`. A grouping of the same rows by more
+    /// keys, these among them, is merged into it rather than reading every row
+    /// again.
     pub(super) fn grouping(
         &mut self,
         frame: &Frame,
@@ -115,68 +105,47 @@ impl Runs {
     }
 }
 
-/// The answer of each position of a window's scope, one word each, written
-/// a partition at a time and read by the window's kind: never a cloned
-/// payload. A numbering kind holds the number, a row value or `locf` its
-/// donor position plus one, and a baseline [`FLAG`] or, on every eligible
-/// row of an ambiguous partition, its latest row plus two. Zero is no
-/// answer: a missing value.
+/// One word for each position of a window's scope: a numbering kind holds the
+/// number, a row value or `locf` its donor position plus one, and a baseline
+/// [`FLAG`] or, on every eligible row of an ambiguous partition, its latest
+/// row plus two. Zero is no answer: a missing value.
 #[derive(Default)]
 struct Answers {
     words: Vec<usize>,
-    /// How many eligible rows of an ambiguous baseline partition share its
-    /// latest date, by that latest row.
     ambiguous: IdentityMap<usize, usize>,
 }
 
-/// A baseline's flagged row.
 const FLAG: usize = 1;
 
-/// The member lists one partition is numbered with, kept from one partition
-/// to the next.
 #[derive(Default)]
 struct Scratch {
     members: Vec<usize>,
     eligible: Vec<usize>,
 }
 
-/// One window over the rows of its scope: frame rows `start..start + len`,
-/// positions index them. A context window appends the collected driver
-/// fields after the output columns.
 struct WindowRun {
     window: Window,
     start: usize,
     width: usize,
-    /// A context window's collected driver fields, one buffer per field,
-    /// indexed by position.
     collected: Vec<Values>,
     schema: Option<TableSchema>,
     grouping: Arc<Grouping>,
-    /// Whether each group's partition is complete, and how many are not.
     completed: Vec<bool>,
     remaining: usize,
-    /// The filter's truth at each position, from its column program; none
-    /// when there is no filter or a position evaluates through the row
-    /// evaluator.
     truths: Option<Vec<Truth>>,
     /// Whether every two values of each order term compare across the whole
     /// scope, so no partition's sort can fail and none checks again.
     admitted: bool,
     answers: Answers,
-    /// How each group's partition stands to the order terms, found for
-    /// every group when the first partition is completed ([`standings`]).
     standings: Option<Vec<Standing>>,
     /// What text order decided between date texts as the filter was asked
     /// about a completed group's rows, by group, until a row reads that
-    /// group's partition (CHECK-27); a group with nothing decided has no
-    /// entry.
+    /// group's partition (CHECK-27).
     decided: BTreeMap<usize, crate::text_date_order::TextDateOrders>,
     scratch: Scratch,
 }
 
 impl WindowRun {
-    /// The buffer holding a column of the scope, and the index of its first
-    /// position in it: a frame column, or a collected driver field.
     fn lane<'f>(&'f self, cx: &'f Cx<'_, impl Sized>, column: usize) -> (&'f Values, usize) {
         if column < self.width {
             (cx.frame.column(column), self.start)
@@ -196,7 +165,6 @@ impl WindowRun {
     }
 }
 
-/// The window payload of a window node, and its assignment's column.
 fn payload(
     plan: &crate::dataset::resolved::ResolvedPlan,
     expr: ExprId,
@@ -230,9 +198,8 @@ pub(super) fn prepare<E>(
     Ok(())
 }
 
-/// A context window's driver fields at every position of its scope, in
-/// position order and, at each position, in field order, as the row
-/// evaluator reads them; each field's readings in one buffer.
+/// A context window's driver fields in position order and, at each position,
+/// in field order, as the row evaluator reads them.
 fn collect<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -281,11 +248,9 @@ fn collect<E>(
 }
 
 /// A context window's driver fields gathered a field at a time, when every
-/// row of the scope reads one record, whose reading is its one cell
-/// ([`super::predicates::collect_lent`]), and every field is a column the
-/// records' table holds: a donor frame's column or a port's typed storage.
-/// None otherwise, or when a record lies outside the column, and the fields
-/// are collected a row at a time, which reports any failure.
+/// row of the scope reads one record and every field is a column the records'
+/// table holds. None otherwise, and the fields are collected a row at a time,
+/// which reports any failure.
 fn gather<E>(
     cx: &Cx<'_, E>,
     context: &crate::dataset::ContextWindow,
@@ -378,7 +343,6 @@ fn build<E>(run: &mut Run<'_, '_, E>, cx: &Cx<'_, E>, expr: ExprId) -> Result<Wi
             .iter()
             .all(|&column| column >= cx.frame.width())
         {
-            // Collected driver fields only, each a buffer of the scope.
             let keys: Vec<&Values> = window
                 .group_by
                 .iter()
@@ -481,7 +445,6 @@ fn filter_truths<E>(
     })
 }
 
-/// A binding whose expression is a window: its prepared run's answers.
 pub(super) fn direct<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -497,8 +460,7 @@ pub(super) fn direct<E>(
     answers(run, cx, expr, id, rows).map(Some)
 }
 
-/// A window read inside another expression: its run is built when a row
-/// first reaches it. Building takes the whole run, so no map entry is held.
+/// Building takes the whole run, so no map entry is held.
 #[allow(clippy::map_entry)]
 pub(super) fn value<E>(
     run: &mut Run<'_, '_, E>,
@@ -514,8 +476,6 @@ pub(super) fn value<E>(
     answers(run, cx, expr, id, rows)
 }
 
-/// The answers at `rows`: the partitions are completed first, then the
-/// answers are written in bulk, each by the window's kind.
 fn answers<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -578,7 +538,6 @@ fn write<E>(
         )
         && rows.iter().all(|&row| words[row - built.start] != 0)
     {
-        // Every row numbered: the buffer pushing each number leaves.
         let mut numbers = Vec::new();
         super::reserved(numbers.try_reserve_exact(rows.len()))?;
         // A number is at most the scope's length, which fits.
@@ -588,8 +547,6 @@ fn write<E>(
     if matches!(built.window.kind, WindowKind::BaselineFlag { .. })
         && rows.iter().all(|&row| words[row - built.start] <= FLAG)
     {
-        // Flags and missing values: the text once, lent by every flagged
-        // row, as pushing each row's answer reads.
         if rows.iter().all(|&row| words[row - built.start] == 0) {
             return Ok(Values::missing(rows.len()));
         }
@@ -632,8 +589,6 @@ fn write<E>(
     Ok(values)
 }
 
-/// Complete one group's partition, sorting it and evaluating every filter
-/// in sorted order before numbering any row.
 fn complete<E>(built: &mut WindowRun, cx: &Cx<'_, E>, group: usize) -> Result<(), Fail<E>> {
     if std::mem::replace(&mut built.completed[group], true) {
         return Ok(());
@@ -661,8 +616,6 @@ fn complete<E>(built: &mut WindowRun, cx: &Cx<'_, E>, group: usize) -> Result<()
     result
 }
 
-/// How a partition's members, in construction order, stand to the order of
-/// the window's terms.
 #[derive(Clone, Copy, PartialEq)]
 enum Standing {
     /// No pair out of order: the stable sort leaves them as they are.
@@ -673,16 +626,9 @@ enum Standing {
     Unordered,
 }
 
-/// How every group's partition stands to the window's order terms, when
-/// the scope is admitted, so every pair compares: each member is compared
-/// with the member before it in its partition, in construction order, term
-/// by term until one decides. The pairs are compared a term at a time over
-/// the positions in order, so each buffer is read front to back and the
-/// member before is most often the position before, read just now. Nothing
-/// here fails, but for room, or counts, so a row-mode replay finds them all
-/// as a batch does.
-/// Empty for a baseline, a window without order terms or a scope not
-/// admitted, which no partition asks.
+/// The pairs are compared a term at a time over the positions in order, so
+/// each buffer is read front to back. Nothing here fails, but for room, or
+/// counts, so a row-mode replay finds them all as a batch does.
 fn standings<E>(built: &WindowRun, cx: &Cx<'_, E>) -> Result<Vec<Standing>, Fail<E>> {
     let window = &built.window;
     if matches!(window.kind, WindowKind::BaselineFlag { .. })
@@ -694,10 +640,9 @@ fn standings<E>(built: &WindowRun, cx: &Cx<'_, E>) -> Result<Vec<Standing>, Fail
     let len = built.answers.words.len();
     let groups = &built.grouping.groups;
     let group_of = &built.grouping.group_of;
-    // Each position's order after the member before it, and whether a term
-    // has decided it: a pair that fails to compare counts as a tie and
-    // stops there, as the sort counts it. Members are in position order, so
-    // the member before a position is the last position of its group read.
+    // A pair that fails to compare counts as a tie and stops there, as the
+    // sort counts it. Members are in position order, so the member before a
+    // position is the last position of its group read.
     let mut order = super::filled(len, Ordering::Equal)?;
     let mut decided = super::filled(len, false)?;
     let mut last = super::filled(groups.len(), usize::MAX)?;
@@ -747,7 +692,6 @@ fn standings<E>(built: &WindowRun, cx: &Cx<'_, E>) -> Result<Vec<Standing>, Fail
     Ok(standings)
 }
 
-/// Stable positions shared by ordinary windows and causal components.
 fn sort_members<E>(
     built: &WindowRun,
     cx: &Cx<'_, E>,
@@ -762,9 +706,8 @@ fn sort_members<E>(
         // Members are in construction order, which a tie keeps (VALUE-23).
         if built.admitted {
             // Every pair compares; each buffer is read directly. A
-            // partition already in order, as rows built in order often are,
-            // or in strictly reverse order, is left as the stable sort would
-            // leave it.
+            // partition already in order, or in strictly reverse order, is
+            // left as the stable sort would leave it.
             let standing = built
                 .standings
                 .as_ref()
@@ -799,9 +742,8 @@ fn sort_members<E>(
     Ok(())
 }
 
-/// The members of every partition in window order. Its position answers are
-/// independent of source values, so a backward read can lend a result only
-/// when the component has completed its earlier row.
+/// Its position answers are independent of source values, so a backward read
+/// can lend a result only when the component has completed its earlier row.
 pub(super) fn row_order<E>(
     run: &mut Run<'_, '_, E>,
     cx: &Cx<'_, E>,
@@ -824,10 +766,10 @@ pub(super) fn row_order<E>(
     Ok(order)
 }
 
-/// Number one partition, `scratch.members` in construction order: sort it,
-/// then evaluate every filter in sorted order before numbering any row.
-/// What text order decides between date texts as the filter is asked is
-/// recorded in `dates`, the group's own, apart from the run (CHECK-27).
+/// Number one partition: sort it, then evaluate every filter in sorted order
+/// before numbering any row. What text order decides between date texts as
+/// the filter is asked is recorded in `dates`, the group's own, apart from
+/// the run (CHECK-27).
 fn partition<E>(
     built: &WindowRun,
     cx: &Cx<'_, E>,
@@ -983,8 +925,7 @@ fn partition<E>(
 
 /// A baseline partition's latest eligible row, and how many eligible rows
 /// share its date: `read(member)` is a member's date and reference date when
-/// both and its value are present, `order` puts two dates in order, and
-/// `tie` orders two members of one date by the window's terms.
+/// both and its value are present.
 fn latest<T: Copy, E>(
     members: &[usize],
     inclusive: bool,
@@ -1020,8 +961,6 @@ fn latest<T: Copy, E>(
     Ok((latest.map(|(member, _)| member), count))
 }
 
-/// Whether a buffer holds a value at `index`, read from its validity when
-/// it is typed.
 fn present(values: &Values, index: usize) -> bool {
     match values {
         Values::Missing(_) => false,
@@ -1036,8 +975,6 @@ fn present(values: &Values, index: usize) -> bool {
     }
 }
 
-/// The failure of reading position `position` of an ambiguous baseline
-/// partition, whose latest row is `donor`.
 fn ambiguity<E>(
     plan: &crate::dataset::resolved::ResolvedPlan,
     built: &WindowRun,
@@ -1080,9 +1017,9 @@ fn ambiguity<E>(
     })
 }
 
-/// Compare declared order terms between two positions. Binding refuses a
-/// term whose values do not all compare (VALUE-22); a pair whose types no
-/// source decided before the run fails the run here, never a guess.
+/// Binding refuses a term whose values do not all compare (VALUE-22); a pair
+/// whose types no source decided before the run fails the run here, never a
+/// guess.
 fn ordered<E>(
     built: &WindowRun,
     cx: &Cx<'_, E>,
@@ -1104,9 +1041,9 @@ fn ordered<E>(
     Ok(Ordering::Equal)
 }
 
-/// A baseline's dates in order: binding admits a date and a reference of one
-/// temporal type, decided before any row is read (VALUE-2); a pair of
-/// another kind, whose types no source decided, fails the run.
+/// Binding admits a date and a reference of one temporal type, decided before
+/// any row is read (VALUE-2); a pair of another kind, whose types no source
+/// decided, fails the run.
 fn temporal_order<E>(left: ValueRef<'_>, right: ValueRef<'_>) -> Result<Ordering, Fail<E>> {
     match (left, right) {
         (ValueRef::Date(left), ValueRef::Date(right)) => Ok(left.cmp(&right)),
@@ -1152,8 +1089,6 @@ mod tests {
         );
         let tail = runs.grouping(&frame, &[0], 1..4).unwrap();
         assert_eq!(groups(&tail), [vec![0, 2], vec![1]], "rows 1 to 3");
-        // Another column written leaves the groupings; a key column written
-        // drops every grouping by it.
         frame.complete(0, 2, ValueRef::Int(1));
         runs.written(2);
         let kept = runs.grouping(&frame, &[0], 0..4).unwrap();
@@ -1173,8 +1108,6 @@ mod tests {
             [vec![0], vec![1], vec![2, 3]],
             "both keys, built again"
         );
-        // Rows 0 and 1 hold the first key alike: merged from both keys, the
-        // grouping by it is one group.
         let pair = runs.grouping(&frame, &[0, 1], 0..2).unwrap();
         assert_eq!(groups(&pair), [vec![0], vec![1]], "both keys, rows 0 and 1");
         let alike = runs.grouping(&frame, &[0], 0..2).unwrap();

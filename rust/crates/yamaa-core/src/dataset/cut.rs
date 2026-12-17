@@ -2,15 +2,9 @@
 //! record order, so a reader can give it one partition of records at a time
 //! and drop each before the next (#3830).
 //!
-//! Without fields, the partitions are consecutive records, `rows` each, the
-//! last holding the rest. With fields, they are key-bounded: the records are
-//! grouped by the fields with the equality key groups use
-//! (`table_grouping::Key`: missing equals missing, the float zero signs are
-//! equal, an integer is not its decimal text), and each partition holds as
-//! many whole runs of equal values as fit in `rows` records, a longer run
-//! alone. The cut keeps the key of every run that has ended, never a record,
-//! so it finds a value that recurs after its run has ended: the input is
-//! then not grouped by the fields, and has no cut.
+//! The cut keeps the key of every run that has ended, never a record, so it
+//! finds a value that recurs after its run has ended: the input is then not
+//! grouped by the fields, and has no cut.
 use crate::table::TableAccess;
 use crate::table_grouping::{Key, OwnedKey};
 use crate::temporal::{Date, DateTime, Time};
@@ -19,9 +13,7 @@ use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 use std::ops::Range;
 
-/// Partitions of `rows` consecutive records of an input of `len` records,
-/// the last holding the rest (#3697). An empty input is one empty
-/// partition, so admission still checks its schema.
+/// An empty input is one empty partition, so admission still checks its schema (#3697).
 pub(crate) fn consecutive(len: usize, rows: usize) -> Vec<Range<usize>> {
     (0..len.max(1))
         .step_by(rows)
@@ -29,14 +21,10 @@ pub(crate) fn consecutive(len: usize, rows: usize) -> Vec<Range<usize>> {
         .collect()
 }
 
-/// The cut of the records read so far, in order.
 #[derive(Debug)]
 pub struct PartitionCut {
-    /// The fields whose runs no partition splits; none for consecutive
-    /// records.
     fields: Vec<usize>,
     rows: usize,
-    /// The records read so far.
     read: usize,
     /// The first record of the run being read. Its key is the last
     /// ascending one of `ended`, or, when `held`, the one `key` holds.
@@ -45,17 +33,13 @@ pub struct PartitionCut {
     key: Vec<Held>,
     /// The key of every run read so far, the one being read's too.
     ended: Ended,
-    /// Where each partition starts, the open one last.
     starts: Vec<usize>,
     /// The records of the open partition's completed runs.
     size: usize,
-    /// Whether the records read are grouped by the fields, each field read.
     grouped: bool,
 }
 
 impl PartitionCut {
-    /// A cut into partitions of `rows` records that keep the runs of
-    /// `fields` whole, or of consecutive records without fields.
     pub fn new(fields: Vec<usize>, rows: NonZeroUsize) -> Self {
         let width = fields.len();
         Self {
@@ -75,12 +59,8 @@ impl PartitionCut {
         }
     }
 
-    /// Read `table`'s records, the next ones of the input, in order. Each
-    /// record's fields are compared with the run's key where they are
-    /// read, from the fields' storage when the table lends it (#4190),
-    /// which lends each row the value its cells do. A record that continues
-    /// its run allocates nothing, and a run's key is ended as its run
-    /// begins (`Ended::insert`), in the keys' arena.
+    /// Fields are read from their storage when the table lends it (#4190), which lends
+    /// each row the value its cells do. A record that continues its run allocates nothing.
     pub fn read<T: TableAccess + ?Sized>(&mut self, table: &T) {
         let first = self.read;
         self.read += table.row_count();
@@ -103,8 +83,6 @@ impl PartitionCut {
                 };
                 key.push(Key::from(value));
             }
-            // The run's key is the last ascending key, or the one `key`
-            // holds once the order broke.
             let same = match self.run {
                 None => false,
                 Some(_) if self.held => self.key.iter().map(Held::key).eq(key.iter().cloned()),
@@ -145,8 +123,6 @@ impl PartitionCut {
         }
     }
 
-    /// End the run being read before record `end`, packing it into the open
-    /// partition, or opening a new one when it does not fit.
     fn close(&mut self, end: usize) {
         let Some(start) = self.run.take() else {
             return;
@@ -159,9 +135,8 @@ impl PartitionCut {
         self.size += len;
     }
 
-    /// The partitions of every record read, in order. None when the records
-    /// are not grouped by the fields, or a field could not be read: no cut
-    /// keeps their runs whole, so the input is one partition.
+    /// None when the records are not grouped by the fields, or a field could
+    /// not be read: no cut keeps their runs whole, so the input is one partition.
     pub fn finish(mut self) -> Option<Vec<Range<usize>>> {
         if self.fields.is_empty() {
             return Some(consecutive(self.read, self.rows));
@@ -180,12 +155,10 @@ impl PartitionCut {
     }
 }
 
-/// One field of the key of the run being read, held so that the next run's
-/// key reuses its text's allocation.
+/// Held so that the next run's key reuses its text's allocation.
 #[derive(Debug)]
 enum Held {
     Text(String),
-    /// A key that holds no text.
     Other(Key<'static>),
 }
 
@@ -216,9 +189,8 @@ impl Held {
     }
 }
 
-/// Keys of one width, field after field, their text in one arena, so that
-/// a key costs no allocation of its own. Each field reads back as the
-/// [`Key`] it was kept from, with that key's equality and order.
+/// Their text in one arena, so that a key costs no allocation of its own. Each field
+/// reads back as the [`Key`] it was kept from, with that key's equality and order.
 #[derive(Debug)]
 struct Keys {
     width: usize,
@@ -226,7 +198,6 @@ struct Keys {
     fields: Vec<Field>,
 }
 
-/// One kept field: a [`Key`] whose text is a span of the arena.
 #[derive(Clone, Copy, Debug)]
 enum Field {
     Missing,
@@ -248,12 +219,10 @@ impl Keys {
         }
     }
 
-    /// The number of keys.
     fn len(&self) -> usize {
         self.fields.len() / self.width
     }
 
-    /// Field `field` of every key end to end, as the key it was kept from.
     fn field(&self, field: usize) -> Key<'_> {
         match self.fields[field] {
             Field::Missing => Key::Missing,
@@ -267,7 +236,6 @@ impl Keys {
         }
     }
 
-    /// Key `index`, field by field.
     fn key(&self, index: usize) -> impl Iterator<Item = Key<'_>> {
         (index * self.width..(index + 1) * self.width).map(|field| self.field(field))
     }
@@ -286,8 +254,6 @@ impl Keys {
             })
     }
 
-    /// The last key against `key`, in the keys' order; `Less` when there is
-    /// no key.
     fn compare_last(&self, key: &[Key<'_>]) -> Ordering {
         match self.len() {
             0 => Ordering::Less,
@@ -295,7 +261,6 @@ impl Keys {
         }
     }
 
-    /// Key `index` against `key`, in the keys' order.
     fn compare<'a>(&self, index: usize, key: impl IntoIterator<Item = Key<'a>>) -> Ordering {
         let mut kept = self.key(index);
         for other in key {
@@ -333,24 +298,18 @@ impl Keys {
     }
 }
 
-/// The keys of the runs read so far, in the order the runs began. While
-/// each is greater than the one before, as in an input sorted by the
-/// fields, they are kept in that order, and a key greater than the last is
-/// new without a search. Once a key is not, it and every later one go into
-/// a set.
+/// While each key is greater than the one before, they are kept in that order, and a
+/// key greater than the last is new without a search. Once a key is not, it and every
+/// later one go into a set.
 #[derive(Debug)]
 struct Ended {
     ascending: Keys,
-    /// The keys of the runs that began after the order broke.
     rest: BTreeSet<Vec<OwnedKey>>,
 }
 
 impl Ended {
-    /// Keep `key`, the key of a run that begins: whether it ascends, or
-    /// `None` when it is a key already kept, whose run has ended, since the
-    /// run being read takes its own records first. A key
-    /// greater than the last ascending one, before the order broke, needs
-    /// no search.
+    /// `None` when `key` is a key already kept, whose run has ended, since the
+    /// run being read takes its own records first.
     fn insert(&mut self, key: &[Key<'_>]) -> Option<bool> {
         if self.rest.is_empty() && self.ascending.compare_last(key).is_lt() {
             self.ascending.push(key.iter().cloned());
@@ -407,8 +366,6 @@ mod tests {
     use std::num::NonZeroUsize;
     use std::ops::Range;
 
-    /// Records of two fields, K and J. The cut reads their cells and never
-    /// their declared types, so a field may hold a value of any type.
     struct Records {
         schema: TableSchema,
         rows: Vec<[Value; 2]>,
@@ -445,7 +402,6 @@ mod tests {
                 .ok_or(CellError::OutOfBounds { row, column })
         }
     }
-    /// One partition of the records `range`.
     fn whole(range: Range<usize>) -> Vec<Range<usize>> {
         vec![range]
     }
@@ -459,10 +415,7 @@ mod tests {
 
     /// The cut of a held input (`ResolvedPlan::execute_divided`), a seam no
     /// reader reaches: partitions hold whole runs of equal keys, as many
-    /// as fit in the partition size, and a run longer than it alone. The
-    /// runs of a, a, b, c, c, c, d are 0..2, 2..3, 3..6 and 6..7, so a size
-    /// of 3 packs a with b, then c, then d, and a size of 4 packs a with b,
-    /// then c with d.
+    /// as fit in the partition size, and a run longer than it alone.
     #[test]
     fn key_bounded_partitions_hold_whole_runs_as_many_as_fit() {
         let records = keyed(&["a", "a", "b", "c", "c", "c", "d"]);
@@ -487,11 +440,8 @@ mod tests {
         );
     }
 
-    /// The cut's runs, a seam no reader reaches: they are
-    /// those of the key tuple, under `Key`'s equality, so missing equals
-    /// missing, the float zero signs are equal, and an integer is not its
-    /// decimal text. A value that recurs after its run has ended leaves the
-    /// input ungrouped, which keeps no partition.
+    /// The cut's runs, a seam no reader reaches: they are those of the key
+    /// tuple, under `Key`'s equality.
     #[test]
     fn key_bounded_partitions_follow_runs_of_the_whole_key_tuple() {
         let text = |value: &str| Value::Str(value.into());
@@ -587,10 +537,7 @@ mod tests {
 
     /// The cut reads its input a table at a time, as a scan gives it
     /// (#3830), a seam no reader reaches with chosen tables: a run goes on
-    /// across the tables, before the order of the runs breaks and after,
-    /// and a value recurs across them. The runs of a, a | a, b are 0..3 and
-    /// 3..4; of b | b, a | a, c, 0..2, 2..4 and 4..5; and a | b | a
-    /// recurs.
+    /// across the tables, and a value recurs across them.
     #[test]
     fn a_run_goes_on_across_the_tables_it_is_read_from() {
         type Case = (
@@ -614,8 +561,6 @@ mod tests {
         }
     }
 
-    /// The cut of `table`'s records into partitions of at most `rows`
-    /// records that keep the runs of `fields` whole.
     fn key_bounded<T: TableAccess>(
         table: &T,
         fields: &[usize],
