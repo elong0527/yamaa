@@ -1,12 +1,9 @@
 //! The compiled request a host's lazy object reuses (#2821), internal to the
 //! facade: there is no public compile-once plan handle (#3030 D22, D72).
 //!
-//! A [`Plans`](crate::Plans) holder keeps one plan per specification and
-//! project identity. A run of a kept plan does the rest of a build: it
-//! activates project functions, reads the inputs, binds, executes and
-//! converts the outputs. Each run is an independent attempt in its own
-//! resource scope; nothing a run captures, activates or produces is kept in
-//! the plan, so runs neither see nor disturb each other.
+//! Each run is an independent attempt in its own resource scope; nothing a
+//! run captures, activates or produces is kept in the plan, so runs neither
+//! see nor disturb each other.
 
 use std::sync::Arc;
 
@@ -15,10 +12,9 @@ use crate::diagnostic::Report;
 use crate::engine::Build;
 use crate::internal::{Compiled, EngineShared};
 
-/// An owned compiled specification, cheap to clone: every clone shares the
-/// same compiled state. A refused compilation is a plan too: [`Plan::report`]
-/// holds its diagnostics, and each run returns that same failed build
-/// without any resource access.
+/// A refused compilation is a plan too: [`Plan::report`] holds its
+/// diagnostics, and each run returns that same failed build without any
+/// resource access.
 #[derive(Clone)]
 pub(crate) struct Plan {
     shared: Arc<EngineShared>,
@@ -51,21 +47,17 @@ impl Plan {
         }
     }
 
-    /// Borrow the compilation report: a refused compilation's diagnostics,
-    /// empty when the specification compiled.
     pub(crate) fn report(&self) -> &Report {
         &self.compiled.report
     }
 
-    /// The specification's dataset name, once compilation read its document.
     pub(crate) fn name(&self) -> Option<&str> {
         self.compiled.state.name()
     }
 
     /// This plan without the compiling engine's project functions and
-    /// progress callback, as a [`Plans`](crate::Plans) holder keeps it: a kept
-    /// plan runs through the calling engine's, so holding the compiling call's
-    /// host callbacks would only keep them alive.
+    /// progress callback: a kept plan runs through the calling engine's, so
+    /// holding the compiling call's host callbacks would only keep them alive.
     pub(crate) fn detached(&self) -> Plan {
         Plan {
             shared: Arc::new(EngineShared {
@@ -81,9 +73,6 @@ impl Plan {
         }
     }
 
-    /// Whether an engine configured as `shared` may run this plan again: it
-    /// compiled, for the same host language and resource authority, and the
-    /// run-start check finds every file it was compiled from unchanged.
     pub(crate) fn reusable_by(&self, shared: &EngineShared) -> bool {
         crate::internal::same_authority(&self.shared, shared)
             && crate::internal::unchanged(&self.compiled.state)
@@ -92,8 +81,7 @@ impl Plan {
     /// One run of this plan through an engine configured as `shared`: that
     /// engine's project functions and runtime identity, so a host call keeps
     /// its own capabilities. The caller has just verified the held files, or
-    /// compiled them. A project run offers its `held` artifacts. The run
-    /// polls `token`.
+    /// compiled them.
     pub(crate) fn run_through(
         &self,
         shared: &EngineShared,
@@ -111,10 +99,7 @@ impl Plan {
         )
     }
 
-    /// One run of this plan whose output is read as a stream (#3697), as
-    /// [`Plan::run_through`] runs it with no held artifacts: the build, and
-    /// an accepted output's rows, handed out at most `rows` records at a
-    /// time.
+    /// One run of this plan whose output is read as a stream (#3697).
     #[cfg(feature = "arrow")]
     pub(crate) fn stream_through(
         &self,
@@ -147,8 +132,7 @@ impl Plan {
         }
     }
 
-    /// Whether a run of this plan calls the engine's project functions: its
-    /// specification calls one, and the engine has functions to call
+    /// Whether a run of this plan calls the engine's project functions
     /// (FUNC-8). Such a run activates and calls them on the calling thread.
     pub(crate) fn calls_functions(&self, shared: &EngineShared) -> bool {
         shared.functions.is_some()

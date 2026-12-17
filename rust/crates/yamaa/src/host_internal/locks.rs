@@ -1,13 +1,10 @@
 //! The packaging-lock helpers the host bindings and the command line's
-//! worker verify a project's lock with (FUNC-3): an renv lock decoded for R,
-//! and a uv lock verified against what a Python host observes of its
-//! installation. Part of the host-internal seam ([`crate::host_internal`]).
+//! worker verify a project's lock with (FUNC-3).
 
 use std::collections::BTreeMap;
 
 use crate::host::functions::{FunctionError, FunctionIdentity, LockFinding, LockSyntaxError};
 
-/// A decoded renv lock: the runtime version plus package versions by name.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RenvLock {
@@ -16,7 +13,6 @@ pub struct RenvLock {
 }
 
 /// Decode an renv lock without adding a JSON runtime dependency to the host.
-/// Shape, limit, JSON and document failures surface as [`LockSyntaxError`].
 pub fn decode_renv_lock(bytes: &[u8]) -> Result<RenvLock, LockSyntaxError> {
     yamaa_adapters::project_lock::decode_renv(bytes)
         .map(|locked| RenvLock {
@@ -27,7 +23,6 @@ pub fn decode_renv_lock(bytes: &[u8]) -> Result<RenvLock, LockSyntaxError> {
 }
 
 /// What a Python host reports of its installation for [`verify_uv_lock`].
-/// The engine reads the lock and compares versions; the host only observes.
 /// Every method runs on the calling thread of the operation, and a failure
 /// is the verification's failure, unchanged.
 pub trait InstalledDistributions {
@@ -59,13 +54,10 @@ pub trait InstalledDistributions {
     }
 }
 
-/// An installed distribution's version, as its metadata records it.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum InstalledVersion {
-    /// No distribution of that name is installed.
     Missing,
-    /// The version text that its metadata records.
     Version(String),
     /// Its metadata records no version text.
     Unreadable,
@@ -77,26 +69,14 @@ pub enum InstalledVersion {
 /// interpreter. A module that no distribution provides is exempt when it
 /// belongs to the standard library. The engine reads the lock and compares
 /// under PEP 440, 503 and 508, as Python's `packaging` 26 does, so a Python
-/// host needs no packaging library; `installed` reports the installation.
-///
-/// Findings fail with [`FunctionError::Lock`]; a lock that cannot be read as
-/// a uv lock with [`FunctionError::LockSyntax`]; an installed distribution
-/// whose name is invalid with [`FunctionError::Protocol`]; and a failure of
-/// `installed` propagates unchanged. No functions means no lock read and no
+/// host needs no packaging library. No functions means no lock read and no
 /// observation.
-///
-/// A version that the comparison reads with a number longer than the
-/// interpreter's integer limit allows (`installed.integer_digits()`, 4,300
-/// digits by default) fails with [`LockSyntaxError::Limit`], wherever it is
-/// written: in the lock, in a resolution marker or in the installed
-/// metadata, as `packaging` refused to convert it.
 pub fn verify_uv_lock(
     lock: &[u8],
     functions: &[FunctionIdentity],
     installed: &dyn InstalledDistributions,
 ) -> Result<(), FunctionError> {
     use yamaa_adapters::project_lock::{verify_uv, UvFailure};
-    /// The installation behind the adapters' observation port.
     struct Installation<'a>(&'a dyn InstalledDistributions);
 
     impl yamaa_adapters::project_lock::PythonInstallation for Installation<'_> {
@@ -223,7 +203,6 @@ mod tests {
         }
     }
 
-    /// An installation whose interpreter has its integer limit turned off.
     struct Unlimited(Installation);
 
     impl InstalledDistributions for Unlimited {

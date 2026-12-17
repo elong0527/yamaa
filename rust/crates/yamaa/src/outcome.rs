@@ -1,13 +1,7 @@
 //! One operation's outcome: its members, in run order, and the project-level
-//! issues that refused the whole operation. A specification run is a graph of
-//! one member; a project run, check or submission has one member per
-//! specification or section. The public views in [`crate::api`] read it, and
-//! each computes its status from the issues and the work; nothing here stores
-//! a status.
-//!
-//! [`save`] is the one save every result shares (D38, D74, P-API-1): it plans
-//! every member's files, opens and stages all of them, and only then commits
-//! them in publication order. Its refusals name the result they save (D39).
+//! issues that refused the whole operation. The public views in [`crate::api`]
+//! read it, and each computes its status from the issues and the work; nothing
+//! here stores a status.
 
 use std::ops::Range;
 use std::sync::Arc;
@@ -26,16 +20,12 @@ use crate::internal::EngineShared;
 use crate::progress::{Measured, Timings};
 use crate::text::Action;
 
-/// Whether any of `issues` fails a result: an error-severity issue does.
 pub(crate) fn fails(issues: &[Diagnostic]) -> bool {
     issues
         .iter()
         .any(|issue| crate::diagnostic::severity(issue) == Severity::Error)
 }
 
-/// What one operation produced: its members, in run order, and the
-/// project-level issues that refused the whole operation, with what locates
-/// them (P-ISSUE-1).
 pub(crate) struct Outcome {
     pub(crate) members: Vec<Member>,
     pub(crate) issues: Vec<Diagnostic>,
@@ -43,10 +33,7 @@ pub(crate) struct Outcome {
     pub(crate) progress_cause: Option<crate::host::functions::HostPayload>,
 }
 
-/// One member of an outcome: a specification checked or built, or one
-/// submission section composed.
 pub(crate) struct Member {
-    /// The specification's name in its project, when it has one.
     pub(crate) name: Option<String>,
     /// The specification a project operation's issues name as their entry;
     /// absent for an operation on one specification.
@@ -58,15 +45,12 @@ pub(crate) struct Member {
 }
 
 pub(crate) enum Work {
-    /// A check's findings, with what locates them.
     Checked(Vec<Diagnostic>, Arc<Locator>),
     Built(Box<Run>),
     Composed(Box<DefineBuild>),
 }
 
 impl Member {
-    /// The member's issues, each naming its specification as its entry in a
-    /// project operation.
     pub(crate) fn issues(&self) -> Vec<Diagnostic> {
         let mut issues = match &self.work {
             Work::Checked(issues, _) => issues.clone(),
@@ -79,7 +63,6 @@ impl Member {
         issues
     }
 
-    /// What locates the member's issues: the documents it read.
     fn locator(&self) -> &Locator {
         match &self.work {
             Work::Checked(_, locator) => locator,
@@ -88,7 +71,6 @@ impl Member {
         }
     }
 
-    /// The member's issues as [`Member::issues`] gives them, located.
     pub(crate) fn report(&self) -> Report {
         Report::located(&self.issues(), self.locator())
     }
@@ -118,23 +100,18 @@ impl Member {
     }
 }
 
-/// One submission section's composition with its rendered artifacts, a
-/// member of a [`crate::Submission`]. Only the save of the submission that
-/// holds it writes, through the resolver.
+/// One submission section's composition with its rendered artifacts. Only
+/// the save of the submission that holds it writes, through the resolver.
 pub(crate) struct DefineBuild {
     inner: yamaa_application::file_define::Define,
     /// The issues of the composition as it was made: a later save's refusal
     /// joins its issues, never these.
     composed: Vec<Diagnostic>,
-    /// What locates its issues: the project file, the files it reads and the
-    /// specifications its section lists.
     locator: Arc<Locator>,
 }
 
 impl DefineBuild {
-    /// Compose `section` of the project file `project` through the engine's
-    /// resolver, with `created` as its creation time when given. The caller
-    /// has found that the project declares `section` (PROJECT-14).
+    /// The caller has found that the project declares `section` (PROJECT-14).
     pub(crate) fn compose(
         shared: &EngineShared,
         project: &str,
@@ -175,9 +152,8 @@ impl DefineBuild {
         self.inner.artifacts().len().saturating_sub(1)
     }
 
-    /// The files a save of this composition writes, in publication order:
-    /// each transport file, then define.xml (JSON-14). `None` when the
-    /// composition, or an earlier save of it, failed.
+    /// The files a save of this composition writes, in publication order.
+    /// `None` when the composition, or an earlier save of it, failed.
     pub(crate) fn plan(&self) -> Option<Vec<publication::File<'_>>> {
         self.inner.plan()
     }
@@ -188,16 +164,12 @@ impl DefineBuild {
         self.inner.record(committed, stopped);
     }
 
-    /// Record a save stopped at this composition for `issues`, before any of
-    /// its files was written.
     pub(crate) fn refuse(&mut self, issues: Vec<Diagnostic>) {
         self.inner.refuse_save(issues);
     }
 }
 
 impl Outcome {
-    /// The outcome of an operation that a project-level finding refused
-    /// before any member, located by `locator`.
     pub(crate) fn refused(issues: Vec<Diagnostic>, locator: Arc<Locator>) -> Self {
         Self {
             members: Vec::new(),
@@ -222,13 +194,10 @@ impl Outcome {
         Status::of_all(&self.issues, self.members.iter().map(Member::status))
     }
 
-    /// Every member's timings, in member order.
     pub(crate) fn timings(&self) -> Timings {
         Timings::joined(self.members.iter().map(Member::timings))
     }
 
-    /// Save every member as one save, whose refusals name `subject`, polling
-    /// `token`; see [`save`].
     pub(crate) fn save(
         &mut self,
         operation: Operation,
@@ -268,20 +237,17 @@ pub(crate) enum Operation {
     Submission,
 }
 
-/// One member as a save sees it.
 pub(crate) enum Part<'a> {
-    /// A specification's build, with its identity in a project run.
     Built {
         identity: Option<&'a str>,
         build: &'a mut Build,
     },
-    /// One submission section's composition.
-    Composed { define: &'a mut DefineBuild },
+    Composed {
+        define: &'a mut DefineBuild,
+    },
 }
 
 impl Part<'_> {
-    /// The part's issues, each naming its specification as its entry in a
-    /// project run.
     fn issues(&self) -> Vec<Diagnostic> {
         match self {
             Self::Built {
@@ -297,7 +263,6 @@ impl Part<'_> {
         }
     }
 
-    /// The part's issues as [`Part::issues`] gives them, located.
     fn report(&self) -> Report {
         let locator = match self {
             Self::Built { build, .. } => build.locator(),
@@ -306,15 +271,11 @@ impl Part<'_> {
         Report::located(&self.issues(), locator)
     }
 
-    /// The refusal of a save of `subject` stopped at this part, which wrote
-    /// `paths`: the part's issues say why.
     fn refusal(&self, subject: &str, paths: Vec<String>) -> Failure {
         Failure::rejected(Action::Save(subject), &self.report()).with_paths(paths)
     }
 }
 
-/// One planned part: its position, its files' positions in save order, and
-/// what a run's save admitted for them.
 struct Planned {
     part: usize,
     files: Range<usize>,
@@ -345,11 +306,9 @@ struct Planned {
 /// carries those issues and the paths written before it (P-API-1). A save
 /// that wrote every planned file still refuses when a run failed, with every
 /// run's issues, or when a section stopped it, with that section's issues.
-/// Every refusal is D39's error text for saving `subject`, the result's
-/// subject, whichever member stopped it, and each issue is located by the
-/// documents of the operation or part that found it: `locator` for the
-/// `refusal` that refused the whole operation. A cancelled save records
-/// nothing on its parts, so the result can be saved again.
+/// Every refusal is D39's error text for saving `subject`, whichever member
+/// stopped it. A cancelled save records nothing on its parts, so the result
+/// can be saved again.
 pub(crate) fn save(
     refusal: &[Diagnostic],
     locator: &Locator,
@@ -378,7 +337,6 @@ pub(crate) fn save(
         .iter()
         .any(|part| matches!(part, Part::Built { build, .. } if !build.accepted()));
 
-    // 1. Plan every part's files.
     let mut files = Vec::new();
     let mut planned = Vec::new();
     let mut ended = None;
@@ -414,7 +372,6 @@ pub(crate) fn save(
             admitted,
         });
     }
-    // 2. Open and stage every file, polling between two partitions of one.
     let staged = match unplanned {
         // A run whose report cannot be recorded refuses the save unstaged.
         Some(_) => None,
@@ -443,7 +400,7 @@ pub(crate) fn save(
     if matches!(&staged, Err(stop) if matches!(stop.cause, Cause::Cancelled)) {
         return Err(Failure::cancelled(action));
     }
-    // 3. D74: poll once more, after every file is staged and before the first
+    // D74: poll once more, after every file is staged and before the first
     // commit; a cancelled save aborts what it staged and writes nothing.
     if staged.is_ok() && token.is_cancelled() {
         if let Ok(staged) = staged {
@@ -451,7 +408,6 @@ pub(crate) fn save(
         }
         return Err(Failure::cancelled(action));
     }
-    // 4. Commit in order.
     let committed = staged.and_then(publication::Staged::commit);
     let (written, mut stop) = match committed {
         Ok(written) => (written, None),

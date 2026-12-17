@@ -6,15 +6,6 @@
 //! snapshot that writes nothing until `save`. A lazy object also keeps a
 //! [`Plans`] holder, which its requests reuse, so a later run reuses what an
 //! earlier run compiled once the run-start check finds the files unchanged.
-//!
-//! Every operation produces one outcome: its members in run order and the
-//! project-level issues that refused the whole operation. A specification run
-//! is a producer graph of one member; a project run is a graph of every
-//! specification in its scope, producer first. [`Check`], [`Run`],
-//! [`ProjectRun`] and [`Submission`] are views of the outcome, and each
-//! computes its [`Status`] from the issues and the build, never storing it.
-//! Each prints its [`Summary`] (D37), and a refusal's message is D39's error
-//! text, both rendered by [`crate::text`].
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -37,8 +28,7 @@ use crate::stream::Streamed;
 use crate::table::Table;
 use crate::text::{self, Action, Head, MemberLine, Summary};
 
-/// The status of a result or of one member of it (P-STATUS-1). Rust computes
-/// it from the issues and the build; it is never stored. A warning never
+/// The status of a result or of one member of it (P-STATUS-1). A warning never
 /// changes it, and `status` describes the operation, not a later save.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,8 +63,6 @@ impl Status {
         }
     }
 
-    /// `succeeded` exactly when every member succeeded and no issue fails
-    /// the whole operation.
     pub(crate) fn of_all(issues: &[Diagnostic], members: impl IntoIterator<Item = Status>) -> Self {
         if !fails(issues) && members.into_iter().all(|status| status == Self::Succeeded) {
             Self::Succeeded
@@ -88,15 +76,10 @@ impl Status {
 /// without study data or project code.
 pub struct Check {
     outcome: Outcome,
-    /// The path as given.
     subject: String,
 }
 
 impl Check {
-    /// The check of the one specification at `subject`, the path as given,
-    /// whose `issues` `locator` locates.
-    /// `measured` holds the time its preparation took, and `reporter` says
-    /// whether its progress callback failed.
     fn of(
         subject: &str,
         (issues, locator): (Vec<yamaa_core::diagnostic::Diagnostic>, Arc<Locator>),
@@ -213,8 +196,6 @@ impl Run {
         text::summary(head, &[], &self.build.report().diagnostics)
     }
 
-    /// The violated warnings of the run's report, located, which the
-    /// command line names after the issues ([`text::warnings`]).
     pub(crate) fn warnings(&self) -> Vec<crate::diagnostic::Diagnostic> {
         text::warnings(self.build.run_report(), self.build.locator())
     }
@@ -229,8 +210,6 @@ impl Run {
     }
 }
 
-/// The issue that fails an operation whose progress callback failed, at its
-/// `step`, or none (#3762).
 fn progress_failure(reporter: &Reporter, step: Step) -> Vec<Diagnostic> {
     match reporter.failed() {
         true => vec![reporter.failure(step)],
@@ -245,34 +224,24 @@ fn request<'a>(specification: &'a str, project: Option<&'a str>) -> Request<'a> 
     }
 }
 
-/// The identities of a specification and of its project file, resolved as
-/// compilation resolves them: what a kept plan was compiled from.
 pub(crate) type PlanKey = (String, Option<String>);
 
 /// The compiled plans a host's lazy object keeps between runs (#2821), one
 /// for each specification and project identity its runs compiled.
 ///
-/// The run of a request given a holder with [`SpecRequest::reusing`] or
-/// [`ProjectRequest::reusing`] first resolves the request's paths exactly as
-/// compilation does: absolute against the current working directory, with
-/// each parent directory canonical. A kept plan is reused only when those
-/// identities equal the ones it was compiled from, so a relative path after
-/// a working-directory change, or a path through a retargeted link, compiles
-/// anew (#3069). Its run-start check must then find every file it was
-/// compiled from unchanged: the specification, its layers, dictionaries and
-/// linked producing specifications, the project file, and the lock, function
-/// files and codelist files it declares. Otherwise the run compiles again,
-/// exactly as a one-shot run does, and keeps the new plan; a refused
-/// compilation, or a cancelled run, keeps nothing new. A run replaces only
-/// the plan of the identity it resolves to, so one holder may serve several
-/// requests, and keeps a plan for each identity its runs compiled, such as
-/// the one a relative path named before the working directory changed,
-/// until [`Plans::clear`]; a project run drops the plans of what its file no
-/// longer lists ([`ProjectRequest::reusing`]). Every run reads its inputs
-/// and activates the
-/// project functions afresh, so a reused run differs from a one-shot run
-/// only in time. A request given no holder runs through an empty one: each
-/// of its runs is a one-shot run.
+/// A run resolves the request's paths exactly as compilation does: absolute
+/// against the current working directory, with each parent directory
+/// canonical. A kept plan is reused only when those identities equal the ones
+/// it was compiled from, so a relative path after a working-directory change,
+/// or a path through a retargeted link, compiles anew (#3069). Its run-start
+/// check must then find every file it was compiled from unchanged. Otherwise
+/// the run compiles again, exactly as a one-shot run does, and keeps the new
+/// plan; a refused compilation, or a cancelled run, keeps nothing new. A run
+/// replaces only the plan of the identity it resolves to, so one holder may
+/// serve several requests, and keeps a plan for each identity its runs
+/// compiled until [`Plans::clear`]. Every run reads its inputs and activates
+/// the project functions afresh, so a reused run differs from a one-shot run
+/// only in time.
 ///
 /// A kept plan holds no project functions or observer: it runs through the
 /// calling engine's. A holder is `Send` and `Sync`. Its lock is held only to
@@ -294,7 +263,6 @@ impl Plans {
         self.kept().len()
     }
 
-    /// Whether the holder keeps no plan.
     pub fn is_empty(&self) -> bool {
         self.kept().is_empty()
     }
@@ -310,13 +278,10 @@ impl Plans {
         self.kept.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The plan kept for `identity`, if any.
     pub(crate) fn get(&self, identity: &PlanKey) -> Option<Plan> {
         self.kept().get(identity).cloned()
     }
 
-    /// Keep `plan` for `identity`, or forget what `identity` kept when there
-    /// is no plan to keep or its compilation was refused.
     pub(crate) fn replace(&self, identity: PlanKey, plan: Option<&Plan>) {
         let replaced = {
             let mut kept = self.kept();
@@ -328,7 +293,6 @@ impl Plans {
         drop(replaced);
     }
 
-    /// Forget every kept plan whose identity `keep` rejects.
     pub(crate) fn retain(&self, keep: impl Fn(&PlanKey) -> bool) {
         let dropped = {
             let mut kept = self.kept();
@@ -351,49 +315,27 @@ impl Plans {
     }
 }
 
-/// One member of a producer graph: the specification to build, with its
-/// project, and what decides whether it builds.
 pub(crate) struct Node<'a> {
-    /// The specification's name in its project, when it has one.
     pub(crate) name: Option<String>,
-    /// What a project run names the member by: its listed name, or the path
-    /// the project file lists when the listing could not be read. A
-    /// specification run has none and names its dataset or the path as
-    /// given.
     pub(crate) label: Option<String>,
     pub(crate) identity: Option<String>,
     pub(crate) request: Request<'a>,
-    /// What the request resolves to now, for a kept plan.
     pub(crate) plan: Option<PlanKey>,
-    /// Findings that stop the member before it builds.
     pub(crate) refused: Vec<Diagnostic>,
-    /// The producers it reads, by node, each with the finding the member
-    /// reports when that producer did not complete.
     pub(crate) producers: Vec<(usize, Diagnostic)>,
-    /// The producer identity and location under which consumers read the
-    /// member's artifact.
     pub(crate) artifact: Option<(String, String)>,
-    /// What locates the findings that stop the member before it builds: the
-    /// project's documents, or none for a specification run.
     pub(crate) locator: Arc<Locator>,
 }
 
-/// Whether one member of a producer graph builds.
 pub(crate) enum Admission {
-    /// It builds.
     Builds,
-    /// It does not: these findings refuse it, its own or one for each
-    /// producer that did not complete.
     Refused(Vec<Diagnostic>),
-    /// A producer before it has not finished.
     Waiting,
 }
 
 impl Node<'_> {
-    /// Whether the member at `position` builds, given whether each producer
-    /// `completed`, or none for one that has not finished. Its own findings
-    /// refuse it first; a producer that is not before it in run order has
-    /// not completed when it builds.
+    /// A producer that is not before the member in run order has not
+    /// completed when it builds.
     pub(crate) fn admission(
         &self,
         position: usize,
@@ -417,13 +359,10 @@ impl Node<'_> {
         }
     }
 
-    /// What its progress events and timings name it by.
     pub(crate) fn observed_name(&self) -> &str {
         self.label.as_deref().unwrap_or(self.request.specification)
     }
 
-    /// The member as its outcome holds `build`: a project run names it by
-    /// its label.
     pub(crate) fn member(&self, build: Build) -> Member {
         let build = match &self.label {
             Some(label) => build.with_subject(label),
@@ -437,7 +376,6 @@ impl Node<'_> {
         }
     }
 
-    /// The build of the member that `issues` refuse.
     pub(crate) fn refused_build(&self, engine: &Engine, issues: Vec<Diagnostic>) -> Build {
         engine.refused_build(
             issues,
@@ -449,10 +387,7 @@ impl Node<'_> {
 
 impl Engine {
     /// The request of the specification `path`, which reads nothing until
-    /// one of its operations runs, as a host's specification object reads
-    /// nothing until a method runs. Its builders name the project file the
-    /// specification is read with, the [`Plans`] holder its runs reuse and
-    /// the [`CancellationToken`] its operations poll.
+    /// one of its operations runs.
     pub fn spec<'a>(&'a self, path: &'a str) -> SpecRequest<'a> {
         SpecRequest {
             engine: self,
@@ -465,10 +400,7 @@ impl Engine {
     }
 
     /// The request of the project file `path`, which reads nothing until one
-    /// of its operations runs, as a host's project object reads nothing
-    /// until a method runs. Its builders name the section its run and
-    /// submission take, the [`Plans`] holder its runs reuse and the
-    /// [`CancellationToken`] its operations poll.
+    /// of its operations runs.
     pub fn project<'a>(&'a self, path: &'a str) -> ProjectRequest<'a> {
         ProjectRequest {
             engine: self,
@@ -479,21 +411,14 @@ impl Engine {
         }
     }
 
-    /// Build every member of a producer graph once, publishing them in
-    /// order. A producer hands its artifact to its consumers in memory; a
-    /// member whose own findings refuse it, or whose producer did not
-    /// complete, does not build. Only cancellation fails the call: `token`
-    /// is polled before each member and as each builds, and a user
-    /// interrupt in project code cancels the call too (D46), so no later
-    /// member builds or calls project code. Each build reports its progress
-    /// to `reporter`, and once its callback has failed no later member is
-    /// published (#3762).
+    /// Only cancellation fails the call: `token` is polled before each member
+    /// and as each builds, and a user interrupt in project code cancels the
+    /// call too (D46), so no later member builds or calls project code. Once
+    /// the progress callback has failed no later member is published.
     ///
-    /// A graph of more than one member, on an engine whose partitions take
-    /// more than one thread and that reads through no caller resolver,
-    /// builds its members at once on those threads ([`crate::members`]);
-    /// any other builds them one at a time on the calling thread. Either
-    /// way the outcome and the progress events are the same.
+    /// Whether the members build at once on the partition threads
+    /// ([`crate::members`]) or one at a time on the calling thread, the
+    /// outcome and the progress events are the same.
     fn run_graph(
         &self,
         nodes: Vec<Node<'_>>,
@@ -520,8 +445,6 @@ impl Engine {
         })
     }
 
-    /// The members of [`Engine::run_graph`], built one at a time on the
-    /// calling thread, in order.
     fn build_serially(
         &self,
         nodes: &[Node<'_>],
@@ -572,10 +495,8 @@ impl Engine {
     }
 }
 
-/// One specification's operations: its path and the project file it is read
-/// with, the [`Plans`] holder its runs reuse and the [`CancellationToken`]
-/// its operations poll, which [`Engine::spec`] or [`ProjectRequest::spec`]
-/// gives and the builders below add to. A request reads nothing until an
+/// One specification's operations, which [`Engine::spec`] or
+/// [`ProjectRequest::spec`] gives. A request reads nothing until an
 /// operation runs, and each operation rereads the files, so one request can
 /// run any of them, any number of times.
 ///
@@ -590,8 +511,6 @@ impl Engine {
 #[derive(Clone)]
 pub struct SpecRequest<'a> {
     engine: &'a Engine,
-    /// The specification's path: as given, or the listed specification's
-    /// path resolved against the project file.
     path: Cow<'a, str>,
     inputs: BTreeMap<String, crate::InputFrame>,
     project: Option<&'a str>,
@@ -623,20 +542,18 @@ impl<'a> SpecRequest<'a> {
     }
 
     /// The same request, read with the project file `project` when one is
-    /// given ([`Self::project`]) and with none otherwise, as a host's
-    /// optional project argument asks.
+    /// given ([`Self::project`]) and with none otherwise.
     pub fn set_project(mut self, project: Option<&'a str>) -> Self {
         self.project = project;
         self
     }
 
-    /// The same request, whose runs reuse the plans `plans` keeps, as a
-    /// host's specification object runs: the first run compiles the
-    /// specification and keeps its plan, and a later run reuses that plan
-    /// when its paths still resolve to the files it was compiled from and the
-    /// run-start check finds every one of them unchanged, and compiles again
-    /// otherwise, so no run uses stale or moved files. The holder keeps this
-    /// specification's plan alone. See [`Plans`].
+    /// The same request, whose runs reuse the plans `plans` keeps: the first
+    /// run compiles the specification and keeps its plan, and a later run
+    /// reuses that plan when its paths still resolve to the files it was
+    /// compiled from and the run-start check finds every one of them
+    /// unchanged, and compiles again otherwise, so no run uses stale or moved
+    /// files. The holder keeps this specification's plan alone.
     pub fn reusing(mut self, plans: &'a Plans) -> Self {
         self.plans = Some(plans);
         self
@@ -645,8 +562,7 @@ impl<'a> SpecRequest<'a> {
     /// The same request, whose operations poll `token`: a cancelled
     /// operation fails with a
     /// [`FailureKind::Cancelled`](crate::FailureKind::Cancelled) failure, with no
-    /// result and no issue. See [`CancellationToken`] for where an operation
-    /// polls it.
+    /// result and no issue.
     pub fn cancel_with(mut self, token: &'a CancellationToken) -> Self {
         self.token = Some(token);
         self
@@ -654,26 +570,22 @@ impl<'a> SpecRequest<'a> {
 
     /// The specification's path: as given to [`Engine::spec`], or, for a
     /// request [`ProjectRequest::spec`] gives, the listed specification's
-    /// path resolved against the project file, as checks and builds receive
-    /// it.
+    /// path resolved against the project file.
     pub fn path(&self) -> &str {
         &self.path
     }
 
-    /// The request as compilation and the check read it.
     fn request(&self) -> Request<'_> {
         let mut request = request(&self.path, self.project);
         request.inputs = Some(&self.inputs);
         request
     }
 
-    /// The token the operations poll: the request's, or else one that
-    /// nothing cancels. A clone shares the request's flag and probe.
+    /// A clone shares the request's flag and probe.
     fn token(&self) -> CancellationToken {
         self.token.cloned().unwrap_or_default()
     }
 
-    /// The progress of one operation, reported to the engine's callback.
     fn reporter(&self) -> Reporter {
         Reporter::new(self.engine.shared().progress.clone())
     }
@@ -955,8 +867,6 @@ impl<'a> SpecRequest<'a> {
         resolved_value(&self.path, resolved.to_value())
     }
 
-    /// The cancellation of an operation that reads the specification:
-    /// `cannot read <path>: operation cancelled`.
     fn cancelled(&self) -> Failure {
         Failure::cancelled(Action::Read(&self.path))
     }
@@ -973,8 +883,6 @@ impl std::fmt::Debug for SpecRequest<'_> {
     }
 }
 
-/// The resolved tree as the artifact's codec reads it. Facts the engine
-/// cannot represent are an engine fault, refused with `engine_rejected`.
 fn resolved_value(
     specification: &str,
     tree: Option<yamaa_core::json::Value>,
@@ -991,10 +899,6 @@ fn resolved_value(
     Ok(context_value_from_core(&tree))
 }
 
-/// The section a caller names, which must be one `read` declares. Any other
-/// text, a name outside `sdtm`, `adam` and `send` included, refuses the call
-/// as `cannot select <section>`, with `unknown_section` naming the sections
-/// the project declares (PROJECT-14).
 fn select(
     read: &yamaa_application::project_scope::Project,
     section: Option<&str>,
@@ -1015,8 +919,6 @@ fn select(
         })
 }
 
-/// What a project operation's summary names: the project path as given,
-/// then `, section <s>` when a section was named.
 fn project_subject(project: &str, section: Option<&str>) -> String {
     match section {
         Some(section) => format!("{project}, section {section}"),
@@ -1056,7 +958,6 @@ impl ProjectRun {
             .collect()
     }
 
-    /// The run of the specification named `name`.
     pub fn get(&self, name: &str) -> Option<&Run> {
         self.outcome
             .members
@@ -1092,9 +993,7 @@ impl ProjectRun {
 
     /// The printed text (D37, P-PRINT-1): `yamaa project run of <path>[,
     /// section <s>]: <status>, <k> specifications, <n> issues`, then one line
-    /// per member of [`ProjectRun::members`], then the first issue. A member
-    /// line gives the name, the status, the size and the issue count, and a
-    /// member's own summary is its run's, [`Run::summary`].
+    /// per member of [`ProjectRun::members`], then the first issue.
     pub fn summary(&self) -> Summary {
         let members = self
             .members()
@@ -1180,7 +1079,6 @@ impl ProjectRun {
 pub struct Submission {
     outcome: Outcome,
     subject: String,
-    /// The creation time every section was composed with.
     created: String,
 }
 
@@ -1266,13 +1164,10 @@ impl Submission {
     }
 }
 
-/// One project file's operations: its path, the section its run and
-/// submission take, the [`Plans`] holder its runs reuse and the
-/// [`CancellationToken`] its operations poll, which [`Engine::project`] gives
-/// and the builders below add to. A request reads nothing until an operation
-/// runs, and each operation reads the project file afresh, so the scope and
-/// order of each follow the current file; one request can run any of them,
-/// any number of times.
+/// One project file's operations, which [`Engine::project`] gives. A request
+/// reads nothing until an operation runs, and each operation reads the
+/// project file afresh, so the scope and order of each follow the current
+/// file; one request can run any of them, any number of times.
 ///
 /// Without [`ProjectRequest::section`] a run builds, and a submission
 /// composes, every section; without [`ProjectRequest::reusing`] each run
@@ -1306,21 +1201,18 @@ impl<'a> ProjectRequest<'a> {
 
     /// The same request, whose run and submission take the one section
     /// `section` when one is given ([`Self::section`]) and every section
-    /// otherwise, as a host's or the command line's optional section
-    /// argument asks.
+    /// otherwise.
     pub fn set_section(mut self, section: Option<&'a str>) -> Self {
         self.section = section;
         self
     }
 
-    /// The same request, whose runs reuse the plans `plans` keeps, as a
-    /// host's project object runs. The project file is read afresh every
-    /// time, so the run scope and order follow the current file, and each
-    /// listed specification is identified from that read: the plan an
-    /// earlier run kept for the same specification and project identities is
-    /// reused under the rule of [`SpecRequest::reusing`]. Plans kept for
-    /// anything the file no longer lists, or for another project file, are
-    /// dropped. See [`Plans`].
+    /// The same request, whose runs reuse the plans `plans` keeps. Each
+    /// listed specification is identified from the current read of the
+    /// project file: the plan an earlier run kept for the same specification
+    /// and project identities is reused under the rule of
+    /// [`SpecRequest::reusing`]. Plans kept for anything the file no longer
+    /// lists, or for another project file, are dropped.
     pub fn reusing(mut self, plans: &'a Plans) -> Self {
         self.plans = Some(plans);
         self
@@ -1329,8 +1221,7 @@ impl<'a> ProjectRequest<'a> {
     /// The same request, whose operations poll `token`: a cancelled
     /// operation fails with a
     /// [`FailureKind::Cancelled`](crate::FailureKind::Cancelled) failure, with no
-    /// result and no issue. See [`CancellationToken`] for where an operation
-    /// polls it.
+    /// result and no issue.
     pub fn cancel_with(mut self, token: &'a CancellationToken) -> Self {
         self.token = Some(token);
         self
@@ -1341,29 +1232,24 @@ impl<'a> ProjectRequest<'a> {
         self.path
     }
 
-    /// The token the operations poll: the request's, or else one that
-    /// nothing cancels. A clone shares the request's flag and probe.
+    /// A clone shares the request's flag and probe.
     fn token(&self) -> CancellationToken {
         self.token.cloned().unwrap_or_default()
     }
 
-    /// The progress of one operation, reported to the engine's callback.
     fn reporter(&self) -> Reporter {
         Reporter::new(self.engine.shared().progress.clone())
     }
 
-    /// The cancellation of an operation that reads the project file:
-    /// `cannot read <path>: operation cancelled`.
     fn cancelled(&self) -> Failure {
         Failure::cancelled(Action::Read(self.path))
     }
 
     /// The request of the listed specification whose `domain` is `name`,
-    /// read with this project file, as a host's project object gives a
-    /// specification object: its [`SpecRequest::path`] is the listed
+    /// read with this project file: its [`SpecRequest::path`] is the listed
     /// specification's, and its operations poll this request's token. It
     /// reuses none of this request's plans: [`SpecRequest::reusing`] gives it
-    /// a holder of its own, as each host object keeps its own.
+    /// a holder of its own.
     ///
     /// Every refusal names the call as `cannot select <name>` (D39): a
     /// project that cannot be read, one that lists a name twice, or a name it
@@ -1501,7 +1387,6 @@ impl<'a> ProjectRequest<'a> {
             if token.is_cancelled() {
                 return Err(self.cancelled());
             }
-            // Once the progress callback failed, no later specification is read.
             if reporter.failed() {
                 break;
             }
@@ -1530,10 +1415,6 @@ impl<'a> ProjectRequest<'a> {
             });
         }
         let mut issues = read.check_findings();
-        // A project whose specifications and project findings are clean is
-        // then composed, section by section, as far as composition goes
-        // without a published artifact: what `submission` would refuse
-        // without study data is reported now (PROJECT-7).
         let clean = !fails(&issues) && members.iter().all(|member| !fails(&member.issues()));
         if clean && !reporter.failed() {
             for section in read.define_sections() {
@@ -1618,7 +1499,6 @@ impl<'a> ProjectRequest<'a> {
                 subject,
             });
         }
-        // The run scope as a producer graph, in run order.
         let position = |listing: usize| {
             plan.steps()
                 .iter()
@@ -1691,8 +1571,6 @@ impl<'a> ProjectRequest<'a> {
         })
     }
 
-    /// What [`ProjectRequest::submission`] composes, every section with
-    /// `created` and `installed_version`.
     fn compose_sections(
         &self,
         created: Option<&str>,
@@ -1719,7 +1597,6 @@ impl<'a> ProjectRequest<'a> {
             if token.is_cancelled() {
                 return Err(self.cancelled());
             }
-            // Once the progress callback failed, no later section composes.
             if reporter.failed() {
                 break;
             }
@@ -1759,9 +1636,8 @@ impl std::fmt::Debug for ProjectRequest<'_> {
     }
 }
 
-/// What [`ProjectRequest::submission`] composes with. The struct is
-/// `#[non_exhaustive]`: start from [`SubmissionOptions::new`] and the
-/// `with_*` methods.
+/// What [`ProjectRequest::submission`] composes with. Start from
+/// [`SubmissionOptions::new`] and the `with_*` methods.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SubmissionOptions {
@@ -1789,7 +1665,6 @@ impl SubmissionOptions {
         }
     }
 
-    /// Compose every section with the creation time `created`.
     pub fn with_created(mut self, created: impl Into<String>) -> Self {
         self.created = Some(created.into());
         self
@@ -1883,7 +1758,7 @@ mod plan_tests {
 }
 
 // What a result shows of itself in a `{:?}` (#5080): its subject and status,
-// beside what names its parts, never its tables.
+// never its tables.
 impl std::fmt::Debug for Check {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Check")
@@ -1934,7 +1809,6 @@ impl std::fmt::Debug for Plans {
 mod tests {
     use super::*;
 
-    /// The text cells of one column of an issues table, in row order.
     fn cells(table: &Table, column: &str) -> Vec<Option<String>> {
         let public = table.public();
         let index = public.names().position(|name| name == column).unwrap();

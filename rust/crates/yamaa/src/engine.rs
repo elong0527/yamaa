@@ -1,15 +1,5 @@
 //! The supported engine surface: one [`Engine`] over the existing prepare,
-//! bind, execute and publish workflow. There is no second admission or
-//! evaluation route; all physical access goes through a resolver, and local
-//! files are just the default resolver.
-//!
-//! The use cases are the operations of the requests [`Engine::spec`] and
-//! [`Engine::project`] give, in [`crate::api`], and [`Engine`]'s methods in
-//! [`crate::file_type`], [`crate::odm`] and [`crate::table`]. Each build, of a
-//! specification alone or of one member of a project run, is an owned build
-//! internal to the facade; a [`crate::Run`] is its public view, and a result
-//! saves through [`crate::Run::save`], [`crate::ProjectRun::save`] or
-//! [`crate::Submission::save`], one save over its outcome.
+//! bind, execute and publish workflow.
 
 use std::num::NonZeroUsize;
 use std::sync::Arc;
@@ -29,38 +19,31 @@ use crate::progress::{Measured, Observed, ProgressCallback, ProgressEvent, Timin
 use crate::table::Table;
 
 /// Engine configuration. The struct is `#[non_exhaustive]`, so the `new`,
-/// `neutral` and `with_*` constructors below are the only way to build it,
-/// keeping additive field changes non-breaking. The default options are
-/// neutral, with an empty runtime identity.
+/// `neutral` and `with_*` constructors below are the only way to build it.
+/// The default options are neutral, with an empty runtime identity.
 #[non_exhaustive]
 #[derive(Default)]
 pub struct EngineOptions {
     pub resolver: Option<Arc<dyn ResourceResolver>>,
     /// The host language whose project functions the engine runs, or none
-    /// for an engine that claims no host language (see
-    /// [`EngineOptions::neutral`]).
+    /// for an engine that claims no host language.
     pub host_language: Option<HostLanguage>,
     pub runtime_name: String,
     pub runtime_version: String,
     pub functions: Option<Arc<dyn ProjectFunctions>>,
     /// How each run divides its driver input, or none to run it whole, the
-    /// default (see [`EngineOptions::with_partitions`]).
+    /// default.
     pub partitions: Option<Partitions>,
-    /// The callback every operation reports its progress to, or none (see
-    /// [`EngineOptions::with_progress`]).
     pub progress: Option<ProgressCallback>,
 }
 
 /// Partitioned execution: each run divides its driver input into partitions
 /// and runs each partition through every derivation step, holding only the
-/// decoded partitions it is deriving (#3830), up to four at once on threads
-/// of their own by default ([`Partitions::with_threads`], #4193); the output
-/// keys, checks and order then run once over every partition's rows. A run
-/// polls its token while it derives its partitions as well. Its result,
-/// output, issues and run report are the whole-table run's, and neither the
-/// partition boundaries nor the threads change any of them.
-///
-/// There are two strategies:
+/// decoded partitions it is deriving (#3830); the output keys, checks and
+/// order then run once over every partition's rows. A run polls its token
+/// while it derives its partitions as well. Its result, output, issues and
+/// run report are the whole-table run's, and neither the partition
+/// boundaries nor the threads change any of them.
 ///
 /// - [`Partitions::new`] divides the input into consecutive partitions of
 ///   `rows` records, the last holding the rest (#3697). When the
@@ -78,9 +61,8 @@ pub struct EngineOptions {
 ///   of its fields, copied unchanged. A specification that declares no key
 ///   runs over consecutive partitions of `rows` records.
 ///
-/// The partitions divide only what the partition-safety inventory lets
-/// them divide. A step that needs the whole table refuses the run before
-/// derivation: the run fails with `engine_rejected` (`step: execute`,
+/// A step that needs the whole table refuses the run before derivation: the
+/// run fails with `engine_rejected` (`step: execute`,
 /// `code: partition_global`) at that step's spec path. Under consecutive
 /// partitions that is a step that reads a window, an aggregate, a named or
 /// joined relation, SELF rows or a project function, or rows driven by an
@@ -94,7 +76,7 @@ pub struct EngineOptions {
 /// aggregate whose `key` pairs each. Every other step that needs the whole
 /// table refuses as it does under consecutive partitions.
 ///
-/// The records a step reads together must sit in one partition (#3830), so
+/// The records a step reads together must sit in one partition, so
 /// these steps refuse the run too: rows driven by an intermediate over the
 /// input, and an intermediate over the input with a `unique` check; under
 /// key-bounded partitions, a grouped row template, the key grain or an ODM
@@ -117,7 +99,7 @@ pub struct Partitions {
     pub whole_table_fallback: bool,
     /// How many partitions of one run derive at once, each on a thread of
     /// its own, and how many threads a project run's members and their
-    /// partitions share (#4193); see [`Partitions::with_threads`].
+    /// partitions share (#4193).
     pub threads: NonZeroUsize,
 }
 
@@ -195,28 +177,25 @@ impl Partitions {
 
     /// The same partitions, up to `threads` of one run deriving at once,
     /// each on a thread of its own (#4193), as the hosts' `threads` argument
-    /// and the command line's `--threads` ask.
-    /// Each thread decodes the partitions it derives from the held bytes of
-    /// a CSV or Parquet driver input; the calling thread reports progress
-    /// and polls the cancellation token. A Parquet output then encodes up
-    /// to `threads` of its row groups at once, and its file is byte for
-    /// byte the one a run on one thread saves (#4220). The result, its
-    /// issues, its report and the progress events, in order, are those of a
-    /// run on one thread.
-    /// A run with a step that calls a project function runs on the calling
-    /// thread alone, as does a run with one partition.
+    /// and the command line's `--threads` ask. The calling thread reports
+    /// progress and polls the cancellation token. A Parquet output then
+    /// encodes up to `threads` of its row groups at once, and its file is
+    /// byte for byte the one a run on one thread saves (#4220). The result,
+    /// its issues, its report and the progress events, in order, are those
+    /// of a run on one thread. A run with a step that calls a project
+    /// function runs on the calling thread alone, as does a run with one
+    /// partition.
     ///
     /// A project run builds its members at once on the same threads: a
     /// member starts once every member whose artifact it reads has
-    /// finished, while a thread is free, and its partitions take an equal
-    /// share of the free threads among the members ready to start, at least
-    /// one, so the members and their partitions never hold more than
-    /// `threads`. The calling thread publishes the members in run order,
-    /// so the result, its issues, its reports and the progress events, in
-    /// order, are those of a run on one thread; a member's events reach the
-    /// callback once it has built. A member that calls a project function
-    /// runs on the calling thread in its turn, as does every member of a
-    /// run that reads through a caller resolver.
+    /// finished, while a thread is free, and the members and their
+    /// partitions never hold more than `threads`. The calling thread
+    /// publishes the members in run order, so the result, its issues, its
+    /// reports and the progress events, in order, are those of a run on one
+    /// thread; a member's events reach the callback once it has built. A
+    /// member that calls a project function runs on the calling thread in
+    /// its turn, as does every member of a run that reads through a caller
+    /// resolver.
     ///
     /// Without it, up to four partitions derive at once, and no more than
     /// the threads the process may run on
@@ -228,16 +207,13 @@ impl Partitions {
         self
     }
 
-    /// The most partitions of one run that derive at once by default
-    /// (#4193): each one more holds one more decoded partition and its
-    /// run's working state, and a run on a shared machine keeps to a few of
-    /// its cores unless asked for more.
+    /// A run on a shared machine keeps to a few of its cores unless asked
+    /// for more.
     const DEFAULT_THREADS: NonZeroUsize = match NonZeroUsize::new(4) {
         Some(threads) => threads,
         None => unreachable!(),
     };
 
-    /// The default threads, or fewer when the process may run on fewer.
     fn default_threads() -> NonZeroUsize {
         std::thread::available_parallelism().map_or(NonZeroUsize::MIN, |available| {
             available.min(Self::DEFAULT_THREADS)
@@ -258,7 +234,7 @@ impl Partitions {
 impl EngineOptions {
     /// Configure one engine for a host language and runtime identity.
     /// The runtime name folds in the report identity (hosts pass their
-    /// language name, as today) alongside the runtime version.
+    /// language name) alongside the runtime version.
     pub fn new(host_language: HostLanguage, runtime_name: String, runtime_version: String) -> Self {
         Self {
             host_language: Some(host_language),
@@ -290,17 +266,15 @@ impl EngineOptions {
         }
     }
 
-    /// Serve resources through a caller-supplied resolver.
     pub fn with_resolver(mut self, resolver: Arc<dyn ResourceResolver>) -> Self {
         self.resolver = Some(resolver);
         self
     }
 
     /// Activate project functions through a caller-supplied capability.
-    /// Without one, the engine's host-functions port is the empty one: a build
-    /// that calls a project function reports unsupported before it reads data,
-    /// and every other build runs, with or without a project. An engine that
-    /// claims no host language never calls them.
+    /// Without one, a build that calls a project function reports unsupported
+    /// before it reads data, and every other build runs, with or without a
+    /// project. An engine that claims no host language never calls them.
     pub fn with_functions(mut self, functions: Arc<dyn ProjectFunctions>) -> Self {
         self.functions = Some(functions);
         self
@@ -401,7 +375,6 @@ pub(crate) struct Request<'a> {
 }
 
 impl<'a> Request<'a> {
-    /// Request the specification entry with no project.
     pub(crate) fn new(specification: &'a str) -> Self {
         Self {
             specification,
@@ -410,33 +383,29 @@ impl<'a> Request<'a> {
         }
     }
 
-    /// Request the specification entry with a project file.
     pub(crate) fn with_environment(mut self, environment: &'a str) -> Self {
         self.environment = Some(environment);
         self
     }
 }
 
-/// An embedder configures one engine and calls operations on it. The engine
-/// is cheap to clone over shared state; concurrent calls are independent
-/// attempts.
+/// The engine is cheap to clone over shared state; concurrent calls are
+/// independent attempts.
 #[derive(Clone)]
 pub struct Engine {
     shared: Arc<EngineShared>,
 }
 
 impl Engine {
-    /// Configure one engine from its options.
     pub fn new(options: EngineOptions) -> Self {
         Self {
             shared: Arc::new(EngineShared::from_options(&options)),
         }
     }
 
-    /// The Preparation half of a build: capture and admit the metadata
-    /// through the engine's resolver and compile the selected route, reading
-    /// no study data and activating nothing. A refused compilation still
-    /// returns a plan that owns its report.
+    /// The Preparation half of a build, reading no study data and activating
+    /// nothing. A refused compilation still returns a plan that owns its
+    /// report.
     fn compile(&self, request: &Request<'_>, observed: &Observed<'_>) -> Plan {
         let compiled = crate::internal::compile(
             &self.shared,
@@ -456,17 +425,12 @@ impl Engine {
     /// identity, whose files the run-start check finds unchanged, runs again;
     /// otherwise the request compiles and runs, and the call returns the new
     /// plan beside the build, which the caller keeps ([`Engine::keep`]) once
-    /// the whole run has ended uncancelled. Either way the run uses this
-    /// engine's project functions. In a project
-    /// run, an input whose `schema` link names a producer the run already
-    /// built reads that `held` artifact; every other input reads its saved
-    /// file.
+    /// the whole run has ended uncancelled. In a project run, an input whose
+    /// `schema` link names a producer the run already built reads that `held`
+    /// artifact.
     ///
-    /// The run polls `token`, and so does this call once the member is
-    /// built: a cancelled build, or one whose project function raised the
-    /// host's interrupt (as [`ProjectFunctions::is_interrupt`] classifies
-    /// it), stops the call as [`Cancelled`] and is dropped with its plan.
-    /// `observed` takes the build's events and its measurements.
+    /// A cancelled build, or one whose project function raised the host's
+    /// interrupt, stops the call as [`Cancelled`] and is dropped with its plan.
     pub(crate) fn build_reusing(
         &self,
         plans: &crate::api::Plans,
@@ -477,7 +441,6 @@ impl Engine {
         token: &CancellationToken,
     ) -> Result<(Build, Option<Plan>), Cancelled> {
         let (plan, compiled) = self.plan_reusing(plans, request, identity.as_ref(), observed);
-        // A compilation has just captured the files it holds.
         let build = plan.run_through(
             &self.shared,
             crate::internal::RunInputs {
@@ -492,10 +455,6 @@ impl Engine {
         Ok((build, compiled.then_some(plan)))
     }
 
-    /// The end of a build of `plan` for `request`: a build that `token`
-    /// finds cancelled, or whose project function raised the host's
-    /// interrupt, stops the call as [`Cancelled`]; any other completes its
-    /// measurements and is named by its dataset, or else by the path.
     pub(crate) fn finish(
         build: Build,
         plan: &Plan,
@@ -511,11 +470,9 @@ impl Engine {
         Ok(build.with_subject(subject))
     }
 
-    /// The plan `request` runs: the one `plans` keeps for `identity`, what
-    /// the request resolves to now, when the run-start check finds its files
-    /// unchanged, or else a new compilation, with `true`. The choice is
-    /// counted in the measurements `observed` takes, which observes a
-    /// compilation.
+    /// The plan `request` runs: the one `plans` keeps for `identity` when the
+    /// run-start check finds its files unchanged, or else a new compilation,
+    /// with `true`.
     pub(crate) fn plan_reusing(
         &self,
         plans: &crate::api::Plans,
@@ -544,8 +501,6 @@ impl Engine {
     /// Keep the newly compiled `plan` in `plans` for `identity`, the identity
     /// it was compiled from: a request that resolves elsewhere meanwhile, or
     /// a refused compilation, keeps nothing, so its next run compiles again.
-    /// A run keeps its members' plans only once it has ended uncancelled: a
-    /// cancelled run keeps nothing new ([`crate::members`]).
     pub(crate) fn keep(
         &self,
         plans: &crate::api::Plans,
@@ -560,9 +515,6 @@ impl Engine {
         }
     }
 
-    /// A project-run specification that did not build, with the findings
-    /// that explain why, named by `subject` in what it prints and located by
-    /// `locator`, the project's.
     pub(crate) fn refused_build(
         &self,
         issues: Vec<Diagnostic>,
@@ -578,16 +530,11 @@ impl Engine {
         &self.shared
     }
 
-    /// The engine's shared configuration, owned, for a run that outlives
-    /// the call that started it.
     #[cfg(feature = "arrow")]
     pub(crate) fn shared_owned(&self) -> Arc<EngineShared> {
         Arc::clone(&self.shared)
     }
 
-    /// Resolve one specification entry into its owned inspection artifact,
-    /// reading through the engine's resolver; a refusal is the report of its
-    /// issues.
     pub(crate) fn resolve_specification(
         &self,
         request: &Request<'_>,
@@ -604,15 +551,10 @@ impl Engine {
     }
 }
 
-/// An owned build: one attempt with its output, run report and observations.
-/// Only the save of the result that holds it writes, through the resolver.
+/// An owned build. Only the save of the result that holds it writes, through
+/// the resolver.
 pub(crate) struct Build {
-    /// The member's result, or the findings that explain why it has none: a
-    /// refusal before it ran, or the refusal of a result its run could not
-    /// build.
     result: Result<Box<Domain>, Vec<Diagnostic>>,
-    /// What the build's timings are read from: its measurements, which also
-    /// count its saves.
     measured: Measured,
     /// The issues of the build as it was made: a later save's refusal joins
     /// the report, never these.
@@ -624,12 +566,11 @@ pub(crate) struct Build {
     /// builds no table (#3697).
     streamed: Option<(usize, usize)>,
     run_report: Option<Table>,
-    /// The host failures the attempt retained. The build owns them, and so
-    /// their original host objects, for as long as it lives, as the host
-    /// interface's ownership rules ask; nothing reads them once built.
+    /// The build owns the host failures, and so their original host objects,
+    /// for as long as it lives, as the host interface's ownership rules ask;
+    /// nothing reads them once built.
     _failures: Vec<FunctionError>,
     progress_cause: Option<crate::host::functions::HostPayload>,
-    /// Whether a project function raised the host's interrupt (D46).
     interrupted: bool,
     /// What the build's printed text and refusals name (P-PRINT-1): a
     /// project run member's listed name, or the path the project file lists
@@ -642,10 +583,6 @@ pub(crate) struct Build {
 }
 
 impl Build {
-    /// One build of a member: its `result`, the measurements its operation
-    /// observed and the host failures its run retained, of which one the
-    /// engine's project functions classify as an interrupt cancels the call.
-    /// `locator` locates its issues.
     pub(crate) fn new(
         result: Result<Box<Domain>, Vec<Diagnostic>>,
         failures: Vec<FunctionError>,
@@ -677,18 +614,15 @@ impl Build {
         build
     }
 
-    /// What locates the build's issues.
     pub(crate) fn locator(&self) -> &Arc<Locator> {
         &self.locator
     }
 
-    /// The same build, named by `subject` in what it prints.
     pub(crate) fn with_subject(mut self, subject: &str) -> Self {
         subject.clone_into(&mut self.subject);
         self
     }
 
-    /// What the build's printed text and refusals name.
     pub(crate) fn subject(&self) -> &str {
         &self.subject
     }
@@ -711,22 +645,17 @@ impl Build {
         self.domain().is_some_and(Domain::accepted)
     }
 
-    /// The accepted output's columns among the accepted dataset's, which the
-    /// batches of a stream of it project.
+    /// The accepted output's columns among the accepted dataset's.
     #[cfg(feature = "arrow")]
     pub(crate) fn projection(&self) -> Option<&[usize]> {
         self.domain()?.projection()
     }
 
-    /// Record that the accepted output, of `rows` rows and `columns`
-    /// columns, is read as a stream instead of a table.
     #[cfg(feature = "arrow")]
     pub(crate) fn streamed(&mut self, rows: usize, columns: usize) {
         self.streamed = Some((rows, columns));
     }
 
-    /// The accepted output's rows and columns, whether it is a table or read
-    /// as a stream; none when the build has no output.
     pub(crate) fn dimensions(&self) -> Option<(usize, usize)> {
         match self.domain().and_then(Domain::output_dimensions) {
             Some(dimensions) => Some(dimensions),
@@ -734,8 +663,6 @@ impl Build {
         }
     }
 
-    /// Borrow the output table, when the build produced one; the first
-    /// borrow builds it.
     pub(crate) fn output(&self) -> Option<&Table> {
         self.output
             .get_or_init(|| {
@@ -746,13 +673,11 @@ impl Build {
             .as_ref()
     }
 
-    /// Borrow the run report table, which every executed build holds,
-    /// success or failure. A build that never reached execution has none.
+    /// Every executed build holds a run report, success or failure.
     pub(crate) fn run_report(&self) -> Option<&Table> {
         self.run_report.as_ref()
     }
 
-    /// Borrow the build report with every diagnostic.
     pub(crate) fn report(&self) -> &Report {
         &self.report
     }
@@ -765,11 +690,10 @@ impl Build {
         }
     }
 
-    /// The build's status (P-STATUS-1), computed from its issues as built and
-    /// what it built: `skipped` when it did not run because every reason is a
-    /// run-scope producer that did not complete (PROJECT-11), `succeeded`
-    /// when it built its output with no error-severity issue, and `failed`
-    /// otherwise. A later save does not change it.
+    /// The build's status (P-STATUS-1), computed from its issues as built:
+    /// `skipped` when it did not run because every reason is a run-scope
+    /// producer that did not complete (PROJECT-11). A later save does not
+    /// change it.
     pub(crate) fn status(&self) -> crate::api::Status {
         use crate::api::Status;
         use yamaa_core::diagnostic::ConditionCode;
@@ -788,17 +712,13 @@ impl Build {
         }
     }
 
-    /// The accepted primary artifact's serialized bytes, shared, for the
-    /// consumers a project run builds later.
     pub(crate) fn artifact(&self) -> Option<Arc<[u8]>> {
         self.domain()?.artifact()
     }
 
-    /// The files a save of this build writes, in publication order, with
-    /// what the save admitted for them: the declared report file, then the
-    /// primary artifact unless `report_only` or the build failed (OUTPUT-10).
-    /// A build that never ran, or a failed one without a report file, writes
-    /// nothing.
+    /// The files a save of this build writes, in publication order: the
+    /// declared report file, then the primary artifact unless `report_only`
+    /// or the build failed (OUTPUT-10).
     pub(crate) fn plan(
         &self,
         report_only: bool,
@@ -829,14 +749,13 @@ impl Build {
         self.refresh();
     }
 
-    /// The phases the build ran, in the order they started (#3762).
     pub(crate) fn timings(&self) -> Timings {
         self.measured.timings()
     }
 
-    /// Fail the build with its issues and then `failure`, as when its
-    /// operation's progress callback failed (#3762): it keeps no output or
-    /// run report, so its save writes nothing, and its timings stay.
+    /// Fail the build, as when its operation's progress callback failed: it
+    /// keeps no output or run report, so its save writes nothing, and its
+    /// timings stay.
     pub(crate) fn fail(&mut self, failure: Vec<Diagnostic>) {
         let mut issues = self.issues();
         issues.extend(failure);
@@ -854,14 +773,11 @@ impl Build {
         self.refresh();
     }
 
-    /// Count one save of this build in its measurements, ending as `outcome`.
     pub(crate) fn measure_save(&self, outcome: &'static str) {
         self.measured.measurements().save_entered();
         self.measured.measurements().save_completed(outcome);
     }
 
-    /// Save this build as a run of one specification saves it, through the
-    /// one save every result shares; see [`crate::Run::save`].
     pub(crate) fn save(&mut self, token: &CancellationToken) -> Result<Vec<String>, Failure> {
         let subject = self.subject.clone();
         let cause = self.progress_cause.clone();
@@ -890,12 +806,10 @@ impl Build {
         }
     }
 
-    /// The build's observations as JSON; none when it never ran.
     pub(crate) fn observations(&self) -> Option<String> {
         self.domain().map(|domain| domain.observations_json())
     }
 
-    /// The build's observations enveloped with its operation's measurements.
     pub(crate) fn measured_observations(&self) -> String {
         self.measured.measurements().envelope(self.observations())
     }
@@ -915,8 +829,6 @@ pub(crate) struct ResolvedSpecification {
 }
 
 impl ResolvedSpecification {
-    /// The facts the artifact holds, as one owned tree, or none when the
-    /// engine cannot represent them.
     pub(crate) fn to_value(&self) -> Option<yamaa_core::json::Value> {
         self.inner.to_value().ok()
     }
@@ -1076,13 +988,11 @@ mod plain_build_tests {
         assert_eq!(run.output().unwrap().rows(), 2);
         // One run, input, base and two column rows; no handler or check.
         assert_eq!(run.report().unwrap().rows(), 5);
-        // The measured observations hold the observations as they are.
         let observed =
             crate::host_internal::observations(&run, false).expect("a run that began observes");
         assert!(crate::host_internal::observations(&run, true)
             .unwrap()
             .contains(&observed));
-        // The specification's run saves its one file and returns its path.
         let root = yamaa_adapters::canonical_path::canonicalize(&study.0).unwrap();
         let out = root.join("out.csv").to_str().unwrap().replace('\\', "/");
         assert_eq!(run.save(&token).unwrap(), [out]);

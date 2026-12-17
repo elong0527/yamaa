@@ -1,25 +1,9 @@
 //! The yamaa file lint (D40, P-LINT-1, P-LINT-2): how a file departs from
 //! the written form the style guide fixes, as one table.
 //!
-//! [`lint`] reads each file it names once, through the local file resolver,
-//! and returns the findings that remain as a [`Lint`], whose table has the
-//! [`LINT_COLUMNS`]: the file's absolute path with forward slashes, the
-//! one-based line and column where the departure starts, the finding (one of
-//! [`LINT_FINDINGS`]), its spec path (`$` for the root, in a 1.x file in the
-//! notation of the issues table) and a message. Rows come in argument order
-//! of the files, a directory's yamaa files of every file type in sorted path
-//! order, then by line, column and finding. The result also counts the files
-//! linted and names the files a fix rewrote, for the command line's summary
-//! line, `N lint findings in M of K files`. A 1.x specification that declares
-//! `parent` or `include` is also compared with the layers it inherits, read
-//! through the same resolver, for `partial_restatement` and
-//! `restated_inherited_value`; every 1.x specification is resolved through
-//! it for `unused_declaration`, and a project file that writes `functions`
-//! is prepared through it, with the specifications it lists, for
-//! `uncalled_function`. No fix rewrites any of the four. A file that declares
-//! `parent` or `include`, or that a specification of the call includes,
-//! itself or through the parent chain it inherits, is a layer, which
-//! `restated_default`, `unused_input_key` and `missing_label` do not read.
+//! [`lint`] reads each file it names once, through the local file resolver.
+//! Rows come in argument order of the files, a directory's yamaa files of
+//! every file type in sorted path order, then by line, column and finding.
 //!
 //! A comment `# yamaa-lint: allow <finding>, ... -- <reason>` directly above a
 //! field or an entry suppresses the named findings within it (P-LINT-1); a
@@ -28,13 +12,11 @@
 //!
 //! With `fix`, each file is first rewritten by the proved fixes: it is
 //! replaced, atomically, only when the fixed text reads as the same values
-//! with the same comments, or for a canonical rewrite of a 1.x file
-//! (`restated_default`, `scalar_as_text`, `number_for_text`,
-//! `redundant_long_form`) as those values with exactly that rewrite, and a
-//! second pass changes nothing; the table lists what remains. These named files are the only writes outside a
-//! specification's declared outputs. A file that cannot be read or admitted
-//! as YAML, or a directory that cannot be listed, refuses the whole call with
-//! the issue that says why, before any file is written.
+//! with the same comments, or for a canonical rewrite of a 1.x file as those
+//! values with exactly that rewrite, and a second pass changes nothing; the
+//! table lists what remains. A file that cannot be read or admitted as YAML,
+//! or a directory that cannot be listed, refuses the whole call with the
+//! issue that says why, before any file is written.
 
 use crate::api::Status;
 use crate::diagnostic::{ContextValue, Report};
@@ -42,16 +24,12 @@ use crate::error::Failure;
 use crate::table::Table;
 use crate::text::{self, Action, Summary};
 
-/// The lint table's columns, in order (P-LINT-2).
 pub const LINT_COLUMNS: &[&str] = &["file", "line", "column", "finding", "spec_path", "message"];
 
-/// Every value of the lint table's `finding` column.
 pub const LINT_FINDINGS: &[&str] = &yamaa_adapters::lint::FINDINGS;
 
 /// What [`lint`] found: the findings that remain, in table order, with the
-/// number of files it read and the files a fix rewrote. The hosts expose its
-/// status, [`table`](Lint::table) and rewritten paths; the command line prints each finding's
-/// [`text`](LintFinding::text), then the [`summary`](Lint::summary).
+/// number of files it read and the files a fix rewrote.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Lint {
@@ -133,7 +111,6 @@ impl Lint {
         &self.findings
     }
 
-    /// The number of files the call linted.
     pub fn files(&self) -> usize {
         self.files
     }
@@ -147,8 +124,7 @@ impl Lint {
     /// The summary line: `<n> lint findings in <m> of <k> files`, counting
     /// the findings that remain, the files that hold them and the files
     /// linted, then `; fixed <f> files` when the call fixed. Counts take the
-    /// singular noun for 1. Its [`Summary`] holds that one line, as every
-    /// result's printed text does.
+    /// singular noun for 1.
     pub fn summary(&self) -> Summary {
         let mut line = format!(
             "{} in {} of {}",

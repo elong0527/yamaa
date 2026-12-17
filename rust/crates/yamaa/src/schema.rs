@@ -2,13 +2,8 @@
 //! machine-readable contract that editors validate and complete a yamaa file
 //! against as it is typed.
 //!
-//! [`schema`] gives the JSON Schema of `spec`, `project`, `codelists`,
-//! `analysis_results` or `function` as canonical JSON text. It is the document that
-//! `tools/packaging/generate_json_schema.py` generates from the type's schema
-//! files and commits in `yaml/json/`, indented there for review. The
-//! engine embeds the committed file when it is built, so nothing is read at
-//! run time, and every host returns the same text, which the command line
-//! prints.
+//! The engine embeds the committed `yaml/json/` file when it is built, so
+//! nothing is read at run time, and every host returns the same text.
 
 use crate::error::Failure;
 use crate::file_type::FileType;

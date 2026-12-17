@@ -6,37 +6,28 @@
 //! are those of a run that builds one member at a time.
 //!
 //! - **Threads.** The members building at once and their partitions share
-//!   the engine's partition threads (the `threads` the hosts and the
-//!   command line take): a member starts while a thread is free, and its
-//!   partitions take an equal share of the free threads among the members
-//!   ready to start, at least one, which return to the budget when it ends.
-//!   So the members building at once and their partitions never hold more
-//!   than those threads.
+//!   the engine's partition threads: a member starts while a thread is free,
+//!   and its partitions take an equal share of the free threads among the
+//!   members ready to start, at least one, so they never hold more than
+//!   those threads.
 //! - **Progress.** A member on a thread reports its events to a reporter of
 //!   its own, which keeps them; the calling thread reports them to the
 //!   operation's callback as it publishes the member, in run order, so the
-//!   callback runs on the calling thread alone. Once the callback has
-//!   failed no later member is published, as no later member builds on one
-//!   thread, and the plans the members compiled are kept only once every
-//!   member is published, as on one thread.
+//!   callback runs on the calling thread alone.
 //! - **Project functions.** A member whose specification calls a project
 //!   function compiles on a thread, which hands its plan back; the calling
-//!   thread runs it in its turn, once every member before it is published,
-//!   holding one thread of the budget, so its activation and calls run on
-//!   the calling thread (FUNC-8).
+//!   thread runs it in its turn, so its activation and calls run on the
+//!   calling thread (FUNC-8).
 //! - **Cancellation.** The calling thread alone polls the operation's
 //!   token, whose probe a host answers on its own thread: at least every
 //!   [`POLL`] while it waits, and, as a run on one thread does, before it
 //!   publishes each member and once it has reported a member's events, so
-//!   a callback that cancels the run hears of no later member. Every
-//!   member's thread polls a [`CancellationToken::follower`] of it at its
-//!   own checkpoints. A cancelled run keeps nothing.
+//!   a callback that cancels the run hears of no later member. A cancelled
+//!   run keeps nothing.
 //! - **Panics.** A member's thread that panics stops the members after it
 //!   and starts none after it; its panic is held in its turn and raised on
 //!   the calling thread when the members before it are published, as a run
-//!   on one thread would raise it, once the other threads have ended. A run
-//!   that ends before that turn, cancelled or by a failed callback, drops
-//!   it.
+//!   on one thread would raise it.
 
 use std::any::Any;
 use std::cell::RefCell;
@@ -56,69 +47,49 @@ use crate::outcome::Member;
 use crate::plan::Plan;
 use crate::progress::{Measured, ProgressEvent, Reporter};
 
-/// How long the calling thread waits for a member before it polls the
-/// cancellation token again.
 const POLL: Duration = Duration::from_millis(10);
 
-/// What a member's thread hands back.
 enum Sent {
-    /// The member's build; the plan it compiled, which the holder keeps once
-    /// the whole run ends uncancelled; and the progress events it reported,
-    /// in order.
     Built {
         build: Box<Build>,
         compiled: Option<Plan>,
         events: Vec<ProgressEvent>,
     },
     /// The plan of a member whose run calls project functions, which the
-    /// calling thread runs; whether it was compiled now; what its timings
-    /// are read from; and the events its compilation reported.
+    /// calling thread runs.
     Host {
         plan: Plan,
         compiled: bool,
         measured: Measured,
         events: Vec<ProgressEvent>,
     },
-    /// The build was cancelled.
     Cancelled,
-    /// The thread panicked, with this payload.
     Panicked(Box<dyn Any + Send>),
 }
 
-/// One member as the calling thread follows it.
 enum Slot {
-    /// Waiting for a producer before it to finish.
     Waiting,
-    /// It builds once a thread is free.
     Ready,
-    /// Building on a thread.
     Running,
-    /// Ready to publish: refused, built, a plan for the calling thread, or
-    /// the panic its thread raised.
     Done(Sent),
     Published,
     /// Stopped after a member before it panicked; never published.
     Stopped,
 }
 
-/// How a pass of the calling thread's loop ended.
 enum Ended {
-    /// Every member to publish is published.
     Published,
     Cancelled,
     Panicked(Box<dyn Any + Send>),
 }
 
-/// What the calling thread holds while the members build.
 struct Schedule {
     slots: Vec<Slot>,
     /// Whether each member completed, with an artifact; none until known.
     completed: Vec<Option<bool>>,
-    /// The artifacts of the members that completed, for their consumers.
     held: HeldArtifacts,
     /// The threads of the budget no member holds.
     free: usize,
-    /// The members published so far, in run order.
     members: Vec<Member>,
     /// The plans the published members compiled, by position, which the
     /// holder keeps once the run ends uncancelled.
@@ -127,21 +98,17 @@ struct Schedule {
     panicked: Option<usize>,
 }
 
-/// The token of each member that started on a thread, a follower of the
-/// operation's, by position: cancelling one stops that member alone. Once
-/// dropped, as a scope ends or unwinds, it stops every member still
+/// Once dropped, as a scope ends or unwinds, it stops every member still
 /// building.
 struct Stops(RefCell<Vec<Option<CancellationToken>>>);
 
 impl Stops {
-    /// The token of the member at `position`, which starts now.
     fn start(&self, position: usize, token: &CancellationToken) -> CancellationToken {
         let follower = token.follower();
         self.0.borrow_mut()[position] = Some(follower.clone());
         follower
     }
 
-    /// Stop every member after `position` that started.
     fn after(&self, position: usize) {
         for follower in self.0.borrow().iter().skip(position + 1).flatten() {
             follower.cancel();
@@ -157,8 +124,6 @@ impl Drop for Stops {
     }
 }
 
-/// The members of `nodes`, in run order, built at once on up to `threads`
-/// threads, as [`Engine::run_graph`] publishes them.
 pub(crate) fn build(
     engine: &Engine,
     nodes: &[Node<'_>],
@@ -224,9 +189,6 @@ pub(crate) fn build(
     }
 }
 
-/// Build one member on its thread: compile it, or reuse the plan `plans`
-/// keeps, reporting to a reporter of its own; then run it with its share
-/// of the threads, unless it calls project functions.
 fn on_thread(
     engine: &Engine,
     node: &Node<'_>,
@@ -271,8 +233,6 @@ fn on_thread(
 }
 
 impl Schedule {
-    /// Decide each waiting member whose producers before it have finished:
-    /// it builds, or its findings refuse it, as on one thread.
     fn admit(&mut self, engine: &Engine, nodes: &[Node<'_>]) {
         for (position, node) in nodes.iter().enumerate() {
             if !matches!(self.slots[position], Slot::Waiting) {
@@ -294,8 +254,6 @@ impl Schedule {
         }
     }
 
-    /// Record that the member at `position` finished as `build`, holding its
-    /// artifact for its consumers.
     fn finished(&mut self, nodes: &[Node<'_>], position: usize, build: &Build) {
         let artifact = build.artifact();
         self.completed[position] = Some(artifact.is_some());
@@ -334,10 +292,9 @@ impl Schedule {
         started
     }
 
-    /// Take back what the member at `position`'s thread sent, returning its
-    /// `share` of the threads. A cancelled thread ends the run, unless a
-    /// member before it panicked, which stopped it; a panicked thread stops
-    /// the members after it, and its panic waits for its turn.
+    /// A cancelled thread ends the run, unless a member before it panicked,
+    /// which stopped it; a panicked thread stops the members after it, and
+    /// its panic waits for its turn.
     fn receive(
         &mut self,
         nodes: &[Node<'_>],
@@ -365,13 +322,9 @@ impl Schedule {
         None
     }
 
-    /// Publish the members that are done, in run order, as the calling
-    /// thread of a run on one thread would: true once every member to
-    /// publish is published, which is none after the progress callback
-    /// failed. As on one thread, the token is polled before each member and
-    /// once its events are reported, and a member's panic is raised in its
-    /// turn. A member whose run calls project functions runs here, in its
-    /// turn, once a thread of the budget is free.
+    /// Publish the members that are done, in run order: true once every
+    /// member to publish is published, which is none after the progress
+    /// callback failed.
     fn publish(
         &mut self,
         engine: &Engine,
@@ -443,8 +396,6 @@ impl Schedule {
         Ok(true)
     }
 
-    /// Run a member whose run calls project functions on the calling thread,
-    /// holding one thread of the budget, as a run on one thread builds it.
     fn on_calling_thread(
         &mut self,
         engine: &Engine,
@@ -473,10 +424,10 @@ impl Schedule {
 mod tests {
     use super::*;
 
-    /// The split of the threads the module states: in run order, while a
-    /// thread is free, each member ready to start takes the free threads
-    /// divided by the members still ready, rounded down, at least one. The
-    /// expected shares are worked by hand from that rule.
+    /// The split of the threads: in run order, while a thread is free, each
+    /// member ready to start takes the free threads divided by the members
+    /// still ready, rounded down, at least one. The expected shares are
+    /// worked by hand from that rule.
     #[test]
     fn members_ready_at_once_share_the_free_threads_at_least_one_each() {
         for (free, ready, expected) in [
@@ -511,7 +462,6 @@ mod tests {
         }
     }
 
-    /// Each slot's state, as the tests compare it.
     fn states(schedule: &Schedule) -> Vec<&'static str> {
         schedule
             .slots

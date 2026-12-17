@@ -5,7 +5,7 @@
 //! with its study, subject, event, form and item-group context. The thirty columns are
 //! [`ODM_COLUMNS`]: `SourceOrdinal` is an integer counting the items from one,
 //! `ValuePresent` and `IsNull` hold the text `true` or `false`, and every
-//! other column is nullable text, so the table is an ordinary engine input.
+//! other column is nullable text.
 //! Only a snapshot reads (ODM-1): a transactional document and one without
 //! `ClinicalData` are refused, and audit records, signatures, annotations,
 //! reference data and administrative data are skipped.
@@ -13,15 +13,10 @@
 //! A refusal is a [`FailureKind::Rejected`] failure with one issue, so a
 //! host's error carries it (#3030 D73, D158): a `source_odm_*` condition for
 //! the source, naming it as given in `context.path`; FILE-7's and FILE-8's
-//! conditions for a path that reaches no regular file; `value_not_permitted`
-//! at an option below its minimum; and `engine_rejected` for a file the host
-//! cannot read. A build without the `odm` feature fails with
-//! [`FailureKind::Unavailable`].
-//!
-//! The source is captured once through a resolver, as every other read is:
-//! the engine's, or else the local file resolver, which reads a local caller
-//! path from its parent and admits only a regular file, never a link (FILE-7,
-//! FILE-8).
+//! conditions for a path that reaches no regular file, or a link;
+//! `value_not_permitted` at an option below its minimum; and `engine_rejected`
+//! for a file the host cannot read. A build without the `odm` feature fails
+//! with [`FailureKind::Unavailable`].
 
 use std::path::Path;
 
@@ -35,8 +30,7 @@ use crate::text::Action;
 pub const ODM_COLUMNS: &[&str] = &yamaa_core::odm_items::COLUMNS;
 
 /// Bounds and archive selection for [`Engine::read_odm`]. Every limit is
-/// inclusive. The struct is `#[non_exhaustive]`: start from
-/// [`OdmOptions::new`] and the `with_*` methods.
+/// inclusive. Start from [`OdmOptions::new`] and the `with_*` methods.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OdmOptions {
@@ -73,25 +67,21 @@ impl OdmOptions {
         }
     }
 
-    /// Read the TAR member with exactly this name.
     pub fn with_archive_member(mut self, member: impl Into<String>) -> Self {
         self.archive_member = Some(member.into());
         self
     }
 
-    /// Bound the members a TAR input may contain.
     pub fn with_max_archive_members(mut self, limit: usize) -> Self {
         self.max_archive_members = limit;
         self
     }
 
-    /// Bound the XML bytes and the expansion of a compressed archive.
     pub fn with_max_expanded_bytes(mut self, limit: u64) -> Self {
         self.max_expanded_bytes = limit;
         self
     }
 
-    /// Bound the element nesting depth.
     pub fn with_max_xml_depth(mut self, limit: usize) -> Self {
         self.max_xml_depth = limit;
         self
@@ -107,8 +97,6 @@ impl OdmOptions {
     }
 }
 
-/// Every clinical item of the local file `source`, captured once through
-/// the local file resolver; a refusal names the path as given.
 fn read_local(source: &str, options: &OdmOptions) -> Result<Table, Failure> {
     table(
         yamaa_adapters::odm_xml::read(Path::new(source), &options.to_core()),
@@ -180,8 +168,6 @@ impl Engine {
     }
 }
 
-/// The table, or the refusal of reading `source`, named as given: one issue,
-/// or a capability or representation failure, which carries none.
 fn table(
     result: Result<yamaa_adapters::public_table::PublicTable, yamaa_adapters::odm_xml::Error>,
     source: &str,

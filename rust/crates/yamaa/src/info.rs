@@ -1,37 +1,27 @@
 //! Engine information (D41, P-INFO-1): what the engine is and where it runs.
 //!
-//! [`info`] gives the same six facts in every host, in this order: the engine
-//! version, the `yamaa:` language versions the engine reads, the optional
-//! features compiled into it, the host, the host's own version and the
-//! platform. The command line prints them for `yamaa --version`. A host names
-//! itself and its interpreter version; every other fact belongs to the
-//! compiled engine, and none is a build time, commit or toolchain, so the same
-//! source gives the same facts.
+//! [`info`] gives the same six facts in every host. None is a build time,
+//! commit or toolchain, so the same source gives the same facts.
 
-/// The hosts as written, one for each [`Host`] in declaration order: the
-/// closed vocabulary of [`Info::host`].
+/// The hosts as written, one for each [`Host`] in declaration order.
 pub const HOSTS: &[&str] = &["python", "r", "cli"];
 
-/// The optional format features as written, sorted, by their Cargo names:
-/// the closed vocabulary of [`Info::features`]. Every shipped package and
-/// binary compiles all four. The `arrow` feature, the Arrow form of tables,
-/// reads no format and is not one of them.
+/// The optional format features as written, sorted, by their Cargo names.
+/// Every shipped package and binary compiles all four. The `arrow` feature,
+/// the Arrow form of tables, reads no format and is not one of them.
 pub const FEATURES: &[&str] = &["odm", "parquet", "readstat", "yaml"];
 
 /// The host a caller runs in, as [`Info::host`] names it.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Host {
-    /// The Python package.
     Python,
-    /// The R package.
     R,
-    /// The `yamaa` command line.
     Cli,
 }
 
 impl Host {
-    /// The host as written: `python`, `r` or `cli`, one of [`HOSTS`].
+    /// The host as written, one of [`HOSTS`].
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Python => "python",
@@ -52,9 +42,8 @@ pub struct Info {
     /// up to the newest it implements (SCHEMA-2).
     pub language_versions: Vec<String>,
     /// The optional format features compiled into the engine, sorted, by
-    /// their Cargo names: those of [`FEATURES`] that this build compiles.
+    /// their Cargo names.
     pub features: Vec<&'static str>,
-    /// The host that asked.
     pub host: Host,
     /// The Python or R version the host runs on; `None` for the command
     /// line.

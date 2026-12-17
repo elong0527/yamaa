@@ -1,9 +1,7 @@
-//! The spelling of the standalone command line's worker protocol (#5100):
-//! its text, its values and its declared result types, which the binary
-//! writes and reads and the R package's compiled conversion writes for the
-//! R worker, so a result the R worker sends is spelled by the one
-//! implementation that reads it. `rust/crates/yamaa-cli/src/worker.rs`
-//! describes the protocol.
+//! The spelling of the standalone command line's worker protocol (#5100),
+//! which the binary writes and reads and the R package's compiled conversion
+//! writes for the R worker, so a result the R worker sends is spelled by the
+//! one implementation that reads it.
 
 use std::fmt::Write as _;
 
@@ -58,12 +56,10 @@ pub fn column_type_name(kind: ColumnType) -> &'static str {
         .map_or("str", Core::name)
 }
 
-/// The declared result type the protocol's `text` names, or none.
 pub fn column_type_named(text: &str) -> Option<ColumnType> {
     yamaa_core::value::ColumnType::from_name(text).map(ColumnType::from_core)
 }
 
-/// One value as the protocol spells it.
 pub fn encode_value(value: ScalarRef<'_>) -> String {
     match value {
         ScalarRef::Missing => "-".to_owned(),

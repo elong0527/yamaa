@@ -31,8 +31,7 @@ pub struct CancellationToken {
 }
 
 /// Why an internal step stopped: its token was found cancelled, or a project
-/// function raised the host's interrupt (D46). The operation that ran the
-/// step turns it into its own cancelled [`Failure`](crate::Failure).
+/// function raised the host's interrupt (D46).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Cancelled;
 
@@ -46,7 +45,6 @@ impl std::fmt::Debug for CancellationToken {
 }
 
 impl CancellationToken {
-    /// Create an uncancelled token.
     pub fn new() -> Self {
         Self {
             cancelled: Arc::new(AtomicBool::new(false)),
@@ -64,7 +62,6 @@ impl CancellationToken {
         }
     }
 
-    /// Cancel every handle sharing this flag.
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::SeqCst);
     }
@@ -84,11 +81,9 @@ impl CancellationToken {
         }
     }
 
-    /// A token for work on another thread (#4193): cancelled once this
-    /// token's flag is, or once it or a clone of it is cancelled, which
-    /// leaves this token as it is. It never asks this token's probe, which
-    /// a host answers on the calling thread alone; the calling thread polls
-    /// this token, and so raises the flag the follower reads.
+    /// A token for work on another thread (#4193). It never asks this token's
+    /// probe, which a host answers on the calling thread alone; the calling
+    /// thread polls this token, and so raises the flag the follower reads.
     pub(crate) fn follower(&self) -> Self {
         let leader = Arc::clone(&self.cancelled);
         Self::with_probe(move || leader.load(Ordering::SeqCst))
@@ -129,7 +124,6 @@ mod tests {
             format!("{token:?}"),
             "CancellationToken { cancelled: true, probe: true }"
         );
-        // A token cancelled directly never asks its probe.
         let never = CancellationToken::with_probe(|| panic!("asked"));
         never.cancel();
         assert!(never.is_cancelled());

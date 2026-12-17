@@ -1,11 +1,9 @@
 //! Streamed runs (#3697): a specification run whose output its consumer
 //! reads as a stream of Arrow batches, the consumer's pull driving the run.
 //!
-//! [`SpecRequest::stream`](crate::SpecRequest::stream) compiles a
-//! specification, or reuses the plan its request's [`Plans`](crate::Plans)
-//! holder kept, and returns a [`Streamed`] run before reading any study data
-//! or calling any project function. A [`Batches`] reader of its output
-//! produces it as it is read:
+//! [`SpecRequest::stream`](crate::SpecRequest::stream) returns a [`Streamed`]
+//! run before reading any study data or calling any project function. A
+//! [`Batches`] reader of its output produces it as it is read:
 //!
 //! - its first pull builds the run, through every barrier a whole-table run
 //!   has (admission, derivation, output keys, verification and the final
@@ -83,7 +81,6 @@ use crate::progress::{Measured, Reporter};
 use crate::table::Table;
 use crate::text::Action;
 
-/// Where a streamed run stands.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StreamProgress {
@@ -107,7 +104,6 @@ const PROGRESSES: [StreamProgress; 4] = [
     StreamProgress::Cancelled,
 ];
 
-/// The code of the progress `state` stands at.
 fn progress_code(state: &State) -> u8 {
     let progress = match state {
         State::Unread(_) => StreamProgress::Unread,
@@ -121,20 +117,17 @@ fn progress_code(state: &State) -> u8 {
         .map_or(u8::MAX, |position| position as u8)
 }
 
-/// What a run needs to be built.
 struct Pending {
     inputs: crate::internal::RunInputs,
     shared: Arc<EngineShared>,
     plan: Plan,
-    /// The measurements its compilation started, which its build continues.
     measured: Measured,
     reporter: Arc<Reporter>,
 }
 
 impl Pending {
-    /// Build the run, named `subject`, polling `token`; with `rows`, as a
-    /// stream of batches of at most that many records. None when the run
-    /// was cancelled.
+    /// Build the run; with `rows`, as a stream of batches of at most that
+    /// many records. None when the run was cancelled.
     fn build(
         self,
         subject: &str,
@@ -160,7 +153,6 @@ impl Pending {
             return None;
         }
         self.measured.measurements().complete(build.accepted());
-        // A failed progress callback fails the run, which keeps no output.
         if self.reporter.failed() {
             build.fail_progress(&self.reporter, yamaa_core::application_issue::Step::Build);
             return Some((
@@ -176,11 +168,9 @@ impl Pending {
 }
 
 enum State {
-    /// Nothing built, no reader started.
     Unread(Box<Pending>),
     /// A reader started the stream; its first pull builds the run.
     Taken(Box<Pending>),
-    /// The run was accepted; its batches are being read.
     Producing {
         run: Run,
         batches: PublicBatches,
@@ -191,9 +181,8 @@ enum State {
         run: Run,
         streamed: bool,
     },
-    /// An accepted output's batch could not be built: the stream ended with
-    /// this failure, and the run has no result, so nothing of it is
-    /// published.
+    /// An accepted output's batch could not be built: the run has no result,
+    /// so nothing of it is published.
     Failed(Failure),
     Cancelled,
 }
@@ -221,19 +210,15 @@ impl State {
 }
 
 struct Shared {
-    /// What the run's refusals name: the dataset name once read, or the
-    /// path as given.
     subject: String,
     schema: Option<SchemaRef>,
     token: CancellationToken,
-    /// The thread that started the run.
     owner: ThreadId,
     /// Whether building the run can call the host.
     host: bool,
     rows: NonZeroUsize,
     /// What the run's progress events name: the path as given.
     name: String,
-    /// The run's progress, which each batch handed out reports (#3762).
     reporter: Arc<Reporter>,
     /// A reader released while another call held the state, which the
     /// holder applies as its hold ends, or the next hold as it starts.
@@ -253,7 +238,6 @@ struct Held<'a> {
 }
 
 impl Held<'_> {
-    /// Publish where the run stands now, before the hold ends.
     fn publish(&self) {
         self.shared.publish(self);
     }
@@ -275,10 +259,9 @@ impl DerefMut for Held<'_> {
 
 impl Drop for Held<'_> {
     /// A reader released while this hold lasted left its release to it
-    /// ([`Batches::drop`]): apply it, publish, and release the lock. A
-    /// release recorded after that check is applied once the lock is free,
-    /// by holding the state again, unless another call holds it, whose own
-    /// hold then applies it, so no release is left pending.
+    /// ([`Batches::drop`]). A release recorded after that check is applied
+    /// once the lock is free, by holding the state again, unless another call
+    /// holds it, whose own hold then applies it, so no release is left pending.
     fn drop(&mut self) {
         let mut state = self.state.take();
         while let Some(mut held) = state {
@@ -300,20 +283,15 @@ impl Drop for Held<'_> {
 }
 
 impl Shared {
-    /// The refusal of reading the run for a failure of `kind`.
     fn refusal(&self, kind: FailureKind) -> Failure {
         Failure::of(Action::Read(&self.subject), kind)
     }
 
-    /// The refusal of reading the run that the failed `run`'s issues
-    /// explain, which ends its stream.
     fn failure(&self, run: &Run) -> Failure {
         Failure::rejected(Action::Read(&self.subject), run.build.report())
             .with_cause(self.reporter.cause())
     }
 
-    /// The refusal that ends the stream once the progress callback failed
-    /// (#3762), or none.
     fn progress_failure(&self) -> Option<Failure> {
         self.reporter.failed().then(|| {
             Failure::from_issues(
@@ -326,7 +304,6 @@ impl Shared {
         })
     }
 
-    /// The state, unless another call holds it.
     fn lock(&self) -> Result<Held<'_>, Failure> {
         let mut state = match self.try_hold() {
             Some(state) => state,
@@ -338,7 +315,6 @@ impl Shared {
         Ok(state)
     }
 
-    /// The state, unless another call holds it.
     fn try_hold(&self) -> Option<Held<'_>> {
         Some(Held {
             state: Some(self.guard()?),
@@ -346,8 +322,8 @@ impl Shared {
         })
     }
 
-    /// The lock of the state, unless another call holds it; a panic that
-    /// left it poisoned left it consistent, so it is taken all the same.
+    /// A panic that left the lock poisoned left the state consistent, so it
+    /// is taken all the same.
     fn guard(&self) -> Option<MutexGuard<'_, State>> {
         match self.state.try_lock() {
             Ok(state) => Some(state),
@@ -356,13 +332,10 @@ impl Shared {
         }
     }
 
-    /// Publish where the run stands as `state`, which is held, stands.
     fn publish(&self, state: &State) {
         self.progress.store(progress_code(state), Ordering::SeqCst);
     }
 
-    /// Refuse to build a run that can call the host off the thread that
-    /// started it.
     fn on_owner(&self) -> Result<(), Failure> {
         if self.host && std::thread::current().id() != self.owner {
             return Err(self.refusal(FailureKind::Stream {
@@ -383,9 +356,7 @@ pub struct Streamed {
 }
 
 impl Streamed {
-    /// A streamed run of `plan` through `engine`, polling `token`, whose
-    /// compilation `measured` measured and which reports to `reporter`. A
-    /// refused compilation's run has already ended: it holds its refusal and
+    /// A refused compilation's run has already ended: it holds its refusal and
     /// reads nothing.
     pub(crate) fn new(
         engine: &Engine,
@@ -574,7 +545,6 @@ impl DerefMut for RunGuard<'_> {
 }
 
 enum Mode {
-    /// Nothing pulled.
     Unstarted,
     /// This reader started the run's stream.
     Producing,
@@ -593,7 +563,6 @@ enum Mode {
 pub struct Batches {
     shared: Arc<Shared>,
     mode: Mode,
-    /// The batches this reader's stream has handed out.
     handed: usize,
 }
 
@@ -617,8 +586,7 @@ impl Batches {
     }
 
     /// Retain an external owner until the foreign consumer releases its
-    /// reader, telling it once when a pull ends the stream. Host bindings use
-    /// this for GC-visible callbacks and original causes.
+    /// reader, telling it once when a pull ends the stream.
     pub(crate) fn into_stream_with_lifetime(
         self,
         lifetime: impl StreamLifetime,
@@ -630,8 +598,6 @@ impl Batches {
         }))
     }
 
-    /// One pull that starts the stream, or continues the one this reader
-    /// started.
     fn pull(&mut self) -> Option<Result<RecordBatch, Failure>> {
         let shared = Arc::clone(&self.shared);
         let mut state = match shared.lock() {
@@ -661,7 +627,6 @@ impl Batches {
                         self.mode = Mode::Done;
                         return Some(Err(shared.failure(run)));
                     };
-                    // The reader owns its cursor over the kept table's batches.
                     let owned: Vec<RecordBatch> = table.batches().to_vec();
                     let mut batches = owned.into_iter();
                     let first = batches.next();
@@ -795,9 +760,6 @@ impl Iterator for Batches {
 }
 
 impl Drop for Batches {
-    /// Releasing the reader that started the stream before its last batch
-    /// cancels the run, and after it leaves the run its result; a reader that
-    /// started nothing changes nothing.
     fn drop(&mut self) {
         if !matches!(self.mode, Mode::Producing) {
             return;
@@ -810,34 +772,26 @@ impl Drop for Batches {
     }
 }
 
-/// The owner of a stream that [`Batches::into_stream`] exports: nothing.
 struct Unowned;
 
 impl StreamLifetime for Unowned {
     fn ended(&mut self) {}
 }
 
-/// A reader exported as an Arrow C stream, and the owner it keeps.
 struct Exported<T> {
     batches: Batches,
     lifetime: T,
-    /// Whether a pull ended the stream and told the owner so.
     told: bool,
 }
 
 impl<T: StreamLifetime> Iterator for Exported<T> {
     type Item = Result<RecordBatch, ArrowError>;
 
-    /// One pull from the Arrow crate's `extern "C"` `get_next`. A panic
-    /// while pulling ends the stream with the `stream_panic` code of
+    /// A panic while pulling ends the stream with the `stream_panic` code of
     /// [`FailureKind::Internal`] instead of unwinding into the C caller
-    /// (#2870, section 3.4); the run, which the pull left without a result,
-    /// is then cancelled.
-    ///
-    /// The pull that ends the stream, by its end or by an error that leaves
-    /// the reader done, tells the owner once, after the run's state is
-    /// released; a refusal that leaves the reader as it was does not. A
-    /// panic in the owner is contained as the pull's is, and then ignored.
+    /// (#2870, section 3.4). The pull that ends the stream tells the owner
+    /// once, after the run's state is released. A panic in the owner is
+    /// contained as the pull's is, and then ignored.
     fn next(&mut self) -> Option<Self::Item> {
         let shared = Arc::clone(&self.batches.shared);
         let next = match catch_unwind(AssertUnwindSafe(|| self.batches.next())) {
@@ -891,16 +845,11 @@ mod tests {
     use super::*;
     use crate::{EngineOptions, HostLanguage, MemoryResolver, Partitions};
 
-    /// Three records, so one-record partitions hand them out as three
-    /// batches.
     const SPEC: &str = "yamaa: \"1.0\"\ntype: spec\ndomain: TEST\nkeys: [ID]\ninput: {SRC: input.csv}\noutput: {path: out.csv, columns: [ID]}\ncolumns:\n  - {name: ID, type: str, derivation: SRC.ID}\n";
 
     /// The seam no public call reaches: a reader released while another
     /// call holds the state, which every public call holds only between
-    /// its own checks. The release is left to that call, whose hold ends
-    /// by applying it: the stream, released before its last batch, is
-    /// cancelled, and stands cancelled once the hold ends (the module's
-    /// "Cancel" end state), not reading.
+    /// its own checks.
     #[test]
     fn a_reader_released_while_another_call_holds_the_run_cancels_it_as_the_hold_ends() {
         let resolver = Arc::new(MemoryResolver::new());

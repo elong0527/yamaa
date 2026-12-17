@@ -1,22 +1,10 @@
 //! Facade-owned diagnostics: typed records, never JSON text or tuples.
 //!
-//! This is the edge where core's diagnostic record (cause, spec paths,
-//! structured context and optional geometry) becomes its public form: the
-//! registry names the phase, condition, rule and severity, core renders the
-//! message from the registry's template, and JSON text is made here and
-//! nowhere earlier: the issues table's canonical `context` column, and the
-//! issue objects of [`Diagnostic::to_value`], whose `context` is an object.
 //! The one record feeds every form of an issue: the table row, the printed
 //! line ([`Diagnostic::text`]), the error text and the JSON object. The
 //! registry gives every issue error severity: only error-severity findings
 //! become issues, while warning-severity findings surface as rows of the run
-//! report. Context numbers keep their exact identity: an integer token that
-//! `i64` does not hold keeps its decimal spelling instead of passing through
-//! binary64. The canonical context text is retained privately so host
-//! data-frame conversion stays byte-identical; the public shape is the value
-//! map. Geometry and location are optional, and absent means unavailable: a
-//! present zero-width span or a present empty route is a recorded fact, never
-//! a default.
+//! report.
 
 use std::collections::BTreeMap;
 
@@ -25,7 +13,6 @@ pub(crate) use yamaa_application::issue_location::Locator;
 use crate::conditions::ConditionCode;
 use crate::table::Table;
 
-// The host tables' columns and the closed vocabularies of their values.
 // rust/interface/bindings.yaml declares each of these constants, and its
 // generator refuses a column or value that the declaration lacks.
 
@@ -46,8 +33,7 @@ pub const ISSUE_COLUMNS: &[&str] = &[
     "operand_route",
 ];
 
-/// Every phase an issue names, in run order: the phases of the registered
-/// conditions.
+/// Every phase an issue names, in run order.
 pub const PHASES: &[&str] = &[
     "validation",
     "planning",
@@ -63,8 +49,7 @@ pub const PHASES: &[&str] = &[
     "engine",
 ];
 
-/// The phase that reported an issue: one of the twelve phases the
-/// registered conditions name, in run order, as [`PHASES`] writes them.
+/// The phase that reported an issue, in run order, as [`PHASES`] writes them.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Phase {
@@ -82,7 +67,6 @@ pub enum Phase {
     Engine,
 }
 
-/// The phases in run order, one for each entry of [`PHASES`].
 const PHASE_ORDER: [Phase; 12] = [
     Phase::Validation,
     Phase::Planning,
@@ -99,7 +83,6 @@ const PHASE_ORDER: [Phase; 12] = [
 ];
 
 impl Phase {
-    /// The phase as written, such as `row_construction`: one of [`PHASES`].
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Validation => "validation",
@@ -117,8 +100,6 @@ impl Phase {
         }
     }
 
-    /// The phase written `text`, or none for text that names none of the
-    /// twelve phases.
     pub fn parse(text: &str) -> Option<Self> {
         PHASE_ORDER.into_iter().find(|phase| phase.as_str() == text)
     }
@@ -130,13 +111,11 @@ impl std::fmt::Display for Phase {
     }
 }
 
-/// The columns of the run report, in order.
 pub const REPORT_COLUMNS: &[&str] = yamaa_core::run_report::COLUMNS;
 
 /// Values of the run report's `KIND` column, in report order.
 pub const REPORT_KINDS: &[&str] = &yamaa_core::run_report::KINDS;
 
-/// Values of the run report's `OUTCOME` column.
 pub const REPORT_OUTCOMES: &[&str] = &yamaa_core::run_report::OUTCOMES;
 
 /// Values of the issues table's `severity` column, one for each
@@ -153,8 +132,6 @@ pub enum Severity {
 }
 
 impl Severity {
-    /// The severity as the issues table's `severity` column writes it:
-    /// `error` or `warning`, one of [`SEVERITIES`].
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Error => "error",
@@ -164,14 +141,12 @@ impl Severity {
 }
 
 /// Where an issue's first spec path is written (P-ISSUE-1): the YAML file of
-/// the layer whose value took effect, and the node's position in it. The
-/// issues table's `file`, `line` and `column` columns show it.
+/// the layer whose value took effect, and the node's position in it.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Location {
     /// The file's absolute path, with forward slashes.
     pub file: String,
-    /// The node's position in the file, when a node was located.
     pub position: Option<Position>,
 }
 
@@ -186,8 +161,8 @@ pub struct Position {
 
 /// Half-open UTF-8 byte offsets into the original expression text.
 ///
-/// Present only when the failure site recorded geometry; `start == end == 0`
-/// is a real zero-width span at the first byte, not an absent span.
+/// `start == end == 0` is a real zero-width span at the first byte, not an
+/// absent span.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SourceSpan {
@@ -201,7 +176,6 @@ pub struct SourceSpan {
 pub enum ContextValue {
     Null,
     Bool(bool),
-    /// An integer token within the signed 64-bit range.
     Int(i64),
     /// A number token that `i64` and `f64` do not hold exactly, kept as its
     /// exact spelling: an integer token outside the signed 64-bit range, which
@@ -217,10 +191,9 @@ pub enum ContextValue {
 
 impl ContextValue {
     /// The value as canonical JSON text (RFC 8785, one line): members in key
-    /// order, numbers as their exact tokens, the encoding of the issues
-    /// table's `context` column. A float that is not finite writes `null`,
-    /// and a [`ContextValue::Wide`] spelling that is not a JSON number
-    /// writes as text.
+    /// order, numbers as their exact tokens. A float that is not finite
+    /// writes `null`, and a [`ContextValue::Wide`] spelling that is not a JSON
+    /// number writes as text.
     pub fn to_json(&self) -> String {
         yamaa_adapters::json_wire::encode(&context_value_to_core(self))
     }
@@ -281,7 +254,6 @@ pub(crate) fn context_value_from_core(value: &yamaa_core::json::Value) -> Contex
     }
 }
 
-/// A structured diagnostic context map, the public form of the issue context.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq)]
 pub struct DiagnosticContext {
@@ -300,7 +272,6 @@ impl DiagnosticContext {
         }
     }
 
-    /// Borrow one structured context value by key.
     pub fn get(&self, key: &str) -> Option<&ContextValue> {
         self.values.get(key)
     }
@@ -310,19 +281,16 @@ impl DiagnosticContext {
         self.values.iter()
     }
 
-    /// Return the number of structured context entries.
     pub fn len(&self) -> usize {
         self.values.len()
     }
 
-    /// Return whether the structured context holds no entries.
     pub fn is_empty(&self) -> bool {
         self.values.is_empty()
     }
 
     /// Return the context JSON text, the canonical encoding of the issue
-    /// context tree. Host data-frame conversion uses this text; embedders
-    /// use the value map.
+    /// context tree.
     pub fn to_json(&self) -> &str {
         &self.text
     }
@@ -334,26 +302,21 @@ impl DiagnosticContext {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Diagnostic {
     pub severity: Severity,
-    /// The phase that reported the issue.
     pub phase: Phase,
     /// The condition, as the issues table's `condition` column names it.
     pub code: ConditionCode,
     pub rule: Option<String>,
-    /// The issue's spec paths, as the issues table's `spec_paths` column holds them.
     pub spec_paths: Vec<String>,
     /// Where the first spec path is written (P-ISSUE-1): the YAML file of
     /// the layer whose value took effect, at the key of the deepest written
     /// mapping member or the first character of the deepest written list
     /// item, or, for `invalid_yaml`, `non_ascii_source` and
     /// `invalid_source_encoding`, the file the YAML reader refused at the
-    /// position it reported. `None`, and the table's
-    /// `file`, `line` and `column` missing, when the issue has no spec path
-    /// or no file the operation read holds it, such as a path that names a
-    /// data file's record or a written artifact.
+    /// position it reported. `None` when the issue has no spec path or no
+    /// file the operation read holds it.
     pub location: Option<Location>,
-    /// The issue's message, rendered in Rust from the template the condition
-    /// registry holds for its condition. Messages are not frozen: match on
-    /// the condition and rule, never on the message.
+    /// Messages are not frozen: match on the condition and rule, never on
+    /// the message.
     pub message: String,
     pub context: DiagnosticContext,
     /// Byte span in the original expression, when the failure site recorded one.
@@ -364,12 +327,10 @@ pub struct Diagnostic {
     pub operand_route: Option<Vec<String>>,
 }
 
-/// The severity of one issue, as the registry gives its condition.
 pub(crate) fn severity(diagnostic: &yamaa_core::diagnostic::Diagnostic) -> Severity {
     from_core(diagnostic.severity())
 }
 
-/// The public form of a severity the registry gives.
 pub(crate) fn from_core(severity: yamaa_core::diagnostic::Severity) -> Severity {
     match severity {
         yamaa_core::diagnostic::Severity::Error => Severity::Error,
@@ -377,8 +338,6 @@ pub(crate) fn from_core(severity: yamaa_core::diagnostic::Severity) -> Severity 
 }
 
 impl Diagnostic {
-    /// The public form of `diagnostic`, located by `locator`: the documents
-    /// of the operation that found it.
     pub(crate) fn located(
         diagnostic: &yamaa_core::diagnostic::Diagnostic,
         locator: &Locator,
@@ -420,9 +379,8 @@ impl Diagnostic {
     }
 
     /// The issue as one JSON object with the twelve keys of the issues table,
-    /// whose `context` is an object rather than text, as the command line's
-    /// `--format json` writes it; [`ContextValue::to_json`] encodes it.
-    /// Missing cells are `null`.
+    /// whose `context` is an object rather than text. Missing cells are
+    /// `null`.
     pub fn to_value(&self) -> ContextValue {
         let text = |value: &str| ContextValue::Text(value.to_owned());
         let texts =
@@ -479,21 +437,16 @@ impl Diagnostic {
     }
 }
 
-/// The issues of an operation as typed records, first issue first: what a
-/// result's `diagnostics()` and `issues()` read, and what a refusal carries.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Report {
     pub(crate) diagnostics: Vec<Diagnostic>,
 }
 
 impl Report {
-    /// The report of issues that no YAML file the operation read holds, such
-    /// as a refusal before any file was read: none is located.
     pub(crate) fn from_issues(issues: &[yamaa_core::diagnostic::Diagnostic]) -> Self {
         Self::located(issues, &Locator::none())
     }
 
-    /// The report of `issues`, each located by `locator` (P-ISSUE-1).
     pub(crate) fn located(
         issues: &[yamaa_core::diagnostic::Diagnostic],
         locator: &Locator,
@@ -506,32 +459,25 @@ impl Report {
         }
     }
 
-    /// Return whether the report holds no diagnostics.
     pub(crate) fn is_empty(&self) -> bool {
         self.diagnostics.is_empty()
     }
 
-    /// Return the number of diagnostics in the report.
     pub(crate) fn len(&self) -> usize {
         self.diagnostics.len()
     }
 
-    /// The issues table of the report's diagnostics, as [`issues`] builds
-    /// it.
     pub(crate) fn table(&self) -> Table {
         issues(&self.diagnostics)
     }
 }
 
 /// The issues table both hosts return (D28) for `diagnostics`: one row per
-/// issue, in order, with the [`ISSUE_COLUMNS`], as a result's `issues()`
-/// gives it for its `diagnostics()`. `message` is the rendered message and
-/// `context` the canonical JSON text; `rule` is missing for a condition that
-/// cites none; `file`, `line` and `column` are missing where no location was
-/// recorded; `source_span` is `[start, end]` and, like `operand_route`,
-/// missing when the failure site recorded no geometry. Given no issue, it is
-/// the table of no issues, which a host attaches to a refusal that no issue
-/// explains.
+/// issue, in order, with the [`ISSUE_COLUMNS`]. `context` is the canonical
+/// JSON text; `rule` is missing for a condition that cites none; `file`,
+/// `line` and `column` are missing where no location was recorded;
+/// `source_span` is `[start, end]` and, like `operand_route`, missing when
+/// the failure site recorded no geometry.
 pub fn issues(diagnostics: &[Diagnostic]) -> Table {
     use yamaa_adapters::public_table::{List, PublicColumn, PublicTable};
 
@@ -599,11 +545,9 @@ pub fn issues(diagnostics: &[Diagnostic]) -> Table {
 mod tests {
     use super::*;
 
-    // NOTE: tools/validation/check_diagnostics.py forbids registered
-    // condition/rule literals in crate sources (they live in the core
-    // registry and in tests/ instead), so the expected vocabulary below is read
-    // from the registry. tests/diagnostic_records.rs covers real registry
-    // diagnostics end to end through the public Engine API.
+    // tools/validation/check_diagnostics.py forbids registered condition/rule
+    // literals in crate sources, so the expected vocabulary below is read
+    // from the registry.
     const CONTEXT: &str = r#"{"beyond":18446744073709551615,"maximum":9223372036854775807,"minimum":-9223372036854775808,"ratio":1.5,"values":[null,"é🙂",true],"wide":[-18446744073709551617,340282366920938463463374607431768211456]}"#;
     const CODE: yamaa_core::diagnostic::ConditionCode =
         yamaa_core::diagnostic::ConditionCode::ApplicationRejected;
