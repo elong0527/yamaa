@@ -1,4 +1,3 @@
-//! Closed string-template parsing and materialization without data effects.
 use crate::json::Value as V;
 use crate::{
     diagnostic::{ConditionCode as C, Diagnostic},
@@ -33,7 +32,6 @@ pub enum AdmissionError {
 pub enum MaterializeError {
     #[error("text template shape")]
     Shape,
-    /// A result longer than `Limits::TEXT_BYTES` (TEXT-4).
     #[error("text template: {0}")]
     Limit(LimitExceeded),
     #[error("text template output allocation failed")]
@@ -163,7 +161,6 @@ impl StringTemplate {
     pub fn declaration_diagnostic(&self) -> Option<&Diagnostic> {
         self.deferred.as_ref()
     }
-    /// Half-open UTF-8 byte span of a deferred syntax refusal in the original text.
     pub fn syntax_failure_span(&self) -> Option<SourceSpan> {
         self.syntax_failure_span
     }
@@ -206,8 +203,8 @@ impl StringTemplate {
             [("variable", V::String(self.identifiers.get(index)?.clone()))],
         ))
     }
-    /// Values are in occurrence order, deliberately allowing repeated independent reads.
-    /// The total is none beyond the platform's lengths.
+    /// Values are in occurrence order. The total is none beyond the platform's
+    /// lengths.
     pub fn output_bytes(&self, values: &[Value]) -> Result<Option<usize>, MaterializeError> {
         if self.deferred.is_some() {
             return Err(MaterializeError::Shape);

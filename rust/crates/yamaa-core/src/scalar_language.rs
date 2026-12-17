@@ -1,4 +1,3 @@
-//! Raw scalar extremes and their declared-type validation, before output conversion.
 use crate::json::Value as JsonValue;
 use crate::{
     diagnostic::{ConditionCode, Diagnostic},

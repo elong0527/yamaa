@@ -1,10 +1,7 @@
-//! The run report: one governed table built for every run from the facts the
-//! run retained, with no IO. Core owns the fact admission, the row kinds and
-//! their order, the column schema, scalar semantics and the verification of the
-//! assembled table. The canonical JSON text of KEYS and DETAILS cells is
-//! projected by yamaa-application's `run_report`, which encodes the prepared cells
-//! and hands plain rows back to `assemble` here, then calls `verify` before any
-//! byte of the report is written.
+//! The canonical JSON text of KEYS and DETAILS cells is projected by
+//! yamaa-application's `run_report`, which encodes the prepared cells and hands
+//! plain rows back to `assemble` here, then calls `verify` before any byte of
+//! the report is written.
 use crate::expression_table::Verb;
 use crate::{
     dataset::{VerificationSeverity, SEVERITIES},
@@ -21,7 +18,6 @@ use std::{
 
 use crate::json::Value as Json;
 
-/// The report's columns, in order.
 pub const COLUMNS: &[&str] = &[
     "ARTIFACT",
     "KIND",
@@ -41,10 +37,8 @@ pub const COLUMNS: &[&str] = &[
 const COUNT: usize = 10;
 const TOTAL: usize = 11;
 
-/// Values of the KIND column, in report order.
 pub const KINDS: [&str; 6] = ["run", "input", "rows", "handler", "column", "check"];
 
-/// Values of the OUTCOME column: a run row's two, then a check row's two.
 pub const OUTCOMES: [&str; 4] = [SUCCEEDED, FAILED, HELD, VIOLATED];
 const SUCCEEDED: &str = "succeeded";
 const FAILED: &str = "failed";
@@ -74,46 +68,37 @@ impl Kind {
     }
 }
 
-/// The run's outcome: a failed run names its fatal condition; a successful run
-/// counts its output rows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Run {
     Succeeded { rows: usize },
     Failed { condition: String },
 }
-/// One declared input dataset and what the run read from it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Input {
     pub name: String,
-    /// The input's path as declared.
     pub path: String,
     pub profile: &'static str,
     /// The producing specification's path as declared, for a schema-linked input.
     pub schema: Option<String>,
-    /// Decoded records, absent when the input was never read.
     pub records: Option<usize>,
-    /// Byte length of the captured file snapshot, absent when no file bytes
-    /// were read (an input supplied as a host table, or one never read).
+    /// Absent when no file bytes were read (an input supplied as a host table,
+    /// or one never read).
     pub bytes: Option<usize>,
 }
-/// One row template, or root `base` without row templates.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rows {
-    /// The row template's path, `rows.<id>` (P-CLR-2), or `base`.
     pub path: String,
     pub driver: String,
-    /// Rows emitted and driver records read, absent unless the template completed.
+    /// Absent unless the template completed.
     pub emitted: Option<usize>,
     pub read: Option<usize>,
 }
-/// One handler path and how many records it answered.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Handler {
     pub path: String,
     pub name: String,
     pub count: u64,
 }
-/// One output column of a successful run.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Column {
     pub name: String,
@@ -129,7 +114,6 @@ pub struct Failure {
     pub keys: Vec<Json>,
     pub details: BTreeMap<String, Json>,
 }
-/// One evaluated verification.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Check {
     pub path: String,
@@ -142,9 +126,7 @@ pub struct Check {
     pub failure: Option<Failure>,
 }
 impl Check {
-    /// A run warning as its check row: the site at `path`, named by the
-    /// warning's condition, examined as one unit and violated there, with
-    /// the warning's context as the failure's details (CHECK-27, LOOKUP-10).
+    /// A run warning as its check row (CHECK-27, LOOKUP-10).
     pub fn warning(path: String, diagnostic: crate::diagnostic::Diagnostic) -> Self {
         let mapping = diagnostic.code.definition();
         Self {
@@ -180,8 +162,7 @@ pub struct Facts {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Error {
-    /// A fact or an assembled row breaks the report contract: an execution
-    /// defect, never a finding the report could record about itself.
+    /// An execution defect, never a finding the report could record about itself.
     #[error("run report invalid record")]
     InvalidRecord,
     #[error("run report: {0:?}")]
@@ -210,7 +191,6 @@ impl TableAccess for Report {
     }
 }
 
-/// The fixed report schema: every column `str` except COUNT and TOTAL.
 pub fn schema() -> TableSchema {
     TableSchema::new(
         COLUMNS
@@ -229,10 +209,6 @@ pub fn schema() -> TableSchema {
     .expect("fixed unique report columns")
 }
 
-/// Assemble the report from adapter-projected rows. The projection has already
-/// encoded every `PreparedCell::Details`/`PreparedCell::Keys` cell into its
-/// canonical JSON text (a plain string cell here); column names, order and
-/// integer kinds remain owned by this module.
 pub fn assemble(rows: Vec<Vec<Value>>) -> Report {
     Report {
         schema: schema(),
@@ -240,9 +216,8 @@ pub fn assemble(rows: Vec<Vec<Value>>) -> Report {
     }
 }
 
-/// One typed report cell before the canonical JSON projection. Details and
-/// keys keep their owned JSON trees so the adapter projection can encode them
-/// with the governed ordering, escaping and float/integer behavior.
+/// Details and keys keep their owned JSON trees so the adapter projection can
+/// encode them with the governed ordering, escaping and float/integer behavior.
 #[derive(Clone, Debug, PartialEq)]
 pub enum PreparedCell {
     Missing,
@@ -252,10 +227,8 @@ pub enum PreparedCell {
     Keys(Vec<Json>),
 }
 
-/// The output column a handler path belongs to: `columns.<NAME>...` or a row
-/// template's `<row>.derivations.<NAME>...`, the row written `rows.<id>` or
-/// `rows['<id>']` (P-CLR-2). A handler of a named intermediate's own
-/// derivations or match keys belongs to no output column.
+/// The output column a handler path belongs to, the row written `rows.<id>` or
+/// `rows['<id>']` (P-CLR-2).
 pub fn handler_target(path: &str) -> Option<&str> {
     let rest = if let Some(rest) = path.strip_prefix("columns.") {
         rest
@@ -269,13 +242,9 @@ pub fn handler_target(path: &str) -> Option<&str> {
     (!name.is_empty()).then_some(name)
 }
 
-/// The registered condition a counted handler answers, decided by its name and
-/// the operation that declares it (the path segment before the name): the
-/// condition that operation raises when the handler is not declared. An
-/// `absent` answers `unmatched_key`, since it answers only a lookup without a
-/// candidate, as LOOKUP-24 states (D67, D204). The handler's citation is
-/// that condition's registered rule. A handler name or operation outside the
-/// counted vocabulary has none.
+/// The condition the operation that declares a counted handler raises when the
+/// handler is not declared. An `absent` answers `unmatched_key`, since it
+/// answers only a lookup without a candidate, as LOOKUP-24 states (D67, D204).
 pub fn handler_condition(path: &str, handler: &str) -> Option<ConditionCode> {
     use crate::numeric_lifecycle::HandlerKind as H;
     use ConditionCode as C;
@@ -354,8 +323,6 @@ fn nonempty(value: &str) -> Result<(), Error> {
     }
 }
 
-/// One report row before it is prepared: its kind and path, and each other
-/// column it fills; a column it leaves out is missing ([`Row::new`]).
 struct Row<'a> {
     kind: Kind,
     path: &'a str,
@@ -373,7 +340,6 @@ struct Row<'a> {
 }
 
 impl<'a> Row<'a> {
-    /// A row of `kind` at `path` whose every other column is missing.
     fn new(kind: Kind, path: &'a str) -> Self {
         Self {
             kind,
@@ -393,7 +359,6 @@ impl<'a> Row<'a> {
     }
 }
 
-/// One prepared row in column order.
 fn row(artifact: &str, fields: Row<'_>) -> Vec<PreparedCell> {
     let Row {
         kind,
@@ -428,7 +393,6 @@ fn row(artifact: &str, fields: Row<'_>) -> Vec<PreparedCell> {
     ]
 }
 
-/// The number of report rows the facts produce.
 pub fn row_count(facts: &Facts) -> usize {
     1 + facts.inputs.len()
         + facts.rows.len()
@@ -437,8 +401,6 @@ pub fn row_count(facts: &Facts) -> usize {
         + facts.checks.len()
 }
 
-/// Admit the complete fact set before allocating any row, then prepare every
-/// row in report order: run, inputs, row templates, handlers, columns, checks.
 pub fn prepare(facts: &Facts) -> Result<Vec<Vec<PreparedCell>>, Error> {
     admit(facts)?;
     let artifact = facts.artifact.as_str();
@@ -551,7 +513,6 @@ pub fn prepare(facts: &Facts) -> Result<Vec<Vec<PreparedCell>>, Error> {
     Ok(rows)
 }
 
-/// The paths each row's SPEC_PATH takes, in report order.
 fn paths(facts: &Facts) -> impl Iterator<Item = String> + '_ {
     std::iter::once("output".to_owned())
         .chain(
@@ -626,34 +587,25 @@ fn admit(facts: &Facts) -> Result<(), Error> {
     Ok(())
 }
 
-/// What a saved run report records of its run and its inputs, read back from
-/// the file a specification declares in `output.report` (PROJECT-15).
+/// Read back from the file a specification declares in `output.report`
+/// (PROJECT-15).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Recorded {
-    /// The `ARTIFACT` of every row: the run's `output.path`, as declared.
     pub artifact: String,
-    /// The `run` row: the rows the run built, or the condition that failed it.
     pub run: Run,
-    /// The `input` rows, in report order.
     pub inputs: Vec<RecordedInput>,
 }
 /// One `input` row of a saved report (CHECK-24).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecordedInput {
-    /// `NAME`: the input dataset.
     pub name: String,
-    /// `COUNT`: the records the run decoded, absent for an input never read.
     pub records: Option<usize>,
-    /// `DETAILS.bytes`: the byte length the run read, absent when `null`.
     pub bytes: Option<usize>,
 }
 
-/// Read what a decoded report table records: its first row, the run, and its
-/// input rows. `bytes` reads an input row's `DETAILS` text: the value of its
-/// `bytes` member, `Some(None)` for `null`, or `None` when the text holds no
-/// such member. `None` when the table is not a run report: other columns, a
-/// first row that is not a run row, a row naming another artifact, or a cell
-/// of a type or value [`verify`] would refuse.
+/// `bytes` reads an input row's `DETAILS` text: the value of its `bytes`
+/// member, `Some(None)` for `null`, or `None` when the text holds no such
+/// member. `None` when the table is not a run report.
 pub fn recorded<T: TableAccess>(
     table: &T,
     mut bytes: impl FnMut(&str) -> Option<Option<usize>>,
@@ -697,8 +649,6 @@ pub fn recorded<T: TableAccess>(
         inputs,
     })
 }
-/// A `str` cell of a saved report: `Some(None)` when missing, `None` when it
-/// holds another type.
 fn recorded_text<T: TableAccess>(table: &T, row: usize, column: usize) -> Option<Option<&str>> {
     match table.cell(row, column).ok()? {
         ValueRef::Missing => Some(None),
@@ -706,8 +656,6 @@ fn recorded_text<T: TableAccess>(table: &T, row: usize, column: usize) -> Option
         _ => None,
     }
 }
-/// An `int` cell of a saved report: `Some(None)` when missing, `None` when it
-/// holds another type or a negative count.
 fn recorded_count<T: TableAccess>(table: &T, row: usize, column: usize) -> Option<Option<usize>> {
     match table.cell(row, column).ok()? {
         ValueRef::Missing => Some(None),
@@ -738,11 +686,6 @@ fn require(condition: bool) -> Result<(), Error> {
     }
 }
 
-/// Verify the assembled report before it becomes an artifact or a host view:
-/// its columns, types and order; one row per fact, kinds in report order with
-/// the fact's SPEC_PATH, every SPEC_PATH present and unique; the outcome,
-/// severity and condition vocabularies of each kind; COUNT no greater than
-/// TOTAL where both exist; and KEYS on exactly the violated checks.
 pub fn verify(report: &Report, facts: &Facts) -> Result<(), Error> {
     require(report.schema() == &schema())?;
     require(report.row_count() == row_count(facts))?;

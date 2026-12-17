@@ -1,5 +1,3 @@
-//! Closed runtime types, boundary normalization and comparison.
-
 use std::cmp::Ordering;
 
 use crate::temporal::{Date, DateTime, Time};
@@ -9,15 +7,13 @@ use crate::temporal::{Date, DateTime, Time};
 pub struct FiniteFloat(f64);
 
 impl FiniteFloat {
-    /// Return a finite wrapper, or None for any NaN or infinity; a zero of
-    /// either sign becomes positive zero (VALUE-4, VALUE-8).
+    /// A zero of either sign becomes positive zero (VALUE-4, VALUE-8).
     pub fn new(value: f64) -> Option<Self> {
         // `-0.0 + 0.0` is `+0.0` under round-to-nearest and leaves every other
         // finite value, including the smallest subnormals, unchanged.
         value.is_finite().then_some(Self(value + 0.0))
     }
 
-    /// Return the held finite binary64 value without rounding or normalization.
     pub fn get(self) -> f64 {
         self.0
     }
@@ -46,12 +42,10 @@ impl ValueType {
         Self::Bool,
     ];
 
-    /// The type a spelling names, or None for a spelling outside the language.
     pub fn from_name(text: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.name() == text)
     }
 
-    /// The type's spelling in specifications and diagnostic context.
     pub fn name(self) -> &'static str {
         match self {
             Self::Str => "str",
@@ -77,7 +71,6 @@ pub enum ColumnType {
 }
 
 impl ColumnType {
-    /// Every column type, in the order VALUE-1 lists them.
     pub const ALL: [Self; 6] = [
         Self::Str,
         Self::Int,
@@ -87,13 +80,10 @@ impl ColumnType {
         Self::Time,
     ];
 
-    /// The type's spelling in specifications and diagnostic context.
     pub fn name(self) -> &'static str {
         ValueType::from(self).name()
     }
 
-    /// The column type a spelling names, or None for a spelling outside
-    /// VALUE-1's vocabulary.
     pub fn from_name(text: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.name() == text)
     }
@@ -111,7 +101,6 @@ impl From<ColumnType> for ValueType {
     }
 }
 
-/// Missing is a value; an absent source/record is a separate selection outcome.
 /// Derived equality distinguishes int and float variants. Every language
 /// comparison, including predicates and NULLIF, uses `compare_present`, which
 /// compares a mixed int/float pair by exact mathematical value.
@@ -128,12 +117,10 @@ pub enum Value {
 }
 
 impl Value {
-    /// Normalize a host binary64 value to a finite float or the missing value.
     pub fn float(value: f64) -> Self {
         FiniteFloat::new(value).map_or(Self::Missing, Self::Float)
     }
 
-    /// Return the closed runtime type, or None for the explicit missing value.
     pub fn value_type(&self) -> Option<ValueType> {
         match self {
             Self::Missing => None,
@@ -155,7 +142,6 @@ pub enum Selection {
     Present(Value),
 }
 
-/// The consuming operation owns the missing policy and diagnostic context.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ComparisonError {
     #[error("value missing operand")]
@@ -182,7 +168,6 @@ fn compare_int_float(integer: i64, float: f64) -> Ordering {
     }
 }
 
-/// Order finite binary64 values numerically, treating both zero signs as equal.
 fn compare_floats(left: f64, right: f64) -> Ordering {
     if left < right {
         Ordering::Less
@@ -193,16 +178,14 @@ fn compare_floats(left: f64, right: f64) -> Ordering {
     }
 }
 
-/// A present number of either numeric type, as a comparison orders it.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Numeric {
     Int(i64),
     Float(f64),
 }
 
-/// Order two present numbers by exact mathematical value: the numeric
-/// ordering of [`compare_present_refs`], which the column form's typed loops
-/// share (#4218).
+/// The numeric ordering of [`compare_present_refs`], which the column form's
+/// typed loops share (#4218).
 #[inline]
 pub(crate) fn compare_numeric(left: Numeric, right: Numeric) -> Ordering {
     match (left, right) {
@@ -213,8 +196,6 @@ pub(crate) fn compare_numeric(left: Numeric, right: Numeric) -> Ordering {
     }
 }
 
-/// Compare present ordered values; never invent null placement or coerce text.
-/// Boolean predicate truth is handled separately from ordered column values.
 pub fn compare_present(left: &Value, right: &Value) -> Result<Ordering, ComparisonError> {
     compare_present_refs(left.into(), right.into())
 }
@@ -232,7 +213,6 @@ pub(crate) fn comparable_types(left: ValueType, right: ValueType) -> bool {
     )
 }
 
-/// Borrow immutable cells for exact matching without retaining donor text.
 pub fn compare_present_refs(
     left: crate::table::ValueRef<'_>,
     right: crate::table::ValueRef<'_>,
@@ -264,8 +244,8 @@ pub fn compare_present_refs(
     }
 }
 
-/// Encode a runtime scalar once at the owned JSON boundary. Arbitrary diagnostic
-/// integers use crate::json::Number directly rather than passing through f64.
+/// Arbitrary diagnostic integers use crate::json::Number directly rather than
+/// passing through f64.
 impl From<&Value> for crate::json::Value {
     fn from(value: &Value) -> Self {
         match value {

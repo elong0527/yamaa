@@ -1,4 +1,3 @@
-//! Canonical scalar text with Unicode-character left padding (TEXT-2).
 use crate::{
     conversion::{convert, ConversionError},
     limits::{LimitExceeded, Limits},
@@ -6,7 +5,7 @@ use crate::{
 };
 use std::borrow::Cow;
 
-/// Canonical primitive formatting has a fixed bound; authored text stays borrowed.
+/// Canonical primitive formatting has a fixed bound.
 pub const MAX_PRIMITIVE_TEXT_BYTES: usize = 327;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -17,7 +16,6 @@ pub enum DeclarationError {
     Width,
 }
 
-/// Missing does not inspect width or allocate text. Present text has no handler.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StringPad {
     source: String,
@@ -25,7 +23,6 @@ pub struct StringPad {
     width: Option<usize>,
 }
 
-/// A borrowed string or bounded canonical primitive, before output allocation.
 #[derive(Debug)]
 pub struct PreparedText<'a>(Text<'a>);
 #[derive(Debug)]
@@ -73,8 +70,8 @@ impl StringPad {
     pub fn path(&self) -> &str {
         &self.path
     }
-    /// Authored text stays borrowed. Primitive conversion reuses the core conversion owner and
-    /// allocates at most MAX_PRIMITIVE_TEXT_BYTES; bool preserves its existing error.
+    /// Primitive conversion allocates at most MAX_PRIMITIVE_TEXT_BYTES; bool
+    /// preserves its existing error.
     pub fn prepare_text<'a>(&self, value: &'a Value) -> Result<PreparedText<'a>, ConversionError> {
         let text = match value {
             Value::Missing => return Ok(PreparedText(Text::Missing)),

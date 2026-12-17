@@ -1,8 +1,6 @@
 //! What a column's derivation proves about its declared origin. The derivation
 //! refutes an origin and never supplies one (SUB-19), and a Predecessor names
-//! the column it copies (SUB-16, SUB-20). Shared by the domain build and by
-//! composition, which both read each specification's typed tree; no study,
-//! host or data access.
+//! the column it copies (SUB-16, SUB-20).
 use crate::{
     ast::{self, ExprId, ExprKind, Slot},
     cdisc_vocabulary::OriginType,
@@ -16,19 +14,15 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum DerivationKind {
     /// A bare read: a `source`, an `odm` read or an `ONLY` pivot of one
-    /// variable, none through an intermediate that computes. Nothing was
-    /// computed.
+    /// variable, none through an intermediate that computes.
     Source,
-    /// A bare `literal`: the same value in every row, read from no input.
     Literal,
     /// A copy, recode, reformat or assembly of declared values.
     Recode,
-    /// Every other derivation computes its value.
     Computed,
 }
 
 impl DerivationKind {
-    /// The name diagnostics report for the derivation that refutes an origin.
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Source => "source",
@@ -37,7 +31,6 @@ impl DerivationKind {
             Self::Computed => "computed",
         }
     }
-    /// Whether this derivation leaves the origin type unrefuted.
     fn admits(self, kind: OriginType) -> bool {
         use OriginType as T;
         match self {
@@ -50,14 +43,11 @@ impl DerivationKind {
 }
 
 /// The derivations of the constructions that produce one column's rows: one
-/// per row template, or the column's own derivation, each classified by
-/// SUB-19's table. Both the domain build and composition read a column's or a
-/// value-level entry's origins through it.
+/// per row template, or the column's own derivation.
 #[derive(Clone, Debug)]
 pub(crate) struct Constructions(Vec<DerivationKind>);
 
 impl Constructions {
-    /// Classify each derivation of `exprs` against the specification's reads.
     pub(crate) fn of(spec: &ast::Spec, exprs: &[ExprId], reads: &Reads) -> Self {
         Self(
             exprs
@@ -66,10 +56,8 @@ impl Constructions {
                 .collect(),
         )
     }
-    /// The derivation that refutes `kind`, or `None` when the constructions
-    /// admit it: each admits what every construction's derivation admits,
-    /// and `Derived` as well when the derivations are of different kinds,
-    /// since choosing per row between them derives the value (SUB-19).
+    /// `Derived` is admitted as well when the derivations are of different
+    /// kinds, since choosing per row between them derives the value (SUB-19).
     pub(crate) fn refuting(&self, kind: OriginType) -> Option<DerivationKind> {
         let mixed = self.0.windows(2).any(|pair| pair[0] != pair[1]);
         if mixed && kind == OriginType::Derived {
@@ -80,7 +68,6 @@ impl Constructions {
             .copied()
             .find(|derivation| !derivation.admits(kind))
     }
-    /// The admitted origin type names, in the vocabulary's published order.
     pub(crate) fn admitted(&self) -> Vec<&'static str> {
         OriginType::all()
             .filter(|&kind| self.refuting(kind).is_none())
@@ -89,31 +76,21 @@ impl Constructions {
     }
 }
 
-/// The names a derivation may read, from the specification's declarations: the
-/// declared input datasets and the named intermediates that look records up.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Reads {
     inputs: BTreeSet<String>,
     /// The `domain` of the producer each linked input's `schema` link names
-    /// (INPUT-10), by input: the predecessor dataset it is besides its own
-    /// name (SUB-20).
+    /// (INPUT-10): the predecessor dataset it is besides its own name.
     producers: BTreeMap<String, String>,
-    /// Plain lookups: named intermediates over a declared input that declare
-    /// no `derivations`, so every field read through one is a stored value of
-    /// the record it selects.
+    /// Named intermediates over a declared input that declare no `derivations`,
+    /// so every field read through one is a stored value of the record it selects.
     plain: BTreeSet<String>,
-    /// The plain lookups that select records of one input dataset and answer
-    /// a missing record with null, by name; a pair relation reads two
-    /// datasets (SUB-20).
+    /// The plain lookups that select records of one input dataset and answer a
+    /// missing record with null; a pair relation reads two datasets.
     selections: BTreeMap<String, Selection>,
-    /// Every other named intermediate: one that declares `derivations` or
-    /// reads `SELF`, the completed output rows.
     computing: BTreeSet<String>,
 }
 
-/// The input dataset a plain lookup selects a record of, and whether the
-/// lookup declares a `filter` or a `pivot`, which narrows by name; a
-/// pivoted lookup's listed names each read its `value` field (LOOKUP-28).
 #[derive(Clone, Debug)]
 struct Selection {
     dataset: String,
@@ -122,9 +99,6 @@ struct Selection {
 }
 
 impl Reads {
-    /// The inputs and intermediates a specification's typed tree declares,
-    /// and `producers`, each linked input with the `domain` of the producer
-    /// its `schema` link names.
     pub(crate) fn of_spec<'a>(
         spec: &ast::Spec,
         producers: impl IntoIterator<Item = (&'a str, &'a str)>,
@@ -179,21 +153,15 @@ impl Reads {
             computing,
         }
     }
-    /// Whether `input` is a declared input that is the predecessor dataset
-    /// `dataset`: named `dataset`, or linking a producer whose `domain` is
-    /// `dataset` (SUB-20).
     fn is_dataset(&self, input: &str, dataset: &str) -> bool {
         self.inputs.contains(input)
             && (input == dataset || self.producers.get(input).is_some_and(|d| d == dataset))
     }
-    /// A read that looks no record up through a named intermediate that
-    /// computes: a plain lookup copies a stored value, as a bare read does.
+    /// A plain lookup copies a stored value, as a bare read does.
     fn bare(&self, name: &str) -> bool {
         name.split_once('.')
             .is_none_or(|(qualifier, _)| !self.computing.contains(qualifier))
     }
-    /// A read of a value a declared input dataset carries, directly or
-    /// through a plain lookup of one.
     fn input(&self, name: &str) -> bool {
         name.split_once('.').is_some_and(|(qualifier, _)| {
             self.inputs.contains(qualifier) || self.plain.contains(qualifier)
@@ -220,7 +188,6 @@ fn items(document: &Document, node: Option<usize>) -> &[usize] {
         _ => &[],
     }
 }
-/// The variable an aggregate formula pivots: exactly `ONLY(<variable>)`.
 fn only(expr: &str) -> Option<String> {
     let parsed = expression::parse(expr).ok()?;
     let root = parsed.ungroup(parsed.root());
@@ -236,7 +203,6 @@ fn only(expr: &str) -> Option<String> {
     (parsed.nodes()[operand].kind == NodeKind::Identifier).then(|| parsed.text(operand).into())
 }
 
-/// The variable a reference or a structured source of the typed tree reads.
 fn variable_of(spec: &ast::Spec, expr: ExprId) -> Option<&str> {
     let reference = match &spec.expr(expr).kind {
         ExprKind::Source(read) => read.variable,
@@ -248,9 +214,8 @@ fn variable_of(spec: &ast::Spec, expr: ExprId) -> Option<&str> {
     }
 }
 
-/// The one variable an aggregate pivots: its `expr` is exactly
-/// `ONLY(<variable>)`, which selects one stored value and computes nothing,
-/// and it declares no bindings, which would compute the value read.
+/// `ONLY(<variable>)` selects one stored value and computes nothing; bindings
+/// would compute the value read.
 fn pivot_of(spec: &ast::Spec, aggregate: &ast::Aggregate) -> Option<String> {
     if !aggregate.bindings.is_empty() {
         return None;
@@ -261,7 +226,6 @@ fn pivot_of(spec: &ast::Spec, aggregate: &ast::Aggregate) -> Option<String> {
     }
 }
 
-/// Classify one derivation, a column's or a row template's, by SUB-19's table.
 pub(crate) fn classify_expr(spec: &ast::Spec, expr: ExprId, reads: &Reads) -> DerivationKind {
     let bare = |name: Option<&str>| match name {
         Some(name) if reads.bare(name) => DerivationKind::Source,
@@ -271,7 +235,6 @@ pub(crate) fn classify_expr(spec: &ast::Spec, expr: ExprId, reads: &Reads) -> De
         ExprKind::Literal(_) => DerivationKind::Literal,
         ExprKind::Odm(_) => DerivationKind::Source,
         ExprKind::Ref(_) | ExprKind::Source(_) => bare(variable_of(spec, expr)),
-        // A pivot of long records to their one value reads it as stored.
         ExprKind::Aggregate(aggregate) => bare(pivot_of(spec, aggregate).as_deref()),
         _ if recode_expr(spec, expr, reads, false) => DerivationKind::Recode,
         _ => DerivationKind::Computed,
@@ -287,7 +250,6 @@ fn recode_expr(spec: &ast::Spec, expr: ExprId, reads: &Reads, strict: bool) -> b
                 .iter()
                 .find(|operand| operand.slot == Slot::Source)
                 .is_some_and(|operand| reads_variable(operand.expr)),
-            // For example an ISO 8601 assembly of collected date parts.
             Recode::Parts => {
                 !operands.is_empty() && operands.iter().all(|operand| reads_variable(operand.expr))
             }
@@ -336,7 +298,6 @@ fn nested_expr(spec: &ast::Spec, expr: ExprId, reads: &Reads, strict: bool) -> b
 pub(crate) struct Predecessor<'a> {
     pub(crate) dataset: &'a str,
     pub(crate) column: &'a str,
-    /// Whether the description writes a where clause.
     pub(crate) selected: bool,
 }
 
@@ -346,7 +307,6 @@ impl Predecessor<'_> {
     }
 }
 
-/// Read a Predecessor description; `None` when it does not have that form.
 pub(crate) fn predecessor(description: &str) -> Option<Predecessor<'_>> {
     let (named, condition) = match description.split_once(" where ") {
         Some((named, condition)) => (named, Some(condition)),
@@ -370,12 +330,9 @@ fn identifier(name: &str) -> bool {
         && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
 }
 
-/// Why a derivation is not the copy a Predecessor origin claims (SUB-20).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CopyFailure {
-    /// The bare `source` reads another dataset or column.
     Source,
-    /// The description writes a where clause and the `source` has no `filter`.
     Filter,
 }
 
@@ -388,11 +345,6 @@ impl CopyFailure {
     }
 }
 
-/// Check that a bare `source` derivation reads the predecessor column through
-/// an input dataset that is the predecessor's dataset, named so or linking a
-/// producer of that `domain`, directly or through a plain lookup of it, and,
-/// when the description writes a where clause, declares a `filter` on the
-/// `source` or the lookup.
 pub(crate) fn copies_expr(
     spec: &ast::Spec,
     expr: ExprId,
@@ -432,9 +384,8 @@ pub(crate) fn copies_expr(
     Ok(())
 }
 
-/// Whether a specification declares a Predecessor origin on a column or on
-/// one of its value-level entries; composition then reads the predecessor
-/// columns the study's other sections declare (SUB-20).
+/// Composition then reads the predecessor columns the study's other sections
+/// declare (SUB-20).
 pub(crate) fn names_predecessor(document: &Document) -> bool {
     let root = document.root();
     let predecessor = |submission: usize| {

@@ -1,4 +1,3 @@
-//! Shared submission composition over admitted metadata. No study or host ports.
 use crate::{
     application_issue as issue, ast,
     cdisc_vocabulary::{Core, DataType, DefineContext, ModelKind, OriginSource, OriginType},
@@ -34,7 +33,6 @@ impl Finding {
     pub fn definition(&self) -> Definition {
         self.code.definition()
     }
-    /// Retain the detector's typed cause and complete occurrence context.
     pub fn cause(code: ConditionCode, path: &str, detail: &str) -> Self {
         Self {
             code,
@@ -46,7 +44,6 @@ impl Finding {
     pub fn fault(path: &str, step: issue::Step, fault: issue::Fault) -> Self {
         Self::refused(path, issue::rejected(step, fault))
     }
-    /// The bound an engine pass hit at `path`, with its resource facts.
     pub fn limit(
         path: &str,
         step: issue::Step,
@@ -65,13 +62,10 @@ impl Finding {
             ),
         )
     }
-    /// An admitted operation the implementation does not support at `path`,
-    /// naming the operation as every such refusal does (COLUMN-15).
+    /// An admitted operation the implementation does not support (COLUMN-15).
     pub fn unsupported(path: &str, operation: &str) -> Self {
         Self::refused(path, issue::unsupported(operation, None))
     }
-    /// A listed specification's own refusal, with its condition and context,
-    /// at its spec path under `listing` (`sdtm.specs[0]`).
     fn listed(listing: &str, refusal: crate::diagnostic::Diagnostic) -> Self {
         let path = match refusal.spec_paths.first() {
             Some(path) => format!("{listing}.{path}"),
@@ -108,9 +102,8 @@ pub struct Input<'a> {
     /// The specification lowered into the AST, whose derivations SUB-19 and
     /// SUB-20 read in the language it is written in (#3030 D76).
     pub tree: &'a ast::Spec,
-    /// Each input whose `schema` link names a producer, with that
-    /// producer's `domain`, read as checking the specification reads them
-    /// (INPUT-10): the predecessor dataset the input is (SUB-20).
+    /// Each input whose `schema` link names a producer, with that producer's
+    /// `domain` (INPUT-10).
     pub producers: &'a [(String, String)],
     pub source: &'a str,
     pub artifact: &'a str,
@@ -122,33 +115,20 @@ pub struct Input<'a> {
 pub struct Column {
     pub(crate) declaration: spec::Column,
     pub(crate) data_type: DataType,
-    /// The document's `Length`: declared, fixed by the family, or measured
-    /// from the published values when a transport is requested (SUB-24).
     pub(crate) length: Option<String>,
-    /// Declared, or fixed for an ADaM numeric date (SUB-25).
     pub(crate) display_format: Option<String>,
     pub(crate) mandatory: bool,
-    /// One per declared origin, in declaration order (DEFINE-19).
     pub(crate) origins: Vec<OriginDefinition>,
     pub(crate) key_sequence: Option<usize>,
-    /// The `ItemRef`'s `OrderNumber` reproduced metadata declares; the
-    /// column's position in `output.columns` otherwise (DEFINE-18, DEFINE-30).
     pub(crate) order: Option<usize>,
     pub(crate) values: Vec<ValueDefinition>,
-    /// The width a transport file gives a character column (SUB-24).
     pub(crate) transport_length: Option<usize>,
-    /// The `ItemRef`'s `def:HasNoData`: measured from the published rows
-    /// when a transport is requested (SUB-28), or declared in reproduced
-    /// metadata (DEFINE-30).
     pub(crate) has_no_data: bool,
-    /// The spec path of the column's `submission`, or of the value-level
-    /// entry, where its declarations are reported.
     pub(crate) path: String,
 }
-/// One composed origin of a column or value-level entry: its declaration, the
-/// source the model admits or derives (SUB-15) and its document references,
-/// with the annotated case report form reference `context: Other` derives
-/// (SUB-17).
+/// The source the model admits or derives (SUB-15) and its document
+/// references, with the annotated case report form reference `context: Other`
+/// derives (SUB-17).
 #[derive(Clone, Debug)]
 pub struct OriginDefinition {
     pub(crate) declaration: spec::OriginMetadata,
@@ -159,28 +139,21 @@ impl OriginDefinition {
     pub fn declaration(&self) -> &spec::OriginMetadata {
         &self.declaration
     }
-    /// The origin's source, when its type takes one (SUB-15).
     pub fn source(&self) -> Option<OriginSource> {
         self.source
     }
-    /// The origin's document references.
     pub fn documents(&self) -> &[spec::DocumentReference] {
         &self.documents
     }
 }
-/// One value-level entry's definition: the rows its where clause selects take
-/// the column's metadata merged with the entry's (SUB-12, DEFINE-27), or a
-/// reproduced entry's own (DEFINE-30).
+/// The rows its where clause selects take the column's metadata merged with
+/// the entry's (SUB-12, DEFINE-27), or a reproduced entry's own (DEFINE-30).
 #[derive(Clone, Debug)]
 pub struct ValueDefinition {
     pub(crate) id: String,
-    /// Each where column's position in the dataset's columns and its
-    /// comparison, in written order.
     pub(crate) clause: Vec<crate::dataset::WhereTerm>,
     pub(crate) path: String,
     pub(crate) column: Column,
-    /// The received per-value `ItemDef` OID and `Name` and `WhereClauseDef`
-    /// OID reproduced metadata declares (DEFINE-9, DEFINE-30).
     pub(crate) received: Received,
 }
 /// The identifiers and name a reproduced value-level entry keeps from its
@@ -195,14 +168,11 @@ pub struct Received {
 pub struct Dataset {
     pub(crate) id: String,
     pub(crate) domain: String,
-    /// The name of the section guide that binds the dataset, none for a
-    /// non-standard dataset (DEFINE-6).
     pub(crate) standard: Option<String>,
     pub(crate) metadata: spec::Dataset,
     pub(crate) columns: Vec<Column>,
     pub(crate) href: Option<String>,
     pub(crate) artifact: String,
-    /// The listed specification's spec path (`adam.specs[0]`).
     pub(crate) path: String,
 }
 #[derive(Clone, Debug)]
@@ -220,14 +190,11 @@ pub struct Standard {
     pub publishing_set: Option<String>,
     pub version: String,
     pub status: &'static str,
-    /// Where the project declares it: a section guide, or the `standard` of
-    /// the codelist source that cites it.
     pub path: String,
 }
 /// Construction remains private to complete composition. Renderers cannot accept
-/// an unadmitted declaration or fitting prefix of the selected dataset set: the
-/// adapters' Define-XML, Dataset-JSON and XPT encoders read it only through
-/// these accessors (#3030 section 2.10).
+/// an unadmitted declaration or fitting prefix of the selected dataset set
+/// (#3030 section 2.10).
 #[derive(Debug)]
 pub struct Study {
     pub(crate) study: ast::Study,
@@ -235,7 +202,6 @@ pub struct Study {
     pub(crate) file_oid: String,
     pub(crate) study_oid: String,
     pub(crate) metadata_oid: String,
-    /// Whether the section lists a reproduced specification (DEFINE-30).
     pub(crate) reproduced: bool,
     pub(crate) metadata_name: String,
     pub(crate) metadata_description: Option<String>,
@@ -245,39 +211,27 @@ pub struct Study {
     pub(crate) standards: Vec<Standard>,
     pub(crate) datasets: Vec<Dataset>,
     pub(crate) codelists: Vec<Codelist>,
-    /// The result displays of the section's analysis results sources, in
-    /// source and declaration order (DEFINE-32).
     pub(crate) analysis: Vec<AnalysisDisplay>,
-    /// Every dataset any submission section of the study declares (CT-11).
     pub(crate) inventory: BTreeSet<String>,
 }
 impl Study {
-    /// The project's study declaration.
     pub fn study(&self) -> &ast::Study {
         &self.study
     }
-    /// The selected submission section.
     pub fn section(&self) -> &ast::Section {
         &self.section
     }
-    /// The document's `FileOID`: the section's, or one derived from the study
-    /// and the section.
     pub fn file_oid(&self) -> &str {
         &self.file_oid
     }
-    /// The `Study` OID Define-XML and Dataset-JSON carry: the section's, or
-    /// `STDY.<study.id>` (DEFINE-9).
     pub fn study_oid(&self) -> &str {
         &self.study_oid
     }
-    /// The `MetaDataVersion` OID Define-XML and Dataset-JSON carry: the
-    /// section's received `metadata_version.oid`, or `MDV.<id>` (DEFINE-9).
     pub fn metadata_oid(&self) -> &str {
         &self.metadata_oid
     }
-    /// Whether the section lists a reproduced specification, so the document
-    /// may carry what only a received document records, such as a codelist
-    /// item's `OrderNumber` of 0 (DEFINE-20, DEFINE-30).
+    /// The document may carry what only a received document records, such as a
+    /// codelist item's `OrderNumber` of 0 (DEFINE-20, DEFINE-30).
     pub fn reproduced(&self) -> bool {
         self.reproduced
     }
@@ -287,16 +241,12 @@ impl Study {
     pub fn metadata_description(&self) -> Option<&str> {
         self.metadata_description.as_deref()
     }
-    /// The source-system name the documents carry: declared, or `yamaa`
-    /// (DEFINE-12).
     pub fn source_system(&self) -> &str {
         self.section
             .source_system
             .as_ref()
             .map_or("yamaa", |name| name.text.as_str())
     }
-    /// The source-system version the documents name: declared, or the
-    /// installed version (DEFINE-12).
     pub fn source_version(&self) -> &str {
         &self.source_version
     }
@@ -324,7 +274,6 @@ impl Study {
     pub fn analysis_displays(&self) -> &[AnalysisDisplay] {
         &self.analysis
     }
-    /// The transport file the selected section requests, if any.
     pub fn transport(&self) -> Option<ast::Transport> {
         self.section.transport
     }
@@ -333,17 +282,14 @@ impl Dataset {
     pub fn id(&self) -> &str {
         &self.id
     }
-    /// The declared `domain`, which a tabulation `ItemGroupDef` names.
     pub fn domain(&self) -> &str {
         &self.domain
     }
-    /// The name of the implementation guide that binds the dataset: the
-    /// section guide its `submission.standard` selects, or the section's
+    /// The section guide its `submission.standard` selects, or the section's
     /// first, and none when it declares `non_standard` (DEFINE-6, DEFINE-8).
     pub fn standard(&self) -> Option<&str> {
         self.standard.as_deref()
     }
-    /// The dataset's composed submission metadata.
     pub fn metadata(&self) -> &spec::Dataset {
         &self.metadata
     }
@@ -354,12 +300,9 @@ impl Dataset {
     pub fn columns(&self) -> &[Column] {
         &self.columns
     }
-    /// The archive location's reference inside the publication package;
-    /// absent for a dataset with no data and no transport file.
     pub fn href(&self) -> Option<&str> {
         self.href.as_deref()
     }
-    /// The published artifact's path as written.
     pub fn artifact(&self) -> &str {
         &self.artifact
     }
@@ -381,7 +324,6 @@ impl Column {
     pub fn path(&self) -> &str {
         &self.path
     }
-    /// The resolved submission data type.
     pub fn data_type(&self) -> DataType {
         self.data_type
     }
@@ -397,8 +339,7 @@ impl Column {
     pub fn mandatory(&self) -> bool {
         self.mandatory
     }
-    /// The composed origins, one per declared origin in declaration order
-    /// (DEFINE-19).
+    /// One per declared origin, in declaration order (DEFINE-19).
     pub fn origins(&self) -> &[OriginDefinition] {
         &self.origins
     }
@@ -406,19 +347,16 @@ impl Column {
         self.key_sequence
     }
     /// The `OrderNumber` reproduced metadata declares for the column's
-    /// `ItemRef`; `None` when the document numbers it by position
-    /// (DEFINE-18, DEFINE-30).
+    /// `ItemRef`; `None` when the document numbers it by position (DEFINE-18).
     pub fn order(&self) -> Option<usize> {
         self.order
     }
-    /// The width a transport file gives a character column, once measured
-    /// (SUB-24).
+    /// The width a transport file gives a character column, once measured.
     pub fn transport_length(&self) -> Option<usize> {
         self.transport_length
     }
-    /// Whether the `ItemRef` says the column or entry has no data: no
-    /// published row it describes holds a value (SUB-28), or reproduced
-    /// metadata declares it (DEFINE-30).
+    /// No published row it describes holds a value (SUB-28), or reproduced
+    /// metadata declares it.
     pub fn has_no_data(&self) -> bool {
         self.has_no_data
     }
@@ -438,19 +376,17 @@ impl ValueDefinition {
     pub fn clause(&self) -> &[crate::dataset::WhereTerm] {
         &self.clause
     }
-    /// The entry's spec path.
     pub fn path(&self) -> &str {
         &self.path
     }
     pub fn column(&self) -> &Column {
         &self.column
     }
-    /// The received identifiers and name the entry keeps (DEFINE-30).
     pub fn received(&self) -> &Received {
         &self.received
     }
-    /// Whether the entry's where clause selects a row: `cell` reads the row's
-    /// value of one where column, and every term must select it (SUB-12).
+    /// `cell` reads the row's value of one where column, and every term must
+    /// select it.
     pub(crate) fn selects<'r, E>(
         &self,
         mut cell: impl FnMut(usize) -> Result<crate::table::ValueRef<'r>, E>,
@@ -463,7 +399,6 @@ impl ValueDefinition {
         Ok(true)
     }
 }
-/// The runtime type of a declared column type.
 fn runtime_type(declared: spec::ColumnType) -> crate::value::ColumnType {
     use crate::value::ColumnType as T;
     match declared {
@@ -482,7 +417,6 @@ pub fn family_name(family: Submission) -> &'static str {
         Submission::Send => "send",
     }
 }
-/// The model whose specifications a section lists (SUB-3).
 pub fn section_model(family: Submission) -> ModelKind {
     match family {
         Submission::Sdtm => ModelKind::Sdtm,
@@ -490,27 +424,23 @@ pub fn section_model(family: Submission) -> ModelKind {
         Submission::Send => ModelKind::Send,
     }
 }
-/// A dataset name `SASDatasetName` and a transport member carry:
-/// `^[A-Z][A-Z0-9]{0,7}$` (DEFINE-22).
+/// A dataset name `SASDatasetName` and a transport member carry (DEFINE-22).
 pub fn dataset_name(name: &str) -> bool {
     let mut bytes = name.bytes();
     name.len() <= 8
         && bytes.next().is_some_and(|b| b.is_ascii_uppercase())
         && bytes.all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
 }
-/// A column name `SASFieldName` and a transport variable carry:
-/// `^[A-Z][A-Z0-9_]{0,7}$` (DEFINE-22).
+/// A column name `SASFieldName` and a transport variable carry (DEFINE-22).
 pub fn column_name(name: &str) -> bool {
     let mut bytes = name.bytes();
     name.len() <= 8
         && bytes.next().is_some_and(|b| b.is_ascii_uppercase())
         && bytes.all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
 }
-/// Printable ASCII, `0x20` through `0x7E`, the only text a transport carries.
 pub fn printable_ascii(text: &str) -> bool {
     text.bytes().all(|b| (0x20..=0x7e).contains(&b))
 }
-/// Why a dataset or column label cannot travel in a transport file (XPT-5).
 pub fn label_cause(label: &str) -> Option<&'static str> {
     if !printable_ascii(label) {
         Some("ascii")
@@ -527,10 +457,8 @@ pub struct SasFormat {
     pub width: u16,
     pub decimals: u16,
 }
-/// Parse `name`, optional width, `.`, optional decimals. The name is at most
-/// eight upper-case letters, digits and underscores, begins with a letter or
-/// underscore and ends with one, and is empty only when a width is written.
-/// Width and decimals are decimal integers without a leading zero.
+/// Parse `name`, optional width, `.`, optional decimals. Width and decimals
+/// are decimal integers without a leading zero.
 pub fn sas_format(text: &str) -> Option<SasFormat> {
     let (head, decimals) = text.split_once('.')?;
     let number = |digits: &str, zero: bool| -> Option<u16> {
@@ -610,7 +538,6 @@ fn reference_id(reference: &spec::DocumentReference) -> &str {
         spec::DocumentReference::Class(class) => &class.document.value,
     }
 }
-/// Whether a document reference says where in the document it points.
 fn paged(reference: &spec::DocumentReference) -> bool {
     matches!(reference, spec::DocumentReference::Class(class) if class.pages.is_some())
 }
@@ -623,8 +550,7 @@ fn references(
     unknown_documents(findings, references.iter().map(reference_id), known, path);
 }
 /// DEFINE-8: each document a declaration at `path` names is one the section
-/// declares, whichever declaration names it: an origin, a method or a
-/// comment of a specification, or an analysis result.
+/// declares.
 fn unknown_documents<'r>(
     findings: &mut Vec<Finding>,
     documents: impl IntoIterator<Item = &'r str>,
@@ -650,9 +576,6 @@ fn comment_references(
         references(findings, &class.documents.value, known, path);
     }
 }
-/// SUB-15: the origin type and source pairs each family admits. `send` takes
-/// any source the `sdtm` table admits for the type, or none.
-/// SUB-20: the first derivation that is not the copy a Predecessor claims.
 fn copy_failure(
     tree: &ast::Spec,
     derivations: &[ast::ExprId],
@@ -663,9 +586,8 @@ fn copy_failure(
         .iter()
         .find_map(|&expr| origin::copies_expr(tree, expr, predecessor, reads).err())
 }
-/// SUB-2: a `metadata` key that names a governed field, at the root or, for
-/// `column`, at that column, naming the key, its level and the column as the
-/// specification run does.
+/// SUB-2: a `metadata` key that names a governed field, naming the key, its
+/// level and the column as the specification run does.
 fn reserved_metadata(
     document: &Document,
     node: usize,
@@ -740,12 +662,10 @@ fn label_finding(
     }
     finding
 }
-/// A canonical integer the document declares, as the number it spells.
 fn integer(text: &str) -> crate::json::Value {
     text.parse::<crate::json::Number>()
         .map_or_else(|_| crate::json::Value::String(text.into()), Into::into)
 }
-/// A redundant declaration: the path declares a fact `stated_by` already states.
 fn redundant(code: ConditionCode, path: &str, detail: &str, stated_by: &str) -> Finding {
     let mut finding = Finding::cause(code, path, detail);
     finding.context.insert(
@@ -754,7 +674,6 @@ fn redundant(code: ConditionCode, path: &str, detail: &str, stated_by: &str) -> 
     );
     finding
 }
-/// The paths of one column's or one root's verifications of an operation.
 fn verification_paths(
     document: &Document,
     node: usize,
@@ -774,16 +693,11 @@ fn verification_paths(
         .map(|(index, _)| format!("{prefix}.verifications[{index}].{operation}"))
         .collect()
 }
-/// Whether a column's metadata is admitted as the column's own or as one test
-/// code's value-level metadata, which governs only that code's rows.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Level {
     Column,
     Value,
 }
-/// The column or value-level item an origin is admitted for: its
-/// `submission` path, its name, the derivations its origins are refuted on,
-/// and its level.
 #[derive(Clone, Copy)]
 struct ColumnSite<'c> {
     path: &'c str,
@@ -792,20 +706,16 @@ struct ColumnSite<'c> {
     level: Level,
 }
 
-/// Admit the complete inherited column metadata for a base or per-value item.
 struct ColumnAdmission<'a> {
     reproduced: bool,
     doc: &'a Document,
-    /// The specification's tree, whose derivations SUB-19 and SUB-20 read.
     tree: &'a ast::Spec,
-    /// The dataset name, reported with transport findings.
     dataset: &'a str,
     section: &'a ast::Section,
     catalogue: &'a ct::Catalogue,
     known: &'a BTreeSet<&'a str>,
     acrfs: &'a [&'a ast::SupportingDocument],
     keys: &'a [String],
-    /// The lists a dataset's columns are found in by name.
     names: &'a Names<'a>,
     reads: &'a Reads,
     /// The dataset's class decides whether `core` derives `mandatory` (SUB-10).
@@ -813,18 +723,13 @@ struct ColumnAdmission<'a> {
     /// The dataset's class, reported with a refused `datetime` column (SUB-27).
     class: &'static str,
 }
-/// A dataset's lists of columns, each looked up by name and never searched:
-/// a dataset declares and lists as many columns as its file's bytes hold
-/// (#4782).
+/// Looked up by name and never searched: a dataset declares and lists as many
+/// columns as its file's bytes hold (#4782).
 struct Names<'a> {
-    /// The columns the specification's tree declares.
     tree: Positions<'a>,
-    /// The columns the dataset's document declares.
     declared: Positions<'a>,
-    /// The entries of `output.columns`.
     output: Positions<'a>,
 }
-/// The label a study specification declares for one column of one dataset.
 fn declared_label(document: &Document, dataset: &str, column: &str) -> Option<String> {
     if text(document, document.root(), "domain").as_deref() != Some(dataset) {
         return None;
@@ -894,9 +799,8 @@ fn predecessor_labels(
     }
 }
 
-/// Whether `guide` is an implementation guide of the model a `family`
-/// section lists (SUB-3's table): the guide names are closed (DEFINE-6), so
-/// each model's guides are the names that start with its own guide's.
+/// The guide names are closed (DEFINE-6), so each model's guides are the names
+/// that start with its own guide's (SUB-3).
 fn guide_of(family: Submission, guide: &str) -> bool {
     match family {
         Submission::Sdtm => guide.starts_with("SDTMIG"),
@@ -905,9 +809,6 @@ fn guide_of(family: Submission, guide: &str) -> bool {
     }
 }
 
-/// DEFINE-6's findings for a 1.0 section's `standards`: a guide outside the
-/// section's model fails as `standard_model_mismatch`, and a name an earlier
-/// entry takes as `duplicate_identifier`, each at the entry's `name`.
 fn section_standards(
     family: Submission,
     guides: &[ast::ImplementationGuide],
@@ -948,10 +849,8 @@ fn section_standards(
     }
 }
 
-/// The section guide a dataset's `submission.standard` selects, or the
-/// section's first when it selects none (DEFINE-8). A name the section does
-/// not list fails as `unknown_standard` at `path`, naming the section and its
-/// standards, and the dataset composes on under the first.
+/// A name the section does not list fails as `unknown_standard`, and the
+/// dataset composes on under the section's first (DEFINE-8).
 fn bound_standard(
     family: Submission,
     guides: &[ast::ImplementationGuide],
@@ -988,10 +887,6 @@ fn bound_standard(
     first()
 }
 
-/// SUB-3's finding for a 1.x specification a section lists at `path`, unless
-/// it declares the section's model: `missing_required_field` without
-/// `model`, and `standard_model_mismatch` for another model, naming the
-/// section and its model.
 fn listed_model(tree: &ast::Spec, family: Submission, path: &str) -> Option<Finding> {
     let model = section_model(family);
     let text = |value: &str| crate::json::Value::String(value.into());
@@ -1024,11 +919,6 @@ fn listed_model(tree: &ast::Spec, family: Submission, path: &str) -> Option<Find
     })
 }
 
-/// What composing a section's datasets reads besides each listed
-/// specification: the section and its implementation guides, never empty;
-/// the CT catalogue; every specification any submission section lists
-/// (`study`); the identifiers the document already takes; and the
-/// section's annotated CRFs.
 struct Composition<'a> {
     section: &'a ast::Section,
     guides: &'a [ast::ImplementationGuide],
@@ -1038,10 +928,8 @@ struct Composition<'a> {
     acrfs: &'a [&'a ast::SupportingDocument],
 }
 
-/// The source-system version Define-XML and Dataset-JSON metadata carry: the
-/// section's authored override, or else the version the calling package
-/// supplies as installed (DEFINE-12). Core's own crate version is never a
-/// substitute for the Python or R generator, and neither may be empty.
+/// Core's own crate version is never a substitute for the Python or R
+/// generator, and neither may be empty (DEFINE-12).
 fn source_version<'a>(section: &'a ast::Section, installed: &'a str) -> Option<&'a str> {
     if installed.is_empty() {
         return None;
@@ -1053,26 +941,19 @@ fn source_version<'a>(section: &'a ast::Section, installed: &'a str) -> Option<&
     (!metadata.is_empty()).then_some(metadata)
 }
 
-/// The declarations composition requires beyond the specifications a run uses.
 #[derive(Clone, Copy, Debug)]
 pub struct Required<'a> {
     pub study: &'a ast::Study,
     pub section: &'a ast::Section,
-    /// The section's implementation guides, never empty: its `standards` in
-    /// declaration order (DEFINE-6).
+    /// Never empty: the section's `standards` in declaration order (DEFINE-6).
     pub standards: &'a [ast::ImplementationGuide],
     pub define: &'a ast::Text,
-    /// The section's analysis results sources, inline and from the files it
-    /// lists, in written order (DEFINE-32): none unless the caller read
-    /// them ([`Required::with_analysis`]).
+    /// None unless the caller read them ([`Required::with_analysis`]).
     pub analysis: &'a [ast::AnalysisResults],
 }
 impl<'a> Required<'a> {
-    /// A section admits for runs with only its `specs`. Composition of the
-    /// selected `section` requires the project `study` and the section's
-    /// guide and `define`, and reports every missing one together as a
-    /// missing required field: the guide as `standards`, whose list may also
-    /// be empty (DEFINE-28).
+    /// Reports every missing one together as a missing required field: the
+    /// guide as `standards`, whose list may also be empty (DEFINE-28).
     pub fn admit(
         study: Option<&'a ast::Study>,
         section: &'a ast::Section,
@@ -1105,26 +986,19 @@ impl<'a> Required<'a> {
         }
         Err(findings)
     }
-    /// These declarations with the analysis results sources the section
-    /// declares, each lowered from the project file or from the file it
-    /// lists (DEFINE-32).
     pub fn with_analysis(mut self, sources: &'a [ast::AnalysisResults]) -> Self {
         self.analysis = sources;
         self
     }
 }
 
-/// Whether composing the specification `document` reads the specifications
-/// the study's other sections list: it requests the study's dataset
-/// inventory (CT-11) or names a predecessor's columns (SUB-20).
 pub fn reads_other_sections(document: &Document) -> bool {
     crate::submission_inventory::requested(document) || origin::names_predecessor(document)
 }
 
-/// DEFINE-4: a regulator takes a dataset only in a transport file, so a
-/// `Submission` section declares one and its document never names the CSV or
-/// Parquet artifact. Publication preparation asks this before it locates any
-/// target, so the missing transport is the first finding.
+/// DEFINE-4: a regulator takes a dataset only in a transport file. Publication
+/// preparation asks this before it locates any target, so the missing
+/// transport is the first finding.
 pub fn transport_required(section: &ast::Section) -> Option<Finding> {
     (section.context == DefineContext::Submission && section.transport.is_none()).then(|| {
         Finding::cause(
@@ -1136,10 +1010,9 @@ pub fn transport_required(section: &ast::Section) -> Option<Finding> {
     })
 }
 
-/// Compose the selected section. `others` holds the specifications the study's
-/// other submission sections list: the dataset inventory (CT-11) and the
-/// predecessor columns (SUB-20) span every section, while only `inputs` are
-/// represented in the document.
+/// `others` holds the specifications the study's other submission sections
+/// list: the dataset inventory (CT-11) and the predecessor columns (SUB-20)
+/// span every section, while only `inputs` are represented in the document.
 pub fn compose(
     required: Required<'_>,
     catalogue: &ct::Catalogue,
@@ -1260,8 +1133,6 @@ pub fn compose(
         known: &known,
         acrfs: &acrfs,
     };
-    // A section is reproduced once it lists a reproduced specification
-    // (DEFINE-30).
     let section_reproduced = inputs.iter().any(reproduced::listed);
     reproduced::metadata_version_oid(section, section_reproduced, &mut findings);
     let datasets = compose_datasets(&composition, inputs, &mut findings, &mut bound);
@@ -1276,9 +1147,6 @@ pub fn compose(
         sources,
         &mut findings,
     );
-    // The document lists every guide of the section in declaration order,
-    // whether or not a dataset binds it, then the terminology standards
-    // (DEFINE-6).
     let mut standards: Vec<_> = guides
         .iter()
         .enumerate()
@@ -1415,10 +1283,7 @@ pub fn compose(
 }
 
 /// Refuse on validated metadata what only reproduced metadata declares
-/// (DEFINE-30), each at its own key below `column_path`: a column left out
-/// of the document, the ItemRef facts, which validated metadata measures
-/// instead (SUB-28), and a received method or comment OID, which validated
-/// metadata generates (DEFINE-9).
+/// (DEFINE-30).
 fn reproduced_only_fields(
     metadata: &spec::ColumnSubmission,
     column_path: &str,
@@ -1494,8 +1359,6 @@ mod tests {
         assert_eq!(source_version(&section, "0.3.0"), None);
     }
 
-    /// An engine refusal at a submission path names its step and closed
-    /// code; a bound adds its resource facts, without an unknown size.
     #[test]
     fn engine_refusals_name_their_stage_code_and_bound() {
         use crate::json::Value as V;

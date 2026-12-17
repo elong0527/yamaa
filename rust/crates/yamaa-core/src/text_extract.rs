@@ -1,4 +1,3 @@
-//! Extraction through the shared portable pattern and matcher authorities.
 use crate::json::Value as V;
 use crate::{
     diagnostic::{ConditionCode as C, Diagnostic},
@@ -25,9 +24,6 @@ pub enum AdmissionError {
     #[error("text extract regex: {0:?}")]
     Regex(portable_regex::CompileError),
 }
-/// `Recovered` names the handler that answers: `missing` for a missing source,
-/// declared or by default, and a declared `no_match` for present text the
-/// pattern matches nowhere. `NoMatch` is that text without its handler.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step<'a> {
     Capture(Option<&'a str>),
@@ -40,7 +36,7 @@ pub enum Error {
     Diagnostic(Diagnostic),
 }
 impl StringExtract {
-    /// Own the declaration while retaining invalid pattern/group facts for precedence.
+    /// Retain invalid pattern/group facts for precedence.
     pub fn new(
         source: String,
         path: String,
@@ -57,7 +53,7 @@ impl StringExtract {
             Ok(compiled) => Some(compiled),
             Err(portable_regex::CompileError::Invalid { reason, .. }) => {
                 // This projection belongs to extraction; checks retain their own
-                // pattern-only cause. The rejection is bounded static parser data.
+                // pattern-only cause.
                 let reason = match reason {
                     "unclosed character class" => "a character class is never closed",
                     "trailing backslash" => "a trailing backslash escapes nothing",
@@ -135,7 +131,6 @@ impl StringExtract {
     pub fn declaration_diagnostic(&self) -> Option<&Diagnostic> {
         self.deferred.as_ref()
     }
-    /// The compiled pattern, present unless a pattern or group finding is deferred.
     pub(crate) fn admitted(&self) -> Option<&portable_regex::Pattern> {
         self.compiled.as_ref().filter(|_| self.deferred.is_none())
     }
@@ -146,8 +141,8 @@ impl StringExtract {
             _ => None,
         }
     }
-    /// The value a recovered step substitutes: the declared literal, or
-    /// missing for a missing source whose `missing` is omitted (COLUMN-10).
+    /// The declared literal, or missing for a missing source whose `missing`
+    /// is omitted (COLUMN-10).
     pub fn substitute(&self, name: &str) -> Value {
         self.handler(name).cloned().unwrap_or(Value::Missing)
     }
@@ -191,7 +186,6 @@ impl StringExtract {
             None => Ok(Step::NoMatch(subject)),
         }
     }
-    /// Present text the pattern matches nowhere is the only failing step.
     pub fn failure_diagnostic(&self, step: Step<'_>) -> Option<Diagnostic> {
         let Step::NoMatch(subject) = step else {
             return None;
