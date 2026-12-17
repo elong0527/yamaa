@@ -3,10 +3,8 @@
 //! diagnostic projection and schema document.
 mod schema {
     mod inheritance_dependency_diagnostics {
-        //! The projection of composed columns' dependency issues. The cases that
-        //! project authored facts and compare the issues are
-        //! `fixtures/diagnostics/inheritance.json`; each test here proves a seam
-        //! the replay cannot reach, which its first comment names (#3798).
+        //! The projection of composed columns' dependency issues. Each test here
+        //! proves a seam the replay cannot reach (#3798).
         use yamaa_core::json::Value as JsonValue;
         use yamaa_core::{diagnostic::inheritance_dependency_diagnostics, resolution::Issue};
 
@@ -79,7 +77,6 @@ mod schema {
             specification_submission_document as spec,
         };
 
-        // Authored invalid scalar occurrences, independent of the decoder and schema.
         #[derive(Default)]
         struct Arena(Vec<N>);
         impl Arena {
@@ -263,7 +260,6 @@ mod schema {
 
         use crate::support::document::Tree as V;
 
-        /// Build explicitly authored decoded schema documents without an interpreter oracle.
         fn module(
             name: &str,
             declarations: Vec<(&'static str, V)>,
@@ -878,13 +874,9 @@ mod schema {
             let expected = document(expected);
             same(actual, actual.root(), &expected, expected.root());
         }
-        /// The schema at language version 1.0, which every 1.x layer here
-        /// declares.
         fn versioned() -> SchemaStructure {
             schema().at_version(LanguageVersion::new(0))
         }
-        /// A 1.x layer as `normalize_versioned_layer` leaves it, each node
-        /// its own written occurrence.
         fn normalized(value: V) -> NormalizedDocument {
             let document = document(value);
             let origins = (0..document.nodes().len())
@@ -912,7 +904,6 @@ mod schema {
         fn columns(patch: V) -> V {
             V::map(vec![("columns", V::List(vec![member(patch)]))])
         }
-        /// Two layers that each write the column `A`, composed.
         fn compose(old: V, new: V) -> ComposedLayers {
             compose_versioned(vec![columns(old), columns(new)])
         }
@@ -1305,12 +1296,10 @@ mod schema {
 
         use crate::support::document::Tree as V;
 
-        /// Author decoded documents directly; neither a schema interpreter nor a parser supplies truth.
         fn document(value: V) -> Document {
             value.document()
         }
 
-        /// A class field descriptor, or else a named value type's.
         fn admit(value: V, class_field: bool) -> yamaa_core::schema::DescriptorReport {
             let site = if class_field {
                 DescriptorSite::ClassField
@@ -1712,7 +1701,6 @@ mod schema {
             assert!(descriptor
                 .check_constraints(&N::Text("a".into()))
                 .is_empty());
-            // A million scalars, which the retired step budget refused.
             assert!(descriptor
                 .check_constraints(&N::Text("a".repeat(1_000_000)))
                 .is_empty());
@@ -2104,7 +2092,6 @@ mod schema {
                 "root_class",
             )
             .unwrap();
-            // A complete 1.x document, normalized once its header is read.
             let raw = document(Authored::map(vec![("yamaa", Authored::text("1.0"))]));
             let normalized = schema.normalize_root(&raw).unwrap();
             let value = normalized

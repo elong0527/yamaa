@@ -6,9 +6,7 @@
 //! The seam is the run's choice of read over inputs of millions of records,
 //! which no fixture can hold. The inputs are geometry alone: a table reports
 //! its schema and record count and panics on any cell read, so the reads are
-//! observed before data. Only the partitions a scan visits answer a cell,
-//! each record's key, which a key-bounded cut reads (#3830). A run that
-//! passes admission is cancelled at its key grain's first key.
+//! observed before data.
 mod service {
     mod partitioned_reading {
         use std::cell::{Cell, RefCell};
@@ -30,8 +28,6 @@ mod service {
         use crate::support::document::Tree;
         use crate::support::specification::{header, prepare};
 
-        /// A specification of the inputs `inputs`, all CSV files, keyed by
-        /// `ID` from the first, whose `VALUE` derives `value`.
         fn document_tree(inputs: &[&str], value: Tree) -> Tree {
             let column = |name, derivation| {
                 Tree::map(vec![
@@ -158,12 +154,10 @@ mod service {
             )
         }
 
-        /// A derivation every partition can run alone.
         fn row_wise() -> Tree {
             Tree::map(vec![("value", Tree::text("ID + 1"))])
         }
 
-        /// A row number over every record, or within each declared group.
         fn windowed(group_by: &[&str]) -> Tree {
             let mut window = vec![("order_by", Tree::List(vec![Tree::text("ID")]))];
             if !group_by.is_empty() {
@@ -189,7 +183,6 @@ mod service {
         #[derive(Debug)]
         struct Payload;
 
-        /// Serves every input as the same held bytes.
         struct Port;
         impl Resolver for Port {
             type Error = Payload;
@@ -213,7 +206,6 @@ mod service {
             }
         }
 
-        /// One table of `rows` records of [`schema`].
         struct Geometry(TableSchema, usize);
         impl TableAccess for Geometry {
             type Error = Payload;
@@ -253,7 +245,7 @@ mod service {
                 }
             }
             /// Only the scan reads cells: a key-bounded cut reads each
-            /// record's key.
+            /// record's key (#3830).
             fn cell(&self, _: usize, _: usize) -> Result<ValueRef<'_>, CellError<Payload>> {
                 match self {
                     Self::Visited(_, key) => Ok(ValueRef::Int(*key)),
@@ -262,10 +254,7 @@ mod service {
             }
         }
 
-        /// Decodes every input as `records` records of [`schema`], the input
-        /// named `LOOKUP` as `lookup` records, whole or in partitions, and
-        /// records each request. Decoding the input named `failing` fails,
-        /// ending the attempt.
+        /// Decoding the input named `failing` fails, ending the attempt.
         struct Inputs {
             records: usize,
             lookup: usize,
@@ -273,7 +262,6 @@ mod service {
             requests: Rc<RefCell<Vec<&'static str>>>,
         }
         impl Inputs {
-            /// The records of `source`, or its decoding failure.
             fn records(&self, source: &SourceDeclaration) -> Result<usize, Payload> {
                 match source.name.as_str() {
                     name if Some(name) == self.failing => Err(Payload),
@@ -346,8 +334,6 @@ mod service {
             }
         }
 
-        /// How an attempt ended: cancelled after admission, refused as
-        /// needing the whole table, or refused by its inputs' decoding.
         #[derive(Debug, PartialEq)]
         enum End {
             Cancelled,
@@ -362,9 +348,6 @@ mod service {
             },
         }
 
-        /// Run `document` over inputs of `records` records each, divided as
-        /// `partitioning` asks: how the attempt ended and what it asked the
-        /// decoder for.
         fn attempt(
             document: &Document,
             records: usize,
@@ -373,8 +356,6 @@ mod service {
             attempt_of(document, (records, records, None), partitioning)
         }
 
-        /// [`attempt`] over inputs of `records` records each, but `LOOKUP`'s
-        /// `lookup`, and whose input `failing` fails to decode, if any.
         fn attempt_of(
             document: &Document,
             (records, lookup, failing): (usize, usize, Option<&'static str>),
@@ -509,10 +490,7 @@ mod service {
             }
         }
 
-        /// A specification of two inputs whose driver input `SRC` holds
-        /// 11,000,000 records reads its other input `LOOKUP` whole first,
-        /// then decides from both schemas how to read its driver input
-        /// (#4191). The driver input is declared first unless a case says
+        /// The driver input is declared first unless a case says
         /// otherwise, so the run asks for its header before `LOOKUP` and
         /// again once `LOOKUP` has decoded; declared last, it is read in its
         /// place. A decoding failure ends the attempt as reading the inputs
@@ -595,9 +573,7 @@ mod service {
 
         #[test]
         fn a_pair_relation_refuses_strict_partitions() {
-            // The service's read/admission seam uses geometry, not cells. A
-            // counted relation is a pair relation whose right side is
-            // generated.
+            // The service's read/admission seam uses geometry, not cells.
             for (document, relation) in [(paired(), "pair"), (counted(), "counted")] {
                 for leading in [None, Some(1)] {
                     assert_eq!(

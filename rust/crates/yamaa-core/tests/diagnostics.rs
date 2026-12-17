@@ -216,10 +216,8 @@ mod diagnostics {
             );
         }
 
-        /// Every registry entry must be reached by its evaluator, converter or
-        /// resource cause, in a case of the expected issues written as data
-        /// under `tests/fixtures/diagnostics/`. Expected vocabulary is
-        /// independent literal truth, not copied from the registry at runtime.
+        /// Expected vocabulary is independent literal truth, not copied from
+        /// the registry at runtime.
         #[test]
         fn every_registered_cause_is_reached_with_its_normative_mapping() {
             let reached = replay::replay();
@@ -243,8 +241,7 @@ mod diagnostics {
         }
 
         /// A composition refusal of an unsupported operation names the
-        /// operation, as every such refusal does (COLUMN-15), so its message
-        /// can say which.
+        /// operation (COLUMN-15).
         #[test]
         fn composition_refusals_name_the_unsupported_operation() {
             let finding = yamaa_core::submission_composition::Finding::unsupported(
@@ -271,8 +268,7 @@ mod diagnostics {
 
         /// A column check fails, in row order, each row whose present value
         /// it does not admit, and a missing value only where a value is
-        /// required (CHECK-5 to CHECK-9, SUB-11, SUB-26, CT-7). The finding
-        /// each check reports is a case of `fixtures/diagnostics/registry.json`.
+        /// required (CHECK-5 to CHECK-9, SUB-11, SUB-26, CT-7).
         #[test]
         fn column_checks_fail_the_rows_they_do_not_admit_in_row_order() {
             use yamaa_core::{
@@ -366,9 +362,7 @@ mod diagnostics {
 
         /// A value-level finding names its column in its message, and the
         /// finding of an entry that selects no row names the entry too
-        /// (SUB-13); each check holds its entries' where clauses. The
-        /// records are cases of `fixtures/diagnostics/registry.json`, whose
-        /// rows hold no message.
+        /// (SUB-13).
         #[test]
         fn value_level_findings_name_their_column_and_entry_in_their_messages() {
             use yamaa_core::dataset::{Check, WhereClause, WhereTerm};
@@ -416,8 +410,8 @@ mod diagnostics {
             for _ in 0..3 {
                 assert_eq!(matches_offenders(&pattern, &values), [0]);
             }
-            // A million-scalar subject, which the retired step budget refused,
-            // is searched to completion and simply has no match.
+            // A million-scalar subject is searched to completion and simply
+            // has no match.
             let long = [Value::Str("é".repeat(1_000_000))];
             assert_eq!(matches_offenders(&pattern, &long), [0]);
             let catastrophic = Pattern::compile("(a+)+b").unwrap();
@@ -428,8 +422,6 @@ mod diagnostics {
             assert_eq!(matches_offenders(&pattern, &values), [0]);
         }
 
-        /// A later nested error keeps its own span/route and full integer diagnostic,
-        /// independently of the surrounding successful operand and parentheses.
         #[test]
         fn nested_failure_retains_location_and_full_width_context() {
             let expression = "1 + (9223372036854775807 + 1)";
@@ -847,9 +839,8 @@ mod diagnostics {
             }
         }
 
-        /// A case that compares some keys of the context reads a reported
-        /// context at those keys alone: another reported key is ignored, and
-        /// a named key the report lacks leaves the row unequal to its author's.
+        /// Another reported key is ignored, and a named key the report lacks
+        /// leaves the row unequal to its author's.
         #[test]
         fn compares_reads_a_context_only_at_the_keys_it_names() {
             let row = |context: &[(&str, &str)]| {
@@ -910,10 +901,8 @@ mod diagnostics {
             }
         }
 
-        /// The replay runs its cases on several threads and returns what
-        /// each returned, in the cases' order; a case that fails stops no
-        /// other, and the replay then fails naming each failed case, in
-        /// order, with its own message.
+        /// The replay runs its cases on several threads; a case that fails
+        /// stops no other.
         #[test]
         fn in_parallel_returns_each_case_in_order_or_names_each_failed_case() {
             use crate::support::diagnostic::form::in_parallel;
@@ -944,9 +933,7 @@ mod diagnostics {
             }
         }
 
-        /// An `among` case's rows are some of the issues its operation
-        /// reports: each matches a distinct reported row, in any order, and
-        /// a row that matches none is named.
+        /// A row that matches none is named.
         #[test]
         fn among_rows_each_match_a_distinct_reported_row_in_any_order() {
             let row = |condition: &str| {
@@ -975,11 +962,8 @@ mod diagnostics {
             }
         }
 
-        /// A `prefix` case's rows are compared with the first rows its
-        /// operation reports, in order, and the rows after them are not
-        /// compared; when fewer are reported than it writes, every reported
-        /// row is compared, so the case fails, as a complete case's rows are
-        /// compared with every reported row.
+        /// When fewer rows are reported than a `prefix` case writes, every
+        /// reported row is compared, so the case fails.
         #[test]
         fn prefix_rows_are_compared_with_the_first_reported_rows_in_order() {
             let reported = ["a", "b", "c"];

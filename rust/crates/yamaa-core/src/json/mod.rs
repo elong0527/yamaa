@@ -1,10 +1,8 @@
 //! Owned diagnostic values with exact JSON number tokens.
 //!
 //! Number admission preserves spelling and never passes integers through binary64.
-//! This module owns only the pure owned values: wire admission, codec traits,
-//! JSON text encoding/decoding and artifact writers live in yamaa-adapters
-//! (see `json_wire` there), which projects these values through explicit
-//! wire wrappers because the serde orphan rule bars foreign trait impls.
+//! JSON text encoding/decoding lives in yamaa-adapters (`json_wire`), through
+//! explicit wire wrappers because the serde orphan rule bars foreign trait impls.
 
 mod map;
 
@@ -12,7 +10,6 @@ use std::{fmt, ops, str::FromStr};
 
 pub use map::Map;
 
-/// A validated JSON number, retaining integer, fractional and exponent spelling.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Number(String);
 
@@ -94,7 +91,6 @@ impl fmt::Display for Number {
     }
 }
 
-/// Structured context shared by diagnostics and the retained run report.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub enum Value {
     #[default]
@@ -188,7 +184,7 @@ impl Value {
     }
 }
 
-/// Index only structured values; a missing read has the conventional null view.
+/// A missing read has the conventional null view.
 pub trait Index {
     fn get(self, value: &Value) -> Option<&Value>;
     fn get_mut(self, value: &mut Value) -> Option<&mut Value>;

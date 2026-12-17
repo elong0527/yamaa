@@ -1,9 +1,6 @@
-//! The admitted reports of a project environment's findings
-//! (`admission.json`): each issue names the file that declares its subject,
-//! the project file or a file it lists, and the declaration that names that
-//! file (D8). Each operation calls one entry point of
-//! `project_environment_diagnostics::projection` with the arguments its case
-//! writes, and reports every issue of the report it admits.
+//! The admitted reports of a project environment's findings: each issue names
+//! the file that declares its subject, the project file or a file it lists,
+//! and the declaration that names that file (D8).
 use super::{
     codelist_source, language,
     registry::{draft, findings, scalar_finding},
@@ -30,15 +27,6 @@ pub(super) fn run(operation: &str, input: &Json) -> Option<Vec<Diagnostic>> {
     })
 }
 
-/// The report of an environment's findings, `{root, project, draft,
-/// function_origins, function_files, codelist_origins, captures, findings}`:
-/// the project file's identity `root`, the [`project`] root it lowered to and
-/// the environment `draft` it holds (`{language, lock, functions,
-/// codelists}`, as `project_environment` reads one); the name of each of the
-/// draft's definitions and the index in the project's `functions` of the file
-/// holding it; the index in the project's `codelists` of each of the draft's
-/// codelist sources; the files held, each a [`capture`]; and the findings, as
-/// `project_environment` reads them.
 fn admit_admission(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&[
         "root",
@@ -96,9 +84,6 @@ fn admit_admission(input: &Json) -> Vec<Diagnostic> {
     .expect("a complete projection")
 }
 
-/// The report of the values the project file `root` writes in place that
-/// their declared types cannot read, `{root, findings}`, each a scalar
-/// finding as `function_file_scalars` reads one.
 fn admit_root_scalars(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["root", "findings"]);
     let findings = input
@@ -113,11 +98,6 @@ fn admit_root_scalars(input: &Json) -> Vec<Diagnostic> {
         .expect("a complete projection")
 }
 
-/// The report of the values held files write that their declared types
-/// cannot read, `{root, project, sources}`: the project file's identity
-/// `root`, its [`project`] root, and each failed file as a [`capture`] with
-/// its `findings`, each a scalar finding as `function_file_scalars` reads
-/// one.
 fn admit_scalar_sources(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["root", "project", "sources"]);
     let project = project(input.field("project"));
@@ -151,9 +131,6 @@ fn admit_scalar_sources(input: &Json) -> Vec<Diagnostic> {
     .expect("a complete projection")
 }
 
-/// A held file, its `identity` and the declaration that names it: the
-/// `function_file` the project lists at that index of its `functions`, or
-/// the `codelist` source it declares at that index of its `codelists`.
 #[track_caller]
 fn capture(json: &Json) -> Capture<'_> {
     let origin = match (json.get("function_file"), json.get("codelist")) {
@@ -167,13 +144,6 @@ fn capture(json: &Json) -> Capture<'_> {
     }
 }
 
-/// A project root as a project file declares the files of its environment,
-/// `{functions, environments, codelists}`: the paths of the function files it
-/// lists, or `null` when it writes no list; the lock of each host language,
-/// by language key, `{lock}`, none when it writes no `environments`; and its
-/// codelist sources, each the path of a codelist file or a source written in
-/// place ([`codelist_source`]). It writes the language version 1.0 and
-/// declares no submission.
 #[track_caller]
 fn project(json: &Json) -> ast::Project {
     let json = json.closed(&["functions", "environments", "codelists"]);

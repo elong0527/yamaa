@@ -1,8 +1,6 @@
 //! The findings of a qualified or row aggregate (LOOKUP-5, LOOKUP-9,
-//! LOOKUP-18, LOOKUP-19, FORMULA-20, FORMULA-22, FORMULA-23), before any
-//! record is read and when its arithmetic is evaluated over its reductions'
-//! values. Its derive bindings' refusals are preparation's, read by the
-//! shared `prepare`.
+//! LOOKUP-18, LOOKUP-19, FORMULA-20, FORMULA-22, FORMULA-23). Its derive
+//! bindings' refusals are preparation's, read by the shared `prepare`.
 use super::{column_type, text, value, value_type};
 use crate::support::diagnostic::json::Json;
 use std::convert::Infallible;
@@ -23,15 +21,6 @@ pub(super) fn run(operation: &str, input: &Json) -> Option<Vec<Diagnostic>> {
     })
 }
 
-/// A finding of an aggregate at `path`, `{finding, path, ...}`:
-/// `missing_keys` and `undeclared_input_key` with `dataset`,
-/// `multiple_records` with `expression`, `phase`, `count`, `row` and `group`
-/// (`row` `null` outside row construction), `identifier_not_grouped` with
-/// `expression`, `dataset` and `identifier`, `incomparable_sources` with
-/// `expression`, `source` and `types`, `mixed_relations` with `expression`
-/// and `relations`, `invalid_context` with `expression` and `cause`,
-/// `donor_key_reference` and `match_value_reference` with `identifier`, and
-/// `key_type` with `source`, `expected` and `actual`.
 fn aggregate_finding(input: &Json) -> Diagnostic {
     let path = text(input, "path");
     let expression = || text(input, "expression");
@@ -169,9 +158,7 @@ fn aggregate_finding(input: &Json) -> Diagnostic {
     finding.diagnostic().expect("a complete context")
 }
 
-/// The static type findings of the aggregate `expression` at `path`, before
-/// any record is read, `{expression, path, types}`: `types` gives the
-/// declared type of each name it lists, and no name is a collected source.
+/// No name is a collected source.
 fn aggregate_types(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["expression", "path", "types"]);
     let (expression, path) = (text(input, "expression"), text(input, "path"));
@@ -196,12 +183,9 @@ fn aggregate_types(input: &Json) -> Vec<Diagnostic> {
         .collect()
 }
 
-/// What evaluating the aggregate `expression` at `path` over its
-/// reductions' values refuses with, `{expression, path, reductions,
-/// group}`: `reductions` gives each reduction's value, in the order the
-/// expression writes them, and `group` the value of each grouping column the
-/// expression reads outside its reductions. The evaluation reads no other
-/// name, so reading one fails the case.
+/// `reductions` gives each reduction's value, in the order the expression
+/// writes them, and `group` the value of each grouping column the expression
+/// reads outside its reductions.
 fn aggregate_evaluation(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["expression", "path", "reductions", "group"]);
     let (expression, path) = (text(input, "expression"), text(input, "path"));
@@ -221,8 +205,6 @@ fn aggregate_evaluation(input: &Json) -> Vec<Diagnostic> {
     }
 }
 
-/// The grouping columns an aggregate's evaluation reads, each with the value
-/// a case gives it.
 struct Group<'a>(&'a [(String, Json)]);
 
 impl Resolver for Group<'_> {

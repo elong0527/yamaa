@@ -1,7 +1,6 @@
-//! Project functions and codelist sources written as plain test data, lowered
-//! into the AST roots a project file's front end produces
-//! (`yamaa_core::ast::project`). Every node takes the root path and no
-//! position, as a hand-built document without positions lowers.
+//! Project functions and codelist sources written as plain test data. Every
+//! node takes the root path and no position, as a hand-built document without
+//! positions lowers.
 pub use yamaa_core::ast::CodelistType;
 use yamaa_core::{
     ast::{self, Meta, Named, Paths, Span, Text},
@@ -31,7 +30,6 @@ fn optional(value: Option<String>) -> Option<Text> {
     value.map(|value| text(&value))
 }
 
-/// One project function, as a function file writes it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Definition {
     pub name: String,
@@ -59,8 +57,7 @@ pub struct Case {
     pub result: Value,
 }
 impl Definition {
-    /// The root of the function file defining this function, which names
-    /// `function` as the callable `language` binds and no other (D8).
+    /// Names `function` as the callable `language` binds and no other (D8).
     pub fn root(self, language: Language) -> ast::Function {
         ast::Function {
             header: ast::Header {
@@ -85,8 +82,7 @@ impl Definition {
 }
 
 impl Definition {
-    /// The root of the function file defining this function, which names
-    /// the callable of each host language it implements; `function` is
+    /// Names the callable of each host language it implements; `function` is
     /// unused.
     pub fn file(self, implementations: &[(Language, &str)]) -> ast::Function {
         let mut root = self.root(Language::Python);
@@ -102,9 +98,7 @@ impl Definition {
 }
 
 impl Definition {
-    /// The plain data of a lowered definition, without its paths, for
-    /// comparing with authored expectations. `function` is the first
-    /// callable the definition writes.
+    /// `function` is the first callable the definition writes.
     pub fn of(root: &ast::Function) -> Self {
         Self {
             name: root.name.name.clone(),
@@ -173,7 +167,6 @@ impl Case {
     }
 }
 
-/// One codelist source.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Source {
     pub standard: Option<Standard>,
@@ -221,7 +214,6 @@ impl Standard {
     }
 }
 impl Source {
-    /// The codelist source root.
     pub fn root(self) -> ast::Codelists {
         ast::Codelists {
             header: None,

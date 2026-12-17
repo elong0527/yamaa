@@ -1,9 +1,7 @@
 //! Project contracts: the seams of a specification's row templates over its
-//! column defaults that the diagnostic replay cannot reach, each named in its
-//! test's first comment: the project calls a preparation activates, the
-//! resolved plan, rows executed, and identifiers 200,000 characters long. What
-//! these specifications refuse is `tests/fixtures/diagnostics/rows.json`'s,
-//! and the order of str_pad's checkpoints is `text.json`'s (#3798).
+//! column defaults that the diagnostic replay cannot reach (#3798): the
+//! project calls a preparation activates, the resolved plan, rows executed,
+//! and identifiers 200,000 characters long.
 mod project {
     mod specification_project_rows {
         use crate::support::id_source_schema as source;
@@ -105,8 +103,7 @@ mod project {
         }
 
         /// A seam the replay cannot reach: the functions a preparation calls
-        /// and the plans and slots of its project calls. That the replaced
-        /// default is still checked is `rows.json`'s.
+        /// and the plans and slots of its project calls.
         #[test]
         fn fully_overridden_function_defaults_do_not_activate() {
             let spec = specification_with_rows(
@@ -310,10 +307,7 @@ mod project {
         }
 
         /// A seam the replay cannot reach: the resolved plan's record read of
-        /// a grouped call's argument. Its second half stays beside it: of
-        /// binding's two findings for one argument the table compared the
-        /// first's `row` alone, which a case's `compares` would state for
-        /// both, and no authored record gives the second's.
+        /// a grouped call's argument.
         #[test]
         fn grouped_function_arguments_keep_record_reads_and_complete_scope_and_type_findings() {
             let spec = specification_with_rows(
@@ -381,7 +375,6 @@ mod project {
 
         /// A seam the replay cannot reach: the resolved plan's row and column
         /// bindings, their completion order and a column call's record read.
-        /// A call reading a later column is `rows.json`'s.
         #[test]
         fn unpromoted_column_calls_keep_record_reads_and_column_declaration_order() {
             let spec = specification_with_rows(
@@ -529,8 +522,7 @@ mod project {
 
         /// A seam the replay cannot reach: the resolved plan of a scalar
         /// `first_available` default, which stays row-local whether or not a
-        /// row template replaces it. A window default stays in the column
-        /// phase instead, as `rows.json`'s cases state.
+        /// row template replaces it.
         #[test]
         fn first_available_column_defaults_remain_row_local() {
             for overridden in [false, true] {
@@ -666,9 +658,6 @@ mod project {
                 templates,
             );
             let prepared = prepare(&spec).unwrap();
-            // Binding is per template and per bind call: repeated binds of
-            // the shared preparation must reproduce the same independently
-            // expected assignments, paths and grouping modes.
             for _ in 0..2 {
                 let plan = prepared.bind(&source()).unwrap();
                 assert_eq!(resolved::templates(&plan).len(), 3);

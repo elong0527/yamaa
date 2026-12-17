@@ -92,7 +92,6 @@ pub fn consumer(types: Option<Tree>) -> Document {
         false,
     )
 }
-/// The `SRC` link to the producing specification held at `/producer.yaml`.
 pub fn link(document: &Document) -> Link<'_> {
     Link {
         dataset: "SRC",
@@ -100,7 +99,6 @@ pub fn link(document: &Document) -> Link<'_> {
         document,
     }
 }
-/// Links of the consuming specification held at [`CONSUMER`].
 pub fn links<'a>(links: &'a [Link<'a>]) -> Links<'a> {
     Links {
         consumer: CONSUMER,

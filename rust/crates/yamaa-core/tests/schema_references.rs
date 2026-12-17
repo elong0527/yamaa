@@ -1,7 +1,5 @@
 //! Schema contracts: resolution pruning, schema layer admission and schema
-//! type expression. The cases that validate a layer against a schema and
-//! compare its findings are `fixtures/diagnostics/schema.json`; each test
-//! here proves a seam the replay cannot reach, which its first comment names
+//! type expression. Each test here proves a seam the replay cannot reach
 //! (#3798).
 mod schema {
     mod resolution_pruning {
@@ -14,7 +12,6 @@ mod schema {
 
         use crate::support::document::Tree as V;
 
-        /// Prune `document` as the 1.0 front end lowers it.
         fn prune(document: &Document, order: Order) -> Result<NormalizedDocument, E> {
             let spec = yamaa_core::front_end::v1::spec::lower(document, None).into_spec();
             prune_lowered(document, &spec, order).map(|pruning| pruning.document)
@@ -70,7 +67,6 @@ mod schema {
         fn dataset(path: &str) -> V {
             V::map(vec![("path", text(path))])
         }
-        /// A spec whose output names `output`, with `fields` after it.
         fn tree(output: &[&str], fields: Vec<(&str, V)>) -> V {
             let mut all = vec![
                 ("yamaa", text("1.0")),
@@ -1016,8 +1012,7 @@ mod schema {
             schema_with_identifier(V::text("str"))
         }
 
-        /// The layers of a 1.x specification, headed by `yamaa` and `type`. An
-        /// input member is a path or a dataset, so a bare path is shorthand for
+        /// An input member is a path or a dataset, so a bare path is shorthand for
         /// the dataset (SCHEMA-10).
         fn schema_with_identifier(identifier_type: V) -> SchemaStructure {
             SchemaStructure::admit(
@@ -1100,23 +1095,18 @@ mod schema {
             .unwrap()
         }
 
-        /// A 1.x layer: its header, then `fields`.
         fn layer(mut fields: Vec<(&'static str, V)>) -> Document {
             fields.splice(0..0, [("yamaa", V::text("1.0")), ("type", V::text("spec"))]);
             document(V::map(fields))
         }
-        /// `schema` at language version 1.0, the version a [`layer`] declares.
         fn at_version(schema: &SchemaStructure) -> SchemaStructure {
             schema.at_version(LanguageVersion::new(0))
         }
-        /// The findings of a 1.x layer, which admission reports before the
-        /// layer is normalized.
         fn diagnostics(input: Document) -> Vec<SchemaDiagnostic> {
             let findings = at_version(&schema()).validate_layer(&input).unwrap();
             assert!(!findings.is_empty(), "expected ordered findings");
             findings
         }
-        /// An admitted 1.x layer, normalized.
         fn normalized(schema: &SchemaStructure, input: &Document) -> NormalizedDocument {
             let view = at_version(schema);
             assert_eq!(view.validate_layer(input).unwrap(), []);

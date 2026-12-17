@@ -19,7 +19,6 @@ use yamaa_core::{
     value::Value,
 };
 
-/// Build a text of `bytes` bytes through one verb; its length, or the bound.
 type Build = fn(usize) -> Result<usize, LimitExceeded>;
 
 fn length(value: Value) -> usize {
@@ -39,7 +38,6 @@ fn str_pad(bytes: usize) -> Result<usize, LimitExceeded> {
         .map(length)
 }
 
-/// `7`, with no decimals, padded to a `width` of `bytes`.
 fn str_decimal_width(bytes: usize) -> Result<usize, LimitExceeded> {
     decimal("0", Some(&bytes.to_string()), 7)
 }
@@ -65,7 +63,6 @@ fn decimal(decimals: &str, width: Option<&str>, value: i64) -> Result<usize, Lim
     }
 }
 
-/// `{A}-{B}`, with `bytes - 1` bytes of text split between `A` and `B`.
 fn str_template(bytes: usize) -> Result<usize, LimitExceeded> {
     let half = "a".repeat((bytes - 1) / 2);
     let rest = "a".repeat(bytes - 1 - half.len());
@@ -83,7 +80,6 @@ fn str_template(bytes: usize) -> Result<usize, LimitExceeded> {
     })
 }
 
-/// `x` replaced by `bytes` bytes of `y`.
 fn str_replace(bytes: usize) -> Result<usize, LimitExceeded> {
     let operation = StringReplace::new(
         "SRC.X".into(),
@@ -113,8 +109,7 @@ fn str_join(bytes: usize) -> Result<usize, LimitExceeded> {
     join(&values, false)
 }
 
-/// The same two texts each written twice, joined once each with `distinct`:
-/// a repeated text adds nothing to the length.
+/// A repeated text adds nothing to the length.
 fn str_join_distinct(bytes: usize) -> Result<usize, LimitExceeded> {
     let text = "a".repeat(bytes - 3);
     let values = [

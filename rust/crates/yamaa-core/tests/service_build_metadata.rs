@@ -1,7 +1,6 @@
 //! Service contracts: build ports, Define-XML service, domain entry and
-//! specification ODM. The Define service's resource and publication refusals
-//! are cases of `fixtures/diagnostics/submission.json`; each test here proves
-//! a seam the replay cannot reach, which its first comment names (#3798).
+//! specification ODM. Each test here proves a seam the replay cannot reach
+//! (#3798).
 mod service {
     mod build_ports {
         //! End-to-end shared request effects with the production metadata, activation
@@ -32,7 +31,6 @@ mod service {
         };
         #[derive(Debug)]
         struct Opaque;
-        /// The rows one build executed.
         type Rows = Vec<Vec<Value>>;
         #[derive(Clone, Copy)]
         enum Scenario {
@@ -96,9 +94,8 @@ mod service {
         fn document(tree: Tree) -> Document {
             tree.document()
         }
-        /// The 1.0 project lists its function file and holds the Python lock
-        /// (D8); an invalid lock path is a project scalar failure that
-        /// precedes every capture.
+        /// An invalid lock path is a project scalar failure that precedes
+        /// every capture.
         fn project(invalid: bool) -> Document {
             let lock = if invalid {
                 Tree::boolean(true)
@@ -118,7 +115,6 @@ mod service {
                 ),
             ]))
         }
-        /// The function file, which names its function and its Python callable.
         fn function() -> Document {
             document(Tree::map(vec![
                 ("yamaa", Tree::text("1.0")),
@@ -296,7 +292,6 @@ mod service {
                 self.log.record(Event::Observation("static check"));
                 Ok(())
             }
-            /// One build: compile, then run.
             fn build(&mut self) -> Result<Option<Rows>, Failure> {
                 let ports = RefCell::new(self);
                 domain_entry::domain(
@@ -369,8 +364,6 @@ mod service {
     }
     mod define_service {
         //! The Define service's findings and creation time, which core keeps.
-        //! The service itself, which composes, renders and admits a section's
-        //! files, is the application layer's `file_define`.
         use std::cell::Cell;
         use yamaa_core::define;
         use yamaa_core::diagnostic::ConditionCode;
@@ -423,9 +416,6 @@ mod service {
         }
 
         /// Seam: a clock callback that must not be read.
-        ///
-        /// An explicit creation time is admitted, or refused, without reading
-        /// the clock.
         #[test]
         fn explicit_creation_is_admitted_without_reading_the_clock() {
             let clock = || -> Option<u64> { panic!("an explicit creation time read the clock") };
@@ -522,7 +512,6 @@ mod service {
                 self.enter("snapshot verification")?;
                 Ok(Entry)
             }
-            /// One route with or without an environment: capture, then compile.
             fn prepare(&mut self, request: Request<'_>) -> Result<(), Original> {
                 self.capture(request)?;
                 self.enter("compilation")
@@ -530,7 +519,6 @@ mod service {
             fn check(&mut self) -> Result<(), Original> {
                 self.enter("check")
             }
-            /// One build: compile, then run, observed through `scope`.
             fn domain(&mut self, request: Request<'_>, scope: Scope<'_>) -> Result<(), Original> {
                 let port = std::cell::RefCell::new(self);
                 domain_entry::domain(

@@ -31,7 +31,6 @@ pub(super) fn run(operation: &str, input: &Json) -> Option<Vec<Diagnostic>> {
     })
 }
 
-/// How the host classified what it raised, `{"exception": {class, message}}`.
 fn host(json: &Json) -> HostDetails<'_> {
     match json.members() {
         [(kind, facts)] if kind == "exception" => {
@@ -45,13 +44,6 @@ fn host(json: &Json) -> HostDetails<'_> {
     }
 }
 
-/// The failure of invoking the project function `function`, `{name, call}`,
-/// at `path` while no row is derived, `{path, function, failure, host}`:
-/// `failure` is `{"unknown_arguments": [...]}`, `{"missing_required":
-/// {parameter}}`, `{"argument_type": {parameter, expected, actual}}`,
-/// `{"result_type": {expected, actual}}`, `"call_failed"`,
-/// `"invalid_host_result"`, `"boolean_result"` or `"undeclared_missing"`, and
-/// `host` classifies what the host raised.
 fn function_invocation(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["path", "function", "failure", "host"]);
     let function = input.field("function").closed(&["name", "call"]);
@@ -107,14 +99,10 @@ fn function_invocation(input: &Json) -> Vec<Diagnostic> {
     ]
 }
 
-/// The support's project function `function`, defined at `path`, as the one
-/// definition of a project.
 fn definition<'a>(function: &'a Function, path: &'a str) -> [DefinitionSource<'a>; 1] {
     [DefinitionSource { function, path }]
 }
 
-/// A callable its host cannot bind, of the support's project function
-/// `function` defined at `path`, `{function, path, host}`.
 fn function_binding(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["function", "path", "host"]);
     let function = project_call_compiler::function(text(input, "function"));
@@ -133,9 +121,6 @@ fn function_binding(input: &Json) -> Vec<Diagnostic> {
     .collect()
 }
 
-/// The conformance case at index `case` of the support's project function
-/// `function`, defined at `path`, whose result was `actual` rather than the
-/// result the case declares, `{function, path, case, actual}`.
 fn function_conformance(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["function", "path", "case", "actual"]);
     let function = project_call_compiler::function(text(input, "function"));
@@ -157,10 +142,6 @@ fn function_conformance(input: &Json) -> Vec<Diagnostic> {
     .collect()
 }
 
-/// The report of the host packaging tool's classified `findings` against the
-/// lock `origins` declare, `{origins, findings}`: `origins` is `{source,
-/// entry, field, lock_source, written}`, and each finding `{package, reason,
-/// expected, actual}`, `actual` `null` when no version is installed.
 fn lock_mismatch(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["origins", "findings"]);
     let origins =
@@ -208,13 +189,6 @@ fn lock_mismatch(input: &Json) -> Vec<Diagnostic> {
     lock_diagnostics(Some(origins), &findings).expect("an admitted lock report")
 }
 
-/// What a run's check `records` report for the prepared `document` in the
-/// `phase` named, `output` or `verification`, for the specification
-/// `specification`, `{document, phase, specification, records}`: each record
-/// is `{check, path, evaluated_count, failed_count, output_rows,
-/// offending_rows}`, `check` naming the failed check (`missing_key`,
-/// `duplicate_key`, `unique`, `all_or_none`, `assert` or `row_count`) and
-/// each offending row the values of its keys, at position 0.
 fn verification_projection(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["document", "phase", "specification", "records"]);
     let prepared = document::prepared(input);

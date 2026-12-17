@@ -1,4 +1,3 @@
-//! Finite factories and observers owned by the yamaa-core integration suite.
 use yamaa_core::schema as document_schema;
 use yamaa_core::{
     table::{Column, TableSchema},
@@ -13,8 +12,7 @@ pub mod specification;
 pub mod submission;
 pub mod tsv;
 
-/// A CSV text table, authored: the header's names and each record's fields,
-/// `None` for an empty one, as the adapters' parser admits a source.
+/// Each record's fields, `None` for an empty one, as the adapters' parser admits a source.
 pub fn text_table(
     names: &[&str],
     records: &[&[Option<&str>]],
@@ -28,7 +26,6 @@ pub fn text_table(
     }
 }
 
-/// Construct an ordered schema independently of plan compilation.
 pub fn table_schema(columns: &[(&str, ColumnType)]) -> TableSchema {
     TableSchema::new(
         columns

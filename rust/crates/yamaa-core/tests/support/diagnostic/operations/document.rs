@@ -1,9 +1,8 @@
-//! The operations on a 1.0 specification, which every part of the move that
-//! reads documents shares (#3691). A case's `document` is the specification
-//! written as a JSON object, read as the document a YAML source decodes to,
-//! its members in written order; each operation prepares it as the 1.0 front
-//! end lowers it (D76). An operation a single table needs belongs in its
-//! part's module, not here.
+//! The operations on a 1.0 specification that the cases reading documents
+//! share (#3691). A case's `document` is read as the document a YAML source
+//! decodes to, its members in written order; each operation prepares it as
+//! the 1.0 front end lowers it (D76). An operation a single table needs
+//! belongs in its family's module, not here.
 use super::{column_type, value, File};
 use crate::support::{diagnostic::json::Json, document::Tree, specification::prepare};
 use yamaa_core::{
@@ -26,8 +25,6 @@ pub(super) fn run(operation: &str, input: &Json) -> Option<Vec<Diagnostic>> {
     })
 }
 
-/// The tree a YAML source decodes `json` to: a number with a fraction or an
-/// exponent is a float, another an integer of that spelling.
 pub(crate) fn tree(json: &Json) -> Tree {
     match json {
         Json::Null => Tree::Scalar(DocumentNode::Null),
@@ -47,7 +44,6 @@ pub(crate) fn tree(json: &Json) -> Tree {
     }
 }
 
-/// The findings preparation refuses `document` with, `{document}`.
 fn prepared_findings(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["document"]);
     match prepare(&tree(input.field("document")).document()) {
@@ -60,17 +56,12 @@ fn prepared_findings(input: &Json) -> Vec<Diagnostic> {
     }
 }
 
-/// What `check` reports of a prepared `document` before any record is read,
-/// its output declarations' findings last, `{document}`. It admits, and
-/// does not read, the `sources` that `bind` reads, so one case can name both
-/// operations when they report the same issues.
+/// It admits, and does not read, the `sources` that `bind` reads, so one
+/// case can name both operations when they report the same issues.
 fn check(input: &Json) -> Vec<Diagnostic> {
     prepared(input.closed(&["document", "sources"])).check_declaration_diagnostics()
 }
 
-/// The findings binding a prepared `document` to its inputs' schemas
-/// refuses with, `{document, sources}`: `sources` gives each input of the
-/// document, in its written order, as `[column, type]` pairs.
 fn bind(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["document", "sources"]);
     let prepared = prepared(input);
@@ -89,8 +80,6 @@ fn bind(input: &Json) -> Vec<Diagnostic> {
     }
 }
 
-/// The schemas of `sources`, one for each input of `document` in its
-/// written order.
 pub(super) fn schemas(input: &Json) -> Vec<TableSchema> {
     let sources = input.field("sources").members();
     let declared = input
@@ -129,7 +118,6 @@ pub(super) fn schemas(input: &Json) -> Vec<TableSchema> {
         .collect()
 }
 
-/// The findings of a prepared `document`'s output declarations, `{document}`.
 fn output(input: &Json) -> Vec<Diagnostic> {
     prepared(input.closed(&["document"]))
         .output_findings()
@@ -139,10 +127,8 @@ fn output(input: &Json) -> Vec<Diagnostic> {
 }
 
 /// The CSV-17 collisions of a prepared `document` over the output rows it
-/// would write, `{document, columns, rows}`: `columns` are the projected
-/// `[name, type]` pairs in artifact order and each row writes its values as
-/// [`value`] reads them. The seam is the check over completed rows, which
-/// the file route reaches only through a whole run.
+/// would write. The seam is the check over completed rows, which the file
+/// route reaches only through a whole run.
 fn missing_text(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["document", "columns", "rows"]);
     let columns = input
@@ -170,7 +156,6 @@ fn missing_text(input: &Json) -> Vec<Diagnostic> {
         .collect()
 }
 
-/// The prepared `document` of `input`, which must prepare.
 pub(super) fn prepared(input: &Json) -> PreparedSpecification {
     prepare(&tree(input.field("document")).document())
         .unwrap_or_else(|error| panic!("the document prepares: {error:?}"))

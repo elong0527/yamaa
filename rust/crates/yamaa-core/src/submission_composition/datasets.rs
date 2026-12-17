@@ -1,8 +1,5 @@
-//! The section's datasets composed in order: each listed specification's
-//! dataset declarations, keys and transport presentation, and its columns.
 use super::*;
 
-/// Compose every captured dataset in order, collecting codelist bindings.
 pub(super) fn compose_datasets(
     composition: &Composition<'_>,
     inputs: &[Input<'_>],
@@ -26,9 +23,8 @@ pub(super) fn compose_datasets(
         let doc = input.document;
         let path = format!("{family}.specs[{index}]");
         // A section lists only specifications that declare its model (SUB-3,
-        // D25). A missing `model` or another model fails at the listed
-        // specification's `model`, and its dataset composes no further,
-        // since every rule after this one reads the model.
+        // D25); its dataset composes no further, since every rule after this
+        // one reads the model.
         if let Some(finding) = listed_model(input.tree, section.family, &path) {
             findings.push(finding);
             continue;
@@ -189,7 +185,6 @@ pub(super) fn compose_datasets(
             if !reproduced {
                 key_column_mandatory(column, admission.keys, &path, findings);
             }
-            // Every origin the column and its entries declare.
             let origins: Vec<_> = column
                 .submission
                 .iter()
@@ -320,11 +315,8 @@ fn transport_presentation(
     }
 }
 
-/// The declarations of a listed specification's dataset the section reads:
-/// its name and label in a regulator's transport (DEFINE-22, XPT-5), reference
-/// data that does not repeat, no ADaM `domain`, a class of the section's
-/// family, and a comment for a dataset without data, whose references name
-/// known documents.
+/// The declarations of a listed specification's dataset the section reads,
+/// its name and label in a regulator's transport among them (DEFINE-22, XPT-5).
 fn admit_dataset(
     section: &ast::Section,
     known: &BTreeSet<&str>,
@@ -432,11 +424,8 @@ fn admit_dataset(
     );
 }
 
-/// OUTPUT-2: `keys` fails as checking the specification refuses it, with
-/// the specification's own refusal at its spec path under the listing:
-/// an empty list, and each key an earlier key repeats, no column
-/// declares, or `output.columns` leaves out. A missing list is the
-/// schema's to refuse.
+/// OUTPUT-2: `keys` fails as checking the specification refuses it, at its
+/// spec path under the listing. A missing list is the schema's to refuse.
 fn admit_keys(
     doc: &Document,
     names: &Names<'_>,

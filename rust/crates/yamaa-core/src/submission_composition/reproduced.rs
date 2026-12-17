@@ -4,8 +4,7 @@
 use super::*;
 
 /// A value-level entry's received `oid`, `name` and `where_oid` are a
-/// reproduced record (DEFINE-30): validated metadata refuses each at its
-/// key below the entry at `path`, reporting its column.
+/// reproduced record (DEFINE-30), which validated metadata refuses.
 pub(super) fn entry_fields(
     entry: &spec::ValueEntry,
     path: &str,
@@ -27,8 +26,6 @@ pub(super) fn entry_fields(
     }
 }
 
-/// Whether the listed specification `input` declares reproduced metadata
-/// (DEFINE-30).
 pub(super) fn listed(input: &Input<'_>) -> bool {
     input
         .tree
@@ -39,8 +36,7 @@ pub(super) fn listed(input: &Input<'_>) -> bool {
 
 /// A section's `metadata_version.oid` is the received document's
 /// `MetaDataVersion` OID (DEFINE-9), a reproduced record: a section that
-/// is not `reproduced`, listing no reproduced specification, refuses it at
-/// the field (DEFINE-30).
+/// is not `reproduced`, listing no reproduced specification, refuses it.
 pub(super) fn metadata_version_oid(
     section: &ast::Section,
     reproduced: bool,
@@ -62,10 +58,6 @@ pub(super) fn metadata_version_oid(
     }
 }
 
-/// The refusal of the listed specification at `path` whose `mode` the
-/// section cannot carry: reproduced metadata outside a Define-XML 2.0 section
-/// of context Other without a transport, or a literal artifact on validated
-/// metadata (DEFINE-30).
 pub fn mode_refused(path: &str, mode: spec::SubmissionMode) -> Finding {
     crate::define_diagnostics::xml_invalid(
         &format!("{path}.submission"),
@@ -91,7 +83,6 @@ pub(super) fn dataset(
     if refused {
         findings.push(mode_refused(path, dataset.mode.value));
     }
-    // A dataset's received CommentOID is a reproduced record (DEFINE-30).
     if !reproduced
         && dataset
             .comment
@@ -108,10 +99,7 @@ pub(super) fn dataset(
 }
 
 /// The codelists a reproduced dataset's received document carries although
-/// nothing binds them are written with the bound ones (CT-10, DEFINE-30): each
-/// joins `bound`, and one the project does not declare is an unknown codelist
-/// at its place in the list. Validated metadata refuses the list at the
-/// dataset's `submission`, under the specification at `path`.
+/// nothing binds them are written with the bound ones (CT-10, DEFINE-30).
 pub(super) fn codelists(
     dataset: &spec::Dataset,
     catalogue: &ct::Catalogue,
@@ -145,8 +133,6 @@ pub(super) fn codelists(
     }
 }
 
-/// Whether reproduced metadata leaves `column` out of the document: its
-/// `submission` declares `omitted: true` (DEFINE-30).
 pub(super) fn omits(column: &spec::Column) -> bool {
     column
         .submission
@@ -155,10 +141,9 @@ pub(super) fn omits(column: &spec::Column) -> bool {
         .is_some_and(|field| field.value)
 }
 
-/// Whether the received document leaves `column` out, so that the document
-/// writes no `ItemRef` or `ItemDef` for it. Nothing would write another field
-/// of its `submission` (DEFINE-26), so one beside `omitted` is refused, once,
-/// at the `omitted` that `path`, the column's `submission`, holds.
+/// The document writes no `ItemRef` or `ItemDef` for an omitted column.
+/// Nothing would write another field of its `submission` (DEFINE-26), so one
+/// beside `omitted` is refused, once.
 pub(super) fn omitted(column: &spec::Column, path: &str, findings: &mut Vec<Finding>) -> bool {
     if !omits(column) {
         return false;
@@ -180,8 +165,7 @@ pub(super) fn omitted(column: &spec::Column, path: &str, findings: &mut Vec<Find
 }
 
 /// An `ItemGroupDef` requires an `ItemRef` (DEFINE-25): a dataset whose every
-/// output column is omitted is refused at the `omitted` of the first, whose
-/// `submission` path is `first`.
+/// output column is omitted is refused at the `omitted` of the first.
 pub(super) fn no_item_ref(first: &str) -> Finding {
     crate::define_diagnostics::xml_invalid(
         &format!("{first}.omitted"),
@@ -191,11 +175,9 @@ pub(super) fn no_item_ref(first: &str) -> Finding {
 }
 
 /// `OrderNumber` is written on every `ItemRef` of an `ItemGroupDef` or on
-/// none (DEFINE-18), and two equal numbers would leave the order undecided:
-/// once a column the document describes declares `order`, each of them under
-/// the dataset at `path` declares it, and no two declare the same number
-/// (DEFINE-30). A column whose `order` is refused as no positive number
-/// counts as declaring it, so it is reported once.
+/// none (DEFINE-18), and two equal numbers would leave the order undecided.
+/// A column whose `order` is refused as no positive number counts as
+/// declaring it, so it is reported once.
 pub(super) fn orders(columns: &[Column], path: &str, findings: &mut Vec<Finding>) {
     let declared = |column: &Column| {
         column

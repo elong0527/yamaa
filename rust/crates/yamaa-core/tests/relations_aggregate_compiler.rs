@@ -1,11 +1,8 @@
 //! Relations contracts: aggregate expressions, column dependencies, dataset
 //! count, declarative flags, dependency analysis, intermediate match values
 //! and reference binding. Each test here proves a seam
-//! core's issue-only readers cannot reach, which its first comment names: a
-//! compiled plan, a value, an `analyze` or catalog error, or a kernel. The
-//! findings these families report are replay cases: an aggregate's
-//! evaluation in `aggregates.json`, a flag's declarations in `records.json`
-//! and a key's match values in `intermediates.json`.
+//! core's issue-only readers cannot reach: a compiled plan, a value, an
+//! `analyze` or catalog error, or a kernel.
 mod relations {
     mod aggregate_expressions {
         use yamaa_core::{
@@ -150,7 +147,6 @@ mod relations {
         use yamaa_core::column_dependencies::{analyze, Analysis, Diagnostic, Error};
         use yamaa_core::dependency_analysis::Error as GraphError;
 
-        /// Decode hand-authored fixture indices, independently of the transport parser.
         fn indices(text: &str) -> Vec<usize> {
             if text == "-" || text == "_" {
                 vec![]
@@ -410,8 +406,6 @@ mod relations {
             table::{Column, TableSchema, ValueRef},
             value::{ColumnType, Value, ValueType},
         };
-        /// A column's `flag` derivation of `condition`, with the `false_value`
-        /// and `missing` it declares.
         fn flag(condition: &str, false_value: Option<Tree>, missing: Option<Tree>) -> Tree {
             let mut fields = vec![("condition", Tree::text(condition))];
             if let Some(v) = false_value {
@@ -459,10 +453,7 @@ mod relations {
             ));
         }
         /// Seam: the generic predicate condition's own rule beside the flag's
-        /// projection of a constructed evaluation error and its route; the
-        /// case
-        /// `records.json::a_flag_condition_reading_a_number_as_text_is_the_flag_s_input_type_refusal`
-        /// states the flag's refusal of a condition it evaluates.
+        /// projection of a constructed evaluation error and its route.
         #[test]
         fn regex_input_type_is_flag_owned_without_changing_generic_predicate_mapping() {
             let condition = Condition::ContainsExpectedText {
@@ -574,7 +565,6 @@ mod relations {
     mod dependency_analysis {
         use yamaa_core::dependency_analysis::{analyze, Analysis, Error};
 
-        /// Read hand-authored declaration indices; this fixture notation is not a language grammar.
         fn indices(text: &str) -> Vec<usize> {
             if text == "-" {
                 vec![]
@@ -608,8 +598,7 @@ mod relations {
             }
         }
 
-        /// Seam: the graph kernel's errors. Invalid references remain
-        /// distinct from a valid graph containing a cycle.
+        /// Seam: the graph kernel's errors.
         #[test]
         fn graph_shape_is_separate_from_cycles() {
             let graph = vec![vec![1, 1, 99], vec![]];
@@ -667,8 +656,7 @@ mod relations {
     }
     mod intermediate_match_values {
         //! Independent 1.0 lowering and preparation, with no engine or host
-        //! effects. The findings of a key's match values are the replay cases
-        //! of `intermediates.json` that read its `match` document.
+        //! effects.
         use crate::support::document::Tree;
         use crate::support::resolved;
         use crate::support::specification::{header, prepare};
@@ -804,9 +792,7 @@ mod relations {
                 MatchValue::Variable(MatchRead::Record { column: 1, .. })
             ));
         }
-        /// Seam: the resolved plan's literal match value. The case
-        /// `intermediates.json::a_boolean_key_of_an_int_donor_column_is_not_coerced`
-        /// states that a Boolean key is not coerced.
+        /// Seam: the resolved plan's literal match value.
         #[test]
         fn literal_text_is_not_a_reference() {
             let prepared =
@@ -957,7 +943,6 @@ mod relations {
         use yamaa_core::reference_binding::{Binding, Catalog, Dataset, Diagnostic, Error, Field};
         use yamaa_core::value::ColumnType::{self, Date, Float, Int, Str};
 
-        /// Named typed declarations, independent of records or any host table representation.
         fn field(name: &str, column_type: ColumnType) -> Field<'_> {
             Field {
                 name,

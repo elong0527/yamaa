@@ -1,13 +1,7 @@
 //! Project contracts: the seams of project activation, project call
 //! binding, the call document, project calls, codelist binding, codelist
 //! checks, codelist diagnostics and project collections that the
-//! diagnostic replay cannot reach, each named in its test's first comment:
-//! a scripted host-function port with its effect trace and observations,
-//! the internal call binder, call decoder and `ProjectCalls::admit`, the
-//! codelist checks a binding returns and their equality kernel, projections
-//! of hand-built check records, and generated capacity. What a
-//! specification's codelist bindings refuse is
-//! `tests/fixtures/diagnostics/codelist_binding.json`'s (#3798).
+//! diagnostic replay cannot reach (#3798).
 mod project {
     mod project_activation {
         use crate::support::roots::{Case, Definition, Parameter};
@@ -155,7 +149,6 @@ mod project {
             )
             .unwrap()
         }
-        /// The declared uv lock each activation verifies, with no captured bytes.
         fn lock() -> Lock<'static> {
             static REFERENCE: std::sync::LazyLock<LockReference> =
                 std::sync::LazyLock::new(|| LockReference {
@@ -1392,9 +1385,6 @@ mod project {
         /// literals and its internal findings.
         #[test]
         fn original_tagged_temporal_literals_keep_kind_and_calendar_admission() {
-            // These are the six original validator operands, now observed directly
-            // through the shared tagged function-argument decoder instead of a retired
-            // Python function_value_type helper or a CSV scalar conversion.
             for (tag, text, expected_kind) in [
                 ("date", "2025-01-15", Some(ValueType::Date)),
                 ("date", "2025-02-30", None),
@@ -1920,9 +1910,7 @@ mod project {
             }
         }
         /// A seam the replay cannot reach: the bound codelist check, its
-        /// values as authored, bit for bit. That every verification restating
-        /// the value set is refused is
-        /// `codelist_binding.json::a_fixed_binding_rejects_every_verification_that_restates_its_value_set`.
+        /// values as authored, bit for bit.
         #[test]
         fn fixed_binding_keeps_numeric_authorship() {
             let cat = catalogue(
@@ -1947,9 +1935,7 @@ mod project {
         }
         /// A seam the replay cannot reach: the codelist checks a binding
         /// returns, the listed values of an extensible list and none for an
-        /// external dictionary. What each refuses beside an allowed values
-        /// verification, or a column of another type, is
-        /// `codelist_binding.json`'s.
+        /// external dictionary.
         #[test]
         fn extensible_lists_are_enforced_and_external_dictionaries_bind_no_check() {
             let extensible = catalogue(

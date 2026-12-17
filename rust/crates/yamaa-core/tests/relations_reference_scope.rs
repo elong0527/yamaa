@@ -1,8 +1,6 @@
 //! Relations contracts: reference scope, relation ranges, row intermediate
-//! context, source ordinal and run report. The refusals of
-//! preparing and binding the row intermediate context are cases of
-//! `fixtures/diagnostics/intermediates.json`; each test here proves a seam the
-//! replay cannot reach, which its first comment names (#3798).
+//! context, source ordinal and run report. Each test here proves a seam the
+//! replay cannot reach (#3798).
 mod relations {
     mod reference_scope {
         use yamaa_core::{
@@ -11,7 +9,6 @@ mod relations {
             value::ColumnType::{Float, Int, Str},
         };
 
-        /// Independent typed source metadata; no reference implementation generates expected findings.
         fn catalog() -> Catalog {
             let source = [
                 Field {
@@ -43,7 +40,6 @@ mod relations {
             .unwrap()
         }
 
-        /// A direct scalar read in the selected row or column phase.
         fn scope(phase: Phase<'_>) -> Scope<'_> {
             Scope {
                 drivers: &["SRC"],
@@ -574,9 +570,7 @@ mod relations {
     }
     mod row_intermediate_context {
         //! Row admission uses original named selectors and actual completed match
-        //! values. The refusals of preparing and binding this specification are
-        //! cases of `fixtures/diagnostics/intermediates.json` (its `row_context`
-        //! document); these tests keep the resolved plan they bind.
+        //! values.
         use crate::support::document::Tree;
         use crate::support::resolved;
         use crate::support::specification::{header, prepare};

@@ -1,11 +1,6 @@
 //! Expression contracts: one grammar in its three contexts, its evaluation,
-//! and the function signatures and portable patterns it relies on. These
-//! are the seams the diagnostic replay cannot reach, each named in its
-//! test's first comment: the parser's syntax tree and positions, the
-//! binder, evaluated values and truth with their resolver traces, the
-//! signature model, the math kernels and `portable_regex`. What an
-//! expression's text refuses is `grammar.json`'s, and what its evaluation
-//! reports is `registry.json`'s.
+//! and the function signatures and portable patterns it relies on, at the
+//! seams the diagnostic replay cannot reach.
 mod numeric {
     mod aggregate_grammar {
         use yamaa_core::expression::{
@@ -18,7 +13,6 @@ mod numeric {
             compile(text, Context::Aggregate, "rows[0].aggregate.expr")
         }
 
-        /// Read the structured finding without relying on diagnostic prose.
         fn failure(text: &str) -> (usize, usize, Failure) {
             match aggregate(text).unwrap_err() {
                 CompileError::Invalid {
@@ -30,7 +24,6 @@ mod numeric {
 
         /// Seam: the parser's syntax tree, its node order and spans, and the compiled reductions
         /// and names, which no reader returns.
-        /// Distinguish fieldless record dependencies and ungrouped fields in written order.
         #[test]
         fn references_and_spans_preserve_written_context() {
             let text = "\u{2003}NULLIF(sUm( D.A + D.B ), COUNT(D.*)) + D.A + X + COUNT(E.*) + X";
@@ -151,8 +144,7 @@ mod numeric {
 
         /// Seam: a refusal's position and literal in an aggregate, which its issue does not state,
         /// and a generated 5,000-digit literal.
-        /// The integer carrier is checked once the whole text parses; a float
-        /// literal, missing and names are never evaluated here.
+        /// A float literal, missing and names are never evaluated here.
         #[test]
         fn integer_literals_are_checked_after_the_whole_grammar() {
             for text in [
@@ -167,7 +159,6 @@ mod numeric {
             }
             let long = format!("SUM({})", "9".repeat(5000));
             for text in ["SUM(0009223372036854775808)", long.as_str()] {
-                // The literal as written, between the parentheses.
                 let literal = text[4..text.len() - 1].to_string();
                 assert_eq!(
                     failure(text),
@@ -179,7 +170,6 @@ mod numeric {
         }
 
         /// Seam: the depth limit, a resource refusal that is no issue, over generated texts.
-        /// Fixed depth protects recursive descent and retained expression trees.
         #[test]
         fn fixed_semantic_depth_guards_aggregate_trees_without_a_breadth_counter() {
             for depth in [
@@ -409,7 +399,6 @@ mod numeric {
 
         const PATH: &str = "columns.RESULT.derivation";
 
-        /// Compile a test expression through the public source-to-plan entry point.
         fn compute(text: &str) -> CompiledExpression {
             compile(text, Context::Derivation, PATH).unwrap()
         }
@@ -421,7 +410,6 @@ mod numeric {
         }
         impl Resolver for Reads {
             type Error = Infallible;
-            /// Preserve present missing versus absent; each A occurrence has a new integer.
             fn resolve(&mut self, name: &str) -> Result<Selection, Self::Error> {
                 self.trace.push(name.into());
                 Ok(match name {
@@ -435,7 +423,6 @@ mod numeric {
 
         /// Seam: already data, the authored `numeric_literals.tsv` vectors, whose results are
         /// values and float bits.
-        /// Replay exact types and bits, and the integer carrier, from independent truth.
         #[test]
         fn shared_literal_vectors_through_compilation() {
             for [id, expression, expected] in crate::support::tsv::cases(
@@ -472,8 +459,6 @@ mod numeric {
 
         /// Seam: a refusal's byte position in a derivation, which its issue does not state, and
         /// generated 5,000-digit literals.
-        /// An integer literal outside int64 is refused before any name is resolved,
-        /// wherever it is written, once the whole text parses.
         #[test]
         fn oversized_literals_are_refused_before_evaluation() {
             let digits = "9".repeat(5000);
@@ -625,7 +610,6 @@ mod numeric {
         }
 
         /// Seam: evaluated values and the resolver trace across plan reuse.
-        /// Plan reuse resolves each original occurrence again.
         #[test]
         fn plan_reuse_resolves_every_occurrence_again() {
             let plan = compute("A + A");
@@ -636,7 +620,6 @@ mod numeric {
         }
 
         /// Seam: a resolver's opaque failure, which has no issue record.
-        /// The compiled plan does not clone, stringify or reclassify resolver failures.
         #[test]
         fn opaque_non_clone_resolution_failure_keeps_span_and_payload() {
             #[derive(Debug, PartialEq)]
@@ -644,7 +627,6 @@ mod numeric {
             struct FailedResolver;
             impl Resolver for FailedResolver {
                 type Error = BoundaryError;
-                /// Move the opaque boundary payload through exactly one failed resolution.
                 fn resolve(&mut self, name: &str) -> Result<Selection, Self::Error> {
                     assert_eq!(name, "BROKEN");
                     Err(BoundaryError(Box::new(7)))
@@ -674,7 +656,6 @@ mod numeric {
         }
 
         /// Seam: evaluated values and the resolver trace across plan reuse.
-        /// Unary function calls count identifier occurrences and resolve anew on every execution.
         #[test]
         fn unary_functions_resolve_again_when_plans_are_reused() {
             for name in ["CEIL", "FLOOR", "TRUNC", "SQRT"] {
@@ -706,7 +687,6 @@ mod numeric {
             compile(text, Context::Derivation, "columns.RESULT.derivation")
         }
 
-        /// Read language findings independently of their human-readable formatting.
         fn failure(text: &str) -> (SourcePosition, Failure) {
             match compute(text).unwrap_err() {
                 CompileError::Invalid {
@@ -717,7 +697,6 @@ mod numeric {
         }
 
         /// Seam: the parser's syntax tree and its node spans.
-        /// Group spans must not overwrite the exact identifier or function-name extent.
         #[test]
         fn spans_and_identifier_order_preserve_original_text() {
             let text = "\u{2003}-(a + ABS(B.x)) + a";
@@ -810,7 +789,6 @@ mod numeric {
                 else {
                     panic!("expected function context")
                 };
-                // The written name starts at the finding's position.
                 assert_eq!(function, text.trim_start().get(..3).unwrap());
                 assert_eq!(
                     &text[position.byte..position.byte + function.len()],
@@ -849,8 +827,8 @@ mod numeric {
         }
 
         /// Seam: the syntax tree's number nodes, and a generated 5,000-digit literal's position.
-        /// Literals keep their written text, a sign included. The integer carrier
-        /// is checked once the text parses; a float converts only when evaluated.
+        /// The integer carrier is checked once the text parses; a float converts only when
+        /// evaluated.
         #[test]
         fn literals_keep_their_written_text() {
             for (text, fractional) in [
@@ -891,7 +869,6 @@ mod numeric {
         }
 
         /// Seam: the depth limit, a resource refusal that is no issue, over generated texts.
-        /// Both recursion before node creation and left-associated tree depth are bounded.
         #[test]
         fn fixed_semantic_depth_guards_nesting_and_chains_without_a_breadth_counter() {
             for depth in [
@@ -958,7 +935,6 @@ mod numeric {
             }
         }
         /// Seam: the function signature model's `PlanError` refusals, which report no issue.
-        /// No accepted plan can carry duplicate names, invalid defaults or empty identity.
         #[test]
         fn plans_reject_invalid_normalized_signatures() {
             let base = vec![Parameter {
@@ -1118,7 +1094,6 @@ mod numeric {
         struct Reads(Vec<String>);
         impl Resolver for Reads {
             type Error = Infallible;
-            /// Bind predictable typed values while retaining absent versus missing.
             fn resolve(&mut self, name: &str) -> Result<Selection, Self::Error> {
                 self.0.push(name.into());
                 Ok(match name {
@@ -1183,7 +1158,7 @@ mod numeric {
         }
 
         /// Seam: the `power` kernel's error and its float bits.
-        /// Domain context preserves promoted arguments; a zero base is positive zero (VALUE-4).
+        /// A zero base is positive zero (VALUE-4).
         #[test]
         fn invalid_power_retains_exact_promoted_diagnostic_arguments() {
             for (base, exponent) in [(-0.0, -1.0), (-2.0, 0.5)] {
@@ -1213,7 +1188,6 @@ mod numeric {
         }
 
         /// Seam: a resolver's opaque failure, which has no issue record.
-        /// Portable math cannot discard a resolver's opaque failure even after a missing operand.
         #[test]
         fn portable_math_retains_opaque_resolver_failures() {
             #[derive(Debug, PartialEq, Eq)]
@@ -1364,7 +1338,6 @@ mod numeric {
         #[test]
         fn long_subject_searches_complete_and_keep_eager_resolution() {
             let plan = plan("str_contains(a, 'z') AND b = 1", "flag.condition");
-            // Half a million scalars, which the retired step budget refused.
             let mut port = owned(&[("a", Value::Str("a".repeat(500_000))), ("b", Value::Int(1))]);
             assert_eq!(plan.evaluate_truth(&mut port).unwrap(), Truth::False);
             assert_eq!(port.trace, ["a", "b"]);
@@ -1828,12 +1801,9 @@ mod numeric {
 
         /// Seam: the grammar's function vocabulary, `Function::ALL`, against the calls the binder
         /// reads.
-        /// The binder reads a truth-valued call's arguments by the function
-        /// it names (FORMULA-8), and refuses one it has not learned to read
-        /// rather than read it as another function's. So each truth-valued
-        /// function the grammar declares has an authored call here, written
-        /// with its declared arguments, which binds; a new one fails this
-        /// test until the binder reads its arguments and its call is added.
+        /// The binder reads a truth-valued call's arguments by the function it names
+        /// (FORMULA-8); a new one fails this test until the binder reads its arguments
+        /// and its call is added.
         #[test]
         fn each_truth_valued_function_binds_by_its_own_arguments() {
             let calls = [(Function::StrContains, "STR_CONTAINS(A, 'x')")];
@@ -1852,7 +1822,6 @@ mod numeric {
         }
 
         /// Seam: the predicate syntax tree's association and number nodes.
-        /// Syntax association is independent of evaluator truth and preserves written names.
         #[test]
         fn precedence_spelling_and_names() {
             let compiled = predicate("NOT A = +0001 OR B < -2.50e+3 AND (A IS NULL)").unwrap();
@@ -1898,7 +1867,6 @@ mod numeric {
 
         /// Seam: the predicate syntax tree's comparison nodes; its refusals are asserted only as
         /// refusals, with no field of their record.
-        /// Every closed comparison and compound production admits only value operands.
         #[test]
         fn closed_vocabulary() {
             for (op, expected) in [
@@ -1924,7 +1892,6 @@ mod numeric {
                 "str_contains = 'column'",
                 "D.TRUE = 1",
                 "STR_CONTAINS(NULL, '^$')",
-                // Value operands may be arithmetic and grouped.
                 "A+1 = 2",
                 "(A) = 1",
                 "A = - 1",
@@ -2028,7 +1995,7 @@ mod numeric {
         /// Seam: the syntax tree of admitted calls, a refusal's byte position and pattern byte, and
         /// the regex size limit, a resource refusal.
         /// Regex admission uses portable grammar, including features rejected by the
-        /// reference host, once the whole text parses.
+        /// reference host.
         #[test]
         fn portable_regex_literals_are_checked_once_the_text_parses() {
             for pattern in [r"[]", r"[^]", r"(?<name>a)\w", r"[\S]", r"a|b(c)*?"] {
@@ -2100,7 +2067,6 @@ mod numeric {
 
         /// Seam: a refusal's byte position beside its character position, of which its issue states
         /// only the character.
-        /// Static ESCAPE defects have their owning rule and original literal site.
         #[test]
         fn escape_admission_and_unicode_positions() {
             for text in [
@@ -2130,7 +2096,6 @@ mod numeric {
 
         /// Seam: the depth limit, a resource refusal that is no issue, and the syntax tree's node
         /// count.
-        /// The sole parser bound protects semantic recursion, independently on each call.
         #[test]
         fn fixed_depth_and_fresh_retry() {
             for text in [
@@ -2153,7 +2118,6 @@ mod numeric {
         }
 
         /// Seam: admission of a generated text that repeats one pattern 1,024 times.
-        /// Repeated admitted regex literals do not share an invented request quota.
         #[test]
         fn repeated_regex_compilation_retains_each_admitted_pattern() {
             let pattern = format!("(a){}b", "(a|aa)".repeat(8));
@@ -2232,7 +2196,6 @@ mod numeric {
         };
 
         /// Seam: the `portable_regex` kernel's captures.
-        /// A compiled pattern serves every later match unchanged.
         #[test]
         fn repeated_matches_reuse_the_compiled_pattern() {
             let compiled = pattern("a+");
@@ -2242,7 +2205,6 @@ mod numeric {
         }
 
         /// Seam: the `portable_regex` kernel's captures.
-        /// Unicode subjects retain exact capture text in both matching modes.
         #[test]
         fn unicode_subjects_keep_exact_scalar_captures() {
             let compiled = pattern(".");
@@ -2252,11 +2214,9 @@ mod numeric {
             assert!(pattern("a").search("b").is_none());
         }
 
-        /// Compile a test pattern under production defaults.
         fn pattern(text: &str) -> Pattern {
             Pattern::compile(text).unwrap()
         }
-        /// Observe borrowed capture text without converting missing groups to empty strings.
         fn captures<'a>(text: &str, subject: &'a str) -> Option<Vec<Option<&'a str>>> {
             pattern(text).search(subject).map(|m| m.groups)
         }
@@ -2287,8 +2247,6 @@ mod numeric {
         }
 
         /// Seam: the `portable_regex` kernel's captures.
-        /// A capture inside a repetition keeps the last iteration that entered it;
-        /// unentered and empty captures stay distinct.
         #[test]
         fn repeated_captures_keep_their_last_entered_iteration() {
             assert_eq!(
@@ -2308,7 +2266,6 @@ mod numeric {
         }
 
         /// Seam: the `portable_regex` kernel's classes and captures.
-        /// Scalar classes have the repository's exact whitespace/ASCII rules in both polarities.
         #[test]
         fn unicode_classes_and_escape_grammar() {
             for c in [
@@ -2379,7 +2336,6 @@ mod numeric {
         }
 
         /// Seam: the `portable_regex` kernel's refusal bytes and reasons.
-        /// Lookaround and backreferences are outside the subset, at their own byte.
         #[test]
         fn lookaround_and_backreferences_are_rejected_where_written() {
             for (text, byte, reason) in [
@@ -2459,8 +2415,6 @@ mod numeric {
 
         /// Seam: the `portable_regex` kernel's depth and size limits, and matches over generated
         /// subjects.
-        /// Compilation refuses only group nesting beyond the semantic depth and
-        /// programs beyond the compiled size; matching has no step budget.
         #[test]
         fn fixed_depth_and_compiled_size_refuse_only_their_real_boundaries() {
             for depth in [127, 128] {
@@ -2518,7 +2472,6 @@ mod numeric {
 
         /// Seam: the `portable_regex` kernel over a generated 3,000-character pattern and 1 MiB
         /// subject.
-        /// Flat patterns and long subjects keep their match results.
         #[test]
         fn large_flat_patterns_and_long_subjects_match() {
             let source = "a".repeat(3000);
@@ -2542,7 +2495,6 @@ mod numeric {
                     );
                 }
             }
-            // The neighboring scalars, unassigned scalars and U+10FFFF stay valid.
             for value in [0xd7ff, 0xe000, 0x378, 0x10ffff] {
                 let source = format!(r"^\u{{{value:X}}}$");
                 let subject = char::from_u32(value).unwrap().to_string();
@@ -2554,9 +2506,7 @@ mod numeric {
         }
 
         /// Seam: the `portable_regex` kernel over every generated three-symbol pattern.
-        /// Every short pattern over the syntax alphabet either compiles or is
-        /// refused with a finding: the lowering never hands the crate syntax it
-        /// rejects.
+        /// The lowering never hands the crate syntax it rejects.
         #[test]
         fn every_short_pattern_compiles_or_is_refused() {
             let alphabet = [

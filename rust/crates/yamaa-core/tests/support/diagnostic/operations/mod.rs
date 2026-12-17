@@ -1,11 +1,8 @@
 //! The readers of the operations the diagnostic cases name (#3691). Each
 //! reads a case's `input` as the arguments of one core entry point, refusing
-//! a member it does not take, calls it and returns every issue it reports, in
-//! order, or none when it accepts the input. A reader asserts nothing about
-//! what it returns: the replay compares that with the case's authored rows.
-//!
-//! Each module holds its readers and declares the fixture files whose cases
-//! they read.
+//! a member it does not take, and returns every issue it reports, in order. A
+//! reader asserts nothing about what it returns: the replay compares that
+//! with the case's authored rows.
 use super::json::Json;
 use crate::support::roots::{Codelist, CodelistType, External, Item, Source, Standard};
 use std::{collections::BTreeMap, convert::Infallible};
@@ -18,8 +15,8 @@ use yamaa_core::{
     value::{ColumnType, Selection, Value, ValueType},
 };
 
-/// A fixture file of `tests/fixtures/diagnostics/`, read at compile time, so
-/// renaming or deleting it fails the build rather than dropping its cases.
+/// Read at compile time, so renaming or deleting a fixture file fails the
+/// build rather than dropping its cases.
 pub struct File {
     pub name: &'static str,
     pub text: &'static str,
@@ -48,7 +45,6 @@ mod values;
 
 type Reader = fn(&str, &Json) -> Option<Vec<Diagnostic>>;
 
-/// Each module's readers, by the operations it names, and its files.
 const MODULES: [(Reader, &[File]); 11] = [
     (document::run, document::FILES),
     (sources::run, sources::FILES),
@@ -63,7 +59,6 @@ const MODULES: [(Reader, &[File]); 11] = [
     (admission::run, admission::FILES),
 ];
 
-/// The issues `operation` reports for `input`.
 pub fn run(operation: &str, input: &Json) -> Vec<Diagnostic> {
     MODULES
         .iter()
@@ -71,22 +66,15 @@ pub fn run(operation: &str, input: &Json) -> Vec<Diagnostic> {
         .unwrap_or_else(|| panic!("no reader for the operation {operation:?}"))
 }
 
-/// Every fixture file the modules read.
 pub fn files() -> impl Iterator<Item = &'static File> {
     MODULES.iter().flat_map(|(_, files)| files.iter())
 }
 
-/// The text member `key` of `input`.
 #[track_caller]
 fn text<'a>(input: &'a Json, key: &str) -> &'a str {
     input.field(key).text()
 }
 
-/// A value as a case writes it: `null` is missing, a string is `str`, an
-/// integer token is `int` and a token with a fraction or exponent `float`, a
-/// Boolean is `bool`, `{"date": "YYYY-MM-DD"}` is that date, collected to the
-/// day or to the `precision` written beside it, and `{"datetime": ...}` is
-/// the datetime its text spells.
 #[track_caller]
 fn value(json: &Json) -> Value {
     match json {
@@ -126,8 +114,6 @@ fn value(json: &Json) -> Value {
     }
 }
 
-/// The names an evaluation reads, `{name: value, ...}`: each name given reads
-/// its value, written as [`value`] reads one, and every other name is absent.
 struct Bindings(BTreeMap<String, Value>);
 
 impl Resolver for Bindings {
@@ -151,7 +137,6 @@ fn bindings(json: &Json) -> Bindings {
     )
 }
 
-/// A host language as a project names it.
 #[track_caller]
 fn language(written: &str) -> Language {
     match written {
@@ -161,14 +146,8 @@ fn language(written: &str) -> Language {
     }
 }
 
-/// A codelist source as a codelist file writes it (`codelist_source_class` in
-/// `yaml/schema_terminology.yaml`), `{standard, codelists}`: an optional
-/// `standard`, `{name, publishing_set, version}`, and its lists, each `{id,
-/// name, data_type, extensible, alias, format_name, items, external}`, with
-/// `items` each `{value, decode, rank, alias, extended}` and `external` as
-/// [`external`] reads it. As the schema says, `data_type` defaults to
-/// text, `extensible` and an item's `extended` to false, and an optional
-/// member left out is absent.
+/// As `codelist_source_class` in `yaml/schema_terminology.yaml` says,
+/// `data_type` defaults to text, `extensible` and an item's `extended` to false.
 #[track_caller]
 fn codelist_source(json: &Json) -> Codelists {
     let json = json.closed(&["standard", "codelists"]);
@@ -235,8 +214,6 @@ fn codelist_source(json: &Json) -> Codelists {
     .root()
 }
 
-/// The external dictionary a codelist names in place of its items, as a
-/// codelist file writes it, `{dictionary, version, href}`, `href` optional.
 #[track_caller]
 fn external(json: &Json) -> External {
     let json = json.closed(&["dictionary", "version", "href"]);
@@ -247,7 +224,6 @@ fn external(json: &Json) -> External {
     }
 }
 
-/// A column type as the language spells it.
 #[track_caller]
 fn column_type(json: &Json) -> ColumnType {
     match json.text() {
@@ -260,7 +236,6 @@ fn column_type(json: &Json) -> ColumnType {
     }
 }
 
-/// A value type as the language spells it.
 #[track_caller]
 fn value_type(json: &Json) -> ValueType {
     match json.text() {

@@ -5,20 +5,16 @@ use crate::value::ColumnType;
 mod joined_binding;
 pub use joined_binding::JoinedFinding;
 
-/// Borrowed field metadata supplied by a schema/normalization adapter: a
-/// field's name and its type, `None` where the schema source does not decide
-/// it (#3805), so every check that compares it is skipped.
+/// `column_type` is `None` where the schema source does not decide it (#3805),
+/// so every check that compares it is skipped.
 #[derive(Clone, Copy, Debug)]
 pub struct Field<'a> {
     pub name: &'a str,
     pub column_type: Option<ColumnType>,
 }
 
-/// One side of a pair relation's joined record (LOOKUP-27): its name and each
-/// `(field, position, type)` it reads, at the field's position in the record.
 pub(crate) type JoinedSide<'a> = (&'a str, &'a [(&'a str, usize, Option<ColumnType>)]);
 
-/// A relation's declared name and ordered stored fields, not its records.
 #[derive(Clone, Copy, Debug)]
 pub struct Dataset<'a> {
     pub name: &'a str,
@@ -46,8 +42,6 @@ pub enum Error {
     BareQualifiedQuery,
 }
 
-/// A resolved declaration and its declared type, `None` where the schema
-/// source does not decide it, with no host representation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Binding {
     Output {
@@ -77,7 +71,6 @@ pub enum Diagnostic {
     },
 }
 
-/// An immutable, owned catalog safe to reuse independently of source buffers.
 #[derive(Debug)]
 pub struct Catalog {
     record_derivation: bool,
@@ -99,9 +92,9 @@ pub(crate) struct JoinedRelation {
     pub fields: BTreeMap<String, (usize, Option<ColumnType>)>,
     /// The column-phase match, its indices into `keys`.
     pub inference: crate::key_relation::Inference,
-    /// The input's declared key, which the join pairs in full, each column
-    /// with the current row's same-named output column; `None` names a
-    /// declared column the specification does not declare (LOOKUP-1).
+    /// Each declared key column with the current row's same-named output
+    /// column; `None` names a declared column the specification does not
+    /// declare (LOOKUP-1).
     pub keys: std::vec::Vec<(String, Option<usize>)>,
     pub schema: std::sync::Arc<crate::table::TableSchema>,
     /// A pair relation's or a record relation's port, which declares no
@@ -110,7 +103,6 @@ pub(crate) struct JoinedRelation {
 }
 
 impl JoinedRelation {
-    /// Each field's kind, in the order of `schema`.
     pub fn kinds(&self) -> std::vec::Vec<Option<ColumnType>> {
         let mut kinds = std::vec![None; self.schema.columns().len()];
         for &(index, kind) in self.fields.values() {
@@ -120,7 +112,6 @@ impl JoinedRelation {
     }
 }
 
-/// A kept relation used by a scalar callback, with its original key dependencies.
 #[derive(Debug)]
 pub(crate) struct SelectedRelation {
     pub index: usize,
@@ -149,8 +140,7 @@ impl Catalog {
         self.record_derivation
     }
     /// Raw donor results need not have one known kind despite having a
-    /// layout slot: each record field's result type, which may be decided
-    /// per value (EXPR-14).
+    /// layout slot.
     pub(crate) fn with_record_types(mut self, types: Vec<crate::result_type::ResultType>) -> Self {
         self.record_types = Some(types);
         self
@@ -218,14 +208,12 @@ impl Catalog {
     pub(crate) fn joined(&self, name: &str) -> Option<&JoinedRelation> {
         self.joined.get(name)
     }
-    /// The one type of the field `name` reads, where it has one.
     pub(crate) fn type_of(&self, name: &str) -> Option<ColumnType> {
         self.result_type(name).column_type()
     }
 
-    /// The result type of the field `name` reads (EXPR-14): a record field's
-    /// as its donor derives it, which may be decided per value, and any
-    /// other field's kind; unknown where no source decides it.
+    /// A record field's as its donor derives it, which may be decided per
+    /// value (EXPR-14); unknown where no source decides it.
     pub(crate) fn result_type(&self, name: &str) -> crate::result_type::ResultType {
         use crate::result_type::ResultType;
         let record = |slot: usize, column_type| {
@@ -266,8 +254,6 @@ impl Catalog {
         self
     }
 
-    /// Retain pure donor schemas and each relation's current-output equality
-    /// metadata: the input's declared key, as each relation gives it.
     pub(crate) fn with_joined(
         mut self,
         relations: &[(usize, Dataset<'_>, std::vec::Vec<&str>, bool)],
@@ -332,8 +318,6 @@ impl Catalog {
             .find(|(_, dataset)| dataset.index == index)
             .map(|(name, _)| name.as_str())
     }
-    /// The name of every relation the catalog holds a record of: its datasets
-    /// and the relations it joins.
     pub(crate) fn relation_names(&self) -> impl Iterator<Item = &str> {
         self.datasets
             .keys()
@@ -366,7 +350,6 @@ impl Catalog {
             None
         }
     }
-    /// Borrow a declared relation's fields in stored column order.
     pub(crate) fn fields(&self, name: &str) -> Option<std::vec::Vec<Field<'_>>> {
         let dataset = self.datasets.get(name)?;
         let mut fields = dataset
@@ -388,12 +371,10 @@ impl Catalog {
     pub(crate) fn output_width(&self) -> usize {
         self.outputs.len()
     }
-    /// Whether `name` is an output declaration, whatever its type.
     pub(crate) fn has_output(&self, name: &str) -> bool {
         self.outputs.contains_key(name)
     }
 
-    /// Validate nonempty names before allocating reusable name indexes.
     pub fn compile(outputs: &[Field<'_>], datasets: &[Dataset<'_>]) -> Result<Self, Error> {
         let names = outputs
             .iter()
@@ -442,10 +423,9 @@ impl Catalog {
         })
     }
 
-    /// The catalog of a pair relation's joined record (LOOKUP-27): `outputs`
-    /// are the record's fields, and each side's name reads its own fields of
-    /// that one record, each `(field, position, type)` at its position in
-    /// the record, so a qualified name of either side reads the record.
+    /// The catalog of a pair relation's joined record (LOOKUP-27): each side's
+    /// name reads its own fields of that one record, each
+    /// `(field, position, type)` at its position in the record.
     pub(crate) fn compile_joined(
         outputs: &[Field<'_>],
         sides: &[JoinedSide<'_>],
@@ -481,7 +461,6 @@ impl Catalog {
         Ok(catalog)
     }
 
-    /// Resolve a declared relation without inventing a stored field, including empty schemas.
     pub fn bind_relation(&self, name: &str) -> Option<usize> {
         self.datasets.get(name).map(|dataset| dataset.index)
     }
@@ -536,8 +515,7 @@ impl Catalog {
             if candidates.is_empty() {
                 return Ok(Some(Diagnostic::UnknownField));
             }
-            // Admission above bounds these declaration indices. Build membership
-            // once instead of rescanning every candidate for every dataset.
+            // Admission above bounds these declaration indices.
             let mut eligible = vec![false; self.datasets.len()];
             for &index in candidates {
                 eligible[index] = true;

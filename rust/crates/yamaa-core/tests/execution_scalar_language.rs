@@ -6,7 +6,6 @@
 //! case or benchmark observes.
 mod execution {
     mod source_diagnostics {
-        //! Actual capture/decoder ordering with payloads that are neither Clone nor Debug nor Send.
         use std::{cell::RefCell, rc::Rc, sync::Arc};
         use yamaa_core::json::Value as V;
         use yamaa_core::{

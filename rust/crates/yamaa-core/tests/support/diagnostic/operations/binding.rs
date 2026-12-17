@@ -1,9 +1,6 @@
-//! What preparation refuses (`preflight.json`) and what binding refuses
-//! (`binding.json`). Most cases name the shared document operations; the
-//! readers here serve the entry points below a document that some of those
-//! records are reached through: a generated ordinal, one qualified read's
-//! scope, the column dependency analysis, and the verification declarations
-//! a prepared specification keeps.
+//! What preparation refuses and what binding refuses. Most cases name the
+//! shared document operations; the readers here serve the entry points below a
+//! document.
 use super::{column_type, document::prepared, text, File};
 use crate::support::diagnostic::json::Json;
 use yamaa_core::{
@@ -28,15 +25,10 @@ pub(super) fn run(operation: &str, input: &Json) -> Option<Vec<Diagnostic>> {
     })
 }
 
-/// The findings of a prepared `document`'s verification declarations, its
-/// columns' first and then the dataset's, `{document}`.
 fn verification_declarations(input: &Json) -> Vec<Diagnostic> {
     prepared(input.closed(&["document"])).verification_declaration_diagnostics()
 }
 
-/// The refusal of the generated ordinal `field` of the input `dataset`,
-/// whose stored `columns` are `[name, type]` pairs and which holds `rows`
-/// records, `{dataset, columns, rows, field}`.
 fn ordinal(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["dataset", "columns", "rows", "field"]);
     let schema = TableSchema::new(
@@ -64,15 +56,6 @@ fn ordinal(input: &Json) -> Vec<Diagnostic> {
     }
 }
 
-/// One qualified read's scope findings as binding projects them, `{source,
-/// datasets, name, scope, path, row}`. `datasets` gives the stored datasets
-/// of the catalog, each field a `[name, type]` pair. `scope` gives the read's
-/// `drivers`, whether it reads the `current_driver`, its `reach` (`scalar`,
-/// `record`, `relation` or `declared`), whether it is `joined`, and its
-/// `phase`: `{"row": {"group_by": [...]}}` or `{"column": {"groups":
-/// [[driver, [...]], ...]}}`. `path` and `row` (`null` for none) are the
-/// finding's, and `source`, `{name, path}`, is the driver's input, declared as
-/// a CSV input with no types or options. The read expects no type.
 fn qualified_reference(input: &Json) -> Vec<Diagnostic> {
     fn names(json: &Json) -> Vec<&str> {
         json.items().iter().map(Json::text).collect()
@@ -188,11 +171,6 @@ fn qualified_reference(input: &Json) -> Vec<Diagnostic> {
         .collect()
 }
 
-/// The column dependency analysis of the output `columns`, each derived at
-/// its entry of `paths`, `{dependencies, keys, rows, columns, paths}`:
-/// `dependencies` gives each column's output-column dependencies by index,
-/// `null` for a column with no column-phase derivation, `keys` the key
-/// columns by index, and `rows` whether row templates are declared.
 fn column_dependencies(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["dependencies", "keys", "rows", "columns", "paths"]);
     let indices = |json: &Json| {

@@ -22,9 +22,6 @@ pub(super) fn run(operation: &str, input: &Json) -> Option<Vec<Diagnostic>> {
     })
 }
 
-/// `mapping`'s declaration, `{source, path, entries, case_sensitive}`, with
-/// `entries` as `[key, value]` pairs, then the selection of `select` when the
-/// case writes one.
 fn mapping(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["source", "path", "entries", "case_sensitive", "select"]);
     let declared = Mapping::new(
@@ -48,8 +45,6 @@ fn mapping(input: &Json) -> Vec<Diagnostic> {
     })
 }
 
-/// `cut`'s declaration, `{source, path, breaks, labels, right}`, then the
-/// selection of `select` when the case writes one.
 fn cut(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["source", "path", "breaks", "labels", "right", "select"]);
     let declared = Cut::new(
@@ -76,7 +71,6 @@ fn cut(input: &Json) -> Vec<Diagnostic> {
     selected(input, declared, |cut, value| cut.select(value).map(|_| ()))
 }
 
-/// The admission refusal, else the refusal of selecting `select`.
 fn selected<T>(
     input: &Json,
     declared: Result<T, AdmissionError>,
@@ -97,14 +91,6 @@ fn selected<T>(
         .collect()
 }
 
-/// A finding of a run, `{finding, path, ...}`: `multiple_values` with
-/// `identifier` and `count`, `unmatched_key` with `dataset` and
-/// `intermediate`, `multiple_matches` with those and `count` and, for a
-/// pivot's field relation, `field`, `unlisted_pivot_name` with `dataset`,
-/// `intermediate`, `name`, `value` and `fields`, `invalid_repeat_count` with
-/// `dataset`, `intermediate`, `record` and `count`, `baseline_ambiguity` with
-/// `column`, `date` and `count`, and `reduction_input_type` with
-/// `expression`, `reducer`, `source` and `actual`.
 fn dataset_finding(input: &Json) -> Vec<Diagnostic> {
     let path = text(input, "path");
     let count = || input.field("count").integer();
@@ -226,8 +212,6 @@ fn dataset_finding(input: &Json) -> Vec<Diagnostic> {
     vec![finding.diagnostic().expect("a complete context")]
 }
 
-/// The evaluation of a predicate, `{expression, path, bindings}`, where each
-/// name `bindings` gives reads its value and every other name is absent.
 fn predicate(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["expression", "path", "bindings"]);
     let mut bindings = bindings(input.field("bindings"));

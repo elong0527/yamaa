@@ -1,8 +1,7 @@
 //! Scalar contracts: declarative rounding, declarative temporal and
 //! declarative temporal imputation. These are the seams the diagnostic
-//! replay cannot reach, each named in its test's first comment: the values
-//! an operation returns, generated sizes and constructor shapes. What the
-//! operations refuse is `registry.json`'s and `temporal.json`'s.
+//! replay cannot reach: the values an operation returns, generated sizes
+//! and constructor shapes.
 mod scalar {
     mod declarative_rounding {
         use yamaa_core::{dataset::Rounding, table::ValueRef, value::Value};
@@ -37,7 +36,6 @@ mod scalar {
 
         /// Seam: already data, the authored `numeric_rounding.tsv` vectors, whose results are
         /// rounded values.
-        /// Replay the independent exact rounding controls through the one rounding operation.
         #[test]
         fn shared_rounding_vectors() {
             for [id, source, digits, expected] in crate::support::tsv::cases(
@@ -205,8 +203,7 @@ mod scalar {
             );
         }
         /// Seam: the constructor's arity and bounds refusals and a missing operand's `Ok(None)`,
-        /// none of them an issue; a text operand's refusal is
-        /// `temporal.json::study_day_refuses_a_date_operand_that_is_text`.
+        /// none of them an issue.
         #[test]
         fn immutable_declarations_reject_invalid_arity_and_bounds_and_retain_typed_operand_facts() {
             assert!(Temporal::new(K::StudyDay, vec!["DATE".into()], "study".into()).is_err());
@@ -635,8 +632,7 @@ mod scalar {
                 )))
             );
         }
-        /// Seam: the fallback's value and its collected precision `none`; a fallback of another
-        /// type is `temporal.json::a_datetime_fallback_that_is_a_date_names_its_own_field`.
+        /// Seam: the fallback's value and its collected precision `none`.
         #[test]
         fn a_fallback_answers_a_missing_source_with_collected_precision_none() {
             let op = Imputation::new(
@@ -1021,9 +1017,6 @@ mod scalar {
             }
         }
         /// Seam: the missing step each reading gives a missing source.
-        /// Each reading of collected date text answers a missing source with
-        /// missing, never a failure (TIME-13); its refusals are cases of
-        /// `tests/fixtures/diagnostics/temporal.json`.
         #[test]
         fn a_missing_source_completes_to_missing_under_every_reading() {
             let date =

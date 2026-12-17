@@ -15,9 +15,6 @@ pub(super) fn run(operation: &str, input: &Json) -> Option<Vec<Diagnostic>> {
     })
 }
 
-/// The refusal of `expression` written at `path` in a `field` of the kind
-/// named, `{field, expression, path}`: `derivation`, `aggregate` or
-/// `predicate`.
 fn expression_refusal(input: &Json) -> Vec<Diagnostic> {
     let input = input.closed(&["field", "expression", "path"]);
     let field = match text(input, "field") {

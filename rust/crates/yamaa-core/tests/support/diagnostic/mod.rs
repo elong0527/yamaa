@@ -30,8 +30,6 @@ thread_local! {
     static RENDERED: RefCell<BTreeSet<ConditionCode>> = const { RefCell::new(BTreeSet::new()) };
 }
 
-/// A reached finding as the record an issue carries: its cause, spec paths
-/// and the context keys its message may name.
 pub trait Record {
     fn record(&self) -> Diagnostic;
 }
@@ -41,15 +39,12 @@ impl Record for Diagnostic {
     }
 }
 impl Record for Finding {
-    /// A composition finding keeps its path and context as the record's.
     fn record(&self) -> Diagnostic {
         Diagnostic::new(self.code, vec![self.path.clone()], self.context.clone())
     }
 }
 impl Record for SchemaDiagnostic {
-    /// A schema finding's context names resolve against the pass's document
-    /// and schema, then gain only the caller's provenance; a value that names
-    /// a document node or a descriptor stands in as text here.
+    /// A value that names a document node or a descriptor stands in as text here.
     fn record(&self) -> Diagnostic {
         let value = |context: &SchemaContext| match context {
             SchemaContext::Text(text) => Value::String(text.clone()),
@@ -81,9 +76,8 @@ impl Record for SchemaDiagnostic {
     }
 }
 
-/// Render a reached finding's message from the condition registry, failing
-/// when its template names a key the record does not hold (P-MSG-1), and
-/// return its cause.
+/// Render a reached finding's message, failing when its template names a key
+/// the record does not hold (P-MSG-1).
 pub fn rendered(finding: &impl Record) -> ConditionCode {
     let record = finding.record();
     if let Err(error) = record.checked_message() {
@@ -96,8 +90,6 @@ pub fn rendered(finding: &impl Record) -> ConditionCode {
     record.code
 }
 
-/// Every cause this thread rendered from a reached finding, with those the
-/// replay's threads rendered for it.
 pub fn rendered_causes() -> BTreeSet<ConditionCode> {
     RENDERED.with(|causes| causes.borrow().clone())
 }

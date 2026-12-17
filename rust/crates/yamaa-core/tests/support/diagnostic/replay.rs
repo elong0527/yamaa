@@ -1,45 +1,19 @@
 //! The replay of the expected diagnostics written as data (#3691).
 //!
 //! Each file of `tests/fixtures/diagnostics/` holds the cases of one family,
-//! and the reader module that owns the file declares it. A case names the
-//! behaviour it proves (`case`), the core operation that reaches it
-//! (`operation`, read by [`super::operations`]; a list names several that
-//! must each report the same complete rows), that operation's `input`, and the
-//! complete list of `issues` it reports, in order. An issue row is the record
-//! a run report renders: `phase`, `condition`, `rule` (`null` when the cause
-//! cites no card), `spec_paths` and `context`, and `source_span` and
+//! and the reader module that owns the file declares it. An issue row is the
+//! record a run report renders: `phase`, `condition`, `rule` (`null` when the
+//! cause cites no card), `spec_paths` and `context`, and `source_span` and
 //! `operand_route` only when the issue carries them, so a row without them
 //! asserts their absence.
 //!
 //! A case whose table compared only part of each record says which fields in
-//! `compares`, and its rows hold those alone; nothing a table did not compare
-//! is filled in. A case whose table compared some keys of the context, not
-//! the whole of it, names each as `context.<key>` in place of `context`:
+//! `compares`, and its rows hold those alone. A case whose table compared some
+//! keys of the context names each as `context.<key>` in place of `context`:
 //! each row's context holds exactly those keys, and each reported context is
-//! compared at them alone. A case whose table read the first of several
-//! issues by position says `"prefix": true`: its rows are the first issues
-//! reported, in order, after the `compares` projection, and the issues after
-//! them are not compared. A case whose table found its record by cause
-//! among several issues says `"among": true`: its rows are some of the
-//! issues reported, each equal to a distinct one after the `compares`
-//! projection, in any order, since the issues the table left unstated give
-//! its rows no authored position. For either, the replay renders and counts
-//! only the issues the rows match ([`form::Order`]). An input may take its
-//! `document` from one of the file's `documents`, by name (`base`), with
-//! `edits` that set or remove a member at a path of keys and list indexes.
-//!
-//! A positive case also states the output table's rows, the run report's
-//! rows or the files a save created, changed or removed, as [`super::form`]
-//! reads them for both crates' replays. Each core operation reports its
-//! issues alone, so a core case that states one of them fails, naming the
-//! operation that reports no such thing.
-//!
-//! The cases run in parallel ([`form::in_parallel`]), and the causes they
-//! render count as rendered on the thread that runs the replay.
-//!
-//! Every row was authored: in the Rust table it moved from, or from the rule
-//! card, registry entry or sibling record its pull request names. No run
-//! wrote one.
+//! compared at them alone. An input may take its `document` from one of the
+//! file's `documents`, by name (`base`), with `edits` that set or remove a
+//! member at a path of keys and list indexes.
 use super::{
     form::{self, Outcome, Stated},
     json::{self, Json},
@@ -51,7 +25,6 @@ use yamaa_core::{
     json::Value,
 };
 
-/// The fields of an issue row, in the order a run report writes them.
 const FIELDS: [&str; 7] = [
     "phase",
     "condition",
@@ -62,31 +35,23 @@ const FIELDS: [&str; 7] = [
     "operand_route",
 ];
 
-/// One authored case.
 pub struct Case {
-    /// The fixture file and the case's name, as a failure names it.
     pub label: String,
     pub operations: Vec<String>,
     pub input: Json,
-    /// The fields the case compares, when its table compared fewer than all,
-    /// each a field or a `context.<key>`.
     pub compares: Option<Vec<String>>,
-    /// How the rows stand to the issues reported.
     pub order: form::Order,
     pub issues: Vec<Value>,
-    /// The tables and files the case states beside its issues.
     pub stated: Stated,
 }
 
 impl Case {
-    /// The case's label, which names it in a failure.
     pub fn label(&self) -> &str {
         &self.label
     }
 }
 
-/// Every case of every fixture file, by file name and then as written. A
-/// case's name is unique across the files, so a rule card cites it as
+/// A case's name is unique across the files, so a rule card cites it as
 /// `<file>::<name>`.
 pub fn cases() -> Vec<Case> {
     let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/diagnostics");
@@ -195,7 +160,6 @@ pub fn cases() -> Vec<Case> {
     cases
 }
 
-/// `diagnostic` as the issue row a run report renders.
 pub fn row(diagnostic: &Diagnostic) -> Value {
     let definition = diagnostic.definition();
     let mut row = yamaa_core::json::Map::from([
@@ -243,12 +207,8 @@ pub fn row(diagnostic: &Diagnostic) -> Value {
     Value::Object(row)
 }
 
-/// Replay every case: the issues each of its operations reports must equal
-/// its rows, begin with them for a `prefix`, or hold them when the case is
-/// `among`, the operations of a case that names several must report the
-/// same complete rows, each issue a row compares renders its registered
-/// message from its own record (P-MSG-1), and the causes the cases reach are
-/// returned.
+/// Each issue a row compares renders its registered message from its own
+/// record (P-MSG-1), and the causes the cases reach are returned.
 pub fn replay() -> BTreeSet<ConditionCode> {
     let reached = form::in_parallel(&cases(), Case::label, |case| {
         let mut reached = BTreeSet::new();
@@ -294,9 +254,8 @@ pub fn replay() -> BTreeSet<ConditionCode> {
     reached
 }
 
-/// Match each `authored` row of an `among` case to a distinct `reported`
-/// row equal to it, whatever their order: the indexes of the reported rows
-/// matched, in the authored order, or the authored rows that match none.
+/// The indexes of the reported rows matched, in the authored order, or the
+/// authored rows that match none.
 pub fn among(authored: &[Value], reported: &[Value]) -> Result<Vec<usize>, Vec<Value>> {
     let mut taken = vec![false; reported.len()];
     let mut matched = Vec::new();
@@ -317,8 +276,6 @@ pub fn among(authored: &[Value], reported: &[Value]) -> Result<Vec<usize>, Vec<V
     }
 }
 
-/// `row` with only the fields `compares` names, its context with only the
-/// keys a `context.<key>` names, or whole.
 pub fn compared(row: Value, compares: Option<&[String]>) -> Value {
     match (row, compares) {
         (Value::Object(fields), Some(compares)) => {
@@ -343,7 +300,6 @@ pub fn compared(row: Value, compares: Option<&[String]>) -> Value {
     }
 }
 
-/// The context keys `compares` names as `context.<key>`.
 fn context_keys(compares: &[String]) -> Vec<&str> {
     compares
         .iter()
@@ -363,8 +319,6 @@ impl Drop for Naming {
     }
 }
 
-/// `input` with a `base` document of the fixture and its `edits` applied,
-/// as the `document` its operation reads.
 fn resolved(fixture: &Json, input: &Json, label: &str) -> Json {
     let Some(base) = input.get("base") else {
         assert!(
@@ -401,7 +355,6 @@ fn segments(path: &Json) -> Vec<&str> {
     path.items().iter().map(Json::text).collect()
 }
 
-/// The member or item at `path`.
 fn at<'a>(mut json: &'a mut Json, path: &[&str]) -> &'a mut Json {
     for segment in path {
         json = match json {
@@ -419,7 +372,6 @@ fn at<'a>(mut json: &'a mut Json, path: &[&str]) -> &'a mut Json {
     json
 }
 
-/// Set the member or item at `path`, appending a member a mapping lacks.
 fn set(json: &mut Json, path: &[&str], value: Json) {
     let (last, parent) = path.split_last().expect("a path");
     match at(json, parent) {
@@ -432,7 +384,6 @@ fn set(json: &mut Json, path: &[&str], value: Json) {
     }
 }
 
-/// Remove the member or item at `path`, which must be there.
 fn remove(json: &mut Json, path: &[&str]) {
     let (last, parent) = path.split_last().expect("a path");
     match at(json, parent) {

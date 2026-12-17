@@ -3,8 +3,7 @@
 //! (TIME-19), times of day (TIME-20) and the ISO 8601 forms of the date and
 //! time submission data types (SUB-26), against hand-written vectors. The
 //! values these operations return are core outcomes, which core's issue-only
-//! readers cannot state; dtc's refusals of a part outside its form are cases
-//! of `fixtures/diagnostics/temporal.json`.
+//! readers cannot state.
 mod temporal_date_text {
     use yamaa_core::{
         dataset::{
@@ -27,9 +26,6 @@ mod temporal_date_text {
         diagnostic.code.definition().condition.into()
     }
 
-    /// One reading as the fixture spells it: a precision word, a date, a
-    /// completed datetime with its precision, `partial`, `missing`, or the
-    /// condition of the failure.
     fn spell(step: Result<S, Diagnostic>) -> String {
         match step {
             Ok(S::Value(Value::Str(word))) => word,
@@ -212,9 +208,7 @@ mod temporal_date_text {
     }
 
     /// Seam: the collected date text dtc writes with placeholders (core
-    /// outcome), for the bounds of TIME-7 a part after an unknown one keeps;
-    /// the four rows of TIME-19's table are the benchmark
-    /// `schema-placeholder-dates`.
+    /// outcome), for the bounds of TIME-7 a part after an unknown one keeps.
     #[test]
     fn dtc_with_placeholders_writes_a_hyphen_for_each_missing_part_before_a_present_one() {
         let missing = Value::Missing;
@@ -259,9 +253,7 @@ mod temporal_date_text {
     }
 
     /// Seam: the step dtc returns when a declared `invalid` answers a part
-    /// outside its form (core outcome). Without it, each part is refused,
-    /// naming the part, as the cases `dtc_refuses_*` of
-    /// `fixtures/diagnostics/temporal.json` state. With placeholders, a part
+    /// outside its form (core outcome). With placeholders, a part
     /// after a missing one is read, and so checked, too.
     #[test]
     fn a_declared_invalid_answers_each_dtc_part_outside_its_form() {

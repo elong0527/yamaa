@@ -12,7 +12,6 @@ macro_rules! vocabulary {
         impl $name {
             pub fn name(self) -> &'static str { match self { $(Self::$variant => $text),+ } }
             pub(super) const VALUES: &'static [(&'static str, Self)] = &[$(($text, Self::$variant)),+];
-            /// Every spelling, in declaration order.
             pub const NAMES: &'static [&'static str] = &[$($text),+];
         }
     }
@@ -32,9 +31,8 @@ vocabulary!(FieldName {
     WhereOid => "where_oid", Codelists => "codelists"
 });
 vocabulary!(SubmissionMode { Validated => "validated", Reproduced => "reproduced" });
-/// Governed fields share one vocabulary in declaration and execution admission.
-/// These are the dataset fields a specification declares, `standard` among
-/// them (P-STD-1), which its root `metadata` map must not carry (SUB-2).
+/// The dataset fields a specification declares, `standard` among them
+/// (P-STD-1), which its root `metadata` map must not carry (SUB-2).
 pub const DATASET_METADATA_FIELDS: &[FieldName] = &[
     FieldName::Mode,
     FieldName::Artifact,
@@ -94,7 +92,6 @@ impl ColumnType {
             Self::Integer | Self::Float => data_type == self.default_data_type(),
         }
     }
-    /// Whether the column type is `date`, `datetime` or `time`.
     pub fn temporal(self) -> bool {
         matches!(self, Self::Date | Self::Datetime | Self::Time)
     }
@@ -109,7 +106,6 @@ impl ColumnType {
             _ => None,
         }
     }
-    /// The default submission data type once the family is known.
     pub fn family_data_type(self, adam: bool) -> DataType {
         if self.numeric_date_format(adam).is_some() {
             DataType::Integer
@@ -117,8 +113,6 @@ impl ColumnType {
             self.default_data_type()
         }
     }
-    /// Admission once the family is known: a date or datetime admits exactly
-    /// the one type its family submits it as.
     pub fn admits_family_data_type(self, data_type: DataType, adam: bool) -> bool {
         if self.temporal() {
             data_type == self.family_data_type(adam)
@@ -127,22 +121,16 @@ impl ColumnType {
         }
     }
 }
-/// Both standalone and selected-study admission apply the same type vocabulary.
 pub fn admits_data_type_names(column: &str, data_type: &str) -> bool {
     let column = ColumnType::VALUES.iter().find(|(name, _)| *name == column);
     let data_type = DataType::VALUES.iter().find(|(name, _)| *name == data_type);
     matches!((column, data_type), (Some((_, column)), Some((_, data_type))) if column.admits_data_type(*data_type))
 }
-/// [`admits_data_type_names`] once a specification declares its model: a date
-/// or datetime admits exactly the one type the model submits it as (SUB-6,
-/// SUB-25).
 pub fn admits_model_data_type_names(column: &str, data_type: &str, adam: bool) -> bool {
     let column = ColumnType::VALUES.iter().find(|(name, _)| *name == column);
     let data_type = DataType::VALUES.iter().find(|(name, _)| *name == data_type);
     matches!((column, data_type), (Some((_, column)), Some((_, data_type))) if column.admits_family_data_type(*data_type, adam))
 }
-/// The display format a column of type `column` is submitted with under
-/// ADaM, a SAS numeric date's, or None when it keeps its own (SUB-25).
 pub fn numeric_date_format_name(column: &str, adam: bool) -> Option<&'static str> {
     ColumnType::VALUES
         .iter()
@@ -165,7 +153,6 @@ impl DatasetClass {
                 | Self::TrialDesign
         )
     }
-    /// Read a written class name; a name outside the vocabulary is not tabulation.
     pub fn tabulation_name(name: &str) -> bool {
         Self::VALUES
             .iter()
@@ -173,8 +160,7 @@ impl DatasetClass {
     }
 }
 impl Core {
-    /// Whether `model` publishes this designation (SUB-10): `Req`, `Exp` and
-    /// `Perm` for SDTM and SEND, and `Req`, `Cond` and `Perm` for ADaM.
+    /// Whether `model` publishes this designation (SUB-10).
     pub fn admitted_by(self, model: ModelKind) -> bool {
         match self {
             Self::Exp => model != ModelKind::ADaM,
@@ -184,14 +170,11 @@ impl Core {
     }
 }
 impl OriginType {
-    /// Every origin type, in the vocabulary's published order.
     pub fn all() -> impl Iterator<Item = Self> {
         Self::VALUES.iter().map(|(_, kind)| *kind)
     }
     /// Whether `model` admits this type with `source` (SUB-15): SDTM by its
-    /// table of pairs, which has no `Not Available` (D65), SEND without a
-    /// source or with a pair SDTM admits, and ADaM four types whose source is
-    /// derived, never declared.
+    /// table of pairs, which has no `Not Available` (D65).
     pub fn admits_source(self, model: ModelKind, source: Option<OriginSource>) -> bool {
         use ModelKind as M;
         use OriginSource as S;
@@ -215,9 +198,7 @@ impl OriginType {
         }
     }
 }
-/// The one `mandatory` resolution shared by the domain build and composition: a
-/// key column is mandatory; otherwise a declared value wins, and without one a
-/// tabulation class gives true for `Req` and false for every other designation.
+/// The one `mandatory` resolution shared by the domain build and composition.
 pub fn resolve_mandatory(
     key: bool,
     declared: Option<bool>,
@@ -278,23 +259,19 @@ pub struct Finding {
     pub(super) scalar_rule: Option<ScalarSubmissionRule>,
 }
 impl Finding {
-    /// Scalar ownership is separate from the retained raw document shape facts.
     pub fn scalar_rule(&self) -> Option<ScalarSubmissionRule> {
         self.scalar_rule
     }
-    /// Compatibility view of the original optional scalar citation.
     pub fn rule(&self) -> Option<&'static str> {
         self.scalar_rule.map(ScalarSubmissionRule::rule)
     }
 }
-/// Every class keeps its original normalized mapping order as occurrence facts.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Dataset {
     pub mode: Field<SubmissionMode>,
     pub artifact: Option<Field<String>>,
     /// The project codelists the received document carries although nothing
-    /// binds them, in written order, which only reproduced metadata declares
-    /// (CT-10, DEFINE-30).
+    /// binds them, which only reproduced metadata declares (CT-10, DEFINE-30).
     pub codelists: Vec<Field<String>>,
     pub origin: Origin,
     pub fields: Vec<Origin>,
@@ -306,8 +283,8 @@ pub struct Dataset {
     pub repeating: Field<bool>,
     pub reference_data: Field<bool>,
     pub domain: Option<Field<String>>,
-    /// The name of the section standard that binds the dataset; the
-    /// section's first when omitted (P-STD-1, DEFINE-8). No 0.5 form.
+    /// The section standard that binds the dataset; the section's first when
+    /// omitted (P-STD-1, DEFINE-8).
     pub standard: Option<Field<String>>,
     /// No implementation guide defines the dataset, so it binds none
     /// (SUB-4, DEFINE-6).
@@ -348,25 +325,20 @@ pub struct ColumnSubmission {
     pub display_format: Option<Field<String>>,
     pub codelist: Option<Field<String>>,
     pub inventory_vocabulary: Option<Field<bool>>,
-    /// The declared origins, in declaration order: 0.5's one `origin`, or
-    /// each entry of 1.0's `origins` (P-ORIGIN-1). Empty when none is
-    /// declared.
+    /// 0.5's one `origin`, or each entry of 1.0's `origins` (P-ORIGIN-1).
     pub origins: Vec<OriginMetadata>,
     pub method: Option<Method>,
     pub comment: Option<Comment>,
-    /// The column's value-level entries in declaration order; always empty for
-    /// an entry's own metadata.
+    /// Always empty for an entry's own metadata.
     pub value_level: Vec<ValueEntry>,
 }
-/// One value-level entry: its metadata overrides the column's on the rows its
-/// where clause selects. Mapping order and written occurrences remain available.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ValueEntry {
     pub origin: Origin,
     pub fields: Vec<Origin>,
     pub id: Field<String>,
-    /// The where clause: every listed column holds one of its values, or
-    /// under `NE` and `NOTIN` none of them (SUB-12).
+    /// Every listed column holds one of its values, or under `NE` and `NOTIN`
+    /// none of them (SUB-12).
     pub clause: Vec<WhereTerm>,
     /// The description of the value-level definition, when declared.
     pub label: Option<Field<String>>,
@@ -377,8 +349,6 @@ pub struct ValueEntry {
     pub where_oid: Option<Field<String>>,
     pub metadata: ColumnSubmission,
 }
-/// One column of a where clause, its comparator and the values it lists, in
-/// written order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WhereTerm {
     pub column: Field<String>,
@@ -386,14 +356,11 @@ pub struct WhereTerm {
     pub values: Vec<Field<String>>,
 }
 impl ValueEntry {
-    /// The column this entry describes on the rows its where clause selects,
-    /// the one judgement of what an entry takes from its column. Validated
-    /// metadata merges the entry over the complete column declaration, its
-    /// `label` included (DEFINE-27). A reproduced entry is a literal record of
-    /// one received per-value definition: it takes only what the per-value
-    /// `ItemDef` and its `ItemRef` cannot omit, the column's name and its
-    /// `data_type` and `mandatory` when the entry declares none, and writes
-    /// nothing else it does not declare (DEFINE-30).
+    /// Validated metadata merges the entry over the complete column
+    /// declaration, its `label` included (DEFINE-27). A reproduced entry takes
+    /// only what the per-value `ItemDef` and its `ItemRef` cannot omit, the
+    /// column's name and its `data_type` and `mandatory` when the entry
+    /// declares none (DEFINE-30).
     pub fn describe(&self, column: &Column, mode: SubmissionMode) -> Column {
         let base = column.submission.as_ref();
         let mut described = column.clone();
@@ -410,12 +377,10 @@ impl ValueEntry {
     }
 }
 impl ColumnSubmission {
-    /// Missing entry fields inherit the complete column declaration. Nested
-    /// class values replace their counterpart, and an entry without origins of
-    /// its own takes the column's whole list (DEFINE-27); occurrence facts stay
-    /// attached. A reproduced ItemRef's `key_sequence` and `has_no_data` are
-    /// its own and never inherit (DEFINE-30). The merged metadata describes
-    /// one entry, so it carries no entries.
+    /// Nested class values replace their counterpart, and an entry without
+    /// origins of its own takes the column's whole list (DEFINE-27). A
+    /// reproduced ItemRef's `key_sequence` and `has_no_data` are its own and
+    /// never inherit (DEFINE-30).
     fn inherit(&self, base: &Self) -> Self {
         let mut merged = self.inherit_required(base);
         macro_rules! inherit {
@@ -439,9 +404,8 @@ impl ColumnSubmission {
         }
         merged
     }
-    /// The entry's own declaration with the fields a per-value `ItemDef` and
-    /// its `ItemRef` require: `DataType` and `Mandatory` (DEFINE-30). It
-    /// describes one entry, so it carries no entries.
+    /// The fields a per-value `ItemDef` and its `ItemRef` require (DEFINE-30).
+    /// It describes one entry, so it carries no entries.
     fn inherit_required(&self, base: &Self) -> Self {
         let mut merged = self.clone();
         if merged.data_type.is_none() {
@@ -481,7 +445,6 @@ pub struct MethodClass {
     pub oid: Option<Field<String>>,
 }
 impl Method {
-    /// The OID the declaration names, when it names one (DEFINE-9).
     pub fn oid(&self) -> Option<&str> {
         match self {
             Self::Class(class) => class.oid.as_ref().map(|oid| oid.value.as_str()),
@@ -511,7 +474,6 @@ pub struct CommentClass {
     pub oid: Option<Field<String>>,
 }
 impl Comment {
-    /// The OID the declaration names, when it names one (DEFINE-9).
     pub fn oid(&self) -> Option<&str> {
         match self {
             Self::Class(class) => class.oid.as_ref().map(|oid| oid.value.as_str()),
@@ -539,8 +501,7 @@ pub struct Pages {
     pub refs: Field<String>,
     pub title: Option<Field<String>>,
 }
-/// Only complete bounded decoding can construct this metadata owner. It is not
-/// semantic submission admission or a file plan; no execution capability exists.
+/// Only complete bounded decoding can construct this metadata owner.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Declarations {
     pub(super) root: usize,

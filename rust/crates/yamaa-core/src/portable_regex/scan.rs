@@ -1,48 +1,36 @@
 //! Every match of a replacement scan, found with backward checkpoints (TEXT-11).
 //!
 //! A search restarted after each match reads past the match it keeps while a
-//! preferred alternative is still alive: for `a+z|a` over a run of `a`, every
-//! restart reads to the end of the run before it settles for one `a`, so the
-//! scan is quadratic in the subject. Above a short subject, a backward pass
-//! keeps its state at segment boundaries. A forward walk recomputes one
-//! segment backward at a time, recording where each anchored leftmost-first
-//! match ends, and keeps the earliest start at or after the scan position.
-//! This is the same choice as a restarted search. Each backward column is
-//! computed at most twice; keeping checkpoints and one segment takes
-//! O(states + sqrt(subject bytes * states)) workspace, apart from the
-//! returned match spans (#4954).
+//! preferred alternative is still alive, so the scan is quadratic in the
+//! subject. A backward pass keeps its state at segment boundaries, and a
+//! forward walk recomputes one segment backward at a time, keeping the
+//! earliest anchored leftmost-first match at or after the scan position: the
+//! same choice as a restarted search. Each backward column is computed at most
+//! twice; keeping checkpoints and one segment takes
+//! O(states + sqrt(subject bytes * states)) workspace (#4954).
 //!
 //! The value of an NFA state at a position is the end of the first successful
 //! path from it, taking epsilon edges in priority order and never entering a
 //! state twice at one position: the same preference the crate's own engines
-//! give. Consuming one byte reads the successor's value one position later,
-//! already computed. A state outside an epsilon cycle takes the first present
-//! value among its successors, computed once per position. Inside a cycle,
-//! which states a walk has already entered depends on where it entered, so
-//! each state the pass needs as an entry walks its cycle afresh, reading the
-//! values of the states that leave it. The work per position is bounded by the
-//! compiled program, never by the subject; only nested repetitions of patterns
-//! that match the empty string make it quadratic in the program.
+//! give. Inside an epsilon cycle, which states a walk has already entered
+//! depends on where it entered, so each state the pass needs as an entry walks
+//! its cycle afresh.
 
 use regex_automata::nfa::thompson::{self, State, WhichCaptures, NFA};
 use regex_automata::util::{primitives::StateID, syntax};
 
-/// No match: the value of a state from which no path succeeds.
 const NONE: usize = usize::MAX;
 
-/// The capture-free program of one pattern, with its epsilon cycles.
 #[derive(Clone, Debug)]
 pub(super) struct Scanner {
     nfa: NFA,
-    /// The epsilon strongly connected component of each state.
     component: Vec<u32>,
-    /// The states that consume one byte.
     consuming: Vec<StateID>,
 }
 
 impl Scanner {
-    /// Compile `pattern`, crate syntax the regex crate has already accepted
-    /// with captures, so the smaller capture-free program fits its limits.
+    /// `pattern` is crate syntax the regex crate has already accepted with
+    /// captures, so the smaller capture-free program fits its limits.
     pub(super) fn new(pattern: &str, nest_limit: u32, size_limit: usize) -> Self {
         let nfa = thompson::Compiler::new()
             .syntax(syntax::Config::new().nest_limit(nest_limit))
@@ -64,14 +52,11 @@ impl Scanner {
         }
     }
 
-    /// The number of states of the program.
     pub(super) fn states(&self) -> usize {
         self.nfa.states().len()
     }
 
-    /// The spans of a left-to-right scan from `first`, the start of the
-    /// leftmost match, resuming where each match ends or one scalar later
-    /// after an empty one.
+    /// `first` is the start of the leftmost match.
     pub(super) fn search_all(&self, subject: &str, first: usize) -> Vec<(usize, usize)> {
         let haystack = subject.as_bytes();
         let states = self.nfa.states().len();
@@ -196,8 +181,8 @@ impl Column {
     }
 }
 
-/// A reusable backward sweep. A checkpoint is its `later` column; the walk
-/// and byte-class successors depend on the program, not the segment.
+/// A checkpoint is its `later` column; the walk and byte-class successors
+/// depend on the program, not the segment.
 struct Sweep<'a> {
     scanner: &'a Scanner,
     subject: &'a str,
@@ -274,7 +259,6 @@ impl<'a> Sweep<'a> {
     }
 }
 
-/// Reusable buffers of the walks of one scan.
 struct Walk {
     /// The token of the frame that last entered each state.
     entered: Vec<u64>,
@@ -283,7 +267,6 @@ struct Walk {
     items: Vec<Item>,
 }
 
-/// The walk of one component from its entry state.
 struct Frame {
     entry: StateID,
     component: u32,
@@ -299,7 +282,6 @@ struct Item {
     frame: usize,
 }
 
-/// One position of the backward pass.
 struct Position<'a> {
     scanner: &'a Scanner,
     haystack: &'a [u8],
@@ -310,7 +292,6 @@ struct Position<'a> {
 }
 
 impl Position<'_> {
-    /// The end of the first successful path from `root` at this position.
     fn value(&mut self, root: StateID) -> usize {
         if let Some(value) = self.current.get(root, self.at) {
             return value;
@@ -360,7 +341,6 @@ impl Position<'_> {
         }
     }
 
-    /// Start walking the component of `entry` from it.
     fn open(&mut self, entry: StateID) {
         self.walk.token += 1;
         let token = self.walk.token;
@@ -378,8 +358,8 @@ impl Position<'_> {
         });
     }
 
-    /// Finish the top state with `value`, recording it when the state entered
-    /// its component; the root's value once the walk is empty.
+    /// Records `value` when the top state entered its component; the root's
+    /// value once the walk is empty.
     fn close(&mut self, value: usize) -> Option<usize> {
         self.walk.items.pop();
         let frame = self.walk.frames.last().expect("an open frame");
@@ -390,7 +370,6 @@ impl Position<'_> {
         self.walk.items.is_empty().then_some(value)
     }
 
-    /// The `index`th epsilon successor of `state` open at this position.
     fn edge(&self, state: StateID, index: usize) -> Option<StateID> {
         let state = &self.scanner.nfa.states()[state];
         if let State::Look { look, .. } = state {
@@ -434,7 +413,6 @@ fn consumes(state: &State) -> bool {
     )
 }
 
-/// The successor of a consuming state on `byte`.
 fn step(state: &State, byte: u8) -> Option<StateID> {
     match state {
         State::ByteRange { trans } => trans.matches_byte(byte).then_some(trans.next),

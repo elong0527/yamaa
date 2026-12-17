@@ -15,10 +15,8 @@ fn m(fields: Vec<(&'static str, Tree)>) -> Tree {
     Tree::map(fields)
 }
 
-/// A 1.0 specification (D4) whose `CODE` column binds the codelist
-/// `identifier`. It declares its model beside that submission metadata
-/// (SUB-3, D25): `ADaM`, which admits the `Assigned` origin as written
-/// (SUB-15).
+/// A 1.0 specification (D4) that declares its model beside its submission metadata
+/// (SUB-3, D25): `ADaM`, which admits the `Assigned` origin as written (SUB-15).
 pub fn spec(
     identifier: &str,
     kind: &str,
@@ -97,8 +95,6 @@ pub fn spec(
     }
     m(fields).document()
 }
-/// The admitted metadata of a 1.0 project with one `SEX` codelist file
-/// holding the value `F`.
 pub fn environment(extensible: bool) -> ExecutionEnvironment {
     Environment::admit(
         Some(Language::Python),

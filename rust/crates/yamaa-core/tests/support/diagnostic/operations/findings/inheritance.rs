@@ -17,14 +17,6 @@ pub(super) fn run(operation: &str, input: &Json) -> Option<Vec<Diagnostic>> {
     })
 }
 
-/// A refusal of the layer chain, `{finding, ...}`: `invalid_parent` and
-/// `parent_unavailable` with `declaring` and `path`,
-/// `parent_on_another_share` with `source`, `path`, `parent_root` and
-/// `entry_root`, `cycle` with `path`, `returns_to_entry` and `named`
-/// (`"entry"`, `"parent"` or `{"include": <index>}`), `repeated` with
-/// `declaring`, `index`, `path` and `layer`, `fragment` with `source`,
-/// `entry` and `field`, and `not_fragment` with the `field` the entry
-/// declares and the parent `value` a caller gave.
 fn inheritance_finding(input: &Json) -> Diagnostic {
     let field = |key| text(input, key);
     let cycle;
@@ -102,10 +94,6 @@ fn inheritance_finding(input: &Json) -> Diagnostic {
     finding.diagnostic().expect("a complete context")
 }
 
-/// The findings of a composed specification's column dependencies, in the
-/// resolver's order, `{issues}`: each issue is `{"unknown": {column,
-/// dependency}}` or `{"cycle": {cycle, paths}}`, the cycle's columns
-/// closing the loop and the paths of their derivations.
 fn inherited_dependencies(input: &Json) -> Vec<Diagnostic> {
     let texts = |json: &Json| json.items().iter().map(|item| item.text().into()).collect();
     let issues = input

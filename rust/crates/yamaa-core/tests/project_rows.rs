@@ -185,9 +185,7 @@ mod project {
         }
         #[test]
         fn a_project_without_an_environment_for_the_host_needs_no_code_or_lock() {
-            // Seam: the admitted and execution environments' accessors; that
-            // such a project has no finding is
-            // `environment.json::a_project_without_an_environment_for_the_host_needs_no_finding`.
+            // Seam: the admitted and execution environments' accessors.
             for host in [Language::Python, Language::R] {
                 let admitted = Environment::admit(Some(host), draft()).unwrap();
                 assert_eq!(admitted.draft(), &draft());
@@ -211,8 +209,7 @@ mod project {
         #[test]
         fn present_functions_even_empty_need_no_lock() {
             // Seam: the execution environment's `functions_present` and `lock`
-            // accessors; that empty functions need no finding is
-            // `environment.json::present_empty_functions_without_a_lock_need_no_finding`.
+            // accessors.
             let mut d = draft();
             d.language = Some(Language::Python);
             d.functions = Some(vec![definition()]);
@@ -463,7 +460,6 @@ mod project {
             project_function_document::{Finding as SF, Kind},
             value::{ColumnType, Value, ValueType},
         };
-        /// The caller-supplied project file.
         const PROJECT: &str = "held/project.yaml";
         /// A project root that holds the Python lock, declares no codelist
         /// and, when `functions` is given, lists that many function files
@@ -493,8 +489,6 @@ mod project {
                 meta: meta(),
             }
         }
-        /// The function file the project lists at `functions[index]`, as
-        /// captured under `identity`.
         fn listed(index: usize, identity: &str) -> Capture<'_> {
             Capture {
                 origin: Origin::FunctionFile(index),
