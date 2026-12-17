@@ -1,6 +1,5 @@
-//! The closed CSV input profile's models: the text table one captured byte
-//! snapshot admits, and the profile's refusals with their findings. The
-//! parser is the adapters' (#3030 section 2.10: no format code in core).
+//! The closed CSV input profile's models. The parser is the adapters' (#3030
+//! section 2.10: no format code in core).
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Field {
@@ -22,7 +21,6 @@ pub enum Error {
         actual: Option<usize>,
     },
 }
-/// Closed semantic causes detected by the profile scanner.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProfileCause {
     InvalidText,
@@ -35,8 +33,6 @@ pub enum ProfileCause {
     FieldNameEmpty,
     FieldNameDuplicate,
     RecordWidth,
-    /// A positional record that ends before its last declared field's last
-    /// position (CSV-18).
     RecordShort,
     QuoteUnterminated,
     CarriageReturn,
@@ -68,7 +64,6 @@ impl Error {
             Self::Limit { .. } => None,
         }
     }
-    /// Borrow classified profile facts without allocating diagnostic context.
     pub fn finding<'a>(
         &'a self,
         dataset: &'a str,
@@ -99,17 +94,16 @@ pub struct CsvSource {
     pub records: Vec<Vec<Option<String>>>,
 }
 
-/// A csv input's positional reading (CSV-18): the leading lines it drops,
-/// then each record's fields at their declared character positions, with
-/// no delimiter, no quoting and no header.
+/// A csv input's positional reading (CSV-18), with no delimiter, no quoting
+/// and no header.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FixedWidth {
     pub skip: usize,
     pub fields: Vec<PositionalField>,
 }
 
-/// One declared field of a positional source: its name and its first and
-/// last character positions, counted from 1 and both included.
+/// One declared field of a positional source: its first and last character
+/// positions, counted from 1 and both included.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PositionalField {
     pub name: String,
@@ -118,10 +112,8 @@ pub struct PositionalField {
 }
 
 impl PositionalField {
-    /// What a `columns` text writes: `<first>-<last>`, each position counted
-    /// from 1, a position too large to count, or text off that form, which
-    /// the schema's pattern refuses. Whether the positions are ordered is the
-    /// declaration's check, not the reading's.
+    /// Whether the positions are ordered is the declaration's check, not the
+    /// reading's.
     pub fn columns(text: &str) -> Columns {
         let number = |text: &str| {
             let digits = text.bytes().all(|byte| byte.is_ascii_digit());
@@ -139,25 +131,18 @@ impl PositionalField {
     }
 }
 
-/// What a `columns` text of a positional field writes (CSV-18).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Columns {
-    /// The first and last positions, counted from 1.
     Positions(usize, usize),
-    /// Positions of the form, one too large to count.
     TooLarge,
-    /// Text off the form `<first>-<last>`.
     Malformed,
 }
 
 impl FixedWidth {
-    /// The fields' names, in declared order.
     pub fn names(&self) -> Vec<String> {
         self.fields.iter().map(|field| field.name.clone()).collect()
     }
 
-    /// The position of the last declared field's last character: the
-    /// fewest characters a record holds.
     pub fn width(&self) -> usize {
         self.fields.last().map_or(0, |field| field.last)
     }

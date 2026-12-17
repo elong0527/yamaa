@@ -2,7 +2,6 @@
 
 use crate::value::{ColumnType, FiniteFloat, Value, ValueType};
 
-/// The rule owning a conversion failure, separate from arithmetic.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ConversionReason {
     IncompatibleOrInvalidText,
@@ -10,34 +9,28 @@ pub enum ConversionReason {
     InvalidTemporalText,
 }
 
-/// Portable conversion failure data; callers decide whether to apply a handler.
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 #[error("conversion: target={target:?}, value={value:?}, source_type={source_type:?}, reason={reason:?}")]
 pub struct ConversionError {
     pub target: ColumnType,
     pub value: crate::json::Value,
-    /// Semantic kind remains available when temporal values serialize as text.
     pub source_type: Option<ValueType>,
     pub reason: ConversionReason,
 }
 
 impl ConversionError {
-    /// Return the conversion phase, distinct from arithmetic derivation errors.
     pub fn phase(&self) -> &'static str {
         self.diagnostic_code().definition().phase
     }
 
-    /// Return the closed portable condition vocabulary entry.
     pub fn condition(&self) -> &'static str {
         self.diagnostic_code().definition().condition
     }
 
-    /// Name the eligible handler without firing it or changing handler counts.
     pub fn applicable_handler(&self) -> &'static str {
         "unconvertible"
     }
 
-    /// Return the rule that owns this conversion failure.
     pub fn rule(&self) -> &'static str {
         self.diagnostic_code()
             .definition()
@@ -45,13 +38,11 @@ impl ConversionError {
             .expect("numeric and conversion causes have a normative rule")
     }
 
-    /// Preserve the parsed source kind independently of its JSON representation.
     pub fn source_type(&self) -> Option<ValueType> {
         self.source_type
     }
 }
 
-/// Construct an owned failure without silently substituting missing.
 fn failed(value: &Value, target: ColumnType, reason: ConversionReason) -> ConversionError {
     ConversionError {
         target,
@@ -61,7 +52,6 @@ fn failed(value: &Value, target: ColumnType, reason: ConversionReason) -> Conver
     }
 }
 
-/// Recognize only VALUE-6's non-finite spellings, including sign restrictions.
 fn nonfinite_text(text: &str) -> bool {
     matches!(text, ".nan" | ".NaN" | ".NAN")
         || matches!(
@@ -71,8 +61,7 @@ fn nonfinite_text(text: &str) -> bool {
 }
 
 /// Validate VALUE-6's closed ASCII numeric-text grammar and identify
-/// integer-only spelling. Digits may stand on either side of a decimal point
-/// but not be absent from both (`.5`, `5.`); an exponent requires its digits.
+/// integer-only spelling.
 fn integer_spelling(text: &str) -> Option<bool> {
     let bytes = text.as_bytes();
     let mut offset = usize::from(matches!(bytes.first(), Some(b'+' | b'-')));
@@ -111,7 +100,6 @@ fn integer_spelling(text: &str) -> Option<bool> {
     (offset == bytes.len()).then_some(integer)
 }
 
-/// Canonicalize validated integer text for lossless out-of-range diagnostics.
 fn integer_diagnostic(text: &str) -> String {
     let digits = text
         .strip_prefix(['+', '-'])
@@ -128,7 +116,6 @@ fn integer_diagnostic(text: &str) -> String {
     result
 }
 
-/// Convert a finite float only when exactly integral and within the i64 range.
 fn integral(value: FiniteFloat) -> Result<Value, ConversionError> {
     let float = value.get();
     // MAX as f64 rounds to 2^63, so the upper bound must be exclusive.
@@ -145,7 +132,6 @@ fn integral(value: FiniteFloat) -> Result<Value, ConversionError> {
     ))
 }
 
-/// Parse a numeric destination after lexical validation, never coercing other types.
 fn numeric_text(text: &str, target: ColumnType) -> Result<Value, ConversionError> {
     if nonfinite_text(text) {
         return Ok(Value::Missing);
@@ -185,7 +171,6 @@ fn numeric_text(text: &str, target: ColumnType) -> Result<Value, ConversionError
 
 /// Render the shortest round-trip digits in positional notation (VALUE-8).
 /// Ryu's tie-to-even digits match Python repr; Rust Display differs on exact ties.
-/// Scientific notation is expanded without performing any floating-point math.
 pub fn float_text(value: FiniteFloat) -> String {
     let mut buffer = ryu::Buffer::new();
     let text = buffer.format_finite(value.get());
@@ -226,9 +211,8 @@ pub fn float_text(value: FiniteFloat) -> String {
 }
 
 /// Whether a value of `source` can convert to `target` at all: false exactly
-/// for the `fail` cells of the matrix [`convert`] applies (VALUE-3), where
-/// every value of the type fails. A parse or an integral conversion can still
-/// fail for a particular value.
+/// for the `fail` cells of the matrix [`convert`] applies (VALUE-3). A parse or
+/// an integral conversion can still fail for a particular value.
 pub fn convertible(source: ValueType, target: ColumnType) -> bool {
     use ColumnType as T;
     use ValueType as V;
@@ -240,9 +224,7 @@ pub fn convertible(source: ValueType, target: ColumnType) -> bool {
     }
 }
 
-/// Convert a completed derivation result through the closed column-type matrix.
 /// Identity retains temporal precision; conversion to text intentionally drops it.
-/// Missing succeeds before handler selection; bool fails for every column type.
 pub fn convert(value: &Value, target: ColumnType) -> Result<Value, ConversionError> {
     use ColumnType as T;
     use ConversionReason as R;
@@ -278,7 +260,7 @@ pub fn convert(value: &Value, target: ColumnType) -> Result<Value, ConversionErr
     }
 }
 
-/// A declared literal replacement; Value::Missing represents an explicit null handler.
+/// Value::Missing represents an explicit null handler.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LiteralHandler {
     pub spec_path: String,

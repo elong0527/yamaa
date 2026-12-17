@@ -1,6 +1,3 @@
-//! Demand-driven inheritance traversal: each parent and each included
-//! fragment is located and captured through the resolver port and decoded
-//! through the decoder port.
 use crate::decoder::Decoder;
 use crate::inheritance_capture::{CapturedParent, SourceFailure};
 use crate::language::{self, FileType, HeaderFault, LanguageVersion};
@@ -9,14 +6,12 @@ use crate::resource::ResourceFailure;
 use crate::schema::{Document, DocumentNode as N, NormalizationError, SchemaStructure};
 use std::collections::BTreeSet;
 
-/// The canonical identity is compared directly. Display spelling retains read-error context.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Source {
     pub identity: String,
     pub display_path: String,
 }
 
-/// Missing/unreadable/non-file sources have a portable meaning; other host errors stay opaque.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum SourceError<E> {
     #[error("inheritance unavailable")]
@@ -25,25 +20,16 @@ pub enum SourceError<E> {
     Raised(E),
 }
 
-/// The field that names a layer a traversal reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Named {
-    /// The entry, which no layer names.
     Entry,
-    /// The parent a caller names for an entry checked as a fragment on it
-    /// (#3694). No layer names it either, so a finding about its header is
-    /// reported in that file, as the entry's is in the entry.
     CallerParent,
     /// The `parent` of the layer below it on the chain (LAYER-2).
     Parent,
-    /// The `include` entry at this index of the layer that includes it
-    /// (LAYER-3).
     Include(usize),
 }
 
 impl Named {
-    /// The spec path of the field that names the layer, in the layer that
-    /// writes it; the entry and the parent a caller names have none.
     pub fn field(self) -> Option<String> {
         match self {
             Self::Entry | Self::CallerParent => None,
@@ -66,65 +52,46 @@ pub enum Error<E> {
         declaring: String,
         path: String,
     },
-    /// A `parent` or an `include` entry, the field `named`, reaches a layer
-    /// still being composed: `path` runs from that layer up through each
-    /// layer above it to the one whose field names it again (LAYER-3).
+    /// `path` runs from the layer still being composed up through each layer
+    /// above it to the one whose field names it again.
     Cycle {
         path: Vec<String>,
         returns_to_entry: bool,
         named: Named,
     },
-    /// The `include` entry at `index` of `declaring`, written `path`,
-    /// reaches `layer`, which the composition already reached through
-    /// another field (LAYER-3).
     Repeated {
         declaring: String,
         index: usize,
         path: String,
         layer: String,
     },
-    /// The layer `source`, which an `include` entry names, declares `field`,
-    /// `parent` or `include`, which a fragment does not (LAYER-4).
     Fragment {
         source: String,
         entry: String,
         field: &'static str,
     },
-    /// The file the `include` entry at `index` of `declaring`, written
-    /// `path`, names could not be read: missing, not a regular file, a
-    /// symbolic link or changed (FILE-7, FILE-8, FILE-10).
     Included {
         declaring: String,
         index: usize,
         path: String,
         failure: ResourceFailure,
     },
-    /// The parent a caller names, `path` as the caller gave it, could not be
-    /// read: missing, not a regular file or a symbolic link (FILE-1).
     CallerParent {
         path: String,
         failure: ResourceFailure,
     },
-    /// The entry checked as a fragment on a parent the caller names declares
-    /// `field`, `parent` or `include`, which a fragment does not (LAYER-4),
-    /// so that parent, `value` as the caller gave it, is refused before it is
-    /// read.
     NotFragment {
         field: &'static str,
         value: String,
     },
-    /// A layer declares a header this traversal does not read: a version the
-    /// engine does not read, 0.5 included, or a type other than `spec`
-    /// (SCHEMA-2, LAYER-4), reported at the entry's header or at the field
-    /// `named` that names the layer, which the layer `declaring` writes. The
-    /// mismatch is boxed, so the error stays small.
+    /// A version the engine does not read, 0.5 included, or a type other than
+    /// `spec` (SCHEMA-2, LAYER-4). The mismatch is boxed, so the error stays
+    /// small.
     Header {
         source: String,
         entry: String,
         mismatch: Box<HeaderMismatch>,
         named: Named,
-        /// The layer that writes the field `named`; none for the entry, which
-        /// no field names.
         declaring: Option<String>,
     },
     Layer {
@@ -136,13 +103,12 @@ pub enum Error<E> {
     InvalidIdentity,
 }
 
-/// What a layer's 1.x header declares that its traversal does not read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HeaderMismatch {
-    /// A version the engine does not read, beside the versions it reads.
-    Version { version: String, reads: Vec<String> },
-    /// A type other than the one every layer of the chain declares,
-    /// `expected`: `spec`, or `project` for a project's layers.
+    Version {
+        version: String,
+        reads: Vec<String>,
+    },
     FileType {
         file_type: String,
         expected: FileType,
@@ -156,8 +122,6 @@ impl<E> From<crate::limits::LimitExceeded> for Error<E> {
 }
 
 impl<E> Error<E> {
-    /// Project only classified traversal causes. The original error remains
-    /// borrowed, including non-Clone host payloads and retained schema inputs.
     pub fn diagnostic(
         &self,
     ) -> Result<Option<crate::diagnostic::Diagnostic>, crate::diagnostic::ProjectionError> {
@@ -238,12 +202,9 @@ impl<E> Error<E> {
     }
 }
 
-/// The finding for the fragment that the `include` entry at `index` of the
-/// layer `declaring` names, written `path`, which could not be read for
-/// `failure`: FILE-7's, FILE-8's or FILE-10's condition at that entry, its
-/// context naming the path as written and the layer that writes it, which
-/// locates the entry in that layer (P-ISSUE-1). A resource limit is the
-/// engine's refusal at the entry.
+/// FILE-7's, FILE-8's or FILE-10's condition at the `include` entry, its
+/// context naming the layer that writes it, which locates the entry in that
+/// layer (P-ISSUE-1).
 pub fn included_diagnostic(
     failure: ResourceFailure,
     declaring: &str,
@@ -254,12 +215,9 @@ pub fn included_diagnostic(
     declared_diagnostic(failure, &field, declaring, path)
 }
 
-/// The finding for the parent that the layer `declaring` names, written
-/// `path`, which could not be read for `failure`: FILE-5's, FILE-7's,
-/// FILE-8's or FILE-10's condition at its `parent`, its context naming the
-/// path as written and the layer that writes it, which locates the field in
-/// that layer, not in another layer that also writes a `parent` (P-ISSUE-1).
-/// A resource limit is the engine's refusal at the field.
+/// FILE-5's, FILE-7's, FILE-8's or FILE-10's condition at `parent`, its context
+/// naming the layer that writes it, which locates the field in that layer, not
+/// in another layer that also writes a `parent` (P-ISSUE-1).
 pub fn parent_diagnostic(
     failure: ResourceFailure,
     declaring: &str,
@@ -268,9 +226,6 @@ pub fn parent_diagnostic(
     declared_diagnostic(failure, "parent", declaring, path)
 }
 
-/// `failure`'s finding at `field`, naming the path as written and, unless it
-/// is a resource limit, the layer `declaring` that writes the field as
-/// `source`.
 fn declared_diagnostic(
     failure: ResourceFailure,
     field: &str,
@@ -287,25 +242,18 @@ fn declared_diagnostic(
     diagnostic
 }
 
-/// The parent a caller names for an entry checked as a fragment on it
-/// (#3694): how the resolver is asked for it, as for a file a caller names
-/// ([`Name::Entry`]), and the path as the caller gave it, which a finding
-/// names (FILE-1).
 #[derive(Clone, Copy, Debug)]
 pub struct CallerParent<'a> {
     pub written: &'a str,
     pub given: &'a str,
 }
 
-/// What an admitted layer names, as written: its `parent`, if any, and its
-/// `include` entries in list order.
 #[derive(Debug, Default)]
 struct Links {
     parent: Option<String>,
     include: Vec<String>,
 }
 
-/// One admitted layer of the chain and what it names.
 struct Frame<L> {
     identity: String,
     layer: L,
@@ -335,8 +283,7 @@ pub fn is_local_parent(value: &str) -> bool {
     true
 }
 
-/// A specification inherits when its raw entry declares a non-null `parent`;
-/// a null parent is absent, and the entry is then a composition of one layer.
+/// A null parent is absent, and the entry is then a composition of one layer.
 pub fn declares_parent(document: &Document) -> bool {
     document
         .field(document.root(), "parent")
@@ -357,12 +304,6 @@ pub fn reads_as_layer(file_type: FileType, document: &Document) -> bool {
     }
 }
 
-/// The traversal error a refused header gives: a malformed header is a
-/// finding in the layer, as is the `schema_version` of a layer no field names,
-/// the entry or the parent a caller names; a version or type the traversal
-/// does not read, a parent's or a fragment's 0.5 included, names the layer,
-/// the entry, the field `named` that names the layer and the layer
-/// `declaring` that writes that field.
 fn header_error<E>(
     fault: HeaderFault,
     entry: &str,
@@ -404,12 +345,8 @@ fn header_error<E>(
     }
 }
 
-/// Why a layer could not be read: the resolver's own failure, or its
-/// decoding.
 type ReadFailure<R, D> = SourceFailure<<R as Resolver>::Error, <D as Decoder>::DocumentError>;
 
-/// Decode the captured `bytes` of the layer `source` locates, keep the layer
-/// in `layers` as captured and decoded, and return its document as written.
 fn decoded<R: Resolver, D: Decoder>(
     decoder: &mut D,
     layers: &mut Vec<CapturedParent<D::Raw>>,
@@ -430,10 +367,6 @@ fn decoded<R: Resolver, D: Decoder>(
     Ok(input)
 }
 
-/// Why the request `name` for the fragment the `include` entry at `index` of
-/// `declaring` names, written `path`, failed: a missing file, one that is not
-/// a regular file, a symbolic link or a changed file is a finding at that
-/// entry (FILE-7, FILE-8, FILE-10); any other failure stays the resolver's.
 fn included<R: Resolver, X>(
     resolver: &R,
     name: Name<'_>,
@@ -456,10 +389,6 @@ fn included<R: Resolver, X>(
     }
 }
 
-/// Why the request `name` for the parent a caller names, `given` as the
-/// caller gave it, failed: a missing file, one that is not a regular file or
-/// a symbolic link is the caller's own path, named as given at no field
-/// (FILE-1); any other failure stays the resolver's.
 fn caller_parent_error<R: Resolver, X>(
     resolver: &R,
     name: Name<'_>,
@@ -478,33 +407,21 @@ fn caller_parent_error<R: Resolver, X>(
     }
 }
 
-/// Follow each layer's single parent from the entry, admitting each layer
-/// before reading its parent, then read each layer's included fragments, and
-/// return every layer in contribution order: at each layer, its parent chain,
+/// Return every layer in contribution order: at each layer, its parent chain,
 /// then its fragments in list order, then the layer itself, so the root
 /// ancestor's fragments come first and the entry last (LAYER-3). The chain is
-/// followed to its root before any fragment is read; the fragments are read
-/// in contribution order, each admitted before the next is read. Every
-/// `parent` and `include` entry counts as one link followed.
+/// followed to its root before any fragment is read.
 ///
 /// A `parent` that reaches a layer already on the chain is a cycle, and so is
 /// an `include` entry that reaches the layer that writes it or a layer below
 /// it on the chain. An `include` entry that reaches any other layer the
-/// composition already reached repeats it. A layer is located as written,
-/// then captured and decoded, and kept in `layers`: the parents from the
-/// entry up, then the fragments in contribution order. `admit` admits one
-/// layer, given the entry identity, the layer's source, its document, the
-/// field that names it and the layer that writes that field, and returns the
-/// layer with what it names.
+/// composition already reached repeats it.
 ///
 /// With a `parent` the caller names, the entry is a fragment checked on it
-/// (#3694): once the entry is admitted, that file is followed as the entry's
-/// parent. It is located and captured as a file the caller names, and one
-/// that cannot be read is the caller's path, named as given (FILE-1); one
-/// that is the entry itself is a cycle. No layer writes the field that names
-/// it. The chain then continues from that file's own parent, so its layers
-/// contribute before the entry, as they do before a child that names it as
-/// its parent and includes the entry.
+/// (#3694): one that cannot be read is the caller's path, named as given
+/// (FILE-1); one that is the entry itself is a cycle. Its layers contribute
+/// before the entry, as they do before a child that names it as its parent
+/// and includes the entry.
 fn walk<L, R: Resolver, D: Decoder>(
     entry: Source,
     entry_document: Document,
@@ -627,8 +544,6 @@ fn walk<L, R: Resolver, D: Decoder>(
         let input = decoded::<R, D>(decoder, layers, &source, bytes)?;
         chain.push(frame(source, input, Named::Parent, Some(&declaring))?);
     }
-    // Every layer the composition has reached: the chain, then each fragment
-    // as it is read.
     let mut reached = chain
         .iter()
         .map(|frame| frame.identity.clone())
@@ -700,8 +615,6 @@ fn walk<L, R: Resolver, D: Decoder>(
     Ok(contributed)
 }
 
-/// One admitted 1.x specification layer: its source, its document as written
-/// and the language version it declares.
 #[derive(Debug, PartialEq)]
 pub struct VersionedLayer {
     pub source: Source,
@@ -711,41 +624,24 @@ pub struct VersionedLayer {
 
 /// The layers of a 1.x specification in contribution order, the entry last,
 /// and the version the chain needs: the newest any layer declares (P-VER-1).
-/// At each layer of the chain come its parent chain, then the fragments it
-/// includes, then the layer itself (LAYER-3).
 #[derive(Debug, PartialEq)]
 pub struct VersionedChain {
     pub layers: Vec<VersionedLayer>,
     pub version: LanguageVersion,
 }
 
-/// A traversed 1.x chain and each layer it read besides the entry, held as
-/// captured and decoded, in the order it read them: the parents from the
-/// entry up, then the included fragments in contribution order.
+/// `parents` holds each layer read besides the entry, in the order it read
+/// them: the parents from the entry up, then the included fragments.
 #[derive(Debug)]
 pub struct Traversal<R> {
     pub chain: VersionedChain,
     pub parents: Vec<CapturedParent<R>>,
 }
 
-/// Follow a 1.x specification's parents from the entry, then read the
-/// fragments each layer includes, admitting each layer against the view of
-/// `schema`, the 1.0 specification closure, at the version that layer
-/// declares (LAYER-3, LAYER-4, P-VER-1). `reads` is the newest version the
-/// engine reads. Every layer declares `type: spec`; a layer that declares a
-/// version the engine does not read, or another type, fails before what it
-/// names is read, at the entry's header or at the `parent` or `include` entry
-/// naming it. A layer that declares `schema_version` is written in language
-/// version 0.5, which the engine does not read: it fails the same way, naming
-/// 0.5. A fragment declares neither `parent` nor `include`. Composition is not
-/// part of this traversal. Each layer is located and captured through
-/// `resolver` and decoded through `decoder`.
-///
-/// With a `parent` the caller names, the entry is a fragment checked on it
-/// (#3694): an entry that declares `parent` or `include` refuses that file
-/// before it is read (LAYER-4), and otherwise that file is followed as the
-/// entry's parent, its header refused in that file as the entry's is in the
-/// entry.
+/// A layer that declares a version the engine does not read, or another type,
+/// fails before what it names is read. A layer that declares `schema_version`
+/// is written in language version 0.5, which the engine does not read: it
+/// fails the same way, naming 0.5.
 pub fn traverse_versioned<R: Resolver, D: Decoder>(
     schema: &SchemaStructure,
     reads: LanguageVersion,
@@ -766,11 +662,6 @@ pub fn traverse_versioned<R: Resolver, D: Decoder>(
     )
 }
 
-/// Follow a project file's parents from the entry, as
-/// [`traverse_versioned`] follows a specification's, admitting each layer
-/// against `schema`, the 1.0 project closure, at the version it declares:
-/// every layer declares `type: project` (PROJECT-16). A project names no
-/// fragment, and no file names a parent for it.
 pub fn traverse_project<R: Resolver, D: Decoder>(
     schema: &SchemaStructure,
     reads: LanguageVersion,
@@ -790,8 +681,6 @@ pub fn traverse_project<R: Resolver, D: Decoder>(
     )
 }
 
-/// The traversal of a chain whose every layer declares `file_type`, each
-/// admitted against `schema`, its 1.0 closure.
 fn traverse<R: Resolver, D: Decoder>(
     (schema, file_type): (&SchemaStructure, FileType),
     reads: LanguageVersion,
@@ -830,22 +719,14 @@ fn traverse<R: Resolver, D: Decoder>(
     })
 }
 
-/// What admits every layer of one versioned traversal: the 1.0
-/// specification closure each layer is checked against, the newest version
-/// the engine reads, and the parent a caller names, as the caller gave it,
-/// for an entry checked as a fragment on it.
 #[derive(Clone, Copy)]
 struct LayerAdmission<'a> {
     schema: &'a SchemaStructure,
-    /// The type every layer declares.
     file_type: FileType,
     reads: LanguageVersion,
     given_parent: Option<&'a str>,
 }
 
-/// Admit one layer at the version it declares, named by the field `named` of
-/// the layer `declaring`; the admission's `given_parent` says the entry is a
-/// fragment checked on it.
 fn admit_versioned<E>(
     admission: LayerAdmission<'_>,
     entry: &str,

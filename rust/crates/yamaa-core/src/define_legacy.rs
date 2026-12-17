@@ -1,7 +1,3 @@
-//! What a Define-XML 2.0 document can record of a declared origin
-//! (DEFINE-29): the one judgement the 2.0 encoder writes and refuses by, and
-//! that a project check applies to each specification a 2.0 section lists
-//! before any document is composed (PROJECT-7).
 use crate::{
     ast,
     cdisc_vocabulary::{OriginSource, OriginType},
@@ -11,7 +7,6 @@ use crate::{
     project_environment::Submission,
 };
 
-/// The part of a declared origin a Define-XML 2.0 document cannot record.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Gap {
     Type,
@@ -23,10 +18,7 @@ pub const FACET: &str = "Define-XML 2.0 representation";
 
 /// The 2.0 clinical vocabulary and the separate SEND vocabulary (DEFINE-29).
 /// A 2.0 type records no source, so each implies one, and a declared source
-/// is representable only as the implied source of the type it writes:
-/// Investigator for CRF, Vendor for eDT, Sponsor for the sponsor's types.
-/// The XSD leaves Type as text, so validation and rendering share this
-/// mapping.
+/// is representable only as the implied source of the type it writes.
 pub fn origin(
     kind: OriginType,
     source: Option<OriginSource>,
@@ -62,9 +54,7 @@ pub fn origin(
 }
 
 /// One refusal for each origin `spec` declares that a 2.0 document of
-/// `family` cannot record, at that origin's own `type` or `source`, with the
-/// declared value: the refusal composition reports, made before it from the
-/// specification alone (PROJECT-7). Only output columns are described, and a
+/// `family` cannot record, made from the specification alone (PROJECT-7). A
 /// value-level entry is judged by the origins it writes itself, since one it
 /// inherits is reported at its column. A type or source outside the
 /// vocabulary is the specification's own finding.

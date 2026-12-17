@@ -1,31 +1,25 @@
 //! The header a yamaa document's root declares: the language version the
 //! document needs and its file type (SCHEMA-2, LAYER-4, P-VER-1).
 //!
-//! A root that declares `yamaa` is a 1.x document: its header is read here,
-//! before any schema closure is chosen, and the declared type then selects
-//! the 1.0 closure. The engine reads language version 1.0
-//! ([`LANGUAGE_VERSION`], #3030 D76). A root that declares `schema_version`
-//! is written in language version 0.5, which the engine does not read: every
-//! reader refuses it as `unsupported_language_version`, naming 0.5.
+//! The engine reads language version 1.0 ([`LANGUAGE_VERSION`], #3030 D76). A
+//! root that declares `schema_version` is written in language version 0.5,
+//! which the engine does not read: every reader refuses it as
+//! `unsupported_language_version`, naming 0.5.
 use crate::diagnostic::{ConditionCode, Context, Diagnostic};
 use crate::json::Value as JsonValue;
 use crate::schema::{Document, DocumentNode as N, SchemaContext as C, SchemaDiagnostic};
 use std::fmt;
 
 /// A yamaa language version, written `"1.N"`; only major version 1 exists.
-/// Versions order by their minor number.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct LanguageVersion {
     minor: u32,
 }
 
 impl LanguageVersion {
-    /// Version `1.minor`.
     pub const fn new(minor: u32) -> Self {
         Self { minor }
     }
-    /// Read a version written `1.N`, with `N` a decimal number without a
-    /// leading zero. Any other text names no version.
     pub fn parse(text: &str) -> Option<Self> {
         let minor = text.strip_prefix("1.")?;
         let canonical =
@@ -38,8 +32,6 @@ impl LanguageVersion {
     pub fn minor(self) -> u32 {
         self.minor
     }
-    /// Every version an engine of this version reads, oldest first: a 1.M
-    /// engine reads 1.0 to 1.M (SCHEMA-2).
     pub fn readable(self) -> impl Iterator<Item = LanguageVersion> {
         (0..=self.minor).map(Self::new)
     }
@@ -51,13 +43,10 @@ impl fmt::Display for LanguageVersion {
     }
 }
 
-/// The newest language version this engine implements. A 1.M engine reads
-/// every 1.x file up to 1.M (SCHEMA-2); `info()` lists those versions, oldest
-/// first, as `language_versions` (P-INFO-1).
+/// A 1.M engine reads every 1.x file up to 1.M (SCHEMA-2); `info()` lists
+/// those versions, oldest first, as `language_versions` (P-INFO-1).
 pub const LANGUAGE_VERSION: LanguageVersion = LanguageVersion::new(0);
 
-/// The versions an engine whose newest is `reads` reads, oldest first; none
-/// for an engine that reads no 1.x version.
 pub fn language_versions(reads: Option<LanguageVersion>) -> Vec<String> {
     reads
         .into_iter()
@@ -84,7 +73,6 @@ impl FileType {
         Self::AnalysisResults,
         Self::Function,
     ];
-    /// The spelling a document writes in `type`.
     pub fn name(self) -> &'static str {
         match self {
             Self::Spec => "spec",
@@ -97,7 +85,6 @@ impl FileType {
     pub fn parse(text: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.name() == text)
     }
-    /// The class of the 1.0 schema a document of this type is checked against.
     pub fn root_class(self) -> &'static str {
         match self {
             Self::Spec => "root_class",
@@ -109,44 +96,29 @@ impl FileType {
     }
 }
 
-/// Whether a document's root declares the 1.x header: a mapping holding
-/// `yamaa` and no `schema_version`. A root that declares `schema_version` is
-/// written in language version 0.5, whether or not `yamaa` stands beside it.
 pub fn declares_header(document: &Document) -> bool {
     let root = document.root();
     document.field(root, "yamaa").is_some() && document.field(root, "schema_version").is_none()
 }
 
-/// The header a 1.x document declares.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Header {
     pub version: LanguageVersion,
     pub file_type: FileType,
 }
 
-/// Why a document's header is refused.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HeaderFault {
-    /// The root is not a non-empty mapping, or `yamaa` or `type` is missing
-    /// or not text: a schema finding in the document, at that field.
     Shape(SchemaDiagnostic),
-    /// The root declares `schema_version`: a document written in language
-    /// version 0.5, which declares no type and which no reader reads.
     Legacy {
-        /// The versions the engine reads, oldest first.
         reads: Vec<String>,
     },
-    /// The document declares a version the engine does not read.
     Version {
-        /// The `yamaa` value occurrence in the document.
         node: usize,
         version: String,
-        /// The versions the engine reads, oldest first.
         reads: Vec<String>,
     },
-    /// The document declares a type its call or referencing field does not expect.
     FileType {
-        /// The `type` value occurrence in the document.
         node: usize,
         file_type: String,
         expected: FileType,
@@ -161,9 +133,6 @@ fn shape(path: &str, code: ConditionCode, context: Vec<(&'static str, C)>) -> He
     })
 }
 
-/// The value of one header field, or the finding its absence or kind gives.
-/// `class` is the root class of the type the reader expects, which a missing
-/// field's finding names; a reader that expects no type names none.
 fn header_field<'a>(
     document: &'a Document,
     name: &'static str,
@@ -192,15 +161,11 @@ fn header_field<'a>(
     }
 }
 
-/// The root must be a non-empty mapping before its header is read; the
-/// finding names `class`, the root class of the type the reader expects, as
-/// the expected value, or a non-empty dict when the reader expects none.
 fn root_mapping(document: &Document, class: Option<&str>) -> Result<(), HeaderFault> {
     let root = &document.nodes()[document.root()];
     if matches!(root, N::Mapping(entries) if !entries.is_empty()) {
         return Ok(());
     }
-    // Without a type, the root is expected to be what every type's root is.
     let context = vec![
         (
             "expected",
@@ -211,8 +176,6 @@ fn root_mapping(document: &Document, class: Option<&str>) -> Result<(), HeaderFa
     Err(shape("$", ConditionCode::SchemaInvalidFieldType, context))
 }
 
-/// The version `yamaa` declares, when it names one an engine whose newest is
-/// `reads` reads.
 fn read_version(
     document: &Document,
     reads: Option<LanguageVersion>,
@@ -229,19 +192,8 @@ fn read_version(
 }
 
 /// Read the header of a 1.x document before its schema closure is chosen.
-///
-/// `reads` is the newest version the engine reads, if it reads any;
-/// `expected` is the type the call or referencing field reads. The root must
-/// be a non-empty mapping; `yamaa` must be text naming a version the engine
-/// reads, else the document fails as `unsupported_language_version` and is
-/// not checked further; `type` must be text naming the expected type, else
-/// it fails as `unexpected_file_type`. An unquoted `1.0` is a float and fails
-/// as `invalid_field_type` (SCHEMA-2, SCHEMA-4).
-///
-/// A root that declares `schema_version`, with `yamaa` beside it or not, is
-/// written in language version 0.5 and fails as `unsupported_language_version`
-/// naming 0.5 ([`HeaderFault::Legacy`]), whether a call, a `parent` or a
-/// referencing field reads it.
+/// An unquoted `1.0` is a float and fails as `invalid_field_type` (SCHEMA-2,
+/// SCHEMA-4).
 pub fn read_header(
     document: &Document,
     reads: Option<LanguageVersion>,
@@ -267,8 +219,7 @@ pub fn read_header(
 }
 
 impl HeaderFault {
-    /// The finding in the document a call reads, at its own `schema_version`,
-    /// `yamaa` or `type` (SCHEMA-2). Context values address that document.
+    /// The finding in the document a call reads. Context values address that document.
     pub fn finding(&self) -> SchemaDiagnostic {
         match self {
             Self::Shape(finding) => finding.clone(),
@@ -300,14 +251,11 @@ impl HeaderFault {
     }
 }
 
-/// The language a document that declares `schema_version` is written in: the
-/// language at the `yamaa-v0.5.0` tag, which declares no type.
+/// The language at the `yamaa-v0.5.0` tag, which declares no type.
 pub const LEGACY_LANGUAGE_VERSION: &str = "0.5";
 
-/// The refusal of a document that declares `schema_version`, at its own
-/// `schema_version`, by an engine whose newest version is `reads`: the
-/// finding of [`HeaderFault::Legacy`], for a reader that holds no schema
-/// closure, such as the lint (SCHEMA-2).
+/// The finding of [`HeaderFault::Legacy`], for a reader that holds no schema
+/// closure, such as the lint.
 pub fn legacy_refusal(reads: LanguageVersion) -> Diagnostic {
     let mut context = Context::new();
     version_context(
@@ -322,8 +270,6 @@ pub fn legacy_refusal(reads: LanguageVersion) -> Diagnostic {
     )
 }
 
-/// The type a document's root declares in `type`, when that is text naming
-/// one of the file types.
 pub fn declared_type(document: &Document) -> Option<FileType> {
     match &document.nodes()[document.field(document.root(), "type")?] {
         N::Text(text) => FileType::parse(text),
@@ -331,22 +277,13 @@ pub fn declared_type(document: &Document) -> Option<FileType> {
     }
 }
 
-/// Why the type a document declares is not read (#3030 D122).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TypeFault {
-    /// The header is refused as [`read_header`] refuses it.
     Header(HeaderFault),
-    /// `type` is text naming none of the file types.
-    Unknown {
-        /// The `type` value occurrence in the document.
-        node: usize,
-        file_type: String,
-    },
+    Unknown { node: usize, file_type: String },
 }
 
 impl TypeFault {
-    /// The finding in the document, at its own `schema_version`, `yamaa` or
-    /// `type` (SCHEMA-2). Context values address that document.
     pub fn finding(&self) -> SchemaDiagnostic {
         match self {
             Self::Header(fault) => fault.finding(),
@@ -365,18 +302,12 @@ impl TypeFault {
     }
 }
 
-/// Read the type a document declares, expecting none, by an engine whose
-/// newest version is `reads`: what the command line dispatches on before any
-/// call reads the file (#3030 D122).
+/// Read the type a document declares, expecting none: what the command line
+/// dispatches on before any call reads the file (#3030 D122).
 ///
-/// A root that declares `schema_version`, with `yamaa` or without, is a 0.5
-/// document and declares no type: it fails as `unsupported_language_version`
-/// at `schema_version`, naming version 0.5 ([`HeaderFault::Legacy`]). A root
-/// that declares one of the file types is read as [`read_header`] reads that
-/// type, so it fails as a call that reads that type fails. Any other root is
-/// read in the same order, `yamaa` first, then `type`, with findings that name
-/// no class, since no closure is chosen; a `type` naming none of the file
-/// types fails as `unexpected_file_type`, expecting any of them (SCHEMA-2).
+/// A root that declares one of the file types is read as [`read_header`] reads
+/// that type. Any other root is read in the same order, `yamaa` first, then
+/// `type`, with findings that name no class, since no closure is chosen.
 pub fn read_declared_header(
     document: &Document,
     reads: LanguageVersion,
@@ -400,9 +331,7 @@ pub fn read_declared_header(
 
 /// The finding for a file type a call takes as its argument, `written`, that
 /// names none of the file types, as the type whose JSON Schema `schema` gives
-/// (#3030 D149): `unexpected_file_type`, expecting any of them, as a `type`
-/// header naming none of them does (SCHEMA-2). The call reads no file, so the
-/// finding has no spec path.
+/// (#3030 D149). The call reads no file, so the finding has no spec path.
 pub fn unknown_file_type(written: &str) -> Diagnostic {
     Diagnostic::new(
         ConditionCode::ArgumentFileType,
@@ -421,7 +350,6 @@ fn text(value: &str) -> JsonValue {
     JsonValue::String(value.into())
 }
 
-/// The context a version fault reports beside its source.
 pub(crate) fn version_context(context: &mut Context, version: &str, reads: &[String]) {
     context.insert("version".into(), text(version));
     context.insert(
@@ -430,33 +358,24 @@ pub(crate) fn version_context(context: &mut Context, version: &str, reads: &[Str
     );
 }
 
-/// The context a type fault reports beside its source.
 pub(crate) fn file_type_context(context: &mut Context, file_type: &str, expected: FileType) {
     context.insert("type".into(), text(file_type));
     context.insert("expected".into(), text(expected.name()));
 }
 
 /// A field of a 1.x document that names another yamaa file, and the type that
-/// file must declare (SCHEMA-2): an input's `schema`, and a project's
-/// `functions`, `codelists`, section `specs` and `adam.analysis_results`. A
-/// layer's `parent` is read by the inheritance traversal (LAYER-4).
+/// file must declare (SCHEMA-2). A layer's `parent` is read by the inheritance
+/// traversal (LAYER-4).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reference {
-    /// The field's spec path in the referencing document.
     pub field: String,
-    /// The path the field writes.
     pub written: String,
     pub expected: FileType,
 }
 
-/// Why the file a referencing field names is refused.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ReferenceFault {
-    /// The named file's root is malformed where its header is read: a finding
-    /// in that file, at its own field.
     Finding(SchemaDiagnostic),
-    /// The named file declares a version the engine does not read or a type
-    /// the field does not expect: a diagnostic at the referencing field.
     Field(Diagnostic),
 }
 
@@ -481,8 +400,6 @@ fn entries(document: &Document, node: usize) -> &[(usize, usize)] {
     }
 }
 
-/// The paths a project field lists, at `prefix[i]`, each naming a file of
-/// type `expected` beside the project file.
 fn listed(
     document: &Document,
     items: Option<usize>,
@@ -538,10 +455,6 @@ pub fn project_references(document: &Document) -> Vec<Reference> {
 }
 
 impl Reference {
-    /// Check the header of the file this field names, read from `source` as
-    /// `document`, by an engine whose newest version is `reads` (SCHEMA-2).
-    /// A named file is read as [`read_header`] reads every root: one that
-    /// declares `schema_version` is refused at this field, naming 0.5.
     pub fn check(
         &self,
         source: &str,
@@ -552,13 +465,6 @@ impl Reference {
             .map_err(|fault| self.refuse(source, &fault))
     }
 
-    /// How this field reports the file it names, read from `source`, whose
-    /// header `fault` refuses (SCHEMA-2): a malformed header is a finding in
-    /// that file, at its own field; a version the engine does not read, 0.5
-    /// included, or a type the field does not expect, is a diagnostic at this
-    /// field, naming the file as `source`. A reader that decoded the file
-    /// before it knew the field, such as a project's preparation of the files
-    /// it lists, reports the fault it kept here.
     pub fn refuse(&self, source: &str, fault: &HeaderFault) -> ReferenceFault {
         let mut context = Context::new();
         context.insert("source".into(), text(source));
@@ -662,7 +568,6 @@ mod tests {
         assert!(!declares_header(&both));
         let legacy = document(T::map(vec![("schema_version", T::text("1.0"))]));
         assert!(!declares_header(&legacy));
-        // A header-less 0.5 function or codelist file, or a scalar root.
         assert!(!declares_header(&document(T::map(vec![(
             "name",
             T::text("f")
@@ -687,7 +592,6 @@ mod tests {
                 file_type: FileType::Spec,
             })
         );
-        // A newer version than the engine reads, and any version when it reads none.
         for (version, reads, listed) in [
             ("1.1", Some(LANGUAGE_VERSION), vec!["1.0"]),
             ("1.0", None, vec![]),
@@ -713,7 +617,6 @@ mod tests {
             assert_eq!(declared, version);
             assert_eq!(read, listed);
         }
-        // The version is refused before the type is read.
         assert!(matches!(
             header(
                 T::map(vec![("yamaa", T::text("1.9"))]),
@@ -894,7 +797,6 @@ mod tests {
             let document = document(tree);
             (read_declared_header(&document, LANGUAGE_VERSION), document)
         };
-        // Each type a 1.0 document declares is read without expecting it.
         for kind in FileType::ALL {
             let (header, document) = read(file(T::text("1.0"), T::text(kind.name())));
             assert_eq!(declared_type(&document), Some(kind));
@@ -906,8 +808,6 @@ mod tests {
                 })
             );
         }
-        // A document that declares `schema_version`, beside `yamaa` or not,
-        // declares no type: language version 0.5, at `schema_version`.
         for tree in [
             T::map(vec![
                 ("schema_version", T::text("1.0")),
@@ -940,9 +840,6 @@ mod tests {
                 ]
             );
         }
-        // A document that declares a type it knows is read as a call that
-        // reads that type reads it: the version first, then the type, and a
-        // finding names that type's class.
         for tree in [
             file(T::text("1.1"), T::text("project")),
             file(T::float(1.0), T::text("function")),
@@ -965,8 +862,6 @@ mod tests {
                 ("class", C::Text("project_class".into())),
             ]
         );
-        // A type naming none of the five is unexpected where any is expected,
-        // once the version is read.
         let (header, document) = read(file(T::text("1.0"), T::text("environment")));
         let node = document.field(document.root(), "type").unwrap();
         let fault = header.unwrap_err();
@@ -1003,8 +898,6 @@ mod tests {
             header,
             Err(TypeFault::Header(HeaderFault::Version { .. }))
         ));
-        // Without a type it knows, a malformed header's finding names no
-        // class: the root is expected to be a non-empty dict.
         let shapes = [
             (
                 T::list(vec![]),
@@ -1105,7 +998,6 @@ mod tests {
             .into_iter()
             .map(|reference| (reference.field, reference.written, reference.expected))
             .collect::<Vec<_>>();
-        // In the order the fields are written: `adam` before `sdtm` here.
         assert_eq!(
             found,
             [

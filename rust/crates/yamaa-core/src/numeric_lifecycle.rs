@@ -2,8 +2,8 @@
 //! rows show (COLUMN-14). The engine converts and recovers a completed value
 //! in `dataset::columnar::scalar` (COLUMN-8, COLUMN-13).
 
-/// The handler a counted site answers. Declaration order is the kinds'
-/// order, which keys handler sites by path and kind.
+/// Declaration order is the kinds' order, which keys handler sites by path
+/// and kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum HandlerKind {
     Absent,
@@ -31,7 +31,6 @@ const _: () = {
 };
 
 impl HandlerKind {
-    /// Every kind, in declaration order.
     pub const ALL: [Self; 9] = [
         Self::Absent,
         Self::Missing,
@@ -44,7 +43,6 @@ impl HandlerKind {
         Self::CrossedBounds,
     ];
 
-    /// Portable handler vocabulary spelling for later host report serialization.
     pub fn name(self) -> &'static str {
         match self {
             Self::Absent => "absent",

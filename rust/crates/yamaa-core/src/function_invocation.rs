@@ -1,7 +1,3 @@
-//! Invoke an already-bound function once with exact logical argument/result types.
-//!
-//! This trusted typed service does not discover code, decode requests, activate
-//! environments, or validate host-language identifiers. Those are outer gates.
 use crate::{
     table::ValueRef,
     value::{ColumnType, Value, ValueType},
@@ -13,14 +9,12 @@ use crate::function_signature::{
     ProjectInvocationPlan,
 };
 
-/// A borrowed mapped argument; callbacks receive nothing beyond this ordered list.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Argument<'a> {
     pub name: &'a str,
     pub value: ValueRef<'a>,
 }
 
-/// Preserve opaque host failures separately from rejected host representations.
 #[derive(Debug, PartialEq, thiserror::Error)]
 pub enum HostError<E> {
     #[error("function invocation raised: {0:?}")]
@@ -29,23 +23,19 @@ pub enum HostError<E> {
     InvalidResult(E),
 }
 
-/// Stable activated callable slots; no Send/Sync/Clone requirement or retry.
 /// Adapters normalize nonfinite returns, encode temporal arguments at the
-/// VALUE-17 boundary, and contain host exceptions before returning here. The
-/// owned result cannot borrow the input or callback's temporary host buffers.
+/// VALUE-17 boundary, and contain host exceptions before returning here.
 pub trait FunctionPort {
     type Error;
-    /// Borrow resolved metadata without executing project code. A prebound
-    /// scalar-only port may leave metadata unavailable; dataset admission checks
-    /// every selected slot before observing source cardinality or cells.
+    /// A prebound scalar-only port may leave metadata unavailable; dataset
+    /// admission checks every selected slot before observing source cardinality
+    /// or cells.
     fn signature(&self, _slot: usize) -> Option<&InvocationPlan> {
         None
     }
-    /// Borrow an activated versionless package signature without host effects.
     fn project_signature(&self, _slot: usize) -> Option<&ProjectInvocationPlan> {
         None
     }
-    /// Invoke on the caller's thread with declaration-order mapped arguments.
     fn call(
         &mut self,
         slot: usize,
@@ -53,7 +43,6 @@ pub trait FunctionPort {
     ) -> Result<Value, HostError<Self::Error>>;
 }
 
-/// No implicit function authority, shared by every non-function execution path.
 pub struct NoFunctions<E>(std::marker::PhantomData<E>);
 impl<E> NoFunctions<E> {
     pub const fn new() -> Self {
@@ -116,15 +105,12 @@ impl<E, I> InvocationFailure<E, I> {
     pub fn code(&self) -> crate::diagnostic::ConditionCode {
         self.kind.code()
     }
-    /// Every runtime function failure belongs to derivation, before conversion.
     pub fn phase(&self) -> &'static str {
         self.code().definition().phase
     }
-    /// Return portable condition vocabulary without flattening diagnostic facts.
     pub fn condition(&self) -> &'static str {
         self.code().definition().condition
     }
-    /// Name the normative owner of this failure; no handler can repair it.
     pub fn rule(&self) -> &'static str {
         self.code()
             .definition()
@@ -134,8 +120,7 @@ impl<E, I> InvocationFailure<E, I> {
 }
 /// Check unknown names first, then parameters in declaration order, then call
 /// once. Non-accepting missing short-circuits before later argument checks,
-/// matching the reference runtime; static call preflight is a separate gate.
-/// Reusing a plan repeats effects. Failures neither retry nor roll back a call.
+/// matching the reference runtime.
 pub fn invoke<P: FunctionPort>(
     plan: &InvocationPlan,
     supplied: &BTreeMap<String, Value>,
@@ -144,7 +129,6 @@ pub fn invoke<P: FunctionPort>(
     invoke_at(plan, supplied, 0, port)
 }
 
-/// Invoke one admitted immutable callback slot through the scalar lifecycle.
 pub fn invoke_at<P: FunctionPort + ?Sized>(
     plan: &InvocationPlan,
     supplied: &BTreeMap<String, Value>,
@@ -154,8 +138,6 @@ pub fn invoke_at<P: FunctionPort + ?Sized>(
     invoke_signature(plan.identity(), plan.signature(), supplied, slot, port)
 }
 
-/// Run a versionless admitted package function through the same scalar semantics.
-/// Lock verification and this build's complete test suite are prior engine gates.
 pub fn invoke_project<P: FunctionPort>(
     plan: &ProjectInvocationPlan,
     supplied: &BTreeMap<String, Value>,
@@ -164,7 +146,6 @@ pub fn invoke_project<P: FunctionPort>(
     invoke_project_at(plan, supplied, 0, port)
 }
 
-/// Invoke one activated package slot without resolving or activating host code.
 pub fn invoke_project_at<P: FunctionPort + ?Sized>(
     plan: &ProjectInvocationPlan,
     supplied: &BTreeMap<String, Value>,

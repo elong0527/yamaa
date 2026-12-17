@@ -42,7 +42,6 @@ pub enum Cause {
         expected: ColumnType,
         actual: ColumnType,
     },
-    /// The `allowed_values` verification at this path restates the bound items.
     Redundant {
         verification: String,
     },
@@ -86,11 +85,9 @@ impl Finding {
         Diagnostic::new(code, paths, context)
     }
 }
-/// The column type a codelist binding names, as a column declares it.
 pub(crate) fn column_type(kind: ColumnType) -> &'static str {
     kind.name()
 }
-/// The data type of a codelist the catalogue admits: text or numeric only.
 pub(crate) fn codelist_data_type(kind: ColumnType) -> &'static str {
     match kind {
         ColumnType::Str => "text",
@@ -104,7 +101,6 @@ pub struct BoundCodelist {
     pub column: usize,
     pub verification: Verification,
 }
-/// Bind every admitted codelist and retain all independent semantic findings.
 /// Every list of items is enforced; an external dictionary binding is not.
 pub fn bind(
     catalogue: &Catalogue,

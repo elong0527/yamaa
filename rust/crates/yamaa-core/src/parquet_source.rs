@@ -1,6 +1,5 @@
 //! The closed Parquet profile's source findings and their order, over the
-//! fields a codec read; the codec reads each field's column type from the
-//! profile's data file.
+//! fields a codec read.
 use crate::{
     diagnostic::{ParquetFinding, SourceFinding},
     table::{Column, TableSchema},
@@ -9,9 +8,6 @@ use crate::{
 };
 use std::collections::BTreeSet;
 
-/// One field of a Parquet file, as its codec read it: the column type the
-/// closed profile's column rows give it, if any, and the stored type a
-/// refused field's finding spells.
 pub struct Field {
     pub name: String,
     pub kind: Option<ColumnType>,
@@ -36,7 +32,6 @@ pub enum Error {
     },
 }
 impl Error {
-    /// Borrow exact physical-schema and raw-value facts from the original failure.
     pub fn finding<'a>(&'a self, dataset: &'a str, path: &'a str) -> SourceFinding<'a> {
         let finding = match self {
             Self::Invalid => ParquetFinding::Invalid,
@@ -91,18 +86,15 @@ where
     TableSchema::new(columns).map_err(|_| Error::Invalid)
 }
 
-/// The second a count names in a unit of which `per_second` make one
-/// second, or None for a count short of a whole second (PARQUET-9). A file's
-/// stored count and a host frame's count are both judged here, so the two
-/// ways into the engine admit the same values.
+/// None for a count short of a whole second (PARQUET-9). A file's stored count
+/// and a host frame's count are both judged here, so the two ways into the
+/// engine admit the same values.
 pub fn whole_second(value: i64, per_second: i64) -> Option<i64> {
     (value % per_second == 0).then_some(value / per_second)
 }
 
-/// Raw storage integers are checked before conversion or rounding: a date
-/// counts days, and a datetime counts a unit of which `per_second` make one
-/// second, its timestamp's, and must be a whole second (PARQUET-9). Temporal
-/// source findings retain raw values and one-based source rows.
+/// Raw storage integers are checked before conversion or rounding (PARQUET-9).
+/// Temporal source findings retain raw values and one-based source rows.
 pub fn temporal(
     kind: ColumnType,
     value: i64,
@@ -110,7 +102,6 @@ pub fn temporal(
     field: &str,
     row: usize,
 ) -> Result<(), Error> {
-    // The calendar's days and seconds are those `Date` and `DateTime` decode.
     let valid = match kind {
         ColumnType::Date => Date::from_epoch_day(value, Precision::Day).is_some(),
         ColumnType::DateTime => whole_second(value, per_second)

@@ -1,4 +1,3 @@
-//! Immutable function contracts admitted without activating or invoking host code.
 use crate::value::{ColumnType, Value, ValueType};
 use std::collections::BTreeSet;
 
@@ -19,7 +18,6 @@ pub enum Presence {
     Optional(Value),
 }
 
-/// One normalized parameter and its already-resolved host name.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Parameter {
     pub name: String,
@@ -47,7 +45,6 @@ pub enum PlanError {
     InvalidDefault { parameter: usize },
 }
 
-/// One admitted logical signature, independent of legacy or package identity.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LogicalSignature {
     parameters: Vec<Parameter>,
@@ -106,7 +103,6 @@ impl LogicalSignature {
     }
 }
 
-/// Immutable legacy plan. Its required versions and existing wire contract remain.
 #[derive(Clone, Debug, PartialEq)]
 pub struct InvocationPlan {
     identity: FunctionIdentity,
@@ -152,7 +148,6 @@ impl InvocationPlan {
     }
 }
 
-/// New package-based identity has no contract or implementation version fields.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProjectFunctionIdentity {
     pub name: String,
@@ -185,11 +180,9 @@ impl PartialEq for ProjectInvocationPlan {
     }
 }
 impl ProjectInvocationPlan {
-    /// Host syntax, complete static coverage and activation precede this trusted
-    /// typed construction; declaration names also name the host arguments. An
-    /// empty `call` names no callable: the plan of an engine that claims no
+    /// An empty `call` names no callable: the plan of an engine that claims no
     /// host language (#3030 section 2.10), which compiles calls but binds
-    /// none, since activation refuses a function of no host language.
+    /// none.
     pub fn new(
         identity: ProjectFunctionIdentity,
         parameters: Vec<Parameter>,

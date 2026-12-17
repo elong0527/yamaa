@@ -1,9 +1,7 @@
-//! Column-phase dependency rules over already-bound declaration indices.
 use std::vec;
 
 use crate::dependency_analysis;
 
-/// Invalid compiler metadata, separate from language diagnostics.
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum Error {
     #[error("column dependencies graph: {0:?}")]
@@ -14,7 +12,6 @@ pub enum Error {
     DuplicateKey { key: usize },
 }
 
-/// Portable conditions in their existing validation order; hosts attach authored paths.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Diagnostic {
     Cycle { columns: Vec<usize> },
@@ -24,12 +21,10 @@ pub enum Diagnostic {
 }
 
 impl Diagnostic {
-    /// Name the language condition independently of host diagnostic representations.
     pub fn condition(&self) -> &'static str {
         self.diagnostic_code().definition().condition
     }
 
-    /// Retain the language rule that governs each dependency.
     pub fn rule(&self) -> &'static str {
         self.diagnostic_code()
             .definition()
@@ -37,7 +32,6 @@ impl Diagnostic {
             .expect("dependency cause has a normative rule")
     }
 
-    /// Select the authored path kind without constructing host-specific path strings.
     pub fn location(&self) -> &'static str {
         match self {
             Self::Cycle { .. } | Self::ForwardReference { .. } => "operation",
@@ -45,7 +39,6 @@ impl Diagnostic {
         }
     }
 
-    /// Ordered declaration indices for naming the condition and selecting its paths.
     pub fn columns(&self) -> Vec<usize> {
         match self {
             Self::Cycle { columns } => columns.clone(),
@@ -56,25 +49,16 @@ impl Diagnostic {
     }
 }
 
-/// A maximal column schedule plus ordered language failures; failures prevent execution.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Analysis {
     pub order: Vec<usize>,
     pub diagnostics: Vec<Diagnostic>,
 }
 
-/// Validate one column phase after name binding and phase selection.
-///
 /// Entries follow the full output declaration order. `None` means the column has
 /// no column-phase derivation; `Some([])` is a derivation with no output-column
-/// dependencies. Source references are omitted by the binder. Output references
-/// retain written first-occurrence order. Keys retain their authored key order.
-/// Completed row-phase columns do not block scheduling, but still participate in
-/// the declaration-order and key-dependency rules. A later key is available
-/// before the column phase only when it is derived first: always without rows
-/// (COLUMN-7), and with rows only when no row template leaves it to the column
-/// phase. This does not waive preflight, type, reference-resolution, or
-/// phase-boundary checks performed by the caller.
+/// dependencies. A later key is available before the column phase only when it
+/// is derived first: always without rows (COLUMN-7).
 pub fn analyze(
     dependencies: &[Option<Vec<usize>>],
     keys: &[usize],

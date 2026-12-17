@@ -1,8 +1,7 @@
 //! Entry preparation and success-only alias acceptance through the resolver
 //! port, in three steps a caller takes in order: [`capture_entry`], then the
 //! document's own preparation through an [`AliasCache`], then
-//! [`AliasCache::accept`] once it has prepared. Physical identities,
-//! snapshots, path policy and resource limits belong to the resolver.
+//! [`AliasCache::accept`] once it has prepared.
 use crate::{diagnostic::Diagnostic, resource::ResourceFailure};
 use crate::{
     project_preparation::Source,
@@ -12,8 +11,6 @@ use std::collections::BTreeMap;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error<E, X> {
-    /// The file `written` names could not be resolved or captured as the
-    /// entry itself; a failure of any file it declares is `Resource`.
     #[error("file preparation entry: {0:?}")]
     Entry(E),
     #[error("file preparation resource: {0:?}")]
@@ -32,27 +29,20 @@ pub enum Error<E, X> {
     },
 }
 /// The spellings that located each metadata file a document holds, by the
-/// file's identity: the declaring file and the path as written, in the order
-/// they first located it.
+/// file's identity: the declaring file and the path as written.
 pub type Aliases = BTreeMap<String, Vec<(String, String)>>;
 
-/// The resolver a document prepares through: it keeps every spelling that
-/// located a metadata file, so a located file is captured by the name that
-/// located it, and every spelling is captured again once the document
-/// prepares.
 pub struct AliasCache<'a, P> {
     port: &'a mut P,
     paths: Aliases,
     /// The files a caller names that the document holds, such as the parent
-    /// a fragment is checked on: each identity with the path that located it
-    /// from the scope's base ([`Name::Entry`] with no declaring file).
+    /// a fragment is checked on.
     callers: BTreeMap<String, String>,
     /// The finding the port classified for the last failed parent request or
     /// layer rebase; a failed preparation reports it beside its own error.
     parent_failure: Option<Diagnostic>,
 }
 impl<'a, P: Resolver> AliasCache<'a, P> {
-    /// A cache over `port` that has located nothing yet.
     pub fn new(port: &'a mut P) -> Self {
         Self {
             port,
@@ -61,9 +51,6 @@ impl<'a, P: Resolver> AliasCache<'a, P> {
             parent_failure: None,
         }
     }
-    /// The document's preparation through this cache failed with `error`:
-    /// with the finding the port classified for the last failed parent
-    /// request or layer rebase, when there is one.
     pub fn refused<X>(&mut self, error: X) -> Error<P::Error, X> {
         match self.parent_failure.take() {
             Some(diagnostic) => Error::PreparationFinding {
@@ -74,13 +61,9 @@ impl<'a, P: Resolver> AliasCache<'a, P> {
         }
     }
     /// Once the document has prepared, capture again every distinct spelling
-    /// that located each file it holds, `held` by identity, including its
-    /// first capture, and return the spellings. A file a caller names is
-    /// captured again by the path that located it. A file this cache never
-    /// located is captured as the port captures it. A spelling found changed
-    /// fails with the finding `diagnostic` gives it, from the declaring file
-    /// and the path as written, when the document names one (FILE-10); any
-    /// other failure moves unchanged and stops later captures.
+    /// that located each file it holds, including its first capture. A
+    /// spelling found changed fails with the finding `diagnostic` gives it
+    /// (FILE-10); any other failure moves unchanged and stops later captures.
     pub fn accept<'h, X>(
         self,
         held: impl IntoIterator<Item = &'h str>,
@@ -139,8 +122,7 @@ impl<'a, P: Resolver> AliasCache<'a, P> {
 
     /// A `parent` the port refused as written (FILE-5), found to reach a
     /// symbolic link (FILE-8) or found changed (FILE-10) fails with that
-    /// condition at `parent`, naming the path as written and the layer that
-    /// writes it; any other refusal stays the port's own error.
+    /// condition at `parent`; any other refusal stays the port's own error.
     fn parent_error(port: &P, name: Name<'_>, error: &P::Error) -> Option<Diagnostic> {
         let Name::Written {
             declaring, written, ..
@@ -262,12 +244,8 @@ impl<P: Resolver> Resolver for AliasCache<'_, P> {
         self.port.rebase_failure(error, layer, entry, written)
     }
 }
-/// Resolve and capture the entry `written` names, from `declaring` or the
-/// scope's base, before any schema selection or document preparation. A
-/// failure of the entry itself is `Entry`; one found changed fails with
-/// FILE-10 at `specification`. The caller then prepares the document through
-/// an [`AliasCache`] over the same port, accepts its aliases only once it has
-/// prepared, and selects the prepared entry as its scope's base.
+/// A failure of the entry itself is `Entry`; one found changed fails with
+/// FILE-10 at `specification`.
 pub fn capture_entry<P: Resolver, X>(
     port: &mut P,
     declaring: Option<&str>,

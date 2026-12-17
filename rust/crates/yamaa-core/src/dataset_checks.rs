@@ -1,4 +1,3 @@
-//! Pure column checks over completed values; effect order belongs to the engine.
 use crate::json::Value as JsonValue;
 use crate::{
     dataset::{Check, NumericWidth},
@@ -7,7 +6,6 @@ use crate::{
 };
 use std::vec;
 
-/// Full offending positions retain row order; hosts may bound their displayed keys.
 pub struct NotMissingResult {
     pub offending_rows: Vec<usize>,
 }
@@ -18,7 +16,6 @@ pub fn not_missing<'a>(values: impl IntoIterator<Item = &'a Value>) -> NotMissin
     }
 }
 
-/// Preserve core-owned vocabulary and base context without inventing host keys.
 pub(crate) fn not_missing_diagnostic(
     path: String,
     column: String,
@@ -33,7 +30,6 @@ impl NotMissingResult {
     }
 }
 
-/// The admitted check retains its semantic cause through every engine record.
 pub fn column_code(check: &Check) -> Option<ConditionCode> {
     Some(match check {
         Check::NotMissing { .. } => ConditionCode::VerificationNotMissingFailed,
@@ -60,7 +56,6 @@ pub fn column_definition(check: &Check) -> Option<Definition> {
     column_code(check).map(ConditionCode::definition)
 }
 
-/// Missing values pass; every other value must contain a match.
 pub fn matches_offenders<'a>(
     pattern: &crate::portable_regex::Pattern,
     values: impl IntoIterator<Item = &'a Value>,
@@ -73,7 +68,6 @@ pub fn matches_offenders<'a>(
         .collect()
 }
 
-/// Pattern syntax findings retain only the authored pattern, without parser geometry.
 pub fn invalid_pattern_diagnostic(path: String, pattern: String) -> Diagnostic {
     Diagnostic::new(
         ConditionCode::RegexInvalidPattern,
@@ -82,7 +76,6 @@ pub fn invalid_pattern_diagnostic(path: String, pattern: String) -> Diagnostic {
     )
 }
 
-/// Project only the compiler's closed verification declaration vocabulary.
 pub fn declaration_diagnostic(
     path: String,
     code: ConditionCode,
@@ -154,8 +147,7 @@ pub fn column_offenders<'a>(
 }
 
 /// SUB-29: whether a present number fits the width its column declares. A
-/// number is measured on its canonical text (VALUE-8); a value of any other
-/// type has no numeric width and always fits.
+/// number is measured on its canonical text (VALUE-8).
 pub fn numeric_width_admits(bound: &NumericWidth, value: &Value) -> bool {
     let text = match value {
         Value::Int(number) => number.to_string(),
@@ -185,7 +177,6 @@ pub fn numeric_width_admits(bound: &NumericWidth, value: &Value) -> bool {
     }
 }
 
-/// Exact fixed-list equality for inherited and per-value bindings alike.
 pub fn codelist_accepts(values: &[Value], value: &Value) -> bool {
     matches!(value, Value::Missing)
         || values

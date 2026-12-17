@@ -1,21 +1,14 @@
 //! The copy entry (SPEC-9; #3030 D19, D70).
 //!
-//! A `columns` entry `copy: {dataset: D, columns: [...], submission: {...}}`
-//! declares one ordinary column per listed name. Before the layers of a 1.x
-//! chain compose, each layer's copy entries are replaced by the columns they
-//! declare, so composition keys them by name, a later layer overrides or
-//! clears a copied column as it would one written out, and the resolved
-//! specification holds them as ordinary columns (P8, LAYER-5, LAYER-9).
+//! Before the layers of a 1.x chain compose, each layer's copy entries are
+//! replaced by the columns they declare, so a later layer overrides or clears a
+//! copied column as it would one written out (P8).
 //!
 //! A copied column `X` reads `D.X` unchanged and takes the type, label and
 //! content metadata that the producer input `D` links through `schema`
-//! declares for `X`: its output contract (INPUT-10), which the port reads.
-//! The input, its link and its base are the ones the resolved specification
-//! keeps, whichever layer writes them. A column that `output.columns` lists
-//! carries one `Predecessor` origin naming `<producer domain>.X` when the
-//! specification declares its `model`, with the entry's `core`, `mandatory`
-//! and `role`; a column it does not list is internal and carries no
-//! submission metadata (SUB-1), unless the entry writes `submission`.
+//! declares for `X` (INPUT-10). A column that `output.columns` does not list is
+//! internal and carries no submission metadata (SUB-1), unless the entry writes
+//! `submission`.
 
 use crate::diagnostic::{ConditionCode, Diagnostic};
 use crate::inheritance::{Source, VersionedChain};
@@ -44,8 +37,6 @@ fn items(document: &Document, node: Option<usize>) -> &[usize] {
     }
 }
 
-/// The names a copy entry, the mapping `copy` holds, lists, each with the
-/// node that lists it.
 pub(crate) fn listed(document: &Document, copy: usize) -> Vec<(&str, usize)> {
     items(document, document.field(copy, "columns"))
         .iter()
@@ -53,14 +44,10 @@ pub(crate) fn listed(document: &Document, copy: usize) -> Vec<(&str, usize)> {
         .collect()
 }
 
-/// One copy entry of a layer.
 struct Entry<'a> {
-    /// Its position in the layer's `columns`.
     index: usize,
     dataset: &'a str,
-    /// Each listed name and the node that lists it.
     names: Vec<(&'a str, usize)>,
-    /// The entry's own `submission`, holding its core, mandatory and role.
     submission: Option<usize>,
 }
 
@@ -89,12 +76,9 @@ fn entries(document: &Document) -> Vec<Entry<'_>> {
         .collect()
 }
 
-/// A declared input as the resolved specification keeps it.
 #[derive(Clone, Copy, Default)]
 struct Input<'a> {
-    /// The layer whose `schema` link it keeps, and the link as written.
     link: Option<(usize, &'a str)>,
-    /// Whether its paths resolve from the entry (`relative_to: entry`).
     from_entry: bool,
 }
 
@@ -174,8 +158,6 @@ impl<'a> Resolved<'a> {
     }
 }
 
-/// A `schema` link a copy entry reads: the input and the link as the layer
-/// numbered `layer` writes it, resolved from the entry when `from_entry`.
 /// `reader` is the first layer, in contribution order, with a copy entry
 /// that reads it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -187,9 +169,6 @@ pub struct Link<'a> {
     pub reader: usize,
 }
 
-/// The copy entries of a 1.x chain's layers, each layer normalized, in
-/// contribution order, with what the resolved specification declares that
-/// they read.
 pub struct Copies<'a> {
     layers: Vec<Vec<Entry<'a>>>,
     resolved: Resolved<'a>,
@@ -204,7 +183,6 @@ fn finding(path: String, code: ConditionCode, context: Vec<(&'static str, C)>) -
 }
 
 impl<'a> Copies<'a> {
-    /// The copy entries of `layers`, or `None` when no layer writes one.
     pub fn of(layers: &[&'a Document]) -> Option<Self> {
         let entries = layers
             .iter()
@@ -216,10 +194,6 @@ impl<'a> Copies<'a> {
         })
     }
 
-    /// The first layer, in contribution order, with a copy entry whose
-    /// `dataset` is not an input the resolved specification declares
-    /// (`unknown_field`) or is one without a `schema` link
-    /// (`prohibited_construct`), and its findings in written order.
     pub fn dataset_findings(&self) -> Option<(usize, Vec<SchemaDiagnostic>)> {
         self.first(|entry| match self.resolved.inputs.get(entry.dataset) {
             None => vec![finding(
@@ -239,10 +213,8 @@ impl<'a> Copies<'a> {
         })
     }
 
-    /// The links whose producers the copy entries read, each once, in the
-    /// order the entries first name them. Only after
-    /// [`Copies::dataset_findings`] finds nothing does every entry's dataset
-    /// have one.
+    /// Only after [`Copies::dataset_findings`] finds nothing does every entry's
+    /// dataset have one.
     pub fn links(&self) -> Vec<Link<'a>> {
         let mut links: Vec<Link<'a>> = Vec::new();
         for (reader, entries) in self.layers.iter().enumerate() {
@@ -268,9 +240,6 @@ impl<'a> Copies<'a> {
         links
     }
 
-    /// The first layer with a listed name that is not an output column of
-    /// its dataset's producer, and its `unknown_field` findings in written
-    /// order. `contracts` holds each linked dataset's output contract.
     pub fn column_findings(
         &self,
         contracts: &BTreeMap<&str, Contract>,
@@ -305,10 +274,6 @@ impl<'a> Copies<'a> {
         })
     }
 
-    /// The raw columns the copy entries of the layer numbered `layer`, in
-    /// `document`, declare, in written order: a document whose root holds
-    /// them as `columns`, and for each the node in `document` that lists its
-    /// name. Normalized like any layer, they replace the entries.
     fn written(
         &self,
         layer: usize,
@@ -365,9 +330,6 @@ impl Raw {
             .collect();
         self.push(N::Mapping(entries))
     }
-    /// The column `field` of the producer of `entry.dataset`, whose domain is
-    /// `domain`, with submission metadata when `layer`, the document holding
-    /// `entry`, is given.
     fn column(
         &mut self,
         entry: &Entry<'_>,
@@ -436,9 +398,7 @@ impl Raw {
 }
 
 /// The refusal of a copy whose producer, through its own copies, leads back
-/// to a specification being resolved: the link of input `dataset` at
-/// `input.<dataset>.schema`, `cycle` naming the specifications from the
-/// first one entered back to itself (SPEC-9).
+/// to a specification being resolved (SPEC-9).
 pub fn producer_cycle(dataset: &str, cycle: &[&str]) -> Diagnostic {
     Diagnostic::new(
         ConditionCode::CopyProducerCycle,
@@ -455,11 +415,8 @@ pub fn producer_cycle(dataset: &str, cycle: &[&str]) -> Diagnostic {
     )
 }
 
-/// Replace every copy entry of `layers`, the normalized layers of `chain`,
-/// by the columns it declares, reading each linked producer's output
-/// contract with `producer` (SPEC-9). While a producer is read, the first
-/// layer with a copy entry that reads it, and each layer after it, count as
-/// being resolved. A layer without a copy entry is kept as it is.
+/// While a producer is read, the first layer with a copy entry that reads it,
+/// and each layer after it, count as being resolved.
 pub(crate) fn expand<R: Resolver>(
     schema: &SchemaStructure,
     chain: &VersionedChain,
@@ -547,14 +504,10 @@ pub(crate) fn expand<R: Resolver>(
     Ok(())
 }
 
-/// A normalized layer with each copy entry replaced by the normalized
-/// columns it declares, each node of which keeps the origin of the name that
-/// lists its column.
 struct Splice<'a> {
     layer: &'a NormalizedDocument,
     /// Each copy entry's position in `columns` and how many columns it lists.
     copies: Vec<(usize, usize)>,
-    /// The normalized written columns, in the order the entries list them.
     written: &'a NormalizedDocument,
     /// For each written column, the layer node that lists its name.
     listing: &'a [usize],
@@ -567,8 +520,8 @@ struct Arena {
 }
 
 impl Arena {
-    /// Copy `node` of `from` with what it holds; with `at`, every copied node
-    /// written in its layer takes that layer node instead.
+    /// With `at`, every copied node written in its layer takes that layer node
+    /// instead.
     fn copy(
         &mut self,
         from: &NormalizedDocument,
@@ -715,7 +668,6 @@ mod tests {
         );
         assert!(!copies.resolved.model);
         assert!(copies.resolved.published.contains("AGE"));
-        // A later layer that clears the link leaves the input unlinked.
         let unlinked =
             T::map(vec![("clear", T::list(vec![T::text("input.ADSL.schema")]))]).document();
         let copies = Copies::of(&[&parent, &unlinked]).unwrap();

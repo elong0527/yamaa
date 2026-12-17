@@ -1,6 +1,6 @@
 //! Project operations over the specifications a project file lists: section
 //! keys, the producer-first run order of a run scope and the project-level
-//! findings. Metadata only; adapters read the project and its specifications.
+//! findings.
 use crate::diagnostic::{ConditionCode, Diagnostic};
 use crate::json::Value;
 use crate::project_environment::Submission;
@@ -9,7 +9,6 @@ use crate::project_environment::Submission;
 /// builds the declared ones in this order.
 pub const SECTIONS: [Submission; 3] = [Submission::Sdtm, Submission::Adam, Submission::Send];
 
-/// The project key that declares a section.
 pub fn key(section: Submission) -> &'static str {
     match section {
         Submission::Sdtm => "sdtm",
@@ -18,7 +17,6 @@ pub fn key(section: Submission) -> &'static str {
     }
 }
 
-/// The section a project key names; any other text names none.
 pub fn section(key: &str) -> Option<Submission> {
     SECTIONS
         .into_iter()
@@ -48,8 +46,6 @@ fn finding(
     )
 }
 
-/// Two or more listings share one name. `listings` pairs each listing's
-/// project path, such as `sdtm.specs[0]`, with the specification it names.
 pub fn duplicate_name(name: &str, listings: &[(String, String)]) -> Diagnostic {
     finding(
         ConditionCode::ProjectDuplicateName,
@@ -68,8 +64,6 @@ pub fn duplicate_name(name: &str, listings: &[(String, String)]) -> Diagnostic {
     )
 }
 
-/// No listed specification has the requested name. The context names every
-/// name the project defines, sorted.
 pub fn unknown_name(name: &str, available: &[&str]) -> Diagnostic {
     let mut available = available.to_vec();
     available.sort_unstable();
@@ -81,9 +75,6 @@ pub fn unknown_name(name: &str, available: &[&str]) -> Diagnostic {
     )
 }
 
-/// The requested section is not one the project declares: a name outside
-/// `sdtm`, `adam` and `send`, or one of them the project does not declare.
-/// The context names every section the project declares, sorted.
 pub fn unknown_section(section: &str, declared: &[&str]) -> Diagnostic {
     let mut declared = declared.to_vec();
     declared.sort_unstable();
@@ -95,9 +86,6 @@ pub fn unknown_section(section: &str, declared: &[&str]) -> Diagnostic {
     )
 }
 
-/// An input without `schema` reads the file a specification in the run scope
-/// produces. `written` is the input's path as declared and `producer` the
-/// specification whose `output.path` names that file.
 pub fn unlinked_producer(dataset: &str, written: &str, producer: &str) -> Diagnostic {
     finding(
         ConditionCode::ProjectUnlinkedProducer,
@@ -110,8 +98,6 @@ pub fn unlinked_producer(dataset: &str, written: &str, producer: &str) -> Diagno
     )
 }
 
-/// A consumer's producer in the run scope failed or never ran, so the
-/// consumer does not run.
 pub fn producer_not_completed(dataset: &str, producer: &str) -> Diagnostic {
     finding(
         ConditionCode::ProjectProducerNotCompleted,
@@ -120,8 +106,6 @@ pub fn producer_not_completed(dataset: &str, producer: &str) -> Diagnostic {
     )
 }
 
-/// A project run that built no specification has nothing to save, so saving
-/// it fails, naming the operation whose result it is.
 pub fn run_nothing_to_save() -> Diagnostic {
     finding(
         ConditionCode::ProjectRunNothingToSave,
@@ -130,8 +114,6 @@ pub fn run_nothing_to_save() -> Diagnostic {
     )
 }
 
-/// A project submission that composed no section has nothing to save, so
-/// saving it fails, naming the operation whose result it is.
 pub fn submission_nothing_to_save() -> Diagnostic {
     finding(
         ConditionCode::ProjectSubmissionNothingToSave,
@@ -140,9 +122,6 @@ pub fn submission_nothing_to_save() -> Diagnostic {
     )
 }
 
-/// A link on a dependency cycle among run-scope specifications. `cycle` names
-/// the specifications from the first one entered back to itself, as a
-/// producer graph reports a cycle.
 pub fn workflow_cycle(dataset: &str, cycle: &[&str]) -> Diagnostic {
     finding(
         ConditionCode::ProducerWorkflowCycle,
@@ -158,7 +137,6 @@ pub struct Cycle {
     pub members: Vec<usize>,
 }
 
-/// The run order of a scope and the cycles that leave part of it unordered.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Order {
     /// Every specification exactly once, each after the producers it reaches
@@ -167,10 +145,9 @@ pub struct Order {
     pub cycles: Vec<Cycle>,
 }
 
-/// Order a run scope producer first. `dependencies[index]` lists the
-/// in-scope producers of specification `index` in authored link order.
-/// Independent specifications keep scope order, and a producer shared by
-/// several consumers appears once, before the first of them.
+/// `dependencies[index]` lists the in-scope producers of specification `index`
+/// in authored link order. Independent specifications keep scope order, and a
+/// producer shared by several consumers appears once, before the first of them.
 pub fn order(dependencies: &[Vec<usize>]) -> Order {
     let mut state = vec![0u8; dependencies.len()];
     let mut order = Vec::with_capacity(dependencies.len());
@@ -231,8 +208,6 @@ pub fn order(dependencies: &[Vec<usize>]) -> Order {
     Order { order, cycles }
 }
 
-/// The shortest dependency path from `start` back to itself, `start` first,
-/// taking producers in authored link order.
 fn shortest_cycle(dependencies: &[Vec<usize>], start: usize) -> Option<Vec<usize>> {
     let mut previous = vec![None; dependencies.len()];
     let mut queue = std::collections::VecDeque::from([start]);

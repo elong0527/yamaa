@@ -1,9 +1,7 @@
-//! Application admission failures are distinct from normative language findings.
 use crate::diagnostic::{ConditionCode, Diagnostic};
 use crate::json::Value as JsonValue;
 use std::vec;
 
-/// One closed vocabulary: its variants, their spellings and the list of all.
 macro_rules! vocabulary {
     ($(#[$meta:meta])* $name:ident { $($(#[$doc:meta])* $variant:ident => $spelling:expr,)* }) => {
         $(#[$meta])*
@@ -13,7 +11,6 @@ macro_rules! vocabulary {
         }
 
         impl $name {
-            /// Every value, in declaration order.
             pub const ALL: &'static [Self] = &[$(Self::$variant,)*];
 
             pub fn as_str(self) -> &'static str {
@@ -26,9 +23,8 @@ macro_rules! vocabulary {
 }
 
 vocabulary! {
-    /// The step of an operation in which the engine refused, named in an
-    /// engine fault's `step` context key (P-PHASE-1: a phase is a
-    /// condition's, never an engine step's).
+    /// The step of an operation in which the engine refused (P-PHASE-1: a
+    /// phase is a condition's, never an engine step's).
     Step {
         Bind => "bind",
         Build => "build",
@@ -50,13 +46,11 @@ vocabulary! {
 }
 
 vocabulary! {
-    /// The closed list of engine fault codes (D73), named in an engine fault's
-    /// `code` context key. Each is a classification an adapter or the facade
-    /// selects from a typed cause, never text taken from an exception or a panic.
+    /// The closed list of engine fault codes (D73). Each is a classification an
+    /// adapter or the facade selects from a typed cause, never text taken from an
+    /// exception or a panic.
     Fault {
         ActivationBoundary => "activation_boundary",
-        /// Memory refused a reservation the run made before building what
-        /// it reserved for, such as a counted relation's records (LIMIT-2).
         Allocation => "allocation",
         ArtifactRepresentation => "artifact_representation",
         CleanupIncomplete => "cleanup_incomplete",
@@ -86,7 +80,6 @@ vocabulary! {
         OpaqueHost => "opaque_host",
         OutputLimit => "output_limit",
         OutputProjection => "output_projection",
-        /// The lint's publication I/O refusal, retaining its public fault code.
         OutputPublicationFailed => "output_publication_failed",
         OutputSchema => "output_schema",
         ParentRequired => "parent_required",
@@ -94,16 +87,12 @@ vocabulary! {
         ParquetCodecUnavailable => "parquet_codec_unavailable",
         ParquetLimit => "parquet_limit",
         ParquetReaderUnavailable => "parquet_reader_unavailable",
-        /// A partitioned run that needs the whole table at a step and was not
-        /// allowed to fall back to it (#3697).
         PartitionGlobal => "partition_global",
         PathMismatch => "path_mismatch",
         ProducerContract => "producer_contract",
         ProducerMetadata => "producer_metadata",
         ProjectSections => "project_sections",
         PublicationCancelled => "publication_cancelled",
-        /// A publication input or output error; it spells the condition a
-        /// classified publication failure reports.
         PublicationFailed => ConditionCode::OutputPublicationFailed.definition().condition,
         PublicationLimit => "publication_limit",
         PublicationReportLimit => "publication_report_limit",
@@ -142,8 +131,6 @@ vocabulary! {
     }
 }
 
-/// Format classified installed-package disagreement. Packaging tools supply the
-/// facts; this owns the stable normative issue identity without comparing versions.
 /// `field` declares the lock: `environments.<host>.lock` in the project file
 /// (FUNC-3).
 pub fn lock_mismatch(field: &str, context: crate::diagnostic::Context) -> Diagnostic {
@@ -166,8 +153,6 @@ pub fn unsupported(operation: &str, path: Option<&str>) -> Diagnostic {
     )
 }
 
-/// An engine fault: the step that refused and its closed code. No rule
-/// is fabricated.
 pub fn progress_failure(step: Step, host_error: &str, host_message: &str) -> Diagnostic {
     let mut issue = rejected(step, Fault::HostProgressFailure);
     issue
@@ -180,7 +165,6 @@ pub fn progress_failure(step: Step, host_error: &str, host_message: &str) -> Dia
     issue
 }
 
-/// An engine fault: the step that refused and its closed code. No rule is fabricated.
 pub fn rejected(step: Step, fault: Fault) -> Diagnostic {
     Diagnostic::new(
         ConditionCode::ApplicationRejected,
@@ -200,10 +184,7 @@ pub fn rejected(step: Step, fault: Fault) -> Diagnostic {
     )
 }
 
-/// The refusal of a partitioned run without the whole-table fallback
-/// (#3697): the step at `path` needs the whole table. It is the engine's,
-/// at the spec path of the step it cannot divide, or at none for a step
-/// with no authored path.
+/// The refusal of a partitioned run without the whole-table fallback (#3697).
 pub fn partition_global(path: &str) -> Diagnostic {
     Diagnostic {
         spec_paths: (!path.is_empty())
@@ -214,8 +195,7 @@ pub fn partition_global(path: &str) -> Diagnostic {
     }
 }
 
-/// A run refused memory for a reservation, at the path that owns it when
-/// one does, such as a counted relation's `repeat.count` (LIMIT-2).
+/// A run refused memory for a reservation (LIMIT-2).
 pub fn allocation(spec_paths: Vec<String>) -> Diagnostic {
     Diagnostic {
         spec_paths,
@@ -223,9 +203,7 @@ pub fn allocation(spec_paths: Vec<String>) -> Diagnostic {
     }
 }
 
-/// A counted relation's count no memory holds (LOOKUP-29): the allocation
-/// refusal at its `repeat.count`, naming the relation, its dataset, the
-/// record counted from 1 and the count read, as `invalid_repeat_count` does.
+/// A counted relation's count no memory holds (LOOKUP-29).
 pub fn repeat_allocation(
     path: &str,
     intermediate: &str,
@@ -245,8 +223,6 @@ pub fn repeat_allocation(
     finding
 }
 
-/// A policy refusal names its exhausted capacity without inventing a language
-/// rule. The caller supplies only admitted, typed resource facts.
 pub fn resource_rejected(
     step: Step,
     fault: Fault,

@@ -101,7 +101,6 @@ pub enum RecordError<E> {
     },
 }
 
-/// Verify identifiers in fixed field order before granting expression reads.
 /// The original table error is moved unchanged; no diagnostic hides a read failure.
 pub fn missing_values<T: crate::table::TableAccess + ?Sized>(
     table: &T,
@@ -143,10 +142,9 @@ pub fn missing_values<T: crate::table::TableAccess + ?Sized>(
     }
     Ok(findings)
 }
-/// Add `found`, the findings [`missing_values`] reports for the next records
-/// of a table read by partition (#3830), to `findings`, those of the records
-/// before them: each field keeps its first missing record and counts every
-/// missing one, in field order, as [`missing_values`] reports the whole table.
+/// A table read by partition (#3830): each field keeps its first missing
+/// record and counts every missing one, in field order, as [`missing_values`]
+/// reports the whole table.
 pub fn add_missing_values(findings: &mut Vec<MissingValues>, found: Vec<MissingValues>) {
     for value in found {
         match findings
@@ -166,12 +164,10 @@ impl FieldBinding {
     }
 }
 
-/// Bind the stored fields `names`, in stored order, to the eleven fields.
-/// `kind` answers the column type of the stored field at a position, `None`
-/// for a physical type outside the ordinary closed profile. It is asked only
-/// of a field that alone stores one of the eleven: a vendor field needs no
-/// logical type and is never admitted as an exposed column, so a source of
-/// any number of fields is typed eleven times at most (#4782).
+/// `kind` is asked only of a field that alone stores one of the eleven: a
+/// vendor field needs no logical type and is never admitted as an exposed
+/// column, so a source of any number of fields is typed eleven times at most
+/// (#4782).
 pub fn bind_fields(
     names: &[&str],
     mut kind: impl FnMut(usize) -> Option<ColumnType>,

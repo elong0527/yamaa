@@ -6,9 +6,6 @@ use crate::{
 };
 use std::{collections::BTreeMap, vec};
 
-/// One authored call: its own spec path, the spec path of the derivation
-/// that evaluates it, that derivation's position in authored order, and the
-/// call as written.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LocatedCall {
     pub path: String,
@@ -60,12 +57,9 @@ pub struct ProjectCalls {
 }
 impl ProjectCalls {
     /// Definitions retain environment order; calls retain authored occurrence order.
-    /// Literal/name/required-argument findings precede activation. Reference kinds
-    /// and scope are bound separately against immutable compiler declarations.
     pub fn admit(functions: &[Function], calls: Vec<LocatedCall>) -> Result<Self, Error> {
         Self::admit_implementation(functions, calls, None, None, None)
     }
-    /// Use compiler-selected multiplicities after earlier complete static validation.
     pub fn admit_with_uses(
         functions: &[Function],
         calls: Vec<LocatedCall>,
@@ -73,13 +67,11 @@ impl ProjectCalls {
     ) -> Result<Self, Error> {
         Self::admit_implementation(functions, calls, None, Some(uses), None)
     }
-    /// Transfer authored calls to another owned admission phase without cloning them.
     pub fn into_located_calls(self) -> Vec<LocatedCall> {
         self.calls.into_iter().map(|call| call.located).collect()
     }
-    /// Admit each authored call once with its effective row-template uses.
     /// Zero uses still receives complete static validation, but does not
-    /// select a function for activation. Uses are compiler-selected metadata.
+    /// select a function for activation.
     pub fn admit_with_reference_types_and_uses(
         functions: &[Function],
         calls: Vec<LocatedCall>,
@@ -88,7 +80,6 @@ impl ProjectCalls {
     ) -> Result<Self, Error> {
         Self::admit_implementation(functions, calls, Some(reference_types), Some(uses), None)
     }
-    /// Record declarations bind reference types in their actual donor catalogue.
     pub(crate) fn admit_contextual(
         functions: &[Function],
         calls: Vec<LocatedCall>,

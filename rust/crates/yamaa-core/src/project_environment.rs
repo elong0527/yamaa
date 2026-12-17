@@ -24,9 +24,8 @@ pub enum Submission {
     Send,
 }
 
-/// The definitions and codelist sources lowered from a project's files, in
-/// declaration order. Study and section metadata stay with the project root;
-/// only submission composition requires them.
+/// Study and section metadata stay with the project root; only submission
+/// composition requires them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Draft {
     /// The host language, which runs the whole build: a project's function
@@ -54,8 +53,6 @@ pub enum Finding {
     Codelist(project_terminology::Finding),
 }
 
-/// Retain the original typed input for diagnostic projection after rejection.
-/// The boxed draft transfers ownership without copying functions or terminology.
 #[derive(Debug)]
 pub struct RejectedDraft {
     pub draft: Box<Draft>,
@@ -63,16 +60,14 @@ pub struct RejectedDraft {
 }
 
 /// The immutable snapshot remains a static result; it grants no activation.
-/// `host` is the host language, or none for an engine that claims no host
-/// language, such as the command line's (#3030 section 2.10).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Environment {
     host: Option<Language>,
     draft: Draft,
 }
 
-/// One immutable execution model moved from static admission. Callable tests and
-/// terminology values remain owned once, independently of the number of calls.
+/// Callable tests and terminology values remain owned once, independently of the
+/// number of calls.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ExecutionEnvironment {
     host: Option<Language>,
@@ -81,12 +76,9 @@ pub struct ExecutionEnvironment {
     functions: Option<Vec<project_function::Function>>,
     catalogue: project_terminology::Catalogue,
     inventory: crate::submission_inventory::Inventory,
-    /// False only for a build that supplied no project file at all.
     project: bool,
 }
 impl ExecutionEnvironment {
-    /// A build without a project has no environment, terminology or inventory.
-    /// It does not manufacture a project file or a discovery location.
     pub fn without_project(host: Option<Language>) -> Self {
         Self {
             host,
@@ -98,8 +90,6 @@ impl ExecutionEnvironment {
             project: false,
         }
     }
-    /// The host language, or none for an engine that claims no host
-    /// language, which reads no `environments` entry (#3030 section 2.10).
     pub fn host(&self) -> Option<Language> {
         self.host
     }
@@ -134,7 +124,6 @@ impl Environment {
     pub fn admit(host: Option<Language>, draft: Draft) -> Result<Self, Vec<Finding>> {
         Self::admit_retained(host, draft).map_err(|rejected| rejected.error)
     }
-    /// Admit once while retaining the original typed ownership on either outcome.
     pub fn admit_retained(host: Option<Language>, draft: Draft) -> Result<Self, RejectedDraft> {
         let findings = validate(&draft);
         if findings.is_empty() {
@@ -146,16 +135,13 @@ impl Environment {
             })
         }
     }
-    /// Keep admitted typed data when another source prevents aggregate success.
     pub fn into_draft(self) -> Draft {
         self.draft
     }
     pub fn draft(&self) -> &Draft {
         &self.draft
     }
-    /// Static admission is the only constructor of this retained proof. Moving
-    /// its definitions preserves the checked aggregate policy and exact bytes;
-    /// this conversion grants neither code execution nor study authority.
+    /// Static admission is the only constructor of this retained proof.
     pub fn into_execution(self) -> ExecutionEnvironment {
         let Draft {
             language,

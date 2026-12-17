@@ -1,8 +1,5 @@
 //! The observer port: an operation's phase and stage events, separate from
-//! semantic reports and source authority. It is internal (#3030 D72): the
-//! adapters' measurements, which own clocks, retained storage and panic
-//! containment, observe each build the facade runs, its compilation and its
-//! run, and [`Noop`] observes an operation nothing measures.
+//! semantic reports and source authority. It is internal (#3030 D72).
 use crate::{
     dataset::ExecutionPhase,
     function_invocation::{Argument, FunctionPort, HostError},
@@ -24,7 +21,6 @@ pub enum Phase {
     Input,
     Dataset(ExecutionPhase),
     Output,
-    /// One submission section composed (#3762), which the facade observes.
     Composition,
     Finished,
 }
@@ -50,7 +46,6 @@ impl Outcome {
     }
 }
 
-/// Only the classified native limit payload; no opaque-error or cap inference.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Refusal {
     pub resource: crate::dataset::Resource,
@@ -78,8 +73,7 @@ pub enum Event {
         phase: Phase,
         refusal: Refusal,
     },
-    /// A partitioned run enters its partition `number`, from 1, of `records`
-    /// driver records (#3762).
+    /// A partitioned run enters its partition `number`, from 1 (#3762).
     Partition {
         number: usize,
         records: usize,
@@ -93,9 +87,7 @@ pub enum Event {
 }
 
 /// Observers have no failure result and must not mutate source/callback state,
-/// invoke project code or publish artifacts. Shared access permits adapter-owned
-/// interior-mutability clocks without aliasing mutable execution/function ports.
-/// Returned failures retain the actual entered prefix; a panic may omit Finished.
+/// invoke project code or publish artifacts. A panic may omit Finished.
 pub trait Observer {
     fn observe(&self, event: Event);
 }
@@ -105,10 +97,6 @@ impl Observer for Noop {
     fn observe(&self, _: Event) {}
 }
 
-/// Every observed operation takes one scope: the observer of its events, the
-/// probe of its cancellation and how its runs divide their driver input. An
-/// unobserved caller passes `Scope::default()`, which discards events, is
-/// never cancelled and runs every dataset over its whole input.
 #[derive(Clone, Copy)]
 pub struct Scope<'a> {
     pub observer: &'a dyn Observer,
@@ -120,7 +108,6 @@ impl Default for Scope<'_> {
         Self::new(&Noop)
     }
 }
-/// The probe of an operation nothing cancels.
 fn never() -> bool {
     false
 }
@@ -140,7 +127,6 @@ impl<'a> Scope<'a> {
             ..self
         }
     }
-    /// How the operation's runs divide their driver input.
     pub fn partitioning(self) -> Option<crate::dataset::Partitioning> {
         self.partitioning
     }
@@ -151,7 +137,6 @@ impl<'a> Scope<'a> {
     pub fn cancellable(self, cancelled: &'a dyn Fn() -> bool) -> Self {
         Self { cancelled, ..self }
     }
-    /// Whether the operation has been cancelled.
     pub fn cancelled(self) -> bool {
         (self.cancelled)()
     }
@@ -167,8 +152,6 @@ impl<'a> Scope<'a> {
     pub fn partition(self, number: usize, records: usize) {
         self.observer.observe(Event::Partition { number, records });
     }
-    /// Report how a run divided its driver input (#3794), under the
-    /// scope's partitions.
     pub fn divided(self, division: crate::dataset::Division) {
         let rows = match division {
             crate::dataset::Division::Whole => None,
@@ -220,13 +203,11 @@ impl<E> FunctionPort for Functions<'_, '_, E> {
     }
 }
 
-/// The host-functions port of one activation, whose calls the scope observes.
 pub(crate) struct Activation<'p, 'a, P> {
     port: &'p mut P,
     scope: Scope<'a>,
 }
 impl<P: HostFunctions> Activation<'_, '_, P> {
-    /// One observed call into the host.
     fn observed<T>(
         &mut self,
         call: impl FnOnce(&mut P) -> Result<T, HostError<P::Error>>,

@@ -34,8 +34,6 @@ pub enum BindingFinding {
     Argument(CallFinding),
 }
 impl Call {
-    /// Type metadata comes from the compiler's declared catalogue, never cells.
-    /// Scope/dependency binding is a later compiler step over these references.
     pub fn validate(
         &self,
         function: &Function,
@@ -76,9 +74,7 @@ impl Call {
         findings
     }
 }
-/// Admit only name/args and the closed literal/date/datetime wrappers.
-/// Retain every independent invalid scalar leaf; no partial
-/// call is admitted.
+/// Retain every independent invalid scalar leaf; no partial call is admitted.
 pub fn decode(document: &Document, root: usize, path: &str) -> Result<Call, Vec<Finding>> {
     let argument_nodes =
         document

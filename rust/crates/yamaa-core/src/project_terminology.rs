@@ -1,5 +1,4 @@
 //! Pure static codelist admission and binding over lowered codelist sources.
-//! Source bytes and schema admission belong to captured inputs.
 use crate::ast::{Codelist, CodelistItem, CodelistType, Codelists};
 use crate::value::{compare_present, ColumnType, Value};
 use std::cmp::Ordering;
@@ -19,7 +18,6 @@ fn admits(kind: CodelistType, value: &Value) -> bool {
 }
 
 /// Ordered direct values avoid quadratic scans and never round integers to f64.
-/// Invalid item kinds still retain exact duplicate findings during admission.
 struct ValueKey<'a> {
     numeric: bool,
     value: &'a Value,
@@ -96,7 +94,6 @@ pub enum BindingFinding {
         expected: ColumnType,
         actual: ColumnType,
     },
-    /// An `allowed_values` verification restates the bound list's items.
     RedundantAllowedValues,
 }
 
@@ -109,8 +106,8 @@ pub struct Catalogue {
     sources: Vec<Codelists>,
 }
 impl Catalogue {
-    /// Compose the globally admitted environment's original sources, which
-    /// keep their indices: a source whose lists are all replaced stays empty.
+    /// Sources keep their indices: a source whose lists are all replaced stays
+    /// empty.
     pub(crate) fn from_admitted(mut sources: Vec<Codelists>) -> Self {
         let replaced = replaced(&sources);
         for (index, source) in sources.iter_mut().enumerate() {
@@ -164,8 +161,6 @@ impl Catalogue {
     }
 }
 
-/// The position, by source and list, of each list a later source replaces by
-/// declaring its `id` (CT-1).
 fn replaced(sources: &[Codelists]) -> BTreeSet<(usize, usize)> {
     let mut later = BTreeSet::new();
     let mut replaced = BTreeSet::new();
@@ -180,7 +175,6 @@ fn replaced(sources: &[Codelists]) -> BTreeSet<(usize, usize)> {
     replaced
 }
 
-/// Validate every list across every captured source without resolving dictionaries.
 /// A replaced list is still checked on its own, and an `id` repeats only
 /// within one source; a `name` is a label several lists may share (CT-1).
 pub fn validate(sources: &[Codelists]) -> Vec<Finding> {

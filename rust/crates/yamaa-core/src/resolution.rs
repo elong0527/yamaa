@@ -1,15 +1,10 @@
-//! Pruning (LAYER-11) and ordering (LAYER-13) of a composed specification,
-//! the step of [`crate::inheritance_preparation::prepare_versioned`] between
-//! expanding its named windows and normalizing what survives. A spec that
-//! declares no `parent` is a composition of one layer (LAYER-1) and keeps
-//! its declaration order (COLUMN-5); only a layered spec is ordered.
+//! Pruning (LAYER-11) and ordering (LAYER-13) of a composed specification. A
+//! spec that declares no `parent` is a composition of one layer (LAYER-1) and
+//! keeps its declaration order (COLUMN-5); only a layered spec is ordered.
 //!
-//! Pruning reads the AST of the expanded document; the live set is a
-//! fixpoint over [`Spec::reads`] from the semantic roots; and the order runs
-//! the one cycle detector, [`dependency_analysis`], over the columns each
-//! derivation reads, so a layered cycle names its closed loop as a
-//! single-file one does. No table is read, no function activated and
-//! nothing published.
+//! The order runs the one cycle detector, [`dependency_analysis`], over the
+//! columns each derivation reads, so a layered cycle names its closed loop as
+//! a single-file one does.
 
 use crate::ast::{
     ColumnCheckKind, DatasetCheckKind, Derivation, ExprId, ExprKind, Intermediate, JoinKey,
@@ -25,16 +20,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod recurrence;
 
-/// How the surviving columns are ordered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Order {
-    /// Declaration order, for a spec without `parent` (COLUMN-5).
     Declared,
-    /// Dependency order, the earliest declaration first (LAYER-13).
     Dependencies,
 }
 
-/// A dependency finding of the order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Issue {
     /// A derivation reads a name no column declares (COLUMN-5).
@@ -62,24 +53,16 @@ pub enum Error {
     Invalid(Vec<Issue>),
 }
 
-/// A declaration that pruning keeps or removes, named by identity.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Declaration {
     Input(String),
     Intermediate(String),
     Column(String),
-    /// A row template's own derivation of a column: the template's `id` and
-    /// the column's name.
-    RowDerivation {
-        template: String,
-        column: String,
-    },
+    RowDerivation { template: String, column: String },
 }
 
 impl Declaration {
-    /// The declaration's spec path (P-CLR-1), such as `input.VS`,
-    /// `intermediates.FIRSTEX`, `columns.WEIGHTBL` or
-    /// `rows.subjects.derivations.WEIGHTBL`.
+    /// The declaration's spec path (P-CLR-1).
     pub fn spec_path(&self) -> String {
         use crate::schema::join_spec_path as join;
         match self {
@@ -93,35 +76,23 @@ impl Declaration {
     }
 }
 
-/// A declaration pruning removed (LAYER-11).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PrunedDeclaration {
     pub declaration: Declaration,
-    /// The node of the pruned document that holds it: an input's value, a
-    /// member of `intermediates` or `columns`, or a row derivation's value.
     pub node: usize,
-    /// The declarations whose reads name it, itself among them when it reads
-    /// itself, intermediates first, each in declaration order. Each is pruned
-    /// too, or is an intermediate that survives only to reach its refusal
-    /// (LOOKUP-3), whose reads no root follows. A row template's derivation
-    /// of a column reads as that column.
+    /// The declarations whose reads name it, intermediates first, each in
+    /// declaration order. Each is pruned too, or is an intermediate that
+    /// survives only to reach its refusal (LOOKUP-3), whose reads no root
+    /// follows.
     pub readers: Vec<Declaration>,
 }
 
-/// What pruning keeps and what it removes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pruning {
-    /// The declarations kept, the surviving columns in their order, with
-    /// each node's origin in the document pruned.
     pub document: NormalizedDocument,
-    /// The declarations removed, in the document's order.
     pub pruned: Vec<PrunedDeclaration>,
 }
 
-/// Keep the declarations of `document`, which `spec` lowers
-/// ([`crate::front_end::v1::spec`]), reachable from the semantic roots
-/// (LAYER-11), with the surviving columns in `order`, and each node's origin
-/// in `document`; and name the declarations removed, with what reads each.
 pub fn prune_lowered(document: &Document, spec: &Spec, order: Order) -> Result<Pruning, Error> {
     let mut live = Live::reached(spec, |_| true)?;
     // The default driver and the sole input are judged on the inputs that
@@ -160,10 +131,8 @@ pub fn prune_lowered(document: &Document, spec: &Spec, order: Order) -> Result<P
     })
 }
 
-/// How a name is written where it is read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
-    /// Outside every predicate.
     Variable,
     /// In a predicate, whose own validation reports an unknown name, so the
     /// name keeps declarations live and orders them but is never an unknown
@@ -194,9 +163,7 @@ impl Reading {
 }
 
 /// The dataset whose records build `template`'s rows: its driver, or the
-/// `sole` input when it names none, never `base` (ROW-1). What the template
-/// derives, groups and filters on reads that dataset's record as the row's
-/// own, as binding reads it.
+/// `sole` input when it names none, never `base` (ROW-1).
 fn template_driver<'a>(template: &'a Template, sole: Option<&'a str>) -> Option<&'a str> {
     template
         .driver
@@ -205,11 +172,8 @@ fn template_driver<'a>(template: &'a Template, sole: Option<&'a str>) -> Option<
         .or(sole)
 }
 
-/// The live declarations, by name, as reads find them.
 struct Live<'a> {
     spec: &'a Spec,
-    /// The sole input ([`Spec::sole_input`]): the records a row template
-    /// that names no driver builds its rows from.
     sole: Option<&'a str>,
     /// The one dataset whose records build every row, if every row template
     /// shares it: a qualified read of it reads the row's own record, never a
@@ -226,8 +190,6 @@ struct Live<'a> {
 }
 
 impl<'a> Live<'a> {
-    /// The declarations live from the roots when the default driver and
-    /// the sole input are judged among the inputs `declared` keeps.
     fn reached(spec: &'a Spec, declared: impl Fn(&str) -> bool) -> Result<Self, Error> {
         let mut live = Self::new(
             spec,
@@ -278,20 +240,10 @@ impl<'a> Live<'a> {
         );
     }
 
-    /// The names `root` reads in `scope` ([`Spec::reads`]) on any row, whose
-    /// own record is the shared driver's, if every row template shares one
-    /// ([`Live::read_driven`]).
     fn read(&self, root: ExprId, scope: Scope, out: &mut Vec<Reading>) -> Result<(), Error> {
         self.read_driven(root, scope, self.driver, out)
     }
 
-    /// The names `root` reads in `scope` ([`Spec::reads`]) on a row whose
-    /// own record is `driver`'s, except an aggregate's own bindings, a bare
-    /// reducer name of an aggregate that declares bindings, which names one
-    /// of them, and a range bound, which names a donor field; the key columns
-    /// of an aggregate, each paired with the current row's same-named value;
-    /// and the declared key of each input an implicit join or a keyless
-    /// qualified aggregate reads ([`Live::key_reads`]).
     fn read_driven(
         &self,
         root: ExprId,
@@ -311,7 +263,6 @@ impl<'a> Live<'a> {
         let mut reducers = BTreeSet::new();
         let mut failure = None;
         spec.walk(root, scope, |at, _| {
-            // A match value or range value, with every node inside it.
             let inside = matched.contains(&at);
             matched.extend(
                 spec.children(at)
@@ -481,7 +432,6 @@ impl<'a> Live<'a> {
         self.spec.inputs.iter().any(|input| input.name.name == name)
     }
 
-    /// The last intermediate declared as `name`.
     fn intermediate(&self, name: &str) -> Option<usize> {
         self.spec
             .intermediates
@@ -489,9 +439,6 @@ impl<'a> Live<'a> {
             .rposition(|item| item.id.name == name)
     }
 
-    /// What one reading names: a column, or the input and the lookup a
-    /// qualifier names (both, so that naming validation reports a
-    /// collision), or an ODM item's input.
     fn named(&self, reading: &Reading, out: &mut Vec<Declaration>) {
         let qualifier = reading.name.split_once('.').map(|(owner, _)| owner);
         match (reading.kind, qualifier) {
@@ -518,7 +465,6 @@ impl<'a> Live<'a> {
         }
     }
 
-    /// Make `declaration` live; whether it was not.
     fn insert(&mut self, declaration: Declaration) -> bool {
         match declaration {
             Declaration::Input(name) => self.inputs.insert(name),
@@ -528,7 +474,6 @@ impl<'a> Live<'a> {
         }
     }
 
-    /// Make what one reading names live.
     fn mark(&mut self, reading: &Reading) -> bool {
         let mut named = Vec::new();
         self.named(reading, &mut named);
@@ -565,7 +510,6 @@ impl<'a> Live<'a> {
     /// The roots of LAYER-11.
     fn roots(&mut self) -> Result<(), Error> {
         let spec = self.spec;
-        // The columns `output.columns`, `keys` and `output.order_by` name.
         for named in spec.output.columns.iter().chain(&spec.keys) {
             self.columns.insert(named.name.clone());
         }
@@ -636,8 +580,6 @@ impl<'a> Live<'a> {
             self.read(filter, Scope::Row, &mut readings)?;
         }
         self.mark_all(&readings);
-        // Every row template: its driver, or the sole input when it names
-        // none (ROW-1), and what its grouping and filter read.
         for template in &spec.rows.templates {
             let driver = template_driver(template, self.sole);
             if let Some(driver) = driver {
@@ -657,7 +599,6 @@ impl<'a> Live<'a> {
         Ok(())
     }
 
-    /// Follow every live declaration's reads until nothing more is live.
     fn reach(&mut self) -> Result<(), Error> {
         let spec = self.spec;
         let mut columns = vec![false; spec.columns.len()];
@@ -706,11 +647,6 @@ impl<'a> Live<'a> {
         }
     }
 
-    /// What the intermediate numbered `index` reads once live: its input,
-    /// the intermediates whose records it reads, a pair relation its sides,
-    /// a counted relation its dataset and an intermediate over a pair
-    /// relation that relation (LOOKUP-27, LOOKUP-29), and what its matching,
-    /// its bindings and its verified columns name.
     fn intermediate_reads(&self, index: usize, out: &mut Vec<Declaration>) -> Result<(), Error> {
         let item = &self.spec.intermediates[index];
         if !item.dataset.name.is_empty() {
@@ -738,11 +674,9 @@ impl<'a> Live<'a> {
     }
 
     /// Every intermediate and column that is not live with what its reads
-    /// name, as [`Live::reach`] would follow them: intermediates first, then
-    /// columns, each in declaration order. A live declaration's reads are
-    /// all live, so only these read what pruning removes. A row template's
-    /// own derivation of a column reads as that column. A text that exceeds
-    /// a parser resource reads nothing here: only a live one refuses.
+    /// name, intermediates first, then columns, each in declaration order. A
+    /// text that exceeds a parser resource reads nothing here: only a live one
+    /// refuses.
     fn readers(&self) -> Vec<(Declaration, Vec<Declaration>)> {
         let spec = self.spec;
         let mut edges = Vec::new();
@@ -795,22 +729,16 @@ impl<'a> Live<'a> {
         edges
     }
 
-    /// Whether the intermediate `id` survives pruning: it is live, or it
-    /// survives only to reach its refusal.
     fn survives(&self, id: &str) -> bool {
         self.intermediates.contains(id) || self.refused.contains(id)
     }
 
-    /// The live columns in declaration order.
     fn selected(&self) -> Vec<usize> {
         (0..self.spec.columns.len())
             .filter(|&column| self.columns.contains(&self.spec.columns[column].name.name))
             .collect()
     }
 
-    /// A column's default and each row template's own derivation of it, each
-    /// with the dataset whose record it reads as the row's own: the shared
-    /// driver for the default, and the template's driver for its own.
     fn derivations(
         &self,
         column: usize,
@@ -961,9 +889,7 @@ fn rename_only(spec: &Spec, item: &Intermediate) -> bool {
             .is_none_or(|absent| absent.value == Literal::Missing)
 }
 
-/// Copy `document` with only its live inputs, intermediates, columns and
-/// row derivations, the columns in their resolved order. Every copied node
-/// records the node it copies.
+/// Every copied node records the node it copies.
 struct Rebuild<'a> {
     input: &'a Document,
     live: &'a Live<'a>,
@@ -1022,25 +948,19 @@ impl<'a> Rebuild<'a> {
         }
     }
 
-    /// The text of the field `name` of the member `node`.
     fn identity(&self, node: usize, name: &str) -> Option<&'a str> {
         self.input.field(node, name).and_then(|id| self.text(id))
     }
 
-    /// Whether the member `item` of `intermediates` survives.
     fn keeps_intermediate(&self, item: usize) -> bool {
         self.identity(item, "id")
             .is_some_and(|id| self.live.survives(id))
     }
 
-    /// Whether the entry of `input` or of a row template's `derivations`
-    /// whose key is `key` survives: `live` holds its name.
     fn keeps_entry(&self, live: &BTreeSet<String>, key: usize) -> bool {
         self.text(key).is_some_and(|name| live.contains(name))
     }
 
-    /// The declarations [`Rebuild::copy`] leaves out that a name identifies,
-    /// each with the node that holds it, in the document's order.
     fn pruned(&self) -> Vec<(Declaration, usize)> {
         let input = self.input;
         let entries = |node: usize| match &input.nodes()[node] {

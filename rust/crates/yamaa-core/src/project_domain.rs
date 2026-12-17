@@ -1,6 +1,4 @@
 //! Check and build against one immutable admitted environment.
-//! Each build activates called definitions through the host-functions port
-//! before granting study-data authority.
 use crate::{
     decoder::Decoder,
     domain::{self, CheckedSpecification},
@@ -15,8 +13,7 @@ use crate::{
     table::TableAccess,
 };
 
-/// Own the admitted metadata alongside its private checked specification. Native
-/// prepared handles can move this capability without a self-referential borrow.
+/// Native prepared handles can move this capability without a self-referential borrow.
 #[derive(Debug)]
 pub struct CheckedOwnedProject {
     checked: CheckedSpecification,
@@ -27,12 +24,9 @@ pub struct RejectedOwnedProject {
     pub environment: ExecutionEnvironment,
     pub error: PrepareError,
 }
-/// Own the admitted environment beside the compilation of a 1.x
-/// specification its front end lowered into `tree`, beside its resolved
-/// `document`, which declares its linked inputs, and the output contracts of
-/// the producing specifications they link. A build without a project
-/// compiles against no environment, as a specification checked alone does;
-/// its empty environment only carries the host to the build.
+/// A build without a project compiles against no environment, as a
+/// specification checked alone does; its empty environment only carries the
+/// host to the build.
 pub fn check_owned_tree_linked(
     tree: crate::ast::Spec,
     document: &crate::schema::Document,
@@ -49,8 +43,6 @@ pub fn check_owned_tree_linked(
     }
 }
 impl CheckedOwnedProject {
-    /// Static native-location admission can reject a checked document while
-    /// retaining its original environment; no runtime port has been entered.
     pub fn reject(self, error: PrepareError) -> Box<RejectedOwnedProject> {
         Box::new(RejectedOwnedProject {
             environment: self.environment,

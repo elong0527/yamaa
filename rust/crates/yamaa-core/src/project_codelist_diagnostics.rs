@@ -15,7 +15,6 @@ pub enum Error {
     #[error("project codelist diagnostics projection")]
     Projection,
 }
-/// Validate all retained observation geometry before materializing contexts.
 pub fn diagnostics<'a>(
     compiled: &'a PreparedSpecification,
     records: &'a [CheckRecord],

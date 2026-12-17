@@ -3,7 +3,6 @@
 //! A table's rows, columns and cells have no fixed maximum (#4773): a table
 //! holds what its source or derivation yields, as far as memory allows.
 
-/// One shared policy. Callers supply observed sizes, never resource profiles.
 pub struct Limits;
 
 /// An observed boundary exceeds the fixed policy; arithmetic overflow has no size.
@@ -21,19 +20,14 @@ impl Limits {
     pub const OUTPUT_BYTES: usize = 10 * 1024 * 1024 * 1024;
     /// The driver records of one partition of the partitions every host
     /// runs with by default (#3794, D264): 610 whole multiples of 1,024
-    /// records, which kept a partition of 1,024 columns within the former
-    /// 640,000,000-cell bound, and now sizes the working set a partition
-    /// holds. 1,024 was the 1.0 Parquet writer's row group; the writer holds
-    /// rows across partitions until its row group is full, so its row groups
-    /// need not divide a partition (D305). Every client takes it through the
-    /// facade's `Partitions::client_default`.
+    /// records. The Parquet writer holds rows across partitions until its row
+    /// group is full, so its row groups need not divide a partition (D305).
     pub const PARTITION_ROWS: usize = 624_640;
     /// The leading declared keys no partition of the default partitions
     /// splits a group of (#3794): two, so that each partition of an ADaM or
     /// SDTM specification, which declares STUDYID and USUBJID first, holds
     /// whole subjects.
     pub const PARTITION_KEYS: usize = 2;
-    /// The compiled size, in bytes, of one regular expression's program.
     pub const REGEX_SIZE: usize = 10 * 1024 * 1024;
     /// The bytes of one text value that a verb which can grow text builds:
     /// `str_pad`, `str_decimal`, `str_template`, `str_replace` and
@@ -46,7 +40,6 @@ impl Limits {
     pub const SOURCE_OPERANDS: usize = 64;
     pub const PARENT_OCCURRENCES: usize = 8192;
 
-    // Keep recursion guards for decoded syntax and its semantic interpretation.
     pub const YAML_DEPTH: usize = 64;
     pub const SEMANTIC_DEPTH: usize = 128;
 
@@ -62,9 +55,8 @@ impl Limits {
         check("output_bytes", Some(actual), Self::OUTPUT_BYTES)
     }
 
-    /// Admit more of a source's decoded bytes before holding them, retaining
-    /// arithmetic overflow: what a compressed or encoded source grows to as
-    /// it is read stays within the source file limit.
+    /// What a compressed or encoded source grows to as it is read stays
+    /// within the source file limit.
     pub fn source_extension(current: usize, additional: usize) -> Result<(), LimitExceeded> {
         check(
             "source_bytes",
@@ -73,7 +65,6 @@ impl Limits {
         )
     }
 
-    /// Admit an output extension before allocating, retaining arithmetic overflow.
     pub fn output_extension(current: usize, additional: usize) -> Result<(), LimitExceeded> {
         check(
             "output_bytes",
@@ -82,8 +73,7 @@ impl Limits {
         )
     }
 
-    /// Admit one text value before it is built; `None` is a length beyond
-    /// the platform's, refused without a size.
+    /// `None` is a length beyond the platform's, refused without a size.
     pub fn text_bytes(actual: Option<usize>) -> Result<(), LimitExceeded> {
         check("text_bytes", actual, Self::TEXT_BYTES)
     }

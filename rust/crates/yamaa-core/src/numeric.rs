@@ -1,7 +1,4 @@
 //! Basic arithmetic over already evaluated, typed operands (FORMULA-12 to FORMULA-15, VALUE-5 and VALUE-10).
-//!
-//! Parsing, operand evaluation order, callbacks and handler application belong
-//! to later layers. These functions do not skip evaluating an expression tree.
 
 use crate::expression_table::Function;
 use crate::table::ValueRef;
@@ -15,7 +12,6 @@ pub enum Number {
 }
 
 impl Number {
-    /// Normalize binary64 input or an operator result before another numeric consumer.
     pub fn float(value: f64) -> Self {
         FiniteFloat::new(value).map_or(Self::Missing, Self::Float)
     }
@@ -28,7 +24,6 @@ impl Number {
         }
     }
 
-    /// Promote a present number to binary64, retaining missing as None.
     pub(crate) fn as_float(self) -> Option<f64> {
         match self {
             Self::Int(value) => Some(value as f64),
@@ -41,7 +36,6 @@ impl Number {
 impl TryFrom<&Value> for Number {
     type Error = ValueType;
 
-    /// Accept only numeric or missing values; return the incompatible type otherwise.
     fn try_from(value: &Value) -> Result<Self, Self::Error> {
         Self::try_from(ValueRef::from(value))
     }
@@ -50,7 +44,6 @@ impl TryFrom<&Value> for Number {
 impl TryFrom<ValueRef<'_>> for Number {
     type Error = ValueType;
 
-    /// Accept only numeric or missing values; return the incompatible type otherwise.
     fn try_from(value: ValueRef<'_>) -> Result<Self, Self::Error> {
         match value {
             ValueRef::Missing => Ok(Self::Missing),
@@ -66,7 +59,6 @@ impl TryFrom<ValueRef<'_>> for Number {
 }
 
 impl<'a> From<Number> for ValueRef<'a> {
-    /// Lend a number as the cell it would be.
     fn from(number: Number) -> Self {
         match number {
             Number::Missing => Self::Missing,
@@ -77,7 +69,6 @@ impl<'a> From<Number> for ValueRef<'a> {
 }
 
 impl From<Number> for Value {
-    /// Preserve the numeric variant when embedding it in the runtime value model.
     fn from(number: Number) -> Self {
         match number {
             Number::Missing => Self::Missing,
@@ -116,19 +107,15 @@ pub enum ArithmeticErrorKind {
     LnOfNonpositive {
         function: &'static str,
     },
-    /// Promoted finite arguments retained as exact bits for future diagnostic transport.
     InvalidPower {
         base_bits: u64,
         exponent_bits: u64,
     },
-    /// `NORM_INV` of a promoted argument outside the open interval (0, 1),
-    /// retained as exact bits.
     InvalidProbability {
         value_bits: u64,
     },
 }
 
-/// Portable condition data; a future evaluator adds source paths/handler traces.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("numeric: expression={expression:?}, kind={kind:?}")]
 pub struct ArithmeticError {
@@ -137,17 +124,14 @@ pub struct ArithmeticError {
 }
 
 impl ArithmeticError {
-    /// Return the registry phase owning this arithmetic failure.
     pub fn phase(&self) -> &'static str {
         self.kind.diagnostic_code().definition().phase
     }
 
-    /// Return the portable condition vocabulary entry for this arithmetic failure.
     pub fn condition(&self) -> &'static str {
         self.kind.diagnostic_code().definition().condition
     }
 
-    /// Return the normative arithmetic rule, matching the Python reference.
     pub fn rule(&self) -> &'static str {
         self.kind
             .diagnostic_code()
@@ -157,7 +141,6 @@ impl ArithmeticError {
     }
 }
 
-/// Narrow an exact intermediate to i64 or retain its full overflow diagnostic value.
 #[inline]
 fn checked_integer(value: i128, expression: &str) -> Result<Number, ArithmeticError> {
     i64::try_from(value)
@@ -168,8 +151,6 @@ fn checked_integer(value: i128, expression: &str) -> Result<Number, ArithmeticEr
         })
 }
 
-/// Apply a binary primitive to evaluated operands; propagate missing before arithmetic
-/// and return structured overflow or zero-divisor failures with expression context.
 #[inline]
 pub fn binary(
     operator: BinaryOperator,
@@ -204,23 +185,19 @@ pub fn binary(
     Ok(float_binary(operator, a, b))
 }
 
-/// Whether `operator` refuses its divisor `b`: `/` and `MOD` refuse zero.
 #[inline]
 pub(crate) fn zero_divisor(operator: BinaryOperator, b: f64) -> bool {
     matches!(operator, BinaryOperator::Divide | BinaryOperator::Modulo) && b == 0.0
 }
 
-/// The binary64 result of `operator` over two operands whose divisor
-/// [`zero_divisor`] admits, missing when it is not finite: the float
-/// arithmetic of [`binary`], which the column form's loops over floats
-/// share (#4218).
+/// The float arithmetic of [`binary`] over operands whose divisor
+/// [`zero_divisor`] admits, which the column form's loops over floats share
+/// (#4218).
 #[inline]
 pub(crate) fn float_binary(operator: BinaryOperator, a: f64, b: f64) -> Number {
     Number::float(float_operation(operator, a, b))
 }
 
-/// The binary64 operation of `operator`, before [`float_binary`] maps a
-/// result that is not finite to missing.
 #[inline]
 pub(crate) fn float_operation(operator: BinaryOperator, a: f64, b: f64) -> f64 {
     match operator {
@@ -232,7 +209,6 @@ pub(crate) fn float_operation(operator: BinaryOperator, a: f64, b: f64) -> f64 {
     }
 }
 
-/// Apply a unary primitive, preserving numeric type and missing; reject i64 overflow.
 #[inline]
 pub fn unary(
     operator: UnaryOperator,
@@ -260,11 +236,10 @@ pub fn unary(
     }
 }
 
-/// Return missing for equal arguments. A mixed pair compares by exact value,
-/// like every other comparison; zero signs are equal. A present unmatched left
-/// operand has the promoted pair type. A missing right operand has no value
-/// to promote by; the bound site widens the result when its declared type is
-/// `float` (EXPR-14).
+/// A mixed pair compares by exact value; zero signs are equal. A present
+/// unmatched left operand has the promoted pair type. A missing right operand
+/// has no value to promote by; the bound site widens the result when its
+/// declared type is `float` (EXPR-14).
 #[inline]
 pub fn null_if(left: Number, right: Number) -> Number {
     if left == Number::Missing {
@@ -290,7 +265,6 @@ pub enum IntegralFunction {
     Trunc,
 }
 
-/// Round a finite number to an integral binary64 value, propagating missing.
 /// Clear fractional significand bits directly so no host math library or bounded
 /// integer conversion is needed. Zero results are positive, matching the Python
 /// reference's integer intermediate, including for a negative-zero input.
@@ -320,8 +294,7 @@ pub fn integral(function: IntegralFunction, number: Number) -> Number {
 }
 
 /// Return the binary64 square root after numeric promotion (FORMULA-15 and VALUE-10).
-/// Missing propagates; negative present input reports a domain condition. A zero
-/// has no sign (VALUE-4), so its root is positive zero.
+/// A zero has no sign (VALUE-4), so its root is positive zero.
 #[inline]
 pub fn sqrt(number: Number, expression: &str) -> Result<Number, ArithmeticError> {
     let Some(value) = number.as_float() else {
@@ -337,8 +310,7 @@ pub fn sqrt(number: Number, expression: &str) -> Result<Number, ArithmeticError>
 }
 
 /// Portable unary math (FORMULA-13): the pinned libm, or a named algorithm
-/// over it, the same binary64 operations on every platform; this is not
-/// platform-Python bit parity.
+/// over it, the same binary64 operations on every platform.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MathFunction {
     Exp,
@@ -349,7 +321,6 @@ pub enum MathFunction {
 }
 
 impl MathFunction {
-    /// The grammar function this computes (FORMULA-13).
     pub const fn function(self) -> Function {
         match self {
             Self::Exp => Function::Exp,
@@ -360,15 +331,13 @@ impl MathFunction {
         }
     }
 
-    /// The function's spelling, which a domain failure names.
     pub const fn name(self) -> &'static str {
         self.function().name()
     }
 }
 
-/// Apply the explicitly selected portable math policy (FORMULA-13 to FORMULA-15
-/// and VALUE-10). Promote before math, propagate missing before the domain
-/// checks, and normalize overflow to missing.
+/// Promote before math, propagate missing before the domain checks, and
+/// normalize overflow to missing (FORMULA-13 to FORMULA-15 and VALUE-10).
 pub fn math(
     function: MathFunction,
     number: Number,
@@ -507,7 +476,6 @@ fn normal_quantile(p: f64) -> f64 {
     }
 }
 
-/// Apply portable POWER after both operands evaluate; missing precedes domain checks.
 /// Domain tests use promoted binary64 arguments, as the reference does. Diagnostic
 /// bits are the held finite values (a zero is positive, VALUE-4) without
 /// changing error equality.
@@ -528,7 +496,7 @@ pub fn power(left: Number, right: Number, expression: &str) -> Result<Number, Ar
     Ok(Number::float(libm::pow(base, exponent)))
 }
 
-/// Round to decimal places under FORMULA-16, returning float or normalized missing.
+/// Round to decimal places under FORMULA-16.
 /// The integer digits declaration is admitted before any value is read.
 pub(crate) fn round_integer_places(value: Number, digits: i64) -> Number {
     value.as_float().map_or(Number::Missing, |value| {
