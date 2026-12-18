@@ -2,26 +2,21 @@
 //! commands of the `yamaa` binary, which any client runs over its own
 //! engine.
 //!
-//! The `yamaa` binary of `rust/crates/yamaa-cli` runs them over an engine
-//! that claims no host language (D110, D123), so it runs no project
-//! function. The Python and R packages run the same commands over their own
-//! engine, with their installed project functions, through `python -m yamaa`
-//! and `yamaa_cli()`. What differs between those clients is a [`Runtime`]:
-//! the engine options of every command, the host that `--version` and
-//! `selftest` name, and where `--verbose` writes a progress line as it
-//! happens. Everything else, the arguments, what each command prints and on
-//! which stream, and its exit status, is one implementation here, so the
-//! three entries print the same words.
+//! The `yamaa` binary runs them over an engine that claims no host language
+//! (D110, D123); the Python and R packages run them over their own engine,
+//! with their installed project functions. What differs between those clients
+//! is a [`Runtime`]. Everything else, the arguments, what each command prints
+//! and on which stream, and its exit status, is one implementation here.
 //!
 //! Standard output carries what a command prints, as text or, with
 //! `--format json`, as one canonical JSON document; standard error carries
 //! only the refusals of exit status 2, with two exceptions. A panic inside a
 //! `selftest` case fails that case, so the command exits 1, and Rust's
-//! default panic hook writes the panic message, which shows where the engine
-//! panicked, to standard error (D142). And `check`, `run` and `submission`
-//! with `--verbose` write each progress event there as it happens, then,
-//! after what they print, the timings table of their result (#3762), so
-//! standard output is the same with or without it. The exit status is:
+//! default panic hook writes the panic message to standard error (D142). And
+//! `check`, `run` and `submission` with `--verbose` write each progress event
+//! there as it happens, then, after what they print, the timings table of
+//! their result (#3762), so standard output is the same with or without it.
+//! The exit status is:
 //!
 //! - [`SUCCEEDED`], 0, when the command completed and succeeded, or
 //!   `--help` or `--version` printed its text;
@@ -35,13 +30,10 @@
 //!   command does not take, or a failed write to standard output.
 //!
 //! No configuration file, environment variable or colour changes what a
-//! command does. A cancelled `check`, `run` or `submission` prints nothing
-//! and a save writes every file it planned or none (D46, D74): the client
-//! owns the token and what happens to the process after it.
-//!
-//! What each command prints, and how it dispatches on its PATH's `type:`
-//! header (D122), is in `commands`; the grammar of the arguments is in
-//! `arguments`.
+//! command does. A command dispatches on its PATH's `type:` header (D122). A
+//! cancelled `check`, `run` or `submission` prints nothing and a save writes
+//! every file it planned or none (D46, D74): the client owns the token and
+//! what happens to the process after it.
 
 mod arguments;
 mod commands;
@@ -55,11 +47,8 @@ use crate::{CancellationToken, EngineOptions, Host, HostLanguage};
 use arguments::{Format, Invocation, Usage, COMMANDS};
 use commands::Execution;
 
-/// Exit status 0: the command completed and succeeded.
 pub const SUCCEEDED: u8 = 0;
-/// Exit status 1: the command completed with findings.
 pub const FINDINGS: u8 = 1;
-/// Exit status 2: the command could not run as asked.
 pub const NOT_RUN: u8 = 2;
 
 /// Where a command's progress lines go under `--verbose`, as they happen.
@@ -67,9 +56,8 @@ pub type Reporter = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// The project functions a `run` of a project asks a runtime that settles
 /// them for ([`Runtime::settles_functions`]): the host language the command
-/// settled on, from `--host` or the project file
-/// ([`crate::ProjectRequest::host_languages`]), and the interpreter the user
-/// named with `--interpreter`, if any.
+/// settled on, from `--host` or the project file, and the interpreter the
+/// user named with `--interpreter`, if any.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Functions<'a> {
@@ -86,11 +74,10 @@ pub trait Runtime: Send + Sync {
     fn host(&self) -> (Host, Option<String>);
 
     /// Whether a `run` of a project settles the language of the project
-    /// functions it may call and asks the runtime for them: true for a
-    /// runtime whose engine claims no host language of its own, the
-    /// standalone binary's, which then takes `--host` and `--interpreter`;
-    /// false, the default, for a host package, which runs its own functions
-    /// in its own language and refuses both flags as a usage error.
+    /// functions it may call and asks the runtime for them: true for the
+    /// standalone binary's runtime, which then takes `--host` and
+    /// `--interpreter`; false, the default, for a host package, which refuses
+    /// both flags as a usage error.
     fn settles_functions(&self) -> bool {
         false
     }
@@ -105,18 +92,13 @@ pub trait Runtime: Send + Sync {
     /// error, which exits 2.
     fn options(&self, functions: Option<&Functions<'_>>) -> Result<EngineOptions, String>;
 
-    /// Where `--verbose` writes each progress line as it happens.
     fn reporter(&self) -> Reporter;
 }
 
 /// The neutral runtime: an engine that claims no host language (#3030
-/// section 2.10, D123), so it reads no project's `environments.<host>`
-/// entry, verifies no lock and activates nothing, and a build that calls a
-/// project function is refused before it reads data (D110). It settles the
-/// functions of a `run`, as the binary's runtime does, but runs none: the
-/// binary's own runtime runs them through an interpreter's worker, and
-/// answers for a project that settles on a language where this refuses. Its
-/// progress lines go to the process's standard error.
+/// section 2.10, D123), so a build that calls a project function is refused
+/// before it reads data (D110). It settles the functions of a `run` but runs
+/// none. Its progress lines go to the process's standard error.
 #[derive(Debug)]
 pub struct Neutral;
 
@@ -150,9 +132,8 @@ impl Runtime for Neutral {
     }
 }
 
-/// Whether `arguments` name a command with cancellation checkpoints,
-/// `check`, `run` or `submission`, whose token the client polls; the other
-/// commands run to their end.
+/// Whether `arguments` name a command with cancellation checkpoints, whose
+/// token the client polls.
 pub(crate) fn cooperative(arguments: &[OsString]) -> bool {
     matches!(
         arguments::parse(arguments),
@@ -161,9 +142,9 @@ pub(crate) fn cooperative(arguments: &[OsString]) -> bool {
 }
 
 /// Carry out the command line `arguments`, the words after the program
-/// name, over `runtime`, writing to `stdout` and `stderr`, and return the
-/// exit status. A command the `token` cancelled prints nothing and returns
-/// [`SUCCEEDED`]: the client reports the cancellation its own way.
+/// name, and return the exit status. A command the `token` cancelled prints
+/// nothing and returns [`SUCCEEDED`]: the client reports the cancellation
+/// its own way.
 pub fn run(
     arguments: &[OsString],
     runtime: &dyn Runtime,
@@ -201,7 +182,6 @@ pub fn run(
     }
 }
 
-/// Refuse a usage error with exit status 2.
 fn refuse(stderr: &mut dyn Write, Usage(message): &Usage) -> u8 {
     // Standard error is the last stream to report on, so a failed write to
     // it is not reported.
@@ -209,8 +189,6 @@ fn refuse(stderr: &mut dyn Write, Usage(message): &Usage) -> u8 {
     NOT_RUN
 }
 
-/// Write `text` to standard output, returning status 0; a failed write
-/// exits with status 2.
 fn print(stdout: &mut dyn Write, stderr: &mut dyn Write, text: &str) -> u8 {
     match stdout
         .write_all(text.as_bytes())
@@ -224,11 +202,7 @@ fn print(stdout: &mut dyn Write, stderr: &mut dyn Write, text: &str) -> u8 {
     }
 }
 
-/// `yamaa --version`: the engine information (D41, P-INFO-1). As text, one
-/// field per line, with a `host version:` line only for a host that runs on
-/// an interpreter: the command line runs on none, so it has no such line. As
-/// JSON, one object with `cli.json.info_keys`, whose `host_version` is null
-/// for the command line.
+/// `yamaa --version`: the engine information (D41, P-INFO-1).
 fn version(format: Format, runtime: &dyn Runtime) -> String {
     let (host, host_version) = runtime.host();
     let info = crate::info(host, host_version.as_deref());
@@ -251,8 +225,6 @@ fn version(format: Format, runtime: &dyn Runtime) -> String {
     }
 }
 
-/// `yamaa --help`: the synopses, the commands and the exit statuses. A host
-/// package's runtime, which settles no functions, lists no flag it refuses.
 fn help(runtime: &dyn Runtime) -> String {
     let mut text = String::from(
         "usage: yamaa [--format text|json] COMMAND [ARGUMENTS]\n       \
@@ -283,7 +255,6 @@ mod tests {
     use super::*;
     use std::io;
 
-    /// A standard output that refuses every write, as a closed pipe does.
     struct Refusing;
 
     impl Write for Refusing {
@@ -299,8 +270,6 @@ mod tests {
         }
     }
 
-    /// A standard output that takes every write and then fails to flush, as
-    /// a full disk can.
     struct Full;
 
     impl Write for Full {
@@ -313,8 +282,6 @@ mod tests {
         }
     }
 
-    /// A host's runtime: the Python host on an interpreter, over a neutral
-    /// engine, which drops its progress lines.
     struct Hosted;
 
     impl Runtime for Hosted {

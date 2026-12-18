@@ -2,20 +2,6 @@
 //! prints for a result, a refusal or a lint, rendered here so that Python's
 //! `repr()`, R's `format()` and the command line print the same bytes.
 //!
-//! - A result prints its [`Summary`]: the summary line, a project run's member
-//!   lines, and the first issue's line.
-//! - A refusal's message is D39's error text: the call that refused, the
-//!   first issue's line and the count of the other issues.
-//! - An issue prints as one line, `<location>: <message> [<condition>,
-//!   <rule>]` ([`crate::Diagnostic::text`]). The location is
-//!   `<file>:<line>:<column>`, the file relative to the current directory
-//!   when beneath it, and its missing parts are dropped; an issue whose
-//!   condition cites no rule prints `[<condition>]`. The command line prints
-//!   every issue this way.
-//! - A table prints its preview ([`Table::preview`], D43, #3030 D167): the
-//!   header `yamaa.Table: <r> rows x <c> columns`, a name row, a type row and
-//!   at most 10 rows of at most 8 columns, each cell cut at 20 characters.
-//!
 //! Every line is ASCII and holds no line break (rule 5). A character outside
 //! printable ASCII prints as the escape the YAML reader writes: `\t`, `\n`
 //! and `\r`, then `\xHH`, `\uHHHH` or `\UHHHHHHHH` by code point, in lowercase
@@ -41,23 +27,16 @@ use yamaa_adapters::public_table::PublicColumn;
 /// `first issue: <issue line>` exactly when the result has an issue.
 /// [`Summary::lines`] gives them, and its [`Display`](fmt::Display) form
 /// joins them with LF and adds no final LF: what Python's `repr()` returns
-/// and what R's `format()` splits into lines. The command line prints the
-/// lines before the first issue's, then every issue's line in its place.
+/// and what R's `format()` splits into lines.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Summary {
-    /// The summary line.
     pub(crate) line: String,
-    /// The lines between the summary line and the first issue; empty for a
-    /// result that is neither a project run nor a selftest.
     pub(crate) members: Vec<String>,
-    /// `first issue: <issue line>`, when the result has an issue.
     pub(crate) first_issue: Option<String>,
 }
 
 impl Summary {
-    /// A lazy object of `kind`, which has read nothing: `yamaa <kind>
-    /// <path>`, with the path as given.
     pub(crate) fn lazy(kind: &str, path: &str) -> Self {
         Self {
             line: ascii(&format!("yamaa {kind} {path}")),
@@ -87,26 +66,16 @@ impl fmt::Display for Summary {
     }
 }
 
-/// The call a refusal names first in its error text (D39): one of a closed
-/// set, since a failed run's `save()` refuses with the run's own issues and
-/// the first message alone would not say which call refused. Its
-/// [`Display`](fmt::Display) form is the prefix, such as `cannot save ADAE`.
+/// The call a refusal names first in its error text (D39), since a failed
+/// run's `save()` refuses with the run's own issues and the first message
+/// alone would not say which call refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Action<'a> {
-    /// `save()` of the result whose summary names this subject: a run's
-    /// dataset name, or a project path with its section; or
-    /// [`crate::Engine::save_table`] to this path, as given.
     Save(&'a str),
-    /// `resolve()` of the specification at this path, as given.
     Resolve(&'a str),
-    /// Selecting this name: a project's specification, a project run's
-    /// member, or a section.
     Select(&'a str),
-    /// Reading the file at this path, as given.
     Read(&'a str),
-    /// Linting the file at this path.
     Lint(&'a str),
-    /// The JSON Schema of this file type.
     Schema(&'a str),
 }
 
@@ -123,9 +92,6 @@ impl fmt::Display for Action<'_> {
     }
 }
 
-/// D39's error text: `<action>: <first issue line> (and <n> more issues)`,
-/// or `<action>: <detail>` for a refusal that carries no issue, where
-/// `detail` says what failed.
 pub(crate) fn error_text(
     action: Action<'_>,
     issues: &[Diagnostic],
@@ -150,20 +116,14 @@ pub(crate) fn error_text(
     ascii(&text)
 }
 
-/// What a result's summary line says about the result.
 pub(crate) struct Head<'a> {
-    /// `check`, `run`, `project run` or `submission`.
     pub(crate) kind: &'static str,
     pub(crate) subject: &'a str,
     pub(crate) status: Status,
-    /// The size; a check, which reads no data, has none.
     pub(crate) size: Option<String>,
-    /// The violated warnings its run reports ([`warnings`]); a check and a
-    /// submission, which build no run report, have none.
     pub(crate) warnings: usize,
 }
 
-/// One member line of a project run's summary.
 pub(crate) struct MemberLine {
     pub(crate) name: String,
     pub(crate) status: Status,
@@ -172,9 +132,6 @@ pub(crate) struct MemberLine {
     pub(crate) warnings: usize,
 }
 
-/// A result's summary: `yamaa <kind> of <subject>: <status>[, <size>], <n>
-/// issues[, <w> warnings]`, then the member lines, then the first of
-/// `issues`. The warning count is written only when there is one.
 pub(crate) fn summary(head: Head<'_>, members: &[MemberLine], issues: &[Diagnostic]) -> Summary {
     let mut line = format!(
         "yamaa {} of {}: {}",
@@ -199,9 +156,7 @@ pub(crate) fn summary(head: Head<'_>, members: &[MemberLine], issues: &[Diagnost
     }
 }
 
-/// Two spaces, the name padded to the longest name, the status padded to 9
-/// characters, then the size, the issue count and any warning count, each
-/// column two spaces apart (rule 4).
+/// Member lines, each column two spaces apart (rule 4).
 fn member_lines(members: &[MemberLine]) -> Vec<String> {
     let names = members
         .iter()
@@ -226,12 +181,8 @@ fn member_lines(members: &[MemberLine]) -> Vec<String> {
         .collect()
 }
 
-/// The violated warnings of a run report ([`violated_warnings`]), located
-/// by `locator` and of `warning` severity: what the command line names after
-/// a run's issues and counts on its summary line. A violation is not an
-/// issue (CHECK-2).
-///
-/// [`violated_warnings`]: yamaa_application::run_report::violated_warnings
+/// The violated warnings of a run report, of `warning` severity: a violation
+/// is not an issue (CHECK-2).
 pub(crate) fn warnings(
     report: Option<&crate::Table>,
     locator: &crate::diagnostic::Locator,
@@ -248,8 +199,6 @@ pub(crate) fn warnings(
         .collect()
 }
 
-/// The size of a run from its output's rows and columns: `<r> rows x <c>
-/// columns`, or `no output`.
 pub(crate) fn output_size(output: Option<(usize, usize)>) -> String {
     match output {
         Some((rows, columns)) => format!(
@@ -261,12 +210,10 @@ pub(crate) fn output_size(output: Option<(usize, usize)>) -> String {
     }
 }
 
-/// The size of a project run: `<k> specifications`.
 pub(crate) fn specifications(members: usize) -> String {
     count(members, "specification", "specifications")
 }
 
-/// The size of a submission: `<d> define.xml and <t> transport files`.
 pub(crate) fn submission_size(defines: usize, transports: usize) -> String {
     format!(
         "{defines} define.xml and {}",
@@ -274,8 +221,7 @@ pub(crate) fn submission_size(defines: usize, transports: usize) -> String {
     )
 }
 
-/// One issue's printed line (rule 3), the location relative to the current
-/// directory, whose spellings `directory` holds ([`current_directory`]).
+/// One issue's printed line (rule 3).
 pub(crate) fn issue_line(diagnostic: &Diagnostic, directory: &[String]) -> String {
     let mut line = String::new();
     if let Some(location) = &diagnostic.location {
@@ -289,7 +235,6 @@ pub(crate) fn issue_line(diagnostic: &Diagnostic, directory: &[String]) -> Strin
     ascii(&line)
 }
 
-/// `<file>:<line>:<column>`, or only the file when no node was located.
 fn located(location: &Location, directory: &[String]) -> String {
     let file = relative(&location.file, directory);
     match location.position {
@@ -298,13 +243,10 @@ fn located(location: &Location, directory: &[String]) -> String {
     }
 }
 
-/// `file` relative to the current directory when the file lies beneath it,
-/// and as it is otherwise. `directory` holds the current directory's
-/// spellings ([`current_directory`]); the file and each spelling are
-/// absolute, with forward slashes. Resolve only the file's parent for this
-/// display projection: a caller can name it through a different directory
-/// alias. Append the literal suffix, including a refused path's trailing
-/// separator. The leaf is never read or followed; capture keeps its own path.
+/// The file and each spelling are absolute, with forward slashes. Resolve
+/// only the file's parent for this display projection: a caller can name it
+/// through a different directory alias. The leaf is never read or followed;
+/// capture keeps its own path.
 pub(crate) fn relative<'a>(file: &'a str, directory: &[String]) -> Cow<'a, str> {
     if directory.is_empty() {
         return Cow::Borrowed(file);
@@ -332,17 +274,14 @@ pub(crate) fn relative<'a>(file: &'a str, directory: &[String]) -> Cow<'a, str> 
     }
 }
 
-/// The current directory's identity and reported spelling, absolute with
-/// forward slashes. The identity matches canonical issue locations and the
-/// parent identity used by [`relative`]. The reported spelling also keeps
-/// the lexical projection when a file's parent cannot be resolved. Empty
-/// when the current directory cannot be read.
+/// The current directory's identity and reported spelling. The identity
+/// matches canonical issue locations and the parent identity used by
+/// [`relative`]. The reported spelling also keeps the lexical projection
+/// when a file's parent cannot be resolved.
 pub(crate) fn current_directory() -> Vec<String> {
     std::env::current_dir().map_or_else(|_| Vec::new(), |directory| spellings(&directory))
 }
 
-/// The spellings of the existing directory `directory`: its identity, then
-/// the spelling given, each when it can be read as text.
 fn spellings(directory: &Path) -> Vec<String> {
     yamaa_adapters::file_configuration::directory_identity(directory)
         .ok()
@@ -351,12 +290,10 @@ fn spellings(directory: &Path) -> Vec<String> {
         .collect()
 }
 
-/// `n` and the noun, singular for 1.
 pub(crate) fn count(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
-/// `text` with every character outside printable ASCII escaped (rule 5).
 pub(crate) fn ascii(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for character in text.chars() {
@@ -365,7 +302,6 @@ pub(crate) fn ascii(text: &str) -> String {
     out
 }
 
-/// Append `character` to `out`, escaped unless it is printable ASCII.
 fn escape(out: &mut String, character: char) {
     match character {
         ' '..='~' => out.push(character),
@@ -383,20 +319,12 @@ fn escape(out: &mut String, character: char) {
     }
 }
 
-/// The most value rows a table's preview prints: a longer table prints the
-/// first half and the last half of them, around a `...` line.
 const PREVIEW_ROWS: usize = 10;
-/// The most columns a table's preview prints, the table's first ones.
 const PREVIEW_COLUMNS: usize = 8;
-/// The most characters one cell of a table's preview prints.
 const CELL_WIDTH: usize = 20;
-/// What marks the rows and the columns a preview leaves out, and ends a cut
-/// cell.
 const ELIDED: &str = "...";
 
-/// A table's printed preview (D43, P-PRINT-1, #3030 D167): the header, then,
-/// when the table has columns, its name row, its type row and its value rows
-/// ([`Table::preview`]).
+/// A table's printed preview (D43, P-PRINT-1, #3030 D167).
 pub(crate) fn preview(table: &Table) -> String {
     let header = format!(
         "yamaa.Table: {}",
@@ -413,7 +341,7 @@ pub(crate) fn preview(table: &Table) -> String {
     } else {
         (rows, rows)
     };
-    // The cells of each line below the header; `None` is the `...` line.
+    // `None` is the `...` line.
     let mut grid = vec![
         Some(
             (0..shown)
@@ -457,9 +385,6 @@ pub(crate) fn preview(table: &Table) -> String {
     lines.join("\n")
 }
 
-/// One line of a preview: each cell padded to its column's width, the
-/// columns two spaces apart, then the `...` column when columns were left
-/// out. No line ends in a space.
 fn laid_out(cells: &[String], widths: &[usize], elided: bool) -> String {
     let mut line = String::new();
     for (index, (cell, width)) in cells.iter().zip(widths).enumerate() {
@@ -476,8 +401,7 @@ fn laid_out(cells: &[String], widths: &[usize], elided: bool) -> String {
     line
 }
 
-/// `text` as one cell of a preview, in ASCII with the escapes of rule 5.
-/// When that prints more than 20 characters, the cell keeps the whole
+/// When `text` prints more than 20 characters, the cell keeps the whole
 /// characters that print at most 17, never part of an escape, then `...`.
 fn cell(text: &str) -> String {
     let mut out = String::new();
@@ -496,11 +420,10 @@ fn cell(text: &str) -> String {
     out
 }
 
-/// The text of the value at `row` of `column`: `null` when it is missing, a
-/// float in VALUE-8's canonical text (a nonfinite float is missing, as at the
-/// scalar boundary), a date, datetime or time in VALUE-17's, and a list as its
-/// items' texts joined by `, ` in brackets. A date or datetime outside the
-/// years 1 to 9999, which no engine table holds, prints `?`.
+/// A float prints in VALUE-8's canonical text (a nonfinite float is missing,
+/// as at the scalar boundary), a date, datetime or time in VALUE-17's. A date
+/// or datetime outside the years 1 to 9999, which no engine table holds,
+/// prints `?`.
 fn value(column: &PublicColumn, row: usize) -> Cow<'_, str> {
     if column.is_missing(row) {
         return Cow::Borrowed("null");
@@ -620,9 +543,6 @@ mod tests {
         );
     }
 
-    /// A located issue's file is canonical, as compilation spells it, and a
-    /// lint finding's file is the path given, made absolute: each prints
-    /// relative to the current directory however the directory is spelled.
     #[test]
     fn a_file_prints_relative_to_every_spelling_of_its_directory() {
         // The temporary directory as the environment spells it: on Windows
@@ -642,8 +562,6 @@ mod tests {
         }
         #[cfg(windows)]
         {
-            // Another drive-letter case, every name in capitals, and the
-            // verbatim prefix.
             let text = canonical.to_str().unwrap();
             let (drive, rest) = text.split_at(1);
             spellings_of.extend(
@@ -832,7 +750,6 @@ mod tests {
             missing.code,
             missing.rule.as_deref().unwrap()
         )));
-        // The message's non-ASCII value prints escaped.
         assert!(missing_line.contains("in/\\xe9.csv"), "{missing_line}");
         assert!(issue_line(rejected, &[]).ends_with(&format!(" [{}]", rejected.code)));
         assert_eq!(
@@ -869,7 +786,6 @@ mod tests {
         );
     }
 
-    /// A table of these columns in one batch.
     fn table(columns: Vec<(&str, PublicColumn)>) -> Table {
         let columns = columns
             .into_iter()
@@ -878,8 +794,6 @@ mod tests {
         Table::from_public(PublicTable::new(columns).unwrap())
     }
 
-    /// A table of `columns` integer columns named `A`, `B` and so on, each
-    /// holding the row numbers from 1, in batches of these sizes.
     fn numbered(columns: u8, batches: &[usize]) -> Table {
         let rows = batches.iter().sum::<usize>() as i64;
         let columns = (0..columns)
@@ -891,14 +805,12 @@ mod tests {
         Table::from_public(PublicTable::chunked(columns, batches.to_vec()).unwrap())
     }
 
-    /// The text of every value of `column`.
     fn texts(column: &PublicColumn) -> Vec<String> {
         (0..column.len())
             .map(|row| value(column, row).into_owned())
             .collect()
     }
 
-    /// A list column of text items, `None` for a missing item or list.
     fn text_lists(lists: &[Option<&[Option<&str>]>]) -> PublicColumn {
         let mut column = List::new(PublicColumn::Str(Text::default()));
         for list in lists {

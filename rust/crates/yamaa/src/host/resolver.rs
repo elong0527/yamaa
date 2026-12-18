@@ -4,21 +4,17 @@
 //!
 //! Every operation reads through one resolver: the engine's own local file
 //! resolver unless [`crate::EngineOptions::with_resolver`] supplies another.
-//! A resolver may serve local objects, opaque URI identities or warehouse
-//! data. References are immutable host identities, never content digests.
-//! Only public resource facts cross this boundary. A refused request is a
-//! [`ResolverFailure`], which the engine reports as an issue: of the result
-//! the operation builds, or of the `Rejected` [`Failure`](crate::Failure)
-//! that refuses an operation with no result to hold it, such as `read_odm`,
-//! `file_type` or a save. No `Failure` carries the `ResolverFailure`
-//! itself.
+//! References are immutable host identities, never content digests. A refused
+//! request is a [`ResolverFailure`], which the engine reports as an issue: of
+//! the result the operation builds, or of the `Rejected`
+//! [`Failure`](crate::Failure) that refuses an operation with no result to
+//! hold it. No `Failure` carries the `ResolverFailure` itself.
 
 use std::sync::Arc;
 
 use crate::table::InputFrame;
 use yamaa_adapters::host_resources::Resolver as AdapterResolver;
 
-/// A resolver operation.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ResolverOperation {
@@ -49,7 +45,6 @@ impl ResolverOperation {
     }
 }
 
-/// A resolver resource kind.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ResolverKind {
@@ -87,9 +82,7 @@ impl ResolverKind {
 pub enum ResourceKind {
     /// A regular file, reported where a directory is required.
     File,
-    /// A directory.
     Directory,
-    /// A symbolic link.
     SymbolicLink,
     /// A Windows directory junction.
     Junction,
@@ -97,7 +90,6 @@ pub enum ResourceKind {
     ReparsePoint,
     /// A FIFO, socket, device or any other entry.
     Other,
-    /// No entry.
     Missing,
 }
 
@@ -160,7 +152,6 @@ pub struct ResolverReply {
 }
 
 impl ResolverReply {
-    /// Reply with an immutable reference plus optional capture payload.
     pub fn new(reference: String, bytes: Option<Arc<[u8]>>, frame: Option<InputFrame>) -> Self {
         Self {
             reference,
@@ -170,7 +161,7 @@ impl ResolverReply {
     }
 }
 
-/// A caller-supplied resolver failure, carrying its stable code and message.
+/// A caller-supplied resolver failure.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ResolverFailure {
@@ -184,7 +175,6 @@ impl ResolverFailure {
         self.code
     }
 
-    /// Return the resolver failure message.
     pub fn message(&self) -> &str {
         &self.message
     }
@@ -270,7 +260,6 @@ pub struct MemoryResolver {
 }
 
 impl MemoryResolver {
-    /// Create an empty memory resolver.
     pub fn new() -> Self {
         Self {
             inner: yamaa_adapters::host_resources::MemoryResolver::default(),
@@ -310,7 +299,6 @@ impl MemoryResolver {
         self.inner.published(reference)
     }
 
-    /// Count staged provisional objects.
     pub fn staged_count(&self) -> usize {
         self.inner.staged_count()
     }

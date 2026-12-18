@@ -1,17 +1,10 @@
-//! The type a yamaa file declares in its `type` header (SCHEMA-2): `spec`,
-//! `project`, `codelists`, `analysis_results` or `function`. The command line
-//! reads it with [`Engine::file_type`] to choose what a command runs (#3030
-//! D122); the hosts do not call it, since each of their calls names the type
-//! it reads.
-//! [`crate::schema()`] takes a type, as written, and gives its JSON Schema.
+//! The type a yamaa file declares in its `type` header (SCHEMA-2).
 
 use crate::engine::Engine;
 use crate::error::Failure;
 use crate::text::Action;
 
-/// The file types as written, one for each [`FileType`] in declaration order:
-/// the closed vocabulary of the `type` header and of the type
-/// [`crate::schema()`] takes.
+/// The file types as written, one for each [`FileType`] in declaration order.
 pub const FILE_TYPES: &[&str] = &[
     "spec",
     "project",
@@ -24,21 +17,15 @@ pub const FILE_TYPES: &[&str] = &[
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileType {
-    /// A specification, `type: spec`.
     Spec,
-    /// A project file, `type: project`.
     Project,
-    /// A codelist file, `type: codelists`.
     Codelists,
-    /// An analysis results file, `type: analysis_results`.
     AnalysisResults,
-    /// A function file, `type: function`.
     Function,
 }
 
 impl FileType {
-    /// The type as a file writes it: `spec`, `project`, `codelists`,
-    /// `analysis_results` or `function`, one of [`FILE_TYPES`].
+    /// The type as a file writes it, one of [`FILE_TYPES`].
     pub fn as_str(self) -> &'static str {
         self.into_core().name()
     }

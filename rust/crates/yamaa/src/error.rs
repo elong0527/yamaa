@@ -1,27 +1,13 @@
 //! The one error of every facade operation, [`Failure`], and the
 //! facade-owned failures it can carry.
 //!
-//! Every fallible facade operation returns `Result<_, Failure>` (#3765): a
-//! check, run, stream, resolve or submission, a project's names and listed
-//! specifications, a save, `read_odm`, `file_type`, `save_table`, `lint` and
-//! `schema`, and a streamed run's result and reader. A failure's
-//! [`FailureKind`] says what refused the operation, and its message is the
-//! hosts' error text (D39). Internal error enums (per-module failures, decode
-//! failures, resource errors) never appear in a facade signature; they
-//! convert into these types at the boundary.
+//! Every fallible facade operation returns `Result<_, Failure>` (#3765). A
+//! failure's [`FailureKind`] says what refused the operation, and its message
+//! is the hosts' error text (D39).
 //!
 //! The ports keep their own errors, which a `Failure` never carries, in
-//! [`crate::host`] (#3766): [`FunctionError`] and [`CallError`] are the
-//! project-function port's, with [`LockSyntaxError`] for its lock helper,
-//! and [`ResolverFailure`] the resolver's.
-//! [`InputFrame::import`](crate::InputFrame::import), a value constructor
-//! with no action to name, keeps [`TableError`]. Each carries a stable code
-//! and a message.
-//!
-//! [`FunctionError`]: crate::host::functions::FunctionError
-//! [`CallError`]: crate::host::functions::CallError
-//! [`LockSyntaxError`]: crate::host::functions::LockSyntaxError
-//! [`ResolverFailure`]: crate::host::resolver::ResolverFailure
+//! [`crate::host`] (#3766). [`InputFrame::import`](crate::InputFrame::import),
+//! a value constructor with no action to name, keeps [`TableError`].
 
 use crate::diagnostic::{Diagnostic, Report};
 use crate::table::Table;
@@ -41,31 +27,26 @@ pub struct Failure {
     /// ASTDY reads TRTSDT, which is declared after it [forward_reference,
     /// COLUMN-5] (and 2 more issues)`, or, for a failure no issue explains,
     /// what failed, such as `cannot read adae.yaml: operation cancelled`.
-    /// Only ASCII; see [`crate::text`].
+    /// Only ASCII.
     pub message: String,
     /// The issues table both hosts attach to their error (D28).
     pub issues: Table,
-    /// The same issues as typed records, first issue first, for the command
-    /// line's printed lines and JSON.
+    /// The same issues as typed records, first issue first.
     pub diagnostics: Vec<Diagnostic>,
     /// The files a refused save wrote before it stopped, such as a failed
     /// run's report, in publication order and spelled as `save` returns
     /// them; empty for any other refusal.
     pub paths: Vec<String>,
     /// The original progress callback exception, when the host supplied one.
-    /// Bindings chain this opaque payload onto the refusal without rerendering it.
     pub(crate) cause: Option<crate::host::functions::HostPayload>,
 }
 
-/// What refused a facade operation, the kind of a [`Failure`]: its issues,
-/// or one of the failures that no issue explains, each carrying what names
-/// it. A table's failure is boxed, so every `Result<_, Failure>` stays
-/// small.
+/// What refused a facade operation, the kind of a [`Failure`]. A table's
+/// failure is boxed, so every `Result<_, Failure>` stays small.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FailureKind {
-    /// The operation was refused with issues: the failure's `diagnostics`
-    /// and `issues`.
+    /// The operation was refused with issues.
     Rejected,
     /// The operation was cancelled: its token was cancelled, or a project
     /// function raised the host's interrupt, as
@@ -84,14 +65,11 @@ pub enum FailureKind {
     /// it; `stream_taken`, its output stream was already started or read;
     /// `stream_open`, its result was asked for while a reader's stream has
     /// not ended; and `busy`, another call, such as a project function its
-    /// build called, uses it. See [`crate::stream`].
+    /// build called, uses it.
     Stream { code: &'static str },
 }
 
 impl FailureKind {
-    /// What a failure of this kind says after its action when no issue
-    /// explains it; none for a refusal with issues, whose first issue
-    /// speaks.
     fn detail(&self) -> Option<String> {
         let detail = match self {
             Self::Rejected => return None,
@@ -117,7 +95,6 @@ impl FailureKind {
 }
 
 impl Failure {
-    /// The refusal of `action` that `report`'s issues explain.
     pub(crate) fn rejected(action: Action<'_>, report: &Report) -> Self {
         Self {
             kind: FailureKind::Rejected,
@@ -129,8 +106,6 @@ impl Failure {
         }
     }
 
-    /// The refusal of `action` for a failure of `kind` that no issue
-    /// explains: the kind's own detail follows the action.
     pub(crate) fn of(action: Action<'_>, kind: FailureKind) -> Self {
         let detail = kind.detail();
         Self {
@@ -140,12 +115,10 @@ impl Failure {
         }
     }
 
-    /// The cancellation of `action`.
     pub(crate) fn cancelled(action: Action<'_>) -> Self {
         Self::of(action, FailureKind::Cancelled)
     }
 
-    /// The same refusal, after a save wrote `paths`.
     pub(crate) fn with_paths(mut self, paths: Vec<String>) -> Self {
         self.paths = paths;
         self
@@ -158,8 +131,6 @@ impl Failure {
         self
     }
 
-    /// The refusal of `action` that `issues`, which no file locates,
-    /// explain.
     pub(crate) fn from_issues(
         action: Action<'_>,
         issues: &[yamaa_core::diagnostic::Diagnostic],
@@ -167,7 +138,6 @@ impl Failure {
         Self::rejected(action, &Report::from_issues(issues))
     }
 
-    /// A refusal that one registered finding explains.
     pub(crate) fn from_finding(
         action: Action<'_>,
         finding: yamaa_core::diagnostic::Diagnostic,
@@ -184,18 +154,15 @@ impl std::fmt::Display for Failure {
 
 impl std::error::Error for Failure {}
 
-/// A table that could not be built or imported, carrying its stable code and
-/// message.
+/// A table that could not be built or imported.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TableError {
     code: &'static str,
     message: String,
-    /// The frame column an import refused, when one is to blame.
     column: Option<FrameColumn>,
 }
 
-/// `table failure (<code>): <message>`, as a failure's detail names it.
 impl std::fmt::Display for TableError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "table failure ({}): {}", self.code, self.message)
@@ -204,9 +171,8 @@ impl std::fmt::Display for TableError {
 
 impl std::error::Error for TableError {}
 
-/// A host frame's column that an import refused: its name, its Arrow type,
-/// and for a value, the value's one-based record in the stream and the
-/// stable name of why it is refused.
+/// A host frame's column that an import refused: for a value, the value's
+/// one-based record in the stream and the stable name of why it is refused.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct FrameColumn {
     name: String,
@@ -215,11 +181,9 @@ struct FrameColumn {
 }
 
 impl TableError {
-    /// Attach a frame import failure to the specification operation and its
-    /// input alias. Both hosts use this diagnostic projection: a validation
+    /// Both hosts use this diagnostic projection: a validation
     /// `value_not_permitted` at `inputs.<alias>`, retaining the stable table
-    /// code and naming the refused column by its name and Arrow type (and
-    /// record), or else the import message, with no files written.
+    /// code.
     pub(crate) fn at_input(self, specification: &str, alias: &str) -> Failure {
         use yamaa_core::diagnostic::FrameCause;
         let cause = match &self.column {
@@ -243,7 +207,6 @@ impl TableError {
         self.code
     }
 
-    /// Return the table failure message.
     pub fn message(&self) -> &str {
         &self.message
     }
@@ -452,13 +415,11 @@ mod tests {
 
     /// D39's error text of one failure of each kind (#3765): the action,
     /// then the first issue's line and the count of the others for a refusal
-    /// with issues, or else the kind's own detail. Only the refusal with
-    /// issues carries them, and no failure but a save's carries paths.
+    /// with issues, or else the kind's own detail.
     #[test]
     fn a_failure_of_each_kind_names_its_action_then_what_refused_it() {
         use yamaa_core::application_issue::{Fault, Step};
-        // Two engine faults; the first is the one the message prints, its
-        // text the registry's engine fault message for the resolve step.
+        // Two engine faults; the first is the one the message prints.
         let fault = yamaa_core::diagnostic::ConditionCode::ApplicationRejected.definition();
         let issues = [Step::Resolve, Step::Execute]
             .into_iter()

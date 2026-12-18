@@ -1,87 +1,19 @@
 //! The commands that run on the `yamaa` facade (#3030 section 2.8, D12):
-//! each calls the facade as a host does, over the engine its [`Runtime`]
-//! configures, and prints the facade's own words (D37, D39, D103), so the
-//! command line and the hosts say the same thing.
+//! each calls the facade as a host does and prints the facade's own words
+//! (D37, D39, D103), so the command line and the hosts say the same thing.
+//! `--format json` prints one canonical JSON document (RFC 8785) on one line,
+//! with the keys `rust/interface/bindings.yaml` lists in
+//! `cli.commands[].json_keys`, or in `refusal_keys` where a refusal's differ.
 //!
-//! - **Text.** A result prints its summary line, a project run's member
-//!   lines and every issue's line, then the files its save wrote, one
-//!   absolute path per line in publication order (D38, D99); a refused save
-//!   prints the files it wrote before it stopped, such as a failed run's
-//!   report (PROJECT-12). A submission made without `--created` prints the
-//!   time it read for every section, `created: <time>`, after its summary
-//!   line (D129). A refusal of the call itself prints D39's error text in
-//!   place of the summary line: it carries the first issue's line, so the
-//!   lines of the other issues follow. `lint` prints each finding's line,
-//!   then its summary line; `resolve` prints the resolved specification as
-//!   canonical JSON, and `schema` the JSON Schema of a file type as the
-//!   facade gives it; `read-odm` prints only the file it saved, as an
-//!   absolute path, or, when the save is refused, D39's error text and the
-//!   lines of the other issues, as a refusal does. `conditions` prints the
-//!   condition catalogue as a table (#3700): a line of its column names, then
-//!   one line per condition, each cell separated by a tab, a list's items
-//!   joined with `, ` and a missing cell empty. `selftest` prints the
-//!   facade's report as the hosts print it (D119): its summary line, `first
-//!   failure:` when a case failed, `not covered:` when an adapter is not
-//!   covered, then the engine, language, host and platform.
-//! - **JSON** (`--format json`). One canonical JSON document (RFC 8785) on
-//!   one line, with the keys `rust/interface/bindings.yaml` lists in
-//!   `cli.commands[].json_keys`, or in `refusal_keys` where a refusal's
-//!   differ: the command and its arguments, the `status`, the issues as
-//!   objects whose `context` is an object, and the written `paths`. `resolve` prints the resolved specification itself,
-//!   and `schema` the JSON Schema itself (D149); a refusal of either prints
-//!   the command's document, which echoes its arguments: `resolve`'s `path`
-//!   and `spec`, and `schema`'s `type` (D169). A submission's `created` is
-//!   the time its documents carry (D129); a refused submission has none, so
-//!   its `created` is `--created` as given, or null. `read-odm` names SOURCE
-//!   as its `path` and counts the items read in `rows`. Its `status` follows
-//!   the read, as a run's follows the run: a read that completed is
-//!   `succeeded` even when the save of OUT is then refused, which shows as
-//!   the save's issues and exit status 1, and only a refused read is `failed`
-//!   (D169). `conditions` gives each condition as an object with the
-//!   catalogue's columns, its lists as lists. `selftest` gives its `cases`
-//!   and the engine `info` as `--version` prints it; the adapters no case
-//!   covers are named on its printed line alone (D119).
-//! - **Exit status.** 0 when the result succeeded and its save wrote
-//!   everything, when `read-odm` saved OUT, when `resolve`, `schema` or
-//!   `conditions` printed, when no lint finding remains, and when no
-//!   selftest case failed; 1 for a `failed` or `skipped` result, a refusal,
-//!   a remaining lint finding or a failed selftest case (D68, D98). A
-//!   selftest case that this build does not cover fails nothing (D119). An
-//!   argument the facade cannot take, a value that is not UTF-8 text, exits
-//!   2.
-//!
-//! `--verbose` makes `check`, `run` and `submission` write to standard error
-//! (#3762), never to standard output: one line per progress event,
-//! `<name>: <phase> <kind>`, with a partition's number and records or an
-//! end's outcome, such as `dm.yaml: derivation end: succeeded`; then, for
-//! each run, how it divided its driver input (#3794),
-//! `<name>: partitions <strategy> <count>`, such as
-//! `dm.yaml: partitions key_bounded 1`; then the timings table as the
-//! facade's `Timings::lines` gives it: a line of its column names, then one
-//! line per phase, each cell separated by a tab.
+//! A result prints the files its save wrote, one absolute path per line in
+//! publication order (D38, D99); a refused save prints the files it wrote
+//! before it stopped, such as a failed run's report (PROJECT-12).
 //!
 //! `check`, `run`, `submission` and `resolve` dispatch on the type their PATH
 //! declares in its `type:` header, which the facade reads before anything
-//! else reads the file (D122). A spec is checked, run or resolved alone, or
-//! checked through `--parent` as a fragment on the spec that flag names
-//! (#3694); a project is checked or run whole, or through `--spec NAME` one
-//! specification it lists, or through `--section` one section, and
-//! `submission` composes it.
-//! A file the facade cannot type is a file problem it explains with issues,
-//! so the call is refused with exit status 1 (D68, D125): a path it cannot
-//! read, a file written in language version 0.5, which declares
-//! `schema_version`, or a `type` naming no file type. A PATH whose type the
-//! command does not take, at all or with the flags given, such as `--spec`
-//! with a spec or `--parent` with a project, is a usage error, which exits 2.
-//! `selftest` takes no PATH: it runs the cases the facade carries as the
-//! runtime's host, the binary's claiming no host language (D108, D123). `read-odm SOURCE OUT` reads SOURCE as the hosts' `read_odm()` reads
-//! it, then saves the item table to OUT, whose extension selects CSV or
-//! Parquet (D134). The facade decides both: a SOURCE it cannot read, a bound
-//! below its minimum, and an OUT with another extension, which it refuses
-//! before writing anything, are refusals with exit status 1. `schema TYPE`
-//! passes TYPE to the facade as given, so a TYPE that names no file type is
-//! the facade's refusal, `unexpected_file_type`, with exit status 1, as an
-//! unknown section is (D98, D149).
+//! else reads the file (D122). A file the facade cannot type is a file
+//! problem it explains with issues, so the call is refused with exit status 1
+//! (D125).
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -95,11 +27,8 @@ use crate::{
     ProjectRun, Run, Status, SubmissionOptions, Summary, Timings,
 };
 
-/// What became of a command.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Execution {
-    /// The command ran: what it prints on standard output, what `--verbose`
-    /// adds on standard error once it ran, and its exit status, 0 or 1.
     Ran {
         stdout: String,
         stderr: String,
@@ -110,7 +39,6 @@ pub(crate) enum Execution {
     Refused(Usage),
 }
 
-/// Run `call` over `runtime` and render what it prints in `format`.
 pub(crate) fn execute(
     call: &Call,
     format: Format,
@@ -148,8 +76,6 @@ struct Verbose {
 }
 
 impl Verbose {
-    /// Keep the lines of `timings`, the result's, for standard error: each
-    /// run's division, then the table.
     fn timings(&self, timings: &Timings) {
         if self.on {
             *self.timings.borrow_mut() = timings
@@ -167,9 +93,6 @@ impl Verbose {
     }
 }
 
-/// One progress event's line on standard error: `<name>: <phase> <kind>`,
-/// then a partition's or batch's number and size, or an end's outcome, such
-/// as `dm.yaml: derivation end: succeeded`.
 fn progress_line(event: &ProgressEvent) -> String {
     let mut line = format!(
         "{}: {} {}",
@@ -193,23 +116,18 @@ fn progress_line(event: &ProgressEvent) -> String {
     line
 }
 
-/// One JSON document's members, in key order.
 type Document = BTreeMap<String, ContextValue>;
 
-/// What one command prints, in both formats, and its exit status. The text
-/// lines and the JSON text are built together, so they say the same thing.
+/// The text lines and the JSON text are built together, so they say the same
+/// thing.
 struct Printed {
     lines: Vec<String>,
-    /// The canonical JSON text `--format json` prints, without its line
-    /// feed: a document the command builds, or JSON text the facade gives
-    /// as it is.
+    /// The canonical JSON text `--format json` prints, without its line feed.
     json: String,
     status: u8,
 }
 
 impl Printed {
-    /// The command's output in `format`, with the `timings` lines `--verbose`
-    /// writes to standard error after it.
     fn render(self, format: Format, timings: Vec<String>) -> Execution {
         let stdout = match format {
             Format::Text => self.lines.iter().map(|line| format!("{line}\n")).collect(),
@@ -235,7 +153,6 @@ fn texts(values: &[String]) -> ContextValue {
     ContextValue::List(values.iter().map(|value| text(value)).collect())
 }
 
-/// A flag's value as text, or null when the flag was not given.
 fn optional(value: Option<&str>) -> ContextValue {
     value.map_or(ContextValue::Null, text)
 }
@@ -244,7 +161,6 @@ fn issues(diagnostics: &[Diagnostic]) -> ContextValue {
     ContextValue::List(diagnostics.iter().map(Diagnostic::to_value).collect())
 }
 
-/// One JSON object of `(key, value)` members.
 fn object<const N: usize>(members: [(&str, ContextValue); N]) -> ContextValue {
     ContextValue::Map(
         members
@@ -254,10 +170,6 @@ fn object<const N: usize>(members: [(&str, ContextValue); N]) -> ContextValue {
     )
 }
 
-/// The engine information as one object with `cli.json.info_keys`, as
-/// `--version` prints it and `selftest` reports it. The command line runs on
-/// no interpreter, so its `host_version` is null; a host package's entry
-/// names its interpreter's.
 pub(crate) fn info(info: &Info) -> ContextValue {
     object([
         ("version", text(info.version)),
@@ -272,7 +184,6 @@ pub(crate) fn info(info: &Info) -> ContextValue {
     ])
 }
 
-/// The document of `command`, with the arguments it names as `(key, value)`.
 fn document<const N: usize>(command: &str, arguments: [(&str, ContextValue); N]) -> Document {
     std::iter::once(("command", text(command)))
         .chain(arguments)
@@ -280,7 +191,6 @@ fn document<const N: usize>(command: &str, arguments: [(&str, ContextValue); N])
         .collect()
 }
 
-/// The exit status of a result whose status is `status`.
 fn exit(status: Status) -> u8 {
     if status == Status::Succeeded {
         SUCCEEDED
@@ -289,10 +199,9 @@ fn exit(status: Status) -> u8 {
     }
 }
 
-/// The lines of a result's summary before its first issue's: the summary
-/// line and any member lines, which the command line prints before every
-/// issue's line. `issues` are the result's own, read with its summary, which
-/// ends with the first issue's line exactly when they are not empty.
+/// The lines of a result's summary before its first issue's. `issues` are
+/// the result's own, read with its summary, which ends with the first issue's
+/// line exactly when they are not empty.
 fn heading(summary: &Summary, issues: &[Diagnostic]) -> Vec<String> {
     let mut lines = summary.lines().map(str::to_owned).collect::<Vec<_>>();
     if !issues.is_empty() {
@@ -301,13 +210,10 @@ fn heading(summary: &Summary, issues: &[Diagnostic]) -> Vec<String> {
     lines
 }
 
-/// A result's printed form: its summary line and member lines, every issue,
-/// then, after a save, the files it wrote. `issues` are the result's issues
-/// read after its save, which a save's own failure joins. A refused save's
-/// issues that the result does not hold, such as `nothing_to_save`, print
-/// after the result's own, and the save's paths are those written before it
-/// stopped. The status describes the operation, not the save, so a refused
-/// save of a result that succeeded keeps `succeeded` and exits 1.
+/// A refused save's issues that the result does not hold, such as
+/// `nothing_to_save`, print after the result's own. The status describes the
+/// operation, not the save, so a refused save of a result that succeeded
+/// keeps `succeeded` and exits 1.
 fn result(
     mut document: Document,
     summary: &Summary,
@@ -354,19 +260,15 @@ fn result(
     }
 }
 
-/// A refusal's printed form: D39's error text, which carries the first
-/// issue's line and counts the others, then each other issue's line, so
-/// every issue prints once, then the files written before it. Its JSON is
-/// the command's document with the status `failed`, every issue and, for a
-/// command that writes, the paths.
 fn refusal(document: Document, failure: Failure) -> Printed {
     refusal_with(document, Status::Failed, failure)
 }
 
-/// A refusal printed as [`refusal`] prints it, with exit status 1, whose
-/// JSON `status` is `status`: `failed` when the call itself is refused, or
-/// the status of the result whose save was refused, since `status`
-/// describes the result, not the save (D36, D169).
+/// D39's error text carries the first issue's line, then each other issue's
+/// line follows, so every issue prints once. The JSON `status` is `failed`
+/// when the call itself is refused, or the status of the result whose save
+/// was refused, since `status` describes the result, not the save (D36,
+/// D169).
 fn refusal_with(mut document: Document, status: Status, failure: Failure) -> Printed {
     let mut lines = vec![failure.message];
     lines.extend(failure.diagnostics.iter().skip(1).map(Diagnostic::text));
@@ -383,8 +285,8 @@ fn refusal_with(mut document: Document, status: Status, failure: Failure) -> Pri
     }
 }
 
-/// `value` as text: the facade takes paths, names and times as UTF-8 text,
-/// so a value that is not is an argument it cannot take.
+/// The facade takes paths, names and times as UTF-8 text, so a value that is
+/// not is an argument it cannot take.
 fn utf8<'a>(call: &Call, what: &str, value: &'a OsStr) -> Result<&'a str, Execution> {
     value.to_str().ok_or_else(|| {
         Execution::Refused(Usage(format!(
@@ -395,12 +297,10 @@ fn utf8<'a>(call: &Call, what: &str, value: &'a OsStr) -> Result<&'a str, Execut
     })
 }
 
-/// The command's first positional argument as text.
 fn path(call: &Call) -> Result<&str, Execution> {
     utf8(call, "PATH", &call.arguments[0])
 }
 
-/// The value given to `flag` as text, when the flag was given.
 fn flag<'a>(call: &'a Call, flag: &str) -> Result<Option<&'a str>, Execution> {
     call.value(flag)
         .map(|value| utf8(call, flag, value))
@@ -408,8 +308,7 @@ fn flag<'a>(call: &'a Call, flag: &str) -> Result<Option<&'a str>, Execution> {
 }
 
 /// A PATH whose declared type the command does not take, at all or in the
-/// form `how` names, such as `with --spec`: a usage error, which exits 2
-/// (D68).
+/// form `how` names: a usage error, which exits 2 (D68).
 fn not_taken(call: &Call, path: &str, file_type: FileType, how: Option<&str>) -> Execution {
     let how = how.map_or_else(String::new, |how| format!(" {how}"));
     Execution::Refused(Usage(format!(
@@ -420,21 +319,14 @@ fn not_taken(call: &Call, path: &str, file_type: FileType, how: Option<&str>) ->
 }
 
 /// The command line's engine over `runtime` for a command that calls no
-/// project function: its options, with the partitions every client builds
-/// over ([`Partitions::client_default`]). The binary's runtime claims no host
-/// language (#3030 section 2.10, D123): it reads no project's
-/// `environments.<host>` entry, so it verifies no lock and activates nothing,
-/// a build that calls a project function is refused before it reads data, and
-/// every other build runs as a host runs it (section 2.3, D110). A host's
-/// runtime brings its installed project functions, so the same command runs
-/// them as the host does.
+/// project function. The binary's runtime claims no host language (#3030
+/// section 2.10, D123): a build that calls a project function is refused
+/// before it reads data, and every other build runs as a host runs it
+/// (section 2.3, D110).
 fn engine(call: &Call, runtime: &dyn Runtime) -> Result<Engine, Execution> {
     options(call, runtime, None).map(Engine::new)
 }
 
-/// The options of every engine the command line builds over `runtime`, with
-/// the `functions` a `run` settled on. A runtime that cannot run them says
-/// why, which is a usage error.
 fn options(
     call: &Call,
     runtime: &dyn Runtime,
@@ -447,9 +339,8 @@ fn options(
 }
 
 /// The command line's [`engine`], deriving up to `--threads N` partitions
-/// of one run at once when `call` gives it (#4193), and which under
-/// `--verbose` writes each progress event through the runtime's reporter as
-/// it happens (#3762). An `N` of 0 is an argument the facade cannot take.
+/// of one run at once (#4193), and which under `--verbose` writes each
+/// progress event through the runtime's reporter as it happens (#3762).
 fn reporting(
     call: &Call,
     verbose: &Verbose,
@@ -487,11 +378,8 @@ fn reporting(
     }))
 }
 
-/// `yamaa check PATH`: `s.check()` of a spec, `p.check()` of a project, or,
-/// with `--spec NAME`, `p.spec(name).check()`, or, with `--parent`,
-/// `s.check(parent)` of a spec, a fragment checked on the spec that flag
-/// names as its parent (#3694). The arguments give `--spec` or `--parent`,
-/// not both.
+/// `yamaa check PATH`: with `--parent`, a fragment checked on the spec that
+/// flag names as its parent (#3694).
 fn check(
     call: &Call,
     token: &CancellationToken,
@@ -543,19 +431,6 @@ fn check(
     })
 }
 
-/// `yamaa run PATH`: `s.run()` of a spec, `p.run()` of a project, or, with
-/// `--spec NAME` or `--section SECTION`, `p.spec(name).run()` or
-/// `p.run(section)`; then `save()`.
-///
-/// A run of a project over a runtime that settles the project functions a
-/// run calls, the binary's, settles their language first: `--host`, or else
-/// the one language the project file names
-/// ([`crate::ProjectRequest::host_languages`]), with `--interpreter` naming the
-/// interpreter that runs them; a project that names no one language runs
-/// as a build without project functions does, and refuses a call of one.
-/// The `host` of the JSON document is the language settled on, or null. A
-/// host package's runtime runs its own functions, so `--host` and
-/// `--interpreter` are usage errors there, as both are with a spec PATH.
 fn run(
     call: &Call,
     token: &CancellationToken,
@@ -615,8 +490,7 @@ fn run(
                 Err(failure) => refusal(document, failure),
             }
         }
-        // Every section, or the one named; an unknown section refuses the
-        // run (D98).
+        // An unknown section refuses the run (D98).
         (FileType::Project, None, section) => {
             match engine
                 .project(path)
@@ -657,11 +531,8 @@ fn run(
 
 /// The language of the project functions a `run` of `path` calls, for a
 /// runtime that settles them: `--host`, or the one language the project
-/// names, read with `plain`; none for a project that names no one language,
-/// and for every run of a runtime that settles none. `--host` and
-/// `--interpreter` are usage errors with a spec PATH, which calls no project
-/// function, with a runtime that settles none, and, for `--interpreter`
-/// alone, with a project that names no one language.
+/// names; none for a project that names no one language, and for every run
+/// of a runtime that settles none.
 fn settle(
     call: &Call,
     plain: &Engine,
@@ -730,8 +601,6 @@ fn settle(
     }
 }
 
-/// One specification's run, then its save, which polls `token`; a refusal of
-/// the run names the specification's path.
 fn saved(
     document: Document,
     run: Result<Run, Failure>,
@@ -756,10 +625,9 @@ fn saved(
     }
 }
 
-/// A project run's members in run order, as `cli.json.member_keys` gives
-/// them, each named as its member line names it: by its listed name or, for
-/// a listing that could not be read, by its path as the project file writes
-/// it (D130).
+/// Each member is named as its member line names it: by its listed name or,
+/// for a listing that could not be read, by its path as the project file
+/// writes it (D130).
 fn members(runs: &ProjectRun) -> ContextValue {
     ContextValue::List(
         runs.members()
@@ -782,10 +650,8 @@ fn members(runs: &ProjectRun) -> ContextValue {
     )
 }
 
-/// `yamaa submission PROJECT [--section SECTION] [--created TIME]`:
-/// `p.submission(section, created)`, then `save()`. Without `--created`,
-/// the submission reads the clock once for every section, and prints the
-/// time it read after its summary line (D129).
+/// Without `--created`, the submission reads the clock once for every
+/// section, and prints the time it read after its summary line (D129).
 fn submission(
     call: &Call,
     token: &CancellationToken,
@@ -841,15 +707,11 @@ fn submission(
             }
             printed
         }
-        // An unknown section refuses the submission (D98).
         Err(failure) => refusal(document, failure),
     })
 }
 
-/// `yamaa resolve PATH`: `s.resolve()` of a spec, or, with `--spec NAME`,
-/// `p.spec(name).resolve()` of a project, printed as canonical JSON in both
-/// formats. A project has no resolved form of its own, so it needs
-/// `--spec`.
+/// A project has no resolved form of its own, so it needs `--spec`.
 fn resolve(call: &Call, runtime: &dyn Runtime) -> Result<Printed, Execution> {
     let path = path(call)?;
     let name = flag(call, "--spec")?;
@@ -879,8 +741,6 @@ fn resolve(call: &Call, runtime: &dyn Runtime) -> Result<Printed, Execution> {
     })
 }
 
-/// JSON text printed as it is in both formats, as `resolve` and `schema`
-/// print theirs, with exit status 0.
 fn verbatim(json: String) -> Printed {
     Printed {
         lines: vec![json.clone()],
@@ -889,15 +749,8 @@ fn verbatim(json: String) -> Printed {
     }
 }
 
-/// `yamaa read-odm SOURCE OUT`: `read_odm(source, ...)` with the archive
-/// member and bounds given, then the table saved to OUT, whose extension
-/// selects the csv or parquet profile (D134). It prints the one path the save
-/// wrote. A refused read names SOURCE and a refused save names OUT, each as
-/// given (D39); a refused save writes nothing. The JSON `rows` counts the
-/// items read, so it is null only when the read is refused, and the `status`
-/// follows the read: `succeeded` once the items are read, even when the save
-/// is then refused, which its issues and exit status 1 report, and `failed`
-/// only for a refused read (D169).
+/// `yamaa read-odm SOURCE OUT`: the table saved to OUT, whose extension
+/// selects the csv or parquet profile (D134).
 fn read_odm(call: &Call, runtime: &dyn Runtime) -> Result<Printed, Execution> {
     let source = utf8(call, "SOURCE", &call.arguments[0])?;
     let out = utf8(call, "OUT", &call.arguments[1])?;
@@ -942,15 +795,11 @@ fn read_odm(call: &Call, runtime: &dyn Runtime) -> Result<Printed, Execution> {
                 status: SUCCEEDED,
             }
         }
-        // The read completed, so its result succeeded: the refused save
-        // prints D39's error text and exits 1, and its issues are the JSON
-        // `issues` (D169).
+        // The read completed, so its result succeeded (D169).
         Err(failure) => refusal_with(document, Status::Succeeded, failure),
     })
 }
 
-/// `yamaa lint [--fix] PATH...`: `lint(paths, fix)`. A refusal adds the
-/// issues to the lint document's keys.
 fn lint(call: &Call) -> Result<Printed, Execution> {
     let paths = call
         .arguments
@@ -986,13 +835,10 @@ fn lint(call: &Call) -> Result<Printed, Execution> {
     })
 }
 
-/// `yamaa schema TYPE`: `schema(file_type)`, the JSON Schema of a file type
-/// as the canonical JSON text the facade gives, printed as it is in both
-/// formats (D149). TYPE goes to the facade as given: one that names none of
-/// the file types is the facade's refusal, `unexpected_file_type`
-/// (SCHEMA-2). Its JSON holds the command, the status and the issue, and
-/// echoes TYPE as given as `type`, as a refused `resolve` echoes its `path`
-/// and `spec` (D169).
+/// `yamaa schema TYPE`: the JSON Schema of a file type, printed as it is in
+/// both formats (D149). TYPE goes to the facade as given: one that names none
+/// of the file types is the facade's refusal, `unexpected_file_type`
+/// (SCHEMA-2). Its JSON echoes TYPE as given as `type` (D169).
 fn schema(call: &Call) -> Result<Printed, Execution> {
     let file_type = utf8(call, "TYPE", &call.arguments[0])?;
     Ok(match crate::schema(file_type) {
@@ -1001,11 +847,7 @@ fn schema(call: &Call) -> Result<Printed, Execution> {
     })
 }
 
-/// `yamaa conditions`: `conditions()`, the condition catalogue (#3700). It
-/// prints the facade's table lines: the column names, then one line per
-/// condition. Its JSON holds the status, which nothing can make `failed`,
-/// and each condition with `cli.json.condition_keys`, in name order. It
-/// exits 0.
+/// `yamaa conditions`: `conditions()`, the condition catalogue (#3700).
 fn conditions() -> Printed {
     let catalogue = crate::conditions();
     let mut document = document("conditions", []);
@@ -1029,11 +871,8 @@ fn conditions() -> Printed {
 
 /// `yamaa selftest`: `selftest()`, for the runtime's host: the command
 /// line, which runs on no interpreter (D28, D108, D123), or a host package
-/// on its interpreter. It prints the facade's report line for line, the same
-/// words as the hosts (D37, D119); its JSON holds the status, each case with
-/// `cli.json.case_keys` in list order, and the engine information. It exits 0
-/// when no case failed: a case this build does not cover is `skipped`, which
-/// fails nothing (D119).
+/// on its interpreter. It prints the facade's report line for line (D37,
+/// D119); a case this build does not cover is `skipped`, which fails nothing.
 fn selftest(runtime: &dyn Runtime) -> Printed {
     let (host, host_version) = runtime.host();
     let selftest = crate::selftest(host, host_version.as_deref());
@@ -1063,8 +902,7 @@ fn selftest(runtime: &dyn Runtime) -> Printed {
 mod tests {
     use super::*;
 
-    /// A lazy specification's summary, which stands in for a result's: its
-    /// one line, `yamaa spec p.yaml`, and no member or issue line.
+    /// A lazy specification's summary, which stands in for a result's.
     fn summary() -> Summary {
         Summary::lazy("spec", "p.yaml")
     }

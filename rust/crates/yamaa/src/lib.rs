@@ -4,70 +4,42 @@
 //! An embedder configures one [`Engine`] and calls its use cases: check, run
 //! and save, submission and resolve through the request [`Engine::spec`] or
 //! [`Engine::project`] gives, and `read_odm` and `file_type`, beside the free
-//! [`lint()`], [`schema()`], [`conditions()`], [`info()`] and [`selftest()`]. The
-//! facade wraps the existing prepare, bind, execute and publish workflow;
-//! there is no second admission or evaluation route. All physical access
-//! goes through a resolver; local files are just the default resolver. The
-//! use cases carry runnable examples, and `examples/memory.rs` runs one
-//! specification entirely from memory.
+//! [`lint()`], [`schema()`], [`conditions()`], [`info()`] and [`selftest()`]. All
+//! physical access goes through a resolver; local files are just the default
+//! resolver. The use cases carry runnable examples, and `examples/memory.rs`
+//! runs one specification entirely from memory.
 //!
 //! The command line's commands are a facade use case too: [`cli`] holds what
 //! the `yamaa` binary and the host packages' command-line entries run, over
 //! an engine their [`cli::Runtime`] configures.
 //!
 //! An embedder looks at the crate root, which re-exports what configures an
-//! engine or comes back from one: the engine, its options and requests, the
-//! results, tables and diagnostics, the [`CancellationToken`], the
-//! [`ResourceResolver`] or [`MemoryResolver`] and the [`ProjectFunctions`]
-//! of a [`HostLanguage`] that an engine is configured with, the
-//! [`InputFrame`] a resolver serves, and, with the `arrow` feature, the
-//! Arrow types of a table's Arrow form. A binding author, who implements a
-//! port, looks in [`host`] and [`scalar`]: [`scalar`] holds the values
-//! project functions exchange, and [`host::functions`] and
-//! [`host::resolver`] every other type the two ports take and return.
-//! The hidden `host_internal` module is the seam the repository's own host
-//! bindings and command line share with the facade; it is not part of the
-//! public API and any release may change it.
-//!
-//! The application layer, the adapters and core may change in any release
-//! without notice; their `pub` items are visibility for the workspace, not a
-//! public API. Every public type here is facade-owned, and their types are
-//! converted at the boundary. Core keeps its boundary (no I/O, no `unsafe`, no Arrow).
+//! engine or comes back from one. A binding author, who implements a port,
+//! looks in [`host`] and [`scalar`]. The hidden `host_internal` module is not
+//! part of the public API and any release may change it, as may the
+//! application layer, the adapters and core.
 //!
 //! The facade forwards the `yaml`, `parquet`, `readstat` and `odm` format
 //! features to `yamaa-adapters`, all on by default, and builds with any
 //! combination of them. With no format feature, the CSV route remains. The
 //! `arrow` feature, also on by default, is not a format: it gives a table its
-//! Arrow form, admits host frames and reads an output as a stream, through
-//! the Arrow types this crate re-exports, `Table::batches` and
-//! `Table::stream` among them, `InputFrame::import`, and `SpecRequest::stream`
-//! with its streamed-run types. A build without it links no Arrow crate unless
-//! `parquet` brings Arrow for its own reader.
-//! A capability a build omits fails the same way it does in adapters: the
-//! stable codes (`yaml_reader_unavailable`, `parquet_reader_unavailable`,
+//! Arrow form, admits host frames and reads an output as a stream. A build
+//! without it links no Arrow crate unless `parquet` brings Arrow for its own
+//! reader. A capability a build omits surfaces its stable code
+//! (`yaml_reader_unavailable`, `parquet_reader_unavailable`,
 //! `sas_reader_unavailable`, `odm_reader_unavailable`,
-//! `parquet_codec_unavailable`) surface as diagnostics or as a
+//! `parquet_codec_unavailable`) as diagnostics or as a
 //! [`FailureKind::Unavailable`] failure, and [`Engine::read_odm`] without
-//! `odm` fails with `FailureKind::Unavailable { feature: "odm" }`. The facade
-//! adds no native dependencies of its own.
+//! `odm` fails with `FailureKind::Unavailable { feature: "odm" }`.
 //!
 //! Malformed Parquet input can make the Parquet or Arrow crate panic. The
 //! engine contains each such panic as a finding and keeps it off stderr: its
-//! first native decode wraps the process's panic hook, once. The wrapper
-//! prints nothing for a panic inside the engine's calls into those crates to
-//! decode Parquet, the file's embedded Arrow schema included. It passes every
-//! other panic to the hook it wraps: a panic anywhere else, such as in Arrow's
-//! import of a host table, and a further panic on the same thread while a
-//! contained one unwinds, after which the process aborts.
-//!
-//! Stable Rust has no atomic hook update (`std::panic::update_hook` is
-//! unstable), so the wrapper is installed in two steps: the installed hook is
-//! taken, then the wrapper set. A panic on another thread between the two is
-//! reported by Rust's default hook, and a hook that another thread sets
-//! between them is replaced. An embedder with its own hook should set it
-//! before the engine's first Parquet read. A hook set later replaces the
-//! wrapper and runs for every panic, contained ones included; when it calls
-//! the hook it replaced, only that call stays silent.
+//! first native decode wraps the process's panic hook, once, and passes every
+//! other panic to the hook it wraps. An embedder with its own hook should set
+//! it before the engine's first Parquet read: stable Rust has no atomic hook
+//! update, so a hook that another thread sets during the wrap is replaced. A
+//! hook set later replaces the wrapper and runs for every panic, contained
+//! ones included.
 #![deny(unsafe_code)]
 
 pub mod api;

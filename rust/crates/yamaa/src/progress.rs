@@ -11,24 +11,22 @@
 //! that pulls it, and never while the engine holds a lock of its own, such
 //! as a [`Plans`](crate::Plans) holder's, so it may start another operation,
 //! on the same engine and holder too. While a streamed run builds, its own
-//! [`Streamed`](crate::Streamed) answers `busy`, as it does to the run's
-//! project functions.
+//! [`Streamed`](crate::Streamed) answers `busy`.
 //!
-//! A callback that panics or returns an error is contained, as a project
-//! function's failure is: the engine calls it no more in that operation,
-//! finishes the work in hand, and then fails the result with one issue,
-//! `engine_rejected` with the code `host_progress_failure`, at the step of
-//! the operation, with `host_error` and `host_message` naming the failure.
-//! The result retains the original host exception for a refused save to chain.
-//! The step is `build` for a run, `check` for a check, `define` for a
-//! submission. A failed run keeps no output and saves nothing, a project
-//! run builds no later specification, a submission composes no later
-//! section, and either refuses its save, writing nothing.
+//! A callback that panics or returns an error is contained: the engine calls
+//! it no more in that operation, finishes the work in hand, and then fails
+//! the result with one issue, `engine_rejected` with the code
+//! `host_progress_failure`, at the step of the operation, with `host_error`
+//! and `host_message` naming the failure. The result retains the original
+//! host exception for a refused save to chain. The step is `build` for a run,
+//! `check` for a check, `define` for a submission. A failed run keeps no
+//! output and saves nothing, a project run builds no later specification, a
+//! submission composes no later section, and either refuses its save,
+//! writing nothing.
 //!
 //! Every [`Check`](crate::Check), [`Run`](crate::Run),
 //! [`ProjectRun`](crate::ProjectRun) and [`Submission`](crate::Submission)
-//! carries its [`Timings`]: one [`Timing`] for each phase it ran, in the
-//! order the phases started, with or without a callback. Timings are
+//! carries its [`Timings`], with or without a callback. Timings are
 //! wall-clock facts of one attempt, so they live on the result alone: no
 //! saved run report, dataset, Dataset-JSON or Define-XML holds them (P10).
 
@@ -46,11 +44,10 @@ use crate::api::Status;
 use crate::host::functions::{FunctionError, HostPayload};
 use crate::table::Table;
 
-/// A phase of an operation, as a progress event names it and a result's
-/// timings list it. A run passes the phases from `preparation` to `output`
-/// in that order, `activation` only when its specification calls a project
-/// function; a check is one `preparation` of each specification it checks,
-/// and a submission one `composition` of each section it composes.
+/// A phase of an operation. A run passes the phases from `preparation` to
+/// `output` in that order, `activation` only when its specification calls a
+/// project function; a check is one `preparation` of each specification it
+/// checks, and a submission one `composition` of each section it composes.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProgressPhase {
@@ -59,7 +56,6 @@ pub enum ProgressPhase {
     /// Verifying the lock and binding the project functions a specification
     /// calls.
     Activation,
-    /// Reading and decoding the inputs.
     Input,
     /// Admitting the inputs within the limits, before any record is derived.
     Admission,
@@ -77,8 +73,7 @@ pub enum ProgressPhase {
 }
 
 /// The phases as written, one for each [`ProgressPhase`] in declaration
-/// order: the closed vocabulary of every `phase` a progress event or a
-/// timings table holds.
+/// order.
 pub const PROGRESS_PHASES: &[&str] = &[
     "preparation",
     "activation",
@@ -92,7 +87,6 @@ pub const PROGRESS_PHASES: &[&str] = &[
 ];
 
 impl ProgressPhase {
-    /// The phase as written: one of [`PROGRESS_PHASES`].
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Preparation => "preparation",
@@ -107,9 +101,8 @@ impl ProgressPhase {
         }
     }
 
-    /// The public phase of an observed one. A build's own span, which holds
-    /// every phase after preparation, and the marks of its end are no phase
-    /// a caller sees.
+    /// A build's own span, which holds every phase after preparation, and
+    /// the marks of its end are no phase a caller sees.
     fn of(phase: Phase) -> Option<Self> {
         Some(match phase {
             Phase::Preparation => Self::Preparation,
@@ -128,13 +121,10 @@ impl ProgressPhase {
     }
 }
 
-/// What a progress event marks.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProgressKind {
-    /// A phase starts.
     Start,
-    /// A phase ends, with its outcome.
     End,
     /// A partitioned run enters one partition of its driver input, in its
     /// derivation.
@@ -145,11 +135,10 @@ pub enum ProgressKind {
 }
 
 /// The kinds as written, one for each [`ProgressKind`] in declaration
-/// order: the closed vocabulary of a progress event's `kind`.
+/// order.
 pub const PROGRESS_KINDS: &[&str] = &["start", "end", "partition", "batch"];
 
 impl ProgressKind {
-    /// The kind as written: one of [`PROGRESS_KINDS`].
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Start => "start",
@@ -160,7 +149,6 @@ impl ProgressKind {
     }
 }
 
-/// One event a progress callback receives.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProgressEvent {
@@ -180,11 +168,9 @@ pub struct ProgressEvent {
 }
 
 /// The callback an engine's operations report their progress to. An error it
-/// returns, such as the exception a host's callback raised, fails the
-/// operation's result, as a panic in it does.
+/// returns fails the operation's result, as a panic in it does.
 pub type ProgressCallback = Arc<dyn Fn(&ProgressEvent) -> Result<(), FunctionError> + Send + Sync>;
 
-/// One phase a result ran, a row of its [`Timings`].
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Timing {
@@ -200,11 +186,9 @@ pub struct Timing {
     pub outcome: Option<Status>,
 }
 
-/// The columns of a timings table, in order.
 pub const TIMING_COLUMNS: &[&str] = &["name", "phase", "started_ms", "elapsed_ms", "outcome"];
 
-/// How one run divided its driver input (#3794), as its measured
-/// observations name it.
+/// How one run divided its driver input (#3794).
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Division {
@@ -232,7 +216,6 @@ fn milliseconds(duration: Duration) -> f64 {
 }
 
 impl Timings {
-    /// Every phase, in the order it started.
     pub fn entries(&self) -> &[Timing] {
         &self.entries
     }
@@ -294,7 +277,6 @@ impl Timings {
             .collect()
     }
 
-    /// The timings of every part, in order.
     pub(crate) fn joined(parts: impl IntoIterator<Item = Timings>) -> Self {
         let mut joined = Self::default();
         for part in parts {
@@ -305,7 +287,6 @@ impl Timings {
     }
 }
 
-/// The status a phase ended with.
 fn status(outcome: Outcome) -> Status {
     match outcome {
         Outcome::Succeeded => Status::Succeeded,
@@ -335,7 +316,6 @@ impl Measured {
         &self.measurements
     }
 
-    /// The phases the work ran, in the order they started.
     pub(crate) fn timings(&self) -> Timings {
         Timings {
             entries: self
@@ -368,8 +348,6 @@ impl Measured {
     }
 }
 
-/// One operation's progress: the engine's callback, the moment the operation
-/// started, from which its timings count, and whether the callback failed.
 pub(crate) struct Reporter {
     callback: Option<ProgressCallback>,
     origin: Instant,
@@ -405,7 +383,6 @@ impl From<FunctionError> for CallbackFailure {
 }
 
 impl Reporter {
-    /// The progress of an operation starting now, reported to `callback`.
     pub(crate) fn new(callback: Option<ProgressCallback>) -> Self {
         Self {
             callback,
@@ -414,8 +391,6 @@ impl Reporter {
         }
     }
 
-    /// The observer of the work named `name`, with measurements of its own
-    /// that count from the start of the operation.
     pub(crate) fn observe<'a>(&'a self, name: &str) -> Observed<'a> {
         Observed {
             reporter: self,
@@ -426,9 +401,6 @@ impl Reporter {
         }
     }
 
-    /// The observer of work `measured` already holds, such as a streamed
-    /// run's build after its compilation, or a project run member that
-    /// compiled on another thread and runs on this one (#4193).
     pub(crate) fn resume(&self, measured: Measured) -> Observed<'_> {
         Observed {
             reporter: self,
@@ -439,7 +411,7 @@ impl Reporter {
     /// A reporter for work on another thread (#4193): it counts from the
     /// start of this one's operation, and keeps, in order, the events this
     /// one's callback would hear, which the calling thread then hands to
-    /// [`Reporter::replay`]. Without a callback it keeps none.
+    /// [`Reporter::replay`].
     pub(crate) fn deferred(&self) -> (Reporter, Heard) {
         let heard = Heard::default();
         let kept = Arc::clone(&heard.0);
@@ -459,16 +431,12 @@ impl Reporter {
         (reporter, heard)
     }
 
-    /// Report the events another thread's [`Reporter::deferred`] kept, in
-    /// order, as this reporter reports its own: none once its callback has
-    /// failed.
     pub(crate) fn replay(&self, events: Vec<ProgressEvent>) {
         for event in events {
             self.send(move || event);
         }
     }
 
-    /// Whether the callback panicked or returned an error.
     pub(crate) fn failed(&self) -> bool {
         self.failure
             .lock()
@@ -476,8 +444,6 @@ impl Reporter {
             .is_some()
     }
 
-    /// The issue that fails the result of an operation whose callback
-    /// failed, at the operation's `step`.
     pub(crate) fn failure(&self, step: Step) -> Diagnostic {
         let failure = self
             .failure
@@ -495,8 +461,6 @@ impl Reporter {
             .and_then(|failure| failure.payload.clone())
     }
 
-    /// Report one event, unless there is no callback or it has failed; a
-    /// panic in it is contained.
     fn send(&self, event: impl FnOnce() -> ProgressEvent) {
         let Some(callback) = &self.callback else {
             return;
@@ -528,8 +492,6 @@ impl Reporter {
         }
     }
 
-    /// Report the batch `number` of `rows` rows that the reader of a
-    /// streamed run named `name` hands out.
     #[cfg(feature = "arrow")]
     pub(crate) fn batch(&self, name: &str, number: usize, rows: usize) {
         self.send(|| ProgressEvent {
@@ -543,36 +505,29 @@ impl Reporter {
     }
 }
 
-/// The events a [`Reporter::deferred`] kept.
 #[derive(Default)]
 pub(crate) struct Heard(Arc<Mutex<Vec<ProgressEvent>>>);
 
 impl Heard {
-    /// The events kept so far, in order, leaving none.
     pub(crate) fn take(&self) -> Vec<ProgressEvent> {
         std::mem::take(&mut *self.0.lock().unwrap_or_else(|error| error.into_inner()))
     }
 }
 
-/// The observer of one member's work: its measurements take every event,
-/// and the operation's callback hears of each public phase.
 pub(crate) struct Observed<'a> {
     reporter: &'a Reporter,
     measured: Measured,
 }
 
 impl Observed<'_> {
-    /// What the member's timings are read from.
     pub(crate) fn measured(&self) -> &Measured {
         &self.measured
     }
 
-    /// The member's measurements.
     pub(crate) fn measurements(&self) -> &Arc<Measurements> {
         &self.measured.measurements
     }
 
-    /// Run `work` as `phase`, which fails when `failed` says its result does.
     pub(crate) fn phase<T>(
         &self,
         phase: Phase,

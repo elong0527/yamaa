@@ -3,44 +3,26 @@
 //!
 //! The cases are the existing benchmarks that `benchmarks/selftest.yaml`
 //! names, so their expected bytes stay independently authored there. The
-//! facade embeds each case's files when it builds (`cases`), and [`selftest`]
-//! serves them as held bytes through a [`MemoryResolver`], as the hosts serve
-//! a case through the memory route: it writes no temporary file, reads no
-//! package data directory and uses no network, so every host and the command
-//! line run the same bytes through the shipped runtime.
-//!
-//! A case runs as the benchmark runners run it. Each entry is built with its
-//! project by [`SpecRequest::run`] and saved, and what it saved is served to
-//! the later entries and to the case's declared submission
-//! ([`ProjectRequest::submission`], with the case's creation time), which is
-//! saved in turn. The engine has no project functions, as the command line's
-//! has none: the cases call none (D110).
-//!
-//! [`SpecRequest::run`]: crate::SpecRequest::run
-//! [`ProjectRequest::submission`]: crate::ProjectRequest::submission
+//! facade embeds each case's files when it builds, and [`selftest`] serves
+//! them as held bytes through a [`MemoryResolver`]: it writes no temporary
+//! file, reads no package data directory and uses no network, so every host
+//! and the command line run the same bytes through the shipped runtime. The
+//! engine has no project functions: the cases call none (D110).
 //!
 //! - A case passes when every file it saved, read back from the resolver,
 //!   equals the expected file of that name, and every expected file was
 //!   saved. A Parquet file is compared as the public conformance runner
 //!   compares it, since its bytes depend on the writer that authored it:
-//!   each column's stored schema (its physical type, logical and converted
-//!   type annotations, and definition and repetition levels), then the
-//!   values, floats by their bits. The engine's reader reads NaN and the
-//!   infinities as missing (VALUE-4), so here a stored NaN equals a missing
-//!   value, as for the memory-route runner but not the public one.
+//!   each column's stored schema, then the values, floats by their bits. The
+//!   engine's reader reads NaN and the infinities as missing (VALUE-4), so
+//!   here a stored NaN equals a missing value, as for the memory-route runner
+//!   but not the public one.
 //! - A negative case passes when its first issue matches its
 //!   `expected/error.yaml` as the conformance runners match it: the phase,
 //!   condition and spec paths exactly, the rule when the file names one, and
-//!   the file's context as a subset of the issue's. The issue is its
-//!   submission's when it declares one, and its entries' otherwise.
+//!   the file's context as a subset of the issue's.
 //! - A case that needs a feature this build does not compile is not covered:
 //!   it is `skipped`, never passed (D105, D108).
-//!
-//! The result keeps the shape of `docs/design/interface-1.0/api.md` at tag
-//! `yamaa-v0.6.2`: a status, one row per case and the engine [`Info`]. Its
-//! printed text names the adapters that no case covered in this build: those
-//! `benchmarks/selftest.yaml` lists under `uncovered`, and those that only a
-//! skipped case exercises.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -57,39 +39,26 @@ use crate::text::{self, Summary};
 
 mod cases;
 
-/// The selftest table's columns, in order.
 pub const SELFTEST_COLUMNS: &[&str] = &["case", "status", "message"];
 
-/// A negative case's expected issue, among its expected files.
 const ERROR: &str = "error.yaml";
 
-/// One selftest case: a benchmark that `benchmarks/selftest.yaml` names, as
-/// the generated table describes it.
 struct Case {
-    /// The benchmark's directory name.
     name: &'static str,
-    /// The optional features it needs, as [`Info::features`] names them.
     features: &'static [&'static str],
-    /// The adapters it exercises.
     adapters: &'static [&'static str],
-    /// Its entries, in run order.
     entries: &'static [Entry],
-    /// Its declared submission, if any.
     define: Option<Define>,
-    /// Every file the runners serve, by its path in the case, with its bytes.
     files: &'static [(&'static str, &'static [u8])],
-    /// Its expected files, by name, with their bytes.
     expected: &'static [(&'static str, &'static [u8])],
 }
 
-/// One entry of a case: a specification, run with its project when it has
-/// one.
 struct Entry {
     specification: &'static str,
     project: Option<&'static str>,
 }
 
-/// A case's declared submission: its project, section and creation time.
+/// A case's declared submission.
 struct Define {
     project: &'static str,
     section: &'static str,
@@ -97,10 +66,7 @@ struct Define {
 }
 
 /// What [`selftest`] found: one row per case, the adapters that no case
-/// covered, and the engine information. The hosts return its
-/// [`status`](SelfTest::status), [`table`](SelfTest::table) and
-/// [`info`](SelfTest::info), and every host prints its
-/// [`summary`](SelfTest::summary).
+/// covered, and the engine information.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SelfTest {
@@ -113,8 +79,7 @@ pub struct SelfTest {
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SelfTestCase {
-    /// The case: the benchmark it runs, as `benchmarks/selftest.yaml` names
-    /// it.
+    /// The benchmark it runs, as `benchmarks/selftest.yaml` names it.
     pub case: &'static str,
     /// `succeeded` when the case reproduced its expected files or issue,
     /// `failed` when it did not, and `skipped` when it is not covered: this
@@ -275,7 +240,6 @@ impl SelfTest {
     }
 }
 
-/// One case's outcome on this build.
 fn run(case: &Case, info: &Info) -> SelfTestCase {
     let (status, message) = match case
         .features
@@ -297,8 +261,7 @@ fn run(case: &Case, info: &Info) -> SelfTestCase {
     }
 }
 
-/// The status and message of one case's `check`, which a panic fails as it
-/// fails the case, so that the cases after it still run.
+/// A panic fails the case, so that the cases after it still run.
 fn contained(check: impl FnOnce() -> Result<(), String>) -> (Status, Option<String>) {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(check)) {
         Ok(Ok(())) => (Status::Succeeded, None),
@@ -317,8 +280,6 @@ fn contained(check: impl FnOnce() -> Result<(), String>) -> (Status, Option<Stri
     }
 }
 
-/// Run one case and compare it with its expected files, or say why it does
-/// not match them.
 fn check(case: &Case, info: &Info) -> Result<(), String> {
     let served = serve(case);
     // Each host claims its own language, and the command line none (#3030
@@ -401,8 +362,6 @@ fn check(case: &Case, info: &Info) -> Result<(), String> {
     compare(case, &served.resolver, &saved)
 }
 
-/// Whether every saved file equals the expected file of its name, and every
-/// expected file but the expected issue was saved.
 fn compare(case: &Case, resolver: &MemoryResolver, saved: &[String]) -> Result<(), String> {
     let mut written = BTreeSet::new();
     for path in saved {
@@ -436,13 +395,9 @@ fn compare(case: &Case, resolver: &MemoryResolver, saved: &[String]) -> Result<(
 
 /// Whether the saved Parquet file `name` holds what its expected file holds,
 /// as the public conformance runner compares them, since the bytes depend on
-/// the writer. First every column must be stored alike: the physical type,
-/// logical type and definition and repetition levels that the runner's
-/// `parquet_signature` compares, with each annotation as stored, so a legacy
-/// converted type does not stand in for its logical type as it does for that
-/// runner's reader. Then the values must be the same in the same rows, floats
-/// by their bits. Neither file reads in a build without the `parquet`
-/// feature.
+/// the writer. Each annotation compares as stored, so a legacy converted type
+/// does not stand in for its logical type as it does for that runner's
+/// reader. Neither file reads in a build without the `parquet` feature.
 fn compare_parquet(name: &str, saved: &[u8], expected: &[u8]) -> Result<(), String> {
     use yamaa_adapters::parquet_source::{parse, signature};
 
@@ -467,9 +422,6 @@ fn compare_parquet(name: &str, saved: &[u8], expected: &[u8]) -> Result<(), Stri
     Ok(())
 }
 
-/// Whether two tables the engine's Parquet reader read hold the same columns
-/// and the same values in the same rows, a float by its bits, as the
-/// conformance runners compare it.
 fn same_values(
     saved: &yamaa_adapters::column_table::ColumnTable,
     expected: &yamaa_adapters::column_table::ColumnTable,
@@ -497,8 +449,6 @@ fn same_values(
         })
 }
 
-/// Whether two cells hold the same value: a float by its bits, any other
-/// value by its equality.
 fn same_cell(
     left: yamaa_core::table::ValueRef<'_>,
     right: yamaa_core::table::ValueRef<'_>,
@@ -513,8 +463,6 @@ fn same_cell(
     }
 }
 
-/// Whether the first issue matches the expected issue `expected`, the
-/// `error.yaml` of a negative case, as the conformance runners match it.
 fn expect_issue(expected: &[u8], first: Option<&Diagnostic>) -> Result<(), String> {
     let decoded = yamaa_adapters::yaml_decode::decode_yaml(expected)
         .map_err(|_| format!("the case's {ERROR} cannot be read"))?;
@@ -540,9 +488,6 @@ fn expect_issue(expected: &[u8], first: Option<&Diagnostic>) -> Result<(), Strin
     }
 }
 
-/// The runners' match: `phase`, `condition` and `spec_paths` exactly, `rule`
-/// when the expectation names one, and the expected `context` a subset of
-/// the issue's.
 fn issue_matches(want: &BTreeMap<String, ContextValue>, got: &Diagnostic) -> bool {
     let text = |value: &str| ContextValue::Text(value.to_owned());
     let field = |key: &str| want.get(key).unwrap_or(&ContextValue::Null);
@@ -568,9 +513,6 @@ fn issue_matches(want: &BTreeMap<String, ContextValue>, got: &Diagnostic) -> boo
         && subset(expected_context, &context)
 }
 
-/// The expected value `want` within `got`: every member of an expected
-/// mapping present in the reported one and a subset of it, and any other
-/// value the same.
 fn subset(want: &ContextValue, got: &ContextValue) -> bool {
     match (want, got) {
         (ContextValue::Map(want), ContextValue::Map(got)) => want
@@ -582,7 +524,7 @@ fn subset(want: &ContextValue, got: &ContextValue) -> bool {
 }
 
 /// Value equality as the runners compare decoded JSON: numbers by value,
-/// whether written as integers or fractions, and everything else exactly.
+/// whether written as integers or fractions.
 fn same(left: &ContextValue, right: &ContextValue) -> bool {
     fn number(value: &ContextValue) -> Option<f64> {
         match value {
@@ -611,7 +553,6 @@ fn same(left: &ContextValue, right: &ContextValue) -> bool {
     }
 }
 
-/// A decoded YAML node as a context value; mapping keys are text.
 fn document_value(document: &yamaa_core::schema::Document, node: usize) -> ContextValue {
     use yamaa_core::schema::DocumentNode;
 
@@ -648,10 +589,8 @@ struct Served {
     identities: Vec<String>,
 }
 
-/// Serve each file of `case` as held bytes under a per-file reference, and
-/// each directory that holds one as a kind fact, as the file route reports a
-/// directory. The declaring identities are the case root and every YAML file
-/// of the case.
+/// Each directory that holds a file is served as a kind fact, as the file
+/// route reports a directory.
 fn serve(case: &Case) -> Served {
     let served = Served {
         resolver: Arc::new(MemoryResolver::new()),
@@ -685,8 +624,6 @@ fn serve(case: &Case) -> Served {
     served
 }
 
-/// Serve `bytes` as the file at the case-relative path `written`, under
-/// every declaring identity and each spelling it may use.
 fn offer(served: &Served, written: &str, bytes: Arc<[u8]>) {
     let reference = format!("object:{written}");
     for declaring in &served.identities {
@@ -711,9 +648,6 @@ fn offer_saved(served: &Served, paths: &[String]) {
     }
 }
 
-/// The spellings under which the file `identity` names `target`, a
-/// case-relative path: the case-relative path itself, and the path relative
-/// to the declaring file's own directory.
 fn spellings(identity: &str, target: &str) -> Vec<String> {
     let directory = identity
         .rsplit_once('/')
@@ -745,10 +679,8 @@ fn spellings(identity: &str, target: &str) -> Vec<String> {
 mod tests {
     use super::*;
 
-    /// A case's files, editable.
     type Files = Vec<(&'static str, Vec<u8>)>;
 
-    /// The listed case `name`.
     fn listed(name: &str) -> &'static Case {
         cases::CASES
             .iter()
@@ -756,7 +688,6 @@ mod tests {
             .expect("the case is listed")
     }
 
-    /// The bytes of the file `name` among `files`.
     fn file(files: &'static [(&'static str, &'static [u8])], name: &str) -> &'static [u8] {
         files
             .iter()
@@ -765,9 +696,8 @@ mod tests {
             .expect("the case has the file")
     }
 
-    /// A copy of the listed case `name` with `edit` applied to the files it
-    /// serves and to its expected files, for a test that needs a case to
-    /// fail. The fixture lives here, never under benchmarks/.
+    /// A copy of the listed case `name` with `edit` applied, for a test that
+    /// needs a case to fail. The fixture lives here, never under benchmarks/.
     fn edited(name: &str, edit: impl FnOnce(&mut Files, &mut Files)) -> Case {
         let case = listed(name);
         let copy = |files: &[(&'static str, &'static [u8])]| {
@@ -801,8 +731,6 @@ mod tests {
         }
     }
 
-    /// Replace `from`, which the text file `name` of `files` holds, with
-    /// `to`.
     fn replace(files: &mut Files, name: &str, from: &str, to: &str) {
         let (_, bytes) = files
             .iter_mut()
@@ -817,7 +745,6 @@ mod tests {
         info(Host::Cli, None)
     }
 
-    /// Whether this build compiles every feature `case` needs.
     fn compiled(case: &Case) -> bool {
         case.features
             .iter()
@@ -825,8 +752,7 @@ mod tests {
     }
 
     /// Every listed case passes on this engine, which has no project
-    /// functions (D110), in every host; a case whose feature this build does
-    /// not compile is not covered.
+    /// functions (D110), in every host.
     #[test]
     // Clippy 1.82, the minimum toolchain's, reads the generated table as a
     // constant and finds the first assertion always false; the pinned Clippy
@@ -1195,10 +1121,8 @@ mod tests {
         );
     }
 
-    /// The printed text of the listed cases: in a build with every feature,
-    /// as every package ships, every case passes and a listed case covers
-    /// each adapter, so no `not covered:` line is printed; the command line
-    /// has no host version.
+    /// In a build with every feature, as every package ships, every case
+    /// passes and a listed case covers each adapter.
     #[test]
     fn a_full_build_covers_every_adapter() {
         let result = selftest(Host::Cli, None);

@@ -1,29 +1,17 @@
 //! The command line's arguments (#3030 section 2.8, D12, D68), read with the
 //! standard library alone.
 //!
-//! The grammar is `yamaa [--format text|json] COMMAND [ARGUMENTS]`,
-//! `yamaa --version [--format text|json]` and `yamaa --help`. `--format` may
-//! come before or after the command, and `--help` anywhere before `--` asks
-//! for the usage whatever else is given. A flag that takes a value reads the
-//! next argument, and `--` ends the flags, so a PATH may begin with `-`. A
-//! command takes the positional arguments and flags its synopsis lists, each
-//! flag at most once. Anything else is a usage error, which exits with
-//! status 2.
-//!
-//! Here a value is checked only for its form: a count is a whole number, and
-//! a name, section, time, path or file type is any text. The engine checks
-//! the rest against its own vocabularies when the commands run.
+//! `--help` anywhere before `--` asks for the usage whatever else is given,
+//! and `--` ends the flags, so a PATH may begin with `-`. Here a value is
+//! checked only for its form; the engine checks the rest against its own
+//! vocabularies when the commands run.
 
 use std::ffi::{OsStr, OsString};
 
-/// What a flag takes after it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Takes {
-    /// Nothing: the flag is a switch, such as `--fix`.
     Nothing,
-    /// Any text, which the engine checks: a name, a section or a time.
     Text,
-    /// A whole number, such as a bound of `read-odm`.
     Count,
 }
 
@@ -51,32 +39,25 @@ const MAX_ARCHIVE_MEMBERS: Flag = flag("--max-archive-members", Takes::Count);
 const MAX_EXPANDED_BYTES: Flag = flag("--max-expanded-bytes", Takes::Count);
 const MAX_XML_DEPTH: Flag = flag("--max-xml-depth", Takes::Count);
 
-/// The flags only a runtime that settles a run's project functions takes,
-/// the standalone binary's: a host package refuses them, and its `--help`
-/// lists neither.
+/// The flags only the standalone binary's runtime takes: a host package
+/// refuses them, and its `--help` lists neither.
 const STANDALONE: [Flag; 2] = [HOST, INTERPRETER];
 
-/// One command: its name, its synopsis, its positional arguments and its
-/// flags.
 pub(crate) struct Command {
     pub(crate) name: &'static str,
-    /// The synopsis after `yamaa`, as the binary's `--help` prints it; a
-    /// host's is its [`Command::usage`].
     synopsis: &'static str,
     /// The positional arguments in order; with `repeats`, the last may be
     /// given more than once.
     arguments: &'static [&'static str],
     repeats: bool,
     flags: &'static [Flag],
-    /// Flags of which one call may give only one.
     exclusive: &'static [&'static str],
 }
 
 /// Every command, in the order of the design's table (#3030 section 2.8,
 /// with D68's `--spec` and `--section`, #3694's `--parent`, #3762's
-/// `--verbose`, #4193's `--threads`, and `run`'s `--host` and
-/// `--interpreter`, which settle the project functions a standalone run
-/// calls), and `conditions` beside `schema` (#3700).
+/// `--verbose`, #4193's `--threads`), and `conditions` beside `schema`
+/// (#3700).
 pub(crate) static COMMANDS: [Command; 9] = [
     Command {
         name: "check",
@@ -161,9 +142,6 @@ pub(crate) static COMMANDS: [Command; 9] = [
 ];
 
 impl Command {
-    /// The synopsis as `--help` prints it for a runtime that settles
-    /// functions, or does not: without the bracketed term of each
-    /// [`STANDALONE`] flag for one that does not.
     pub(crate) fn usage(&self, settles_functions: bool) -> String {
         let mut terms = self.synopsis.split(" [");
         let mut text = terms.next().unwrap_or_default().to_owned();
@@ -181,8 +159,6 @@ impl Command {
         self.flags.iter().copied().find(|flag| flag.name == name)
     }
 
-    /// Refuse a missing or extra positional argument, and two flags that
-    /// exclude each other.
     fn check(&self, positional: &[OsString], given: &[&'static str]) -> Result<(), Usage> {
         if let Some(missing) = self.arguments.get(positional.len()) {
             return Err(usage(format!("{}: missing {missing}", self.name)));
@@ -214,26 +190,19 @@ impl Command {
     }
 }
 
-/// The output format `--format` selects.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Format {
     Text,
     Json,
 }
 
-/// What a valid command line asks for.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Invocation {
-    /// `--help`: the usage.
     Help,
-    /// `--version`: the engine information.
     Version(Format),
-    /// A command, with every argument checked.
     Command(Call, Format),
 }
 
-/// One command with its checked arguments, in their native spelling: the
-/// positional arguments in order, and each flag given with its value.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Call {
     pub(crate) name: &'static str,
@@ -242,7 +211,6 @@ pub(crate) struct Call {
 }
 
 impl Call {
-    /// The value given to `flag`, when the flag was given.
     pub(crate) fn value(&self, flag: &str) -> Option<&OsStr> {
         self.flags
             .iter()
@@ -250,7 +218,6 @@ impl Call {
             .and_then(|(_, value)| value.as_deref())
     }
 
-    /// Whether the switch `flag` was given.
     pub(crate) fn has(&self, flag: &str) -> bool {
         self.flags.iter().any(|(name, _)| *name == flag)
     }
@@ -272,7 +239,6 @@ fn usage(message: impl Into<String>) -> Usage {
     Usage(message.into())
 }
 
-/// Refuse a flag given a second time.
 fn once(given: bool, name: &str) -> Result<(), Usage> {
     if given {
         Err(usage(format!("{name} is given twice")))
@@ -281,7 +247,6 @@ fn once(given: bool, name: &str) -> Result<(), Usage> {
     }
 }
 
-/// A whole number: decimal digits that fit in 64 bits.
 fn is_count(value: &OsStr) -> bool {
     value.to_str().is_some_and(|text| {
         !text.is_empty()
@@ -290,7 +255,6 @@ fn is_count(value: &OsStr) -> bool {
     })
 }
 
-/// Read the arguments that follow the program name.
 pub(crate) fn parse(arguments: &[OsString]) -> Result<Invocation, Usage> {
     let flags_end = arguments
         .iter()
@@ -411,8 +375,6 @@ mod tests {
         parse(&words.iter().map(OsString::from).collect::<Vec<_>>())
     }
 
-    /// The command, its positional arguments and its format, when `words`
-    /// name a command.
     fn command(words: &[&str]) -> Option<(&'static str, Vec<String>, Format)> {
         match parsed(words) {
             Ok(Invocation::Command(call, format)) => Some((

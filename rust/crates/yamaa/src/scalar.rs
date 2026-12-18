@@ -2,14 +2,10 @@
 //! arguments a function of the [`crate::host::functions`] port is called
 //! with and the values it returns.
 //!
-//! This is the public form of `yamaa_core::value::Value` (owned) and
-//! `yamaa_core::table::ValueRef` (borrowed). There is no boolean column type
-//! in the public schema vocabulary, but booleans remain valid function
-//! scalars. Nonfinite binary64 values normalize to missing at the boundary,
-//! exactly as the engine rule does. Temporal values carry whole days and
-//! whole seconds; collected precision is dropped only here.
+//! Nonfinite binary64 values normalize to missing at the boundary, exactly as
+//! the engine rule does. Temporal values carry whole days and whole seconds;
+//! collected precision is dropped only here.
 
-/// An owned facade scalar, the public form of the core runtime value.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq)]
 pub enum Scalar {
@@ -46,7 +42,6 @@ impl Scalar {
     }
 }
 
-/// A borrowed facade scalar view, the public form of the core cell view.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ScalarRef<'a> {
@@ -76,7 +71,6 @@ impl<'a> ScalarRef<'a> {
     }
 
     /// Borrow an owned facade scalar while retaining exact representation.
-    /// Hosts use this view to feed owned batch values back into invocation.
     pub fn from_owned(value: &'a Scalar) -> Self {
         match value {
             Scalar::Missing => Self::Missing,
@@ -91,7 +85,7 @@ impl<'a> ScalarRef<'a> {
     }
 }
 
-/// A facade civil date with day precision, the public form of the core date.
+/// A facade civil date with day precision.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Date {
@@ -99,7 +93,6 @@ pub struct Date {
 }
 
 impl Date {
-    /// Validate complete civil fields with day precision.
     pub fn new(year: u16, month: u8, day: u8) -> Option<Self> {
         yamaa_core::temporal::Date::new(year, month, day, yamaa_core::temporal::Precision::Day)
             .ok()
@@ -140,7 +133,6 @@ pub struct DateTime {
 }
 
 impl DateTime {
-    /// Validate complete civil fields with whole-second precision.
     pub fn new(year: u16, month: u8, day: u8, hour: u8, minute: u8, second: u8) -> Option<Self> {
         Date::new(year, month, day).and_then(|date| {
             yamaa_core::temporal::DateTime::new(

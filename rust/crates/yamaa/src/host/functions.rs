@@ -2,9 +2,7 @@
 //! with the scalar values of [`crate::scalar`], and every other type its
 //! methods take and return, its failures included.
 //!
-//! The trait is the public form of the engine's one host-functions port,
-//! whose core trait stays internal. Function invocation happens on the
-//! calling thread of the operation, exactly as with the current host crates.
+//! Function invocation happens on the calling thread of the operation.
 //! A project function's failure is a [`FunctionError`], which the engine
 //! reports as an issue of the result being built; one that
 //! [`ProjectFunctions::is_interrupt`] classifies as the host's interrupt
@@ -38,8 +36,6 @@ impl HostLanguage {
         }
     }
 
-    /// The language whose key is `text`, as [`HostLanguage::as_str`] spells
-    /// it; none for any other text.
     pub fn parse(text: &str) -> Option<Self> {
         match text {
             "python" => Some(Self::Python),
@@ -75,9 +71,9 @@ impl LockKind {
     }
 }
 
-/// The lock facts for one activation request: the declared kind plus the
-/// exact captured lock bytes. Hosts verify versions from these facts without
-/// importing code; an empty byte slice means no lock was declared.
+/// The lock facts for one activation request. Hosts verify versions from these
+/// facts without importing code; an empty byte slice means no lock was
+/// declared.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LockContext<'a> {
@@ -139,10 +135,9 @@ impl ColumnType {
     }
 }
 
-/// One admitted logical signature: declaration-order host parameter names,
-/// the declared result type and whether an invoked binding may return
-/// missing. Hosts convert a returned host value by `returns`; the engine
-/// still checks the result type and missing permission itself.
+/// One admitted logical signature, with declaration-order host parameter names.
+/// Hosts convert a returned host value by `returns`; the engine still checks
+/// the result type and missing permission itself.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Signature {
@@ -230,7 +225,6 @@ pub enum CallError {
 }
 
 impl CallError {
-    /// Return the carried function failure.
     pub fn error(&self) -> &FunctionError {
         match self {
             Self::Raised(error) | Self::InvalidResult(error) => error,
@@ -257,10 +251,9 @@ impl std::error::Error for CallError {
 
 /// Installed metadata, callable resolution and scalar host invocation.
 ///
-/// The engine's host-functions port: each build verifies, binds and invokes
-/// through it directly. All methods take shared access so one engine serves
-/// concurrent independent attempts; hosts use interior mutability when they
-/// must. Every method runs on the calling thread of the operation.
+/// All methods take shared access so one engine serves concurrent independent
+/// attempts; hosts use interior mutability when they must. Every method runs on
+/// the calling thread of the operation.
 pub trait ProjectFunctions: Send + Sync {
     /// Verify the declared packaging lock for the functions about to run.
     /// A non-empty finding list fails activation with those findings.
@@ -293,11 +286,10 @@ pub trait ProjectFunctions: Send + Sync {
 
 /// An opaque host-owned payload retained with a function failure.
 ///
-/// Hosts attach their original failure objects (which stay visible
-/// through identity-preserving accessors) without exposing host types in the
-/// facade surface. Payloads are `Send` so builds stay `Send`; the interior
-/// lock keeps non-`Sync` host objects (such as single-threaded interpreter
-/// handles) shareable by reference without ever aliasing mutable state.
+/// Hosts attach their original failure objects without exposing host types in
+/// the facade surface. Payloads are `Send` so builds stay `Send`; the interior
+/// lock keeps non-`Sync` host objects shareable by reference without ever
+/// aliasing mutable state.
 pub struct HostPayload {
     inner: Arc<std::sync::Mutex<dyn Any + Send>>,
 }
@@ -317,7 +309,6 @@ impl std::fmt::Debug for HostPayload {
 }
 
 impl HostPayload {
-    /// Attach an opaque host-owned payload to a function failure.
     pub fn new<T: Any + Send>(value: T) -> Self {
         Self {
             inner: Arc::new(std::sync::Mutex::new(value)),
@@ -335,9 +326,9 @@ impl HostPayload {
     }
 }
 
-/// A caller-supplied project function failure, the public form of the host
-/// classification. Variants that carry ordinary facts project into report
-/// diagnostics; opaque variants stay held without classification facts.
+/// A caller-supplied project function failure. Variants that carry ordinary
+/// facts project into report diagnostics; opaque variants stay held without
+/// classification facts.
 #[non_exhaustive]
 #[derive(Clone, Debug)]
 pub enum FunctionError {
@@ -390,7 +381,6 @@ impl FunctionError {
         }
     }
 
-    /// Return the function-failure message.
     pub fn message(&self) -> String {
         match self {
             Self::Exception { class, message, .. } => format!("{class}: {message}"),
@@ -421,7 +411,7 @@ impl std::fmt::Display for FunctionError {
 /// source.
 impl std::error::Error for FunctionError {}
 
-/// A classified host packaging finding, the public form of the lock finding.
+/// A classified host packaging finding.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LockFinding {
@@ -432,7 +422,6 @@ pub struct LockFinding {
 }
 
 impl LockFinding {
-    /// Retain one classified host packaging finding.
     pub fn new(
         package: String,
         reason: LockReason,
@@ -466,7 +455,7 @@ impl LockFinding {
     }
 }
 
-/// A closed classified lock token, the public form of the lock reason.
+/// A closed classified lock token.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LockReason {
@@ -485,7 +474,6 @@ impl LockReason {
         yamaa_core::diagnostic::LockReason::parse(value).map(Self::from_core)
     }
 
-    /// Return the closed classified token.
     pub fn as_str(self) -> &'static str {
         self.into_core().as_str()
     }
@@ -517,7 +505,7 @@ impl LockReason {
     }
 }
 
-/// A lock-syntax admission failure, the public form of the lock error.
+/// A lock-syntax admission failure.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LockSyntaxError {
@@ -575,7 +563,6 @@ impl LockSyntaxError {
     }
 }
 
-/// The lock-syntax message, as a lock-syntax function failure says it.
 impl std::fmt::Display for LockSyntaxError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.message())

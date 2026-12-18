@@ -1,20 +1,9 @@
 //! Facade-owned result tables and their Arrow form.
 //!
-//! [`Table`] is the facade form of the public table: its rows, its printed
-//! preview, and its Arrow form, built once on first use: `columns()`,
-//! `schema()`, `batches()` and `stream()`. Stream export follows the Arrow
-//! host-handoff ownership rules: each export owns an independent cursor with
-//! shared immutable buffer references. The Arrow type of each public column
-//! type is committed: strings are `Utf8`, integers `Int64`, floats
-//! `Float64`, dates `Date32` (days) and zone-free datetimes
-//! `TimestampSecond`. No specification column ever surfaces as an Arrow
-//! `Boolean`.
-//!
-//! Host frames cross into the engine only as opaque [`InputFrame`] handles;
-//! hosts never decode engine tables except through [`Table`].
-//!
-//! [`Engine::save_table`] saves a table to a file its caller names, under
-//! the profiles of a run's output.
+//! The Arrow type of each public column type is committed: strings are
+//! `Utf8`, integers `Int64`, floats `Float64`, dates `Date32` (days) and
+//! zone-free datetimes `TimestampSecond`. No specification column ever
+//! surfaces as an Arrow `Boolean`.
 
 use std::sync::Arc;
 
@@ -80,7 +69,6 @@ impl Table {
         self.inner.columns()
     }
 
-    /// Borrow the public Arrow schema.
     #[cfg(feature = "arrow")]
     pub fn schema(&self) -> &SchemaRef {
         self.inner.schema()
@@ -92,7 +80,6 @@ impl Table {
         self.inner.batches()
     }
 
-    /// Count the logical rows across all batches.
     pub fn rows(&self) -> usize {
         self.inner.rows()
     }

@@ -1,11 +1,4 @@
-//! Internal engine bridges. Adapters and core types never cross the facade
-//! boundary; every public type in the facade surface is facade-owned and the
-//! conversions below are the only place adapters or core types appear.
-//!
-//! Every build, of a specification alone or of one member of a project run,
-//! takes one route: compile the member, then run it through the one
-//! host-functions port, the embedder's [`ProjectFunctions`] or the empty
-//! port. Each adjudicated build, including a refused compilation, returns an
+//! Each adjudicated build, including a refused compilation, returns an
 //! owned [`Build`] carrying its diagnostics and evidence. `Rejected` errors
 //! are reserved for refusals without a result, such as a failed
 //! specification resolution.
@@ -81,13 +74,11 @@ impl yamaa_adapters::host_resources::Resolver for ResolverBridge {
 
 pub(crate) struct EngineShared {
     pub resolver: Option<Arc<ResolverBridge>>,
-    /// The host language, or none for an engine that claims no host language
-    /// (#3030 section 2.10).
+    /// None for an engine that claims no host language (#3030 section 2.10).
     pub language: Option<yamaa_core::project_function::Language>,
     pub runtime_name: String,
     pub runtime_version: String,
     pub functions: Option<Arc<dyn ProjectFunctions>>,
-    /// How each run divides its driver input (#3697).
     pub partitioning: Option<yamaa_core::dataset::Partitioning>,
     /// The callback every operation reports its progress to (#3762).
     pub progress: Option<crate::progress::ProgressCallback>,
@@ -136,12 +127,8 @@ pub(crate) fn resolver_bridge(
         .map(|bridge| bridge as Arc<dyn yamaa_adapters::host_resources::Resolver>)
 }
 
-/// The findings of a project file that could not be read, with what locates
-/// them: the files read before it stopped.
 pub(crate) type Unread = (Vec<yamaa_core::diagnostic::Diagnostic>, Arc<Locator>);
 
-/// Read a project file and its listed specifications through the engine's
-/// resolver: the caller's, or the local file resolver.
 pub(crate) fn read_project(
     shared: &EngineShared,
     project: &str,
@@ -154,9 +141,8 @@ pub(crate) fn read_project(
     .map_err(|(issues, locator)| (issues, Arc::new(locator)))
 }
 
-/// Capture a project file as declared, with no host language, through the
-/// engine's resolver: what the project declares for every host, which
-/// [`crate::ProjectRequest::host_languages`] reads.
+/// Capture a project file as declared, with no host language: what the
+/// project declares for every host.
 pub(crate) fn capture_project(
     shared: &EngineShared,
     project: &str,
@@ -170,8 +156,6 @@ pub(crate) fn capture_project(
         })
 }
 
-/// Read a project file and the name of each listed specification, as far as
-/// selecting one by name needs, through the engine's resolver.
 pub(crate) fn read_names(
     shared: &EngineShared,
     project: &str,
@@ -184,10 +168,6 @@ pub(crate) fn read_names(
     .map_err(|(issues, locator)| (issues, Arc::new(locator)))
 }
 
-/// The embedder's project functions are the build's host-functions port: a
-/// host's (Python's or R's), the memory route's or another embedder's. Each
-/// call converts between the core's values and the facade's on the calling
-/// thread; a host failure is retained as the `FunctionError` it returned.
 impl HostFunctions for &dyn ProjectFunctions {
     type Handle = FunctionHandle;
     type Error = FunctionError;
@@ -247,8 +227,6 @@ impl HostFunctions for &dyn ProjectFunctions {
     }
 }
 
-/// A raised host failure stays distinct from a rejected host representation,
-/// preserving the engine's diagnostics.
 fn host_error(error: CallError) -> yamaa_core::function_invocation::HostError<FunctionError> {
     use yamaa_core::function_invocation::HostError;
     match error {
@@ -257,8 +235,6 @@ fn host_error(error: CallError) -> yamaa_core::function_invocation::HostError<Fu
     }
 }
 
-/// Classify one retained host failure: ordinary facts project into
-/// diagnostics while opaque failures stay held without classification facts.
 fn classify(failure: &FunctionError) -> yamaa_application::file_application::Classification {
     use yamaa_adapters::callback::CallbackError;
     use yamaa_application::file_application::Classification;
@@ -295,9 +271,8 @@ fn classify(failure: &FunctionError) -> yamaa_application::file_application::Cla
     }
 }
 
-/// The static check of one specification: its findings, which are issues,
-/// and what locates them. Only a cancelled token fails the call, with no
-/// issue.
+/// The static check of one specification. Only a cancelled token fails the
+/// call, with no issue.
 pub(crate) fn run_check(
     shared: &EngineShared,
     specification: &str,
@@ -364,9 +339,8 @@ pub(crate) fn run_check_on(
     Ok((issues, Arc::new(locator)))
 }
 
-/// One compiled request: the prepared member, or a refused compilation that
-/// still owns its diagnostics and the dataset name it read. Either keeps
-/// what locates the issues of its runs (P-ISSUE-1).
+/// One compiled request. Either keeps what locates the issues of its runs
+/// (P-ISSUE-1).
 pub(crate) enum Compiled {
     Ready(
         Box<yamaa_application::file_preparation::FileSpecification>,
@@ -380,8 +354,6 @@ pub(crate) enum Compiled {
 }
 
 impl Compiled {
-    /// The specification's dataset name, its `domain`, once its document was
-    /// read: what a run's printed summary names.
     pub(crate) fn name(&self) -> Option<&str> {
         match self {
             Self::Ready(prepared, _) => prepared.run().document().domain(),
@@ -389,8 +361,6 @@ impl Compiled {
         }
     }
 
-    /// What locates the issues of this compilation and of its runs: the
-    /// documents it read.
     pub(crate) fn locator(&self) -> &Arc<Locator> {
         match self {
             Self::Ready(_, locator) | Self::Refused { locator, .. } => locator,
@@ -398,8 +368,7 @@ impl Compiled {
     }
 }
 
-/// The Preparation half of a build: capture metadata through the engine's
-/// resolver, admit and compile. No study input is captured or read.
+/// The Preparation half of a build. No study input is captured or read.
 pub(crate) fn compile(
     shared: &EngineShared,
     specification: &str,
@@ -446,13 +415,11 @@ pub(crate) struct RunInputs {
 }
 
 /// The Build and Finished half: one run of a compiled request in its own
-/// resource scope, whose phase and stage events reach `observed`, whose
-/// measurements the build keeps. A refused compilation's run returns its held refusal and performs
-/// no resource, activation or study work. A run offers its `held` artifacts
-/// to the inputs whose `schema` links name their producers, divides its
-/// driver input as the engine's partitions ask (#3697), and polls `token` at
-/// every checkpoint of its dataset's schedule, between partitions and before
-/// each batch of project-function calls (#2822).
+/// resource scope. A refused compilation's run returns its held refusal and
+/// performs no resource, activation or study work. A run divides its driver
+/// input as the engine's partitions ask (#3697), and polls `token` at every
+/// checkpoint of its dataset's schedule, between partitions and before each
+/// batch of project-function calls (#2822).
 pub(crate) fn run(
     shared: &EngineShared,
     specification: &str,
@@ -474,9 +441,7 @@ pub(crate) fn run(
 }
 
 /// One run of a compiled request whose output is read as a stream (#3697):
-/// [`run`], building no output table. An accepted output's rows come back
-/// with the build, to be handed out at most `rows` records at a time, and
-/// the build records the output's size.
+/// [`run`], building no output table.
 #[cfg(feature = "arrow")]
 pub(crate) fn run_streamed(
     shared: &EngineShared,
@@ -498,13 +463,11 @@ pub(crate) fn run_streamed(
     )
 }
 
-/// The accepted rows of a streamed run, handed out batch by batch.
 #[cfg(feature = "arrow")]
 pub(crate) type PublicBatches = yamaa_adapters::public_table::PublicBatches;
 #[cfg(not(feature = "arrow"))]
 type PublicBatches = ();
 
-/// [`run`], or with `rows` [`run_streamed`].
 fn run_with(
     shared: &EngineShared,
     specification: &str,
@@ -574,9 +537,6 @@ fn run_with(
     (build, batches)
 }
 
-/// What one run of a member yields: its result, or the findings that explain
-/// why it has none; with a project, the host failures the run retained; and,
-/// for a run whose output is read as a stream, its accepted dataset.
 type Ran = (
     Result<
         Box<yamaa_application::file_application::Domain>,
@@ -588,11 +548,9 @@ type Ran = (
 
 /// One run of a prepared member through the engine's host-functions port:
 /// the embedder's project functions, or the empty port when it supplies none.
-/// An engine that claims no host language keeps no functions, so it runs
-/// through the empty port too. A member that calls no project function runs
-/// as a host runs it, with or without a project; through the empty port, one
-/// that calls a project function is refused before it reads any input
-/// (#3030 D110, D123, D221).
+/// A member that calls no project function runs as a host runs it, with or
+/// without a project; through the empty port, one that calls a project
+/// function is refused before it reads any input (#3030 D110, D123, D221).
 fn run_member(
     shared: &EngineShared,
     specification: &str,
@@ -653,7 +611,6 @@ fn run_member(
         scope,
         view,
     );
-    // A member with a project reports the host failures it retained.
     let mut failures = Vec::new();
     if prepared.run().has_project() {
         yamaa_application::project_attempt::visit_host_failures(&attempt, |_, failure| {
@@ -667,10 +624,7 @@ fn run_member(
 }
 
 /// The specification and project identities a request compiles to, resolved
-/// now exactly as compilation resolves them (#3069). A local path is made
-/// absolute against the current working directory and its parent directory
-/// canonical, so a relative path after a working-directory change, or a path
-/// through a retargeted link, resolves to another identity. A caller resolver
+/// now exactly as compilation resolves them (#3069). A caller resolver
 /// names files by the references it is given, so those are the identities.
 /// `None` when a local path cannot be resolved; such a request compiles and
 /// reports why, and nothing is kept for it.
@@ -693,8 +647,7 @@ pub(crate) fn request_identity(
     Some((specification, environment))
 }
 
-/// Whether two engine configurations compile and run alike: the same host
-/// language, and no resolver or the same caller resolver.
+/// Whether two engine configurations compile and run alike.
 pub(crate) fn same_authority(left: &EngineShared, right: &EngineShared) -> bool {
     left.language == right.language
         && match (&left.resolver, &right.resolver) {
@@ -704,9 +657,9 @@ pub(crate) fn same_authority(left: &EngineShared, right: &EngineShared) -> bool 
         }
 }
 
-/// The run-start check outside a run: whether every file a compiled request
-/// holds still has the bytes it was compiled from. A refused compilation is
-/// never reused, so it reports `false`.
+/// Whether every file a compiled request holds still has the bytes it was
+/// compiled from. A refused compilation is never reused, so it reports
+/// `false`.
 pub(crate) fn unchanged(compiled: &Compiled) -> bool {
     let Compiled::Ready(prepared, _) = compiled else {
         return false;
