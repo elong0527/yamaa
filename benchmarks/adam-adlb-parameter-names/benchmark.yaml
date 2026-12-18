@@ -3,13 +3,15 @@ standard: ADaM
 domain: ADLB
 review:
   concerns:
-    - Parameter and visit names should come from one study terminology, so every
-      dataset spells them the same way.
-    - Two subjects cover ALT and AST at baseline and week 2, and an unscheduled
-      visit numbered 99.
-    - Each result is analysed at the visit it was collected at, with no
-      analysis windows by study day, so the analysis visit number is the
-      collected one. A visit number the terminology does not list becomes
-      Unscheduled (visit 99 for subject 102) rather than being left blank or
-      moved into a scheduled visit, and parameter names carry their units,
-      such as Alanine Aminotransferase (U/L).
+    - By-visit laboratory tables need each result in an analysis visit, with
+      parameter and visit names from one study terminology, so every dataset
+      spells them the same way and unscheduled results that fall in a window
+      are counted at that visit.
+    - Two subjects cover ALT and AST at baseline and week 2, a week 2 visit
+      held on day 24, and unscheduled visits 1.01 on day 10 and 2.01 on day
+      40.
+    - Scheduled visits are analysed as collected, so subject 101's week 2
+      visit on day 24 stays Week 2 though it falls outside the day 2 to 21
+      window, while unscheduled results are placed by study day; subject
+      102's visit 1.01 on day 10 becomes Week 2, and its visit 2.01 on day
+      40, outside every window, becomes Unscheduled (99).

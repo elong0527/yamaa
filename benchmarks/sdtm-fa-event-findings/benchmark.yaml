@@ -8,5 +8,6 @@ review:
     - One subject has two rashes with findings forms and a third event with no
       term or findings.
     - Both events are called Rash, so only FASPID, the event's own AESPID (1,
-      2), tells their findings apart, and a finding whose event has no term
-      would stop the run.
+      2), tells their findings apart. FA has no FALNKID; RELREC, built
+      separately, names the findings by FASPID and the event by AESPID or
+      AESEQ. A finding whose event has no term would stop the run.

@@ -17,16 +17,31 @@ param <- c(
   AST = "Aspartate Aminotransferase (U/L)"
 )
 adlb <- lb |>
+  mutate(
+    visitnum = as.numeric(VISITNUM),
+    ADY = as.integer(LBDY)
+  ) |>
   transmute(
     STUDYID,
     USUBJID,
+    LBSEQ = as.integer(LBSEQ),
     PARAMCD = LBTESTCD,
     PARAM = unname(param[LBTESTCD]),
-    AVISITN = as.integer(VISITNUM),
+    VISITNUM,
+    VISIT,
+    ADY,
+    # A scheduled visit has a whole visit number and keeps it; an
+    # unscheduled visit takes the analysis visit whose window holds its day.
+    AVISITN = case_when(
+      visitnum == floor(visitnum) ~ as.integer(visitnum),
+      !is.na(ADY) & ADY <= 1 ~ 1L,
+      !is.na(ADY) & ADY >= 2 & ADY <= 21 ~ 2L,
+      .default = 99L
+    ),
     AVISIT = case_when(
       AVISITN == 1 ~ "Baseline",
       AVISITN == 2 ~ "Week 2",
-      .default = "Unscheduled"
+      AVISITN == 99 ~ "Unscheduled"
     ),
     AVAL = as.numeric(LBSTRESN)
   )

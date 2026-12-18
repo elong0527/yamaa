@@ -11,8 +11,9 @@ review:
       dates, described in a define document declaring ADaMIG 1.2.
     - Three subjects cover a first exposure time to the minute and to the
       second, a missing height, and a subject never treated.
-    - TRTSDT counts days and TRTSDTM seconds from 1 January 1960, shown as
-      DATE9. and DATETIME20. Seconds are collected for subject 0002, so
-      subject 0001's time without seconds gains :00 with TRTSTMF S, as
-      ADaMIG 1.2 asks, and the untreated subject keeps both dates and the
-      flag empty.
+    - In the transport file TRTSDT counts days and TRTSDTM seconds from 1
+      January 1960, displayed by DATE9. and DATETIME20. as 08JAN2025 and
+      08JAN2025:08:30:00 (DATETIME16. would drop the century), while adsl.csv
+      keeps ISO 8601 text. Seconds are collected for subject 0002, so subject
+      0001's time without seconds gains :00 with TRTSTMF S, as ADaMIG 1.2
+      asks, and the untreated subject keeps both dates and the flag empty.

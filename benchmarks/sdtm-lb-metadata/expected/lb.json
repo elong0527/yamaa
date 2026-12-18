@@ -24,8 +24,8 @@
     {"itemOID": "IT.LB.LBDTC", "name": "LBDTC", "label": "Date/Time of Specimen Collection", "dataType": "date"}
   ],
   "rows": [
+    ["STUDY01", "LB", "001", 1, "CREAT", "Creatinine", "0.9", "mg/dL", 0.9, "mg/dL", "2025-01-01"],
     ["STUDY01", "LB", "001", 2, "GLUC", "Glucose", "95", "mg/dL", 95, "mg/dL", "2025-01-01"],
-    ["STUDY01", "LB", "002", 1, "GLUC", "Glucose", "101", "mg/dL", 101, "mg/dL", "2025-01-02"],
-    ["STUDY01", "LB", "001", 1, "CREAT", "Creatinine", "0.9", "mg/dL", 0.9, "mg/dL", "2025-01-01"]
+    ["STUDY01", "LB", "002", 1, "GLUC", "Glucose", "101", "mg/dL", 101, "mg/dL", "2025-01-02"]
   ]
 }

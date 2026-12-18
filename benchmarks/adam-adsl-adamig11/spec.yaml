@@ -85,9 +85,12 @@ columns:
         type: datetime
         source: ADSL_RAW.TRTSDTC
         time: first
+    # SAS shows the transport value as 08JAN2025:08:30:00 with its year in
+    # four digits; DATETIME16. would show 08JAN25:08:30:00.
     submission:
       core: Perm
       mandatory: false
+      display_format: DATETIME20.
       origins:
         - type: Derived
       method: TRTSDTC, with seconds 00 when the time was collected to the
@@ -118,9 +121,11 @@ columns:
     derivation:
       to_date:
         source: TRTSDTM
+    # SAS shows the transport value as 08JAN2025.
     submission:
       core: Cond
       mandatory: false
+      display_format: DATE9.
       origins:
         - type: Derived
       method: Date part of TRTSDTM.

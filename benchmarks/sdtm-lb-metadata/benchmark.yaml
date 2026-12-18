@@ -21,6 +21,7 @@ review:
       creatinine, run through a submission layer that completes the dataset
       and column metadata.
     - Glucose units name a vendor origin and creatinine units a
-      sponsor-assigned origin, through a value list selected on LBTESTCD that
-      overrides the shared column declaration, while the data itself is
-      unchanged by this metadata.
+      sponsor-assigned origin, through a value list selected on LBTESTCD. The
+      LBORRESU variable lists both origins rather than one that would be
+      wrong for the other test, and the records are sorted by USUBJID and
+      LBSEQ (subject 001's creatinine is LBSEQ 1, its glucose LBSEQ 2).

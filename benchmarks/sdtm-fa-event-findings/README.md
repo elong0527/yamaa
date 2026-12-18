@@ -42,7 +42,10 @@ needed.
 - `FADTC` is the date the findings form was collected.
 
 **Note:** an adverse event with no findings form has no FA records. Two
-events can share the same term, so `FAOBJ` alone does not distinguish them;
-`FASPID` is what ties each finding to its specific event record, and the
-related records dataset (RELREC) relates the two domains on `FASPID` and
-`AESPID`. A finding whose event term is absent stops the run.
+events can share the same term, so `FAOBJ` alone does not distinguish
+them; `FASPID` is what ties each finding to its specific event record. FA
+carries no link variable such as `FALNKID`: the link between the two
+domains lives in the separate related records dataset (RELREC), which is
+not built here. There the findings are named by `FASPID`, one value for
+all the findings about one event, and the event by its `AESPID` or its
+`AESEQ`. A finding whose event term is absent stops the run.

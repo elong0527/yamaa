@@ -2,15 +2,16 @@ yamaa: "1.0"
 type: spec
 model: ADaM
 domain: ADLB
-keys: [STUDYID, USUBJID, PARAMCD, AVISITN]
+keys: [STUDYID, USUBJID, LBSEQ]
 input:
   LB:
     path: input/lb.csv
-    types: {LBSTRESN: float, VISITNUM: int}
+    types: {LBSEQ: int, LBSTRESN: float, VISITNUM: float, LBDY: int}
 
 output:
   path: adlb.csv
-  columns: [STUDYID, USUBJID, PARAMCD, PARAM, AVISITN, AVISIT, AVAL]
+  columns: [STUDYID, USUBJID, LBSEQ, PARAMCD, PARAM, VISITNUM, VISIT, ADY,
+            AVISITN, AVISIT, AVAL]
 
 columns:
   - name: STUDYID
@@ -22,6 +23,11 @@ columns:
     type: str
     label: Unique Subject Identifier
     derivation: LB.USUBJID
+
+  - name: LBSEQ
+    type: int
+    label: Sequence Number
+    derivation: LB.LBSEQ
 
   - name: PARAMCD
     type: str
@@ -38,12 +44,39 @@ columns:
         source: PARAMCD
         codelist: PARAMCD
 
+  - name: VISITNUM
+    type: float
+    label: Visit Number
+    derivation: LB.VISITNUM
+
+  - name: VISIT
+    type: str
+    label: Visit Name
+    derivation: LB.VISIT
+
+  - name: ADY
+    type: int
+    label: Analysis Relative Day
+    derivation: LB.LBDY
+
+  # A scheduled visit, numbered by a whole number, is analysed at that visit
+  # whatever its study day. An unscheduled visit, numbered after the visit
+  # before it, takes the analysis visit whose window holds its study day;
+  # outside every window it takes 99, which no analysis visit uses.
   - name: AVISITN
     type: int
     label: Analysis Visit (N)
-    derivation: LB.VISITNUM
+    derivation:
+      case:
+        - when: "VISITNUM = FLOOR(VISITNUM)"
+          then: VISITNUM
+        - when: "ADY <= 1"
+          then: 1
+        - when: "ADY BETWEEN 2 AND 21"
+          then: 2
+        - otherwise: 99
 
-  # A visit the codelist does not list is an unscheduled visit.
+  # An analysis visit number the codelist does not list is Unscheduled.
   - name: AVISIT
     type: str
     label: Analysis Visit
