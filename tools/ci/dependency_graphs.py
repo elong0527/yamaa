@@ -17,6 +17,7 @@ from pathlib import Path
 
 from packaging.requirements import Requirement
 
+from tools.cargo_manifest import DEPENDENCY_TABLES
 from tools.packaging.check_minimum_rust import needs, release
 from tools.paths import ROOT
 
@@ -105,7 +106,7 @@ def pin_manifest(path):
     for section in sections:
         if not isinstance(section, dict):
             raise ValueError(f"Cargo target section in {path} must be a table")
-        for key in ("dependencies", "build-dependencies", "dev-dependencies"):
+        for key in DEPENDENCY_TABLES:
             dependencies = section.get(key, {})
             if not isinstance(dependencies, dict):
                 raise ValueError(f"Cargo {key} in {path} must be a table")

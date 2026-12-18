@@ -435,8 +435,8 @@ also runs actionlint.
 
 The other workflows: `Release compatibility` (the minimum Rust toolchain,
 the R source package built with it, minimal format builds, the crates that
-crates.io receives, each built from its package, Python 3.15 and
-minimum saved-artifact readers) and `R-CMD-check` (macOS, Windows and
+crates.io receives, each built from its package and documented, Python 3.15
+and minimum saved-artifact readers) and `R-CMD-check` (macOS, Windows and
 R-devel) run on dispatch, at the candidate and release cuts
 ([Releasing](#releasing)); `Dependency graphs` (both locks against the
 advisory policy in `rust/deny.toml` and `osv-scanner.toml`, and the
@@ -627,8 +627,13 @@ matrix by `tools.validation.check_supported_platforms`.
    with the owner's token (#5522 D-next), from a clean checkout of the
    release's tag, with `<version>` the Cargo spelling. `publish` stages the
    crates as crates.io receives them and has Cargo build each from its
-   package and upload it; with `--dry-run` it uploads nothing. The last
-   command installs the command line as users do:
+   package and upload it; with `--dry-run` it uploads nothing. The upload
+   needs a crates.io account with a verified email address and an API
+   token of that account, which Cargo reads from `cargo login` or
+   `CARGO_REGISTRY_TOKEN`: a token limited to scopes needs `publish-new`
+   for the first release, which creates the six crate names, and
+   `publish-update` for each later one. The last command installs the
+   command line as users do:
 
    ```sh
    git switch --detach <tag>
@@ -646,14 +651,22 @@ matrix by `tools.validation.check_supported_platforms`.
    Cargo uploads the workspace that was staged and nothing else. Every
    crate carries the release's version, the vendored parser included, so a
    release uploads all six. crates.io limits how fast one account creates
-   new crate names, and the first release creates six. When an upload
-   stops, for that or any other reason, the registry is the record of what
-   arrived, not Cargo's output: open
+   new crate names: by its defaults, five at once and one more every ten
+   minutes. The first release creates six, so expect its upload to stop at
+   the sixth, `yamaa-cli`, which depends on the other five and is uploaded
+   last, with "You have published too many new crates in a short period of
+   time". When an upload stops, for that or any other reason, the registry
+   is the record of what arrived, not Cargo's output: open
    `https://crates.io/crates/<crate>/<version>` for each of the six, then
    run `publish` again with `--exclude <crate>` for each one that is there,
    after the time the registry's message names. Cargo refuses the whole
    upload, before it sends anything, when the registry already holds one of
-   its crates.
+   its crates. Once a crate is there, docs.rs builds its documentation,
+   which `package` built at the cut (`rust/README.md`, "Distribution"), on
+   its own nightly toolchain: open `https://docs.rs/crate/<crate>/<version>`
+   for each of the five libraries, and report a failed build as an issue.
+   A build that failed for a reason on docs.rs's side is run again from
+   that version's menu on crates.io; it needs no new version.
 6. For a final release that goes to CRAN, check the unchanged
    `yamaa_X.Y.Z.tar.gz` asset on win-builder (R-devel) and the macOS
    builder, record the results in `R/yamaa/cran-comments.md`, and submit it

@@ -13,6 +13,11 @@ description = "Internal crate of yamaa: the readers, writers and resolvers of th
 publish = ["crates-io"]
 autotests = false
 
+# docs.rs cross-compiles every target but this one, and this crate's build
+# compiles bundled C sources, so its documentation is built for this target.
+[package.metadata.docs.rs]
+targets = ["x86_64-unknown-linux-gnu"]
+
 [features]
 default = ["yaml", "parquet", "readstat", "odm", "arrow"]
 # Document syntax admission; owned core documents do not require this parser.

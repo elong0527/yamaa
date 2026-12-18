@@ -767,13 +767,23 @@ directory holds the repository's license. `python -m tools.staging.crates_io
 package <new dir>` stages the command line's engine bundle, a standalone
 workspace of exactly these crates with the self-test cases inside the
 facade, adds each crate's `LICENSE` and, for a crate that carries Unicode
-data, the Unicode license, makes the vendored parser a member, and runs
+data, the Unicode license, adds the facade's `examples/memory.rs`, which
+its documentation names, makes the vendored parser a member, and runs
 `cargo package --workspace --locked` there with the pinned toolchain, which
-builds each crate from its package against the others. `<new dir>` lies
-outside every git checkout: inside one, Cargo takes the staged files for
-that repository's uncommitted changes and refuses them. Release
-compatibility's `crates` job runs it at every cut, and the repository check
-packages the same crates without building them. The `publish` command of
+builds each crate from its package against the others. It then builds the
+crates' documentation there, marked as docs.rs marks its builds (`DOCS_RS`
+and `--cfg docsrs`), and refuses a link in the facade's that does not
+resolve. `<new dir>` lies outside every git checkout: inside one, Cargo
+takes the staged files for that repository's uncommitted changes and
+refuses them. Release compatibility's `crates` job runs it at every cut,
+and the repository check packages the same crates without building them.
+
+docs.rs builds a crate's documentation after each upload, natively for
+`x86_64-unknown-linux-gnu` and by cross-compilation for every other target.
+The facade, `yamaa-adapters` and `yamaa-application` build C sources, so
+their manifests ask docs.rs for that one target. `yamaa-cli` is a binary,
+which docs.rs does not document, so its manifest names the command line's
+page on the site as its documentation. The `publish` command of
 the same tool uploads them, only from a clean checkout of a final release's
 tag and only files that the tag's commit holds;
 [Releasing](../CONTRIBUTING.md#releasing) has the step.
