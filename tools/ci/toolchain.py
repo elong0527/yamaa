@@ -2,8 +2,7 @@
 
 Without options, the channel that rust/rust-toolchain.toml pins; with
 --minimum, the workspace rust-version, the oldest Rust that builds the
-engine; with --channel, another rustup channel, such as beta, the next
-stable release. With --host, that release built for another host that the
+engine. With --host, that release built for another host that the
 machine runs, such as the GNU host on Windows that CRAN's checks build with.
 With --install, rustup installs the selected toolchain with the components
 that repository checks use. In CI, the selection is written to GITHUB_ENV as
@@ -21,8 +20,7 @@ from tools.paths import WORKSPACE
 # Repository checks lint and format with these. The toolchain file names only
 # what a build needs, so rustup adds them only where these checks run.
 CHECK_COMPONENTS = ("clippy", "rustfmt")
-# The third-party notices generator reads the standard library's sources for
-# the crates that the notices list (tools/packaging/generate_third_party_notices.py).
+# The third-party notices generator reads the standard library's sources.
 # Only the jobs that run the generator add them, with --notices (#3030 D157):
 # no package build, installation, test or lint needs them (#3528).
 NOTICE_COMPONENTS = ("rust-src",)
@@ -37,15 +35,12 @@ def channel(workspace=WORKSPACE):
 
 
 def minimum():
-    """The workspace `rust-version` as a complete release, such as 1.82.0."""
     manifest = tomllib.loads((WORKSPACE / "Cargo.toml").read_text())
     version = manifest["workspace"]["package"]["rust-version"]
     return ".".join((version.split(".") + ["0", "0"])[:3])
 
 
 def install_command(toolchain, notices=False):
-    """The rustup command that installs a toolchain for repository checks, with
-    the components that the notices generator reads when `notices` is true."""
     components = dict.fromkeys(
         [
             *toolchain.get("components", []),

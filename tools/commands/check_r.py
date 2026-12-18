@@ -25,12 +25,6 @@ suppressions hide only what they list. It leaves out --as-cran, which turns
 --extra-arch off and reports every example slower than five seconds, as each
 is under valgrind. The output of the examples and of each test must hold
 memcheck's summary, with no error.
-
-    python -m tools.commands.check_r --archive <yamaa_X.Y.Z.tar.gz> --work-dir <new dir> [--manual] [--ignore-vignettes]
-    python -m tools.commands.check_r --archive <yamaa_X.Y.Z.tar.gz> --work-dir <new dir> --valgrind
-    python -m tools.commands.check_r --log <yamaa.Rcheck/00check.log> [--manual]
-
-The second form compares the log of a check that ran elsewhere.
 """
 
 import argparse
@@ -91,9 +85,8 @@ NO_CHECKBASHISMS = (
         r"manual\.",
     ),
 )
-# The checks that R runs only without --no-manual: the PDF manual, which
-# pdflatex builds with the LaTeX packages and fonts that R's Rd.sty loads, and
-# the validation of the HTML manual with HTML Tidy. R reports a failed PDF as
+# The checks that R runs only without --no-manual: the PDF manual and the
+# validation of the HTML manual with HTML Tidy. R reports a failed PDF as
 # a WARNING and a missing HTML Tidy as a NOTE, which fail anyway; a check with
 # the manuals must also report both OK, so a log in which either did not run
 # fails too.
@@ -165,10 +158,6 @@ class Finding:
 
 
 def findings(log):
-    """Read every check result of a 00check.log, with the lines under it.
-
-    Returns the findings and the counts that the final Status line gives.
-    """
     found, summary, current = [], None, None
     for line in log.splitlines():
         if line.startswith("* ") or STATUS.match(line):
@@ -205,7 +194,6 @@ def matches(lines, patterns):
 
 
 def lacks_checkbashisms(finding):
-    """Whether a finding is R's warning that checkbashisms is not installed."""
     return (
         finding.status == "WARNING"
         and finding.check == NO_CHECKBASHISMS[0]
@@ -214,12 +202,6 @@ def lacks_checkbashisms(finding):
 
 
 def unexpected(log, expected=EXPECTED_NOTES, checkbashisms=True, manual=False):
-    """Describe every finding of a check log that `expected` does not allow.
-
-    `checkbashisms` says whether the check could run that script; without it,
-    the warning that NO_CHECKBASHISMS describes is allowed. `manual` says
-    whether the check built the manuals, whose MANUAL_CHECKS must report OK.
-    """
     found, counts = findings(log)
     problems = []
     for finding in found:
@@ -263,9 +245,6 @@ def tarball_problem(size):
 
 
 def report(log, checkbashisms=True, manual=False, options="--as-cran"):
-    """Print the check's findings; fail on any that EXPECTED_NOTES lacks, and
-    with `manual` unless the manuals were built and validated. `options`
-    names the check in what it prints."""
     found = findings(log)[0]
     for finding in found:
         if finding.status in (*COUNTED, "INFO"):
@@ -288,7 +267,6 @@ def report(log, checkbashisms=True, manual=False, options="--as-cran"):
 
 
 def r_config(name, environment):
-    """One variable of the R installation's own build configuration."""
     return subprocess.run(
         ["R", "CMD", "config", name],
         env=environment,
@@ -301,13 +279,12 @@ def r_config(name, environment):
 def check_environment(environment=None):
     """The environment of a check that reports what CRAN would see.
 
-    It adds CRAN_SETTINGS. Remote services stay out of it unless the caller
-    sets these: CRAN's package index and the URL checks
-    (`_R_CHECK_CRAN_INCOMING_REMOTE_`), and the clock check
-    (`_R_CHECK_SYSTEM_CLOCK_`). What the checking machine contributes stays
-    out too: the flags of R's own build configuration are known, as on CRAN's
-    check machines, so "checking compilation flags used" reports only flags
-    that the package adds, and OpenBLAS runs one thread.
+    Remote services stay out of it unless the caller sets these: CRAN's package
+    index and the URL checks (`_R_CHECK_CRAN_INCOMING_REMOTE_`), and the clock
+    check (`_R_CHECK_SYSTEM_CLOCK_`). What the checking machine contributes
+    stays out too: the flags of R's own build configuration are known, as on
+    CRAN's check machines, so "checking compilation flags used" reports only
+    flags that the package adds, and OpenBLAS runs one thread.
     """
     environment = dict(os.environ if environment is None else environment)
     for name, value in CRAN_SETTINGS.items():
@@ -336,18 +313,15 @@ def has_checkbashisms(environment=None):
 
 
 def print_output(path):
-    """Print one output file of a check whole, between two marker lines."""
     print(f"===== {path.name} =====")
     print(path.read_text(encoding="utf-8", errors="replace"), end="")
     print(f"===== end of {path.name} =====")
 
 
 def print_failed_tests(work):
-    """Print the complete output of each test file that failed in a check.
-
-    R prints only the last lines of a failing file, and the caller may remove
+    """R prints only the last lines of a failing file, and the caller may remove
     the check directory, so each `*.Rout.fail` is printed whole while it is
-    still there. Returns the names of the files printed.
+    still there.
     """
     failed = sorted(work.glob("*.Rcheck/tests/*.Rout.fail"))
     for path in failed:
@@ -356,8 +330,6 @@ def print_failed_tests(work):
 
 
 def sanitizer_reports(work):
-    """The outputs of a check in `work` that hold a sanitizer report, in the
-    order of SANITIZER_OUTPUTS."""
     return [
         path
         for pattern in SANITIZER_OUTPUTS
@@ -367,9 +339,6 @@ def sanitizer_reports(work):
 
 
 def memcheck_summaries(work):
-    """Map each output of the examples and the tests of a check in `work`, in
-    the order of MEMCHECK_OUTPUTS, to the errors that memcheck counted in each
-    process it ran there: none where valgrind did not run."""
     return {
         path: [
             int(count)
@@ -383,10 +352,6 @@ def memcheck_summaries(work):
 
 
 def memcheck_control(work, environment):
-    """Compile MEMCHECK_CONTROL in `work` and run it under valgrind with
-    `environment`'s VALGRIND_OPTS; fail, printing memcheck's report, unless
-    memcheck suppressed only the listed roots' possibly lost blocks reached
-    through their listed callers, and counted every other loss."""
     program = work / "memcheck-control"
     subprocess.run(
         ["cc", "-O0", "-g", "-o", str(program), str(MEMCHECK_CONTROL)],
@@ -442,8 +407,6 @@ def check(
         )
         memcheck_control(work, environment)
     # Every test file runs, so one failing file does not hide the others.
-    # Without `manual`, R leaves out the PDF and HTML manuals. With
-    # `valgrind`, R runs only the installation, the examples and the tests.
     if valgrind:
         options = ["--extra-arch", "--use-valgrind"]
     else:

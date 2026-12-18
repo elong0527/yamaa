@@ -8,7 +8,6 @@ from pathlib import Path
 
 from tools.paths import ROOT
 
-# The page ownership and benchmark dashboard tests.
 TESTS = (
     "tools.tests.test_canonical_pages",
     "tools.tests.test_build_index",
@@ -25,8 +24,6 @@ def main(argv=None):
     if args.output_dir and args.command != "dashboards":
         parser.error("--output-dir is supported only for dashboards")
     if args.command == "test":
-        # The rule card, documentation and site example checks, which need no
-        # engine build, then the tests.
         commands = [
             ["-m", "tools.commands.repository", "docs"],
             ["-m", "unittest", *TESTS],

@@ -13,9 +13,7 @@ from tools.paths import ROOT
 
 
 def run_installed_suites(python, work, workers=None):
-    """Stage the cataloged Python suites into work and run them with python.
-
-    Each suite is its own process over the staged copy, so they run in
+    """Each suite is its own process over the staged copy, so they run in
     parallel; their output is printed in catalog order and every failing
     suite is reported.
     """
@@ -49,7 +47,6 @@ def run_installed_suites(python, work, workers=None):
 
 
 def run_tests(python, work):
-    """Run pytest and the installed suites on one interpreter; return failures."""
     failed = []
     with ThreadPoolExecutor(max_workers=1) as background:
         # The suites run beside pytest; one core stays with pytest.

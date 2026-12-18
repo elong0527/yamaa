@@ -1,9 +1,7 @@
 """Editorial validators shared by the validity gate and the docs gate.
 
-The prose-oriented validators plus their leaf helpers and constants. This
-module imports only the standard library and tools.rules.model (which imports
-only the standard library and tools.git) and must never import validate_repository
-(cycle risk). Rule files have their own checks in tools.rules.check.
+This module imports only the standard library and tools.rules.model and must
+never import validate_repository (cycle risk).
 """
 
 import csv
@@ -173,7 +171,6 @@ def is_unicode_fixture_data(relative: Path):
 
 
 def validate_ascii_sources(root: Path):
-    """Check project source bytes while preserving named Unicode data and notices."""
     errors = []
     sources = authored_files(root, ASCII_SOURCE_SUFFIXES, ASCII_SOURCE_NAMES)
     for path in sorted(sources):
@@ -253,7 +250,6 @@ def validate_examples_index(root: Path):
             index_content = render_index(examples_dir, index_content)
         except (OSError, ValueError) as exc:
             return [f"ERROR: cannot derive benchmark index: {exc}"]
-    # Find all table rows matching: | [`dir`](dir/) | desc | ... |
     # Trailing columns (lifecycle, conformance, ...) are allowed and ignored.
     # Column classes exclude newlines so a match can never span rows.
     pattern = re.compile(
@@ -293,7 +289,6 @@ def validate_examples_index(root: Path):
                 f"ERROR: index entry {dname} is stale (directory does not exist)"
             )
 
-    # Check for missing entries and title contract
     for ex_dir in sorted(examples_dir.iterdir()):
         if not ex_dir.is_dir() or ex_dir.name.startswith("."):
             continue
@@ -322,11 +317,6 @@ def validate_examples_index(root: Path):
 
 
 def validate_examples_readme_presence(root: Path):
-    """Require each example's README and each negative README's fix section.
-
-    Documentation lint: lives behind check_documentation.py, not the
-    specification-validity gate, so a prose gap cannot mask a spec verdict.
-    """
     errors = []
     examples_dir = root / "benchmarks"
     if not examples_dir.exists():

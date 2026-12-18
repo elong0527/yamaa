@@ -3,24 +3,19 @@
 The check reads the YAML that readers copy: the site pages (`README.md`,
 `rules/README.md` and `docs/articles/*.md`), the package READMEs, and the
 placeholders and prefilled values of the issue forms. It reads each fenced
-`yaml` block, and the whole text of a form field that renders as YAML, as the
-repository checks read YAML.
+`yaml` block, and the whole text of a form field that renders as YAML.
 
 - A block whose root declares `yamaa:` is a whole 1.0 file. It must parse, its
   `type:` must name a file type, and it must validate against that type's JSON
   Schema in JSON_SCHEMAS under the Draft 2020-12 validator.
-- A block whose root has no `yamaa:`, such as the style guide's excerpts or an
-  elided `...`, is not a whole file, so no schema applies to it.
+- A block whose root has no `yamaa:` is not a whole file, so no schema applies
+  to it.
 - A block that is deliberately partial starts with the line `# fragment`, and
   the check skips it.
 
-CONTRIBUTING.md's "Documentation" section states the convention for authors.
-
-No page the check reads holds a 0.5 example since #3703 rewrote the schema
-introduction, so REFUSE_SCHEMA_VERSION is on: a block that declares
-`schema_version`, the 0.5 header, fails, even one that starts with
-`# fragment`. The release notes (`docs/releases/`) keep their 0.5 examples,
-and this check does not read them.
+While REFUSE_SCHEMA_VERSION is on, a block that declares `schema_version`, the
+0.5 header, fails, even one that starts with `# fragment`. The release notes
+(`docs/releases/`) keep their 0.5 examples, and this check does not read them.
 """
 
 import argparse
@@ -35,7 +30,6 @@ import yaml
 from tools.paths import ROOT
 from tools.validation._repository_yaml import UniqueKeyLoader
 
-# The pages, as patterns under the repository root, and the issue forms.
 PAGES = (
     "README.md",
     "rules/README.md",
@@ -44,26 +38,20 @@ PAGES = (
     "R/yamaa/README.md",
 )
 FORMS = ".github/ISSUE_TEMPLATE/*.yml"
-# Where the JSON Schemas are committed.
 JSON_SCHEMAS = Path("yaml/json")
 SCHEMA_SUFFIX = ".schema.json"
 FRAGMENT = "# fragment"
-# On since #3703 took the last 0.5 example, in the schema introduction, off
-# the pages.
+# On since #3703 took the last 0.5 example off the pages.
 REFUSE_SCHEMA_VERSION = True
-# A Markdown code fence and its info string, whose first word is the language.
 FENCE = re.compile(r"(?P<indent> *)(?P<fence>`{3,}|~{3,})(?P<info>.*)")
 YAML_LANGUAGES = ("yaml", "yml")
-# How a block that does not parse shows that its root declares `yamaa:`; YAML
-# admits an indented root mapping.
 HEADER_LINE = re.compile(r"^yamaa *:", re.MULTILINE)
 
 
 def declares_header(text):
     """An unparsed block's header at its root mapping's indentation.
 
-    Comments and document markers can precede an indented root. A nested
-    `yamaa` key in an excerpt is not that root's header.
+    A nested `yamaa` key in an excerpt is not that root's header.
     """
     lines = [
         line
@@ -79,8 +67,6 @@ def declares_header(text):
 
 
 def fenced_blocks(text):
-    """Each fenced YAML block of Markdown text: the line its text starts on,
-    counted from 1, and its text without the fence's indentation."""
     lines = text.splitlines()
     index = 0
     while index < len(lines):
@@ -109,7 +95,6 @@ def fenced_blocks(text):
 
 
 def member(node, key):
-    """The value node of `key` in a YAML mapping node, or None."""
     if isinstance(node, yaml.MappingNode):
         for name, value in node.value:
             if name.value == key:
@@ -118,10 +103,7 @@ def member(node, key):
 
 
 def form_blocks(text):
-    """Each YAML block of an issue form: the line its text starts on and its
-    text.
-
-    A field's placeholder or prefilled value is Markdown, unless the field
+    """A field's placeholder or prefilled value is Markdown, unless the field
     renders its text as YAML, which makes the whole text one block. A literal
     block scalar's text starts on the line after its indicator."""
     body = member(yaml.compose(text, Loader=yaml.SafeLoader), "body")
@@ -142,8 +124,6 @@ def form_blocks(text):
 
 
 def blocks(root):
-    """Each YAML block the check reads: its file, relative to `root`, the line
-    its text starts on, and its text."""
     for pattern in PAGES:
         for path in sorted(root.glob(pattern)):
             name = path.relative_to(root).as_posix()
@@ -156,8 +136,6 @@ def blocks(root):
 
 
 def check(root, refuse_schema_version=REFUSE_SCHEMA_VERSION):
-    """The messages for the blocks that fail, and how many 1.0 files were
-    validated."""
     validators = {
         path.name.removesuffix(SCHEMA_SUFFIX): Draft202012Validator(
             json.loads(path.read_text(encoding="utf-8"))

@@ -1,8 +1,8 @@
 """Stage and run cataloged supplemental suites through an installed host.
 
-Installation and public benchmark qualification remain separate steps. The owned
-supplemental runner verifies the installed distribution, exact source identity
-and complete suite denominator; these commands do not qualify a release matrix.
+The owned supplemental runner verifies the installed distribution, exact source
+identity and complete suite denominator; these commands do not qualify a release
+matrix.
 """
 
 import argparse

@@ -64,8 +64,6 @@ def run(*arguments, cwd=ROOT):
 
 
 def featured_members():
-    """The workspace members with default features, but the R binding, in
-    manifest order: the crates whose feature-less build differs (#3966)."""
     workspace = tomllib.loads((WORKSPACE / "Cargo.toml").read_text(encoding="utf-8"))
     names = []
     for member in workspace["workspace"]["members"]:
@@ -116,9 +114,7 @@ def main(argv=None):
             return
         run("cargo", "fmt", "--all", "--check", cwd=WORKSPACE)
         # The outside-workspace check and the fuzz targets are workspaces of
-        # their own, out of reach of `--all`. Release compatibility builds
-        # and tests the first; the Fuzz workflow builds and runs the second,
-        # and Clippy below also lints it on every pull request.
+        # their own, out of reach of `--all`.
         for manifest in ("tests/embedder/Cargo.toml", "fuzz/Cargo.toml"):
             run(
                 "cargo",
@@ -164,10 +160,7 @@ def main(argv=None):
         run(sys.executable, "-m", "tools.ci.readstat", "warnings")
         # Clippy type-checks the fuzz targets as `cargo check` does, so an
         # engine change that breaks a target fails here, not only in the
-        # nightly fuzz run. Like the Fuzz workflow, it builds on a copy of the
-        # canonical lock, with the workspace toolchain instead of the fuzzing
-        # nightly, and shares the workspace's build directory unless the caller
-        # chose one.
+        # nightly fuzz run.
         fuzz.copy_lock()
         run(
             "cargo",

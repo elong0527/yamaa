@@ -1,15 +1,13 @@
 """Require authored failure coverage beside benchmark and shared fixtures.
 
 Every expression registered in yaml/schema_expression_*.yaml and every
-verification registered in yaml/schema_verification.yaml, the 1.0 schema
-the corpus is written in, must name negative examples or shared installed
-refusal cases. A benchmark entry must point at real negative examples:
-each directory exists, carries expected/error.yaml, and either the error
-spec_paths or the spec itself names the operation. A formula and a literal
-are grammar text in an expression field, no registered operation (#3030
-D18), so no coverage names them. Shared cases use the independent owner
-exercised by Rust, installed Python and R; successful cases cannot satisfy
-failure coverage.
+verification registered in yaml/schema_verification.yaml must name negative
+examples or shared installed refusal cases. A benchmark entry must point at
+real negative examples: each directory exists, carries expected/error.yaml,
+and either the error spec_paths or the spec itself names the operation. A
+formula and a literal are grammar text in an expression field, no registered
+operation (#3030 D18), so no coverage names them. Successful cases cannot
+satisfy failure coverage.
 """
 
 import json
@@ -27,7 +25,6 @@ SHARED = REPO / "rust/tests/host-fixtures/cases.json"
 
 
 def check_shared(operation, names):
-    """Use the existing independently authored Rust/Python/R refusal owner."""
     label = f"coverage.{operation}.shared_cases"
     if (
         not isinstance(names, list)
@@ -107,7 +104,6 @@ def check(operation, names):
 
 
 def declared_coverage():
-    """Collect declarations without maintaining a second list of case names."""
     coverage = {}
 
     def add(operation, owner, name):

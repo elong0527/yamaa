@@ -6,8 +6,8 @@ commit its README names, plus `local-changes.patch` (#4871).
 - `patch` fetches that upstream commit, applies the patch to the upstream
   files the tree vendors, and compares the result with the vendored tree byte
   for byte. `README.md`, which describes the changes, and the patch itself are
-  the two files outside the comparison. `--write` regenerates the patch from
-  upstream and the tree, after a deliberate change to the vendored C.
+  the two files outside the comparison. `--write` regenerates the patch after a
+  deliberate change to the vendored C.
 - `warnings` builds the adapters' C with `YAMAA_READSTAT_WARNINGS=deny`, so
   that `build.rs` compiles it with `-Wall -Wextra -Wformat-security` as
   errors, once with the default C compiler and once with Clang. The release
@@ -33,8 +33,6 @@ from tools.paths import WORKSPACE
 
 VENDORED = WORKSPACE / "crates/yamaa-adapters/vendor/readstat"
 PATCH = "local-changes.patch"
-# The vendored files that are not upstream's source: the description of the
-# changes and the changes themselves.
 DESCRIPTION = frozenset({"README.md", PATCH})
 # The text before the first `diff --git` line, which `git apply` skips.
 PATCH_HEADER = (
@@ -47,7 +45,6 @@ COMPILERS = (None, "clang")
 
 
 def upstream_release(vendored=VENDORED):
-    """The upstream repository and commit that the README names."""
     match = READSTAT_RELEASE.search(flat_text(vendored / "README.md"))
     if match is None:
         raise ValueError(f"{vendored}/README.md names no upstream ReadStat commit")
@@ -56,12 +53,10 @@ def upstream_release(vendored=VENDORED):
 
 
 def upstream_path(relative):
-    """Where a vendored file sits in the upstream repository."""
     return relative if relative == "LICENSE" else f"src/{relative}"
 
 
 def vendored_files(vendored):
-    """Each vendored source file, relative to the tree, but the description."""
     return sorted(
         path.relative_to(vendored).as_posix()
         for path in vendored.rglob("*")
@@ -70,7 +65,6 @@ def vendored_files(vendored):
 
 
 def lay_out_upstream(upstream, vendored, destination):
-    """Copy the upstream counterpart of each vendored file to its vendored path."""
     for relative in vendored_files(vendored):
         source = upstream / upstream_path(relative)
         if source.is_file():
@@ -80,11 +74,6 @@ def lay_out_upstream(upstream, vendored, destination):
 
 
 def fetch_upstream(repository, commit, destination):
-    """Check out one upstream commit, and nothing more, into `destination`.
-
-    A failed fetch, offline most often, stops with one error line that names
-    the commit and the `--upstream` remedy, after git's own message.
-    """
     destination.mkdir(parents=True)
     try:
         git.git(destination, "init", "--quiet")
@@ -100,9 +89,7 @@ def fetch_upstream(repository, commit, destination):
 
 
 def generate(upstream, vendored):
-    """The patch that turns the laid-out upstream files into the vendored tree.
-
-    Git's blob names are left out: the repository names nothing by a digest
+    """Git's blob names are left out: the repository names nothing by a digest
     of its content, and `git apply` does not need them.
     """
     with tempfile.TemporaryDirectory() as scratch:
@@ -139,7 +126,6 @@ def generate(upstream, vendored):
 
 
 def differences(upstream, vendored):
-    """The vendored files that upstream plus the patch does not reproduce."""
     with tempfile.TemporaryDirectory() as scratch:
         tree = Path(scratch)
         lay_out_upstream(upstream, vendored, tree)
@@ -177,7 +163,6 @@ def differences(upstream, vendored):
 
 
 def check_patch(upstream=None, write=False, vendored=VENDORED):
-    """Compare (or with `write`, regenerate) the patch; return the findings."""
     with tempfile.TemporaryDirectory() as scratch:
         if upstream is None:
             upstream = Path(scratch) / "upstream"
@@ -190,7 +175,6 @@ def check_patch(upstream=None, write=False, vendored=VENDORED):
 
 
 def build_with_warnings_denied(target_dir):
-    """Build the adapters' C with every warning an error, under each compiler."""
     for compiler in COMPILERS:
         environment = os.environ | {
             "YAMAA_READSTAT_WARNINGS": "deny",

@@ -1,14 +1,9 @@
 """Keep the rule cards' tables of CDISC vocabulary values on the data file.
 
 Rule cards hold tables whose cells list values of the closed CDISC
-vocabularies in ``yaml/vocabulary/cdisc.yaml`` (#3030 P-VOC-1). The per-model
-tables of SUB-3, SUB-10 and SUB-15 list each model's implementation guides,
-each class group's dataset classes and models, and the origin type and source
-pairs ``SDTM`` admits. SUB-6 lists the submission data type each declared
-type defaults to, SUB-9 the column roles, SUB-26 the form of each date or
-time data type, and JSON-10 the Dataset-JSON type of each submission data
-type. The cards are written by hand, so this check keeps each table on the
-file:
+vocabularies in ``yaml/vocabulary/cdisc.yaml`` (#3030 P-VOC-1): SUB-3, SUB-6,
+SUB-9, SUB-10, SUB-15, SUB-26 and JSON-10. The cards are written by hand, so
+this check keeps each table on the file:
 
 - a cell lists values as code spans separated by commas, and each value a
   cell lists is a value of the vocabulary its column names;
@@ -37,19 +32,15 @@ from tools.validation.check_cdisc_vocabulary import (
     values,
 )
 
-# A value, written as a code span, and a cell that lists values.
 VALUE = re.compile(r"`([^`]+)`")
 VALUE_LIST = re.compile(r"`[^`]+`(?:, `[^`]+`)*")
 
 
 @dataclass(frozen=True)
 class Column:
-    """A table column whose cells list values of one vocabulary.
-
-    A column that ``places`` its vocabulary lists each value in one row,
+    """A column that ``places`` its vocabulary lists each value in one row,
     except the values ``unplaced`` names; any other column may repeat a value
-    in several rows, and may hold prose.
-    """
+    in several rows, and may hold prose."""
 
     vocabulary: str
     places: bool = True
@@ -67,9 +58,8 @@ class Table:
 
 
 TABLES = (
-    # Each model's implementation guides. BIMO is excluded, and CDISC/NCI
-    # names controlled terminology, a standard of type CT: neither is a guide
-    # of a model.
+    # BIMO is excluded, and CDISC/NCI names controlled terminology, a standard
+    # of type CT: neither is a guide of a model.
     Table(
         "SUB-3",
         ("Model", "Standard names"),
@@ -78,24 +68,19 @@ TABLES = (
             Column("standard_name", unplaced=("BIMO", "CDISC/NCI")),
         ),
     ),
-    # The submission data type each declared type defaults to; a cell that
-    # adds the model's `integer` is prose. A sentence after the table lists
-    # the types a `str` column also admits, which check_cdisc_copies reads.
+    # A cell that adds the model's `integer` is prose.
     Table(
         "SUB-6",
         ("Declared type", "Default", "Also admits"),
         (None, Column("submission_data_type", places=False), None),
     ),
-    # What a column of each role is.
     Table("SUB-9", ("Role", "The column"), (Column("role"), None)),
-    # Each group's classes and the models it serves.
     Table(
         "SUB-10",
         ("Group", "Classes", "Models"),
         (None, Column("dataset_class"), Column("model")),
     ),
-    # The sources SDTM admits for each origin type. It admits no Not
-    # Available origin, and admits any source for Other.
+    # SDTM admits no Not Available origin, and admits any source for Other.
     Table(
         "SUB-15",
         ("Type", "Admitted sources for `SDTM`"),
@@ -116,7 +101,6 @@ TABLES = (
             None,
         ),
     ),
-    # The Dataset-JSON type each submission data type is written as.
     Table(
         "JSON-10",
         ("Submission data type", "`dataType`"),
@@ -126,11 +110,8 @@ TABLES = (
 
 
 def column_errors(document, where, name, column, column_cells):
-    """How one column's ``(line, cell)`` cells depart from its vocabulary.
-
-    ``where`` gives the label of a line, and ``where(None)`` that of the
-    header.
-    """
+    """``where`` gives the label of a line, and ``where(None)`` that of the
+    header."""
     vocabulary = document["vocabularies"].get(column.vocabulary)
     spelled = f"{VOCABULARY}.vocabularies.{column.vocabulary}"
     if vocabulary is None:
@@ -179,7 +160,6 @@ def column_errors(document, where, name, column, column_cells):
 
 
 def table_errors(document, rules, table):
-    """How one card's table departs from the vocabularies its columns list."""
     card = rules.resolve(table.card)
     if card is None:
         return [f"ERROR: rules: no card {table.card}, whose table this check reads"]
@@ -219,7 +199,6 @@ def table_errors(document, rules, table):
 
 
 def check(root):
-    """Every way the tables depart from the data file."""
     root = Path(root)
     document, errors = load_vocabulary(root)
     if document is None:

@@ -1,14 +1,11 @@
 """Check that the support modules the Rust integration suites copy stay equal.
 
 Each engine crate owns its integration tests' support tree, and no crate's
-tests import another crate's test source (#2158). The adapters' and the
-application's tests build the same hand-written documents and AST roots as
-core's, the application's tests also its project compilers, and its replay
-reads the case form core's replay reads (#3798); the application's tests also
-write the adapters' Parquet inputs and use their scratch directories and
-inheritance helpers (#3761). Core's and the application's tests read their
-authored TSV fixture tables with one reader. Each copy must stay byte for byte
-equal to its owner's module, so a change to one is made to every copy (#3569).
+tests import another crate's test source (#2158). The application's replay
+reads the case form core's replay reads (#3798), and its tests write the
+adapters' Parquet inputs and use their scratch directories and inheritance
+helpers (#3761). Each copy must stay byte for byte equal to its owner's
+module, so a change to one is made to every copy (#3569).
 """
 
 import argparse
@@ -20,8 +17,6 @@ from tools.paths import ROOT
 CORE = Path("rust/crates/yamaa-core/tests/support")
 ADAPTERS = Path("rust/crates/yamaa-adapters/tests/support")
 APPLICATION = Path("rust/crates/yamaa-application/tests/support")
-# Each owner's support tree, a tree that copies some of its modules, and the
-# modules copied.
 COPIES = (
     (CORE, ADAPTERS, ("document.rs", "roots.rs")),
     (
@@ -41,7 +36,6 @@ COPIES = (
 
 
 def check(root):
-    """The copies that are missing or differ from their owner's module."""
     errors = []
     for owner_tree, copy_tree, names in COPIES:
         for name in names:

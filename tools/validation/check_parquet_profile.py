@@ -1,13 +1,10 @@
 """Keep PARQUET-7's table on the closed Parquet profile's data file.
 
 The engine's Parquet reader reads its closed profile from
-``rust/crates/yamaa-adapters/profile/parquet.toml``: each ``column`` row
-names a physical type, the annotations that read as a column type (a
-logical type from ``logical``, or none with ``unannotated``), and the Arrow
-layouts. PARQUET-7 states the same closed mapping as a table of Parquet types
-and column types, written by hand, so this check keeps the two equal: every
-pair of a physical type and an annotation that the table reads as a column
-type is one the data file reads as that type, and the other way round.
+``rust/crates/yamaa-adapters/profile/parquet.toml``. PARQUET-7 states the same
+closed mapping as a table written by hand, so this check keeps the two equal:
+every pair of a physical type and an annotation that the table reads as a
+column type is one the data file reads as that type, and the other way round.
 
 A table cell names its physical type as the first code span, then either
 ``with no annotation`` or ``annotated`` and its annotations as code spans. A
@@ -34,13 +31,10 @@ UNITS = {"milliseconds": "MILLIS", "microseconds": "MICROS", "nanoseconds": "NAN
 ADJUSTMENTS = {"no UTC adjustment": "false", "adjusted to UTC": "true"}
 # The annotations that take a unit and a UTC adjustment.
 QUALIFIED = {"Timestamp", "Time"}
-# What the data file spells an absent annotation as, here.
 NONE = "none"
 
 
 def card_rows(rules):
-    """PARQUET-7's table rows below its header, as ``(line, cells)``; or the
-    error that it has none."""
     card = rules.resolve(CARD)
     if card is None:
         return None, [f"ERROR: rules: no card {CARD}, whose table this check reads"]
@@ -56,8 +50,6 @@ def card_rows(rules):
 
 
 def annotation(name, qualifiers):
-    """A card's annotation in the data file's spelling: a timestamp or a time
-    takes its unit and UTC adjustment from the prose after it."""
     if name not in QUALIFIED:
         return name if not qualifiers else None
     unit = [UNITS[word] for word in qualifiers if word in UNITS]
@@ -68,11 +60,6 @@ def annotation(name, qualifiers):
 
 
 def parse_type(cell):
-    """The physical type and annotations a Parquet type cell names, or None.
-
-    The annotations are code spans that commas or ``or`` separate; prose
-    after the last one qualifies it.
-    """
     spans = list(SPAN.finditer(cell))
     if not spans:
         return None
@@ -98,7 +85,6 @@ def parse_type(cell):
 
 
 def profile_pairs(document):
-    """Each ``(physical, annotation, type)`` the data file's column rows read."""
     pairs = set()
     for row in document.get("column", []):
         annotations = list(row.get("logical", []))
@@ -109,7 +95,6 @@ def profile_pairs(document):
 
 
 def check(root):
-    """Every way PARQUET-7's table departs from the data file."""
     root = Path(root)
     try:
         document = tomllib.loads((root / PROFILE).read_text(encoding="utf-8"))

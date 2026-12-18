@@ -12,8 +12,7 @@ KEY_COLUMN_ORDER = ("STUDYID", "DOMAIN", "USUBJID")
 
 
 def built_spec_paths(example: Path):
-    """Root specification files plus every other declared entry, such as a
-    producer kept beside the inputs it reads."""
+    """Root specification files plus every other declared entry."""
     paths = set(example_spec_paths(example))
     try:
         calls = entries(example)
@@ -26,11 +25,6 @@ def built_spec_paths(example: Path):
 
 
 def _key_column_order_errors(names, label):
-    """Check populated key columns keep STUDYID, DOMAIN, USUBJID in order.
-
-    Only key columns present in `names` constrain the order; an absent key
-    column imposes nothing.
-    """
     present = [column for column in KEY_COLUMN_ORDER if column in names]
     actual = [column for column in names if column in present]
     if actual != present:
@@ -43,13 +37,9 @@ def _key_column_order_errors(names, label):
 
 
 def validate_key_column_order(root: Path):
-    """Keep STUDYID, DOMAIN, USUBJID in that order across benchmark artifacts.
-
-    Checks each authored spec's declared `columns`, its `output.columns`
-    artifact order, and the golden CSV header, so the column order the
-    GitHub Action verifies stays consistent everywhere a benchmark's
-    columns are populated.
-    """
+    """Keep STUDYID, DOMAIN, USUBJID in that order across benchmark artifacts,
+    so the column order the GitHub Action verifies stays consistent everywhere
+    a benchmark's columns are populated."""
     errors = []
     examples_dir = root / "benchmarks"
     if not examples_dir.exists():
@@ -105,7 +95,7 @@ def validate_key_column_order(root: Path):
                         header = next(csv.reader(f))
                 except (StopIteration, UnicodeDecodeError, OSError):
                     # Empty, non-UTF-8, or unreadable goldens are
-                    # reported by the CSV shape checks; skip them here.
+                    # reported by the CSV shape checks.
                     continue
                 errors.extend(
                     _key_column_order_errors(

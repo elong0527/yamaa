@@ -17,7 +17,6 @@ def validate_examples_layout(root: Path):
 
         rel = ex_dir.relative_to(root)
 
-        # Specification files
         spec_paths = example_spec_paths(ex_dir)
         if not spec_paths:
             errors.append(f"ERROR: {rel} missing spec.yaml or spec_<variant>.yaml")
@@ -26,11 +25,9 @@ def validate_examples_layout(root: Path):
         ):
             errors.append(f"ERROR: {rel} cannot mix spec.yaml with variant specs")
 
-        # input/
         if not (ex_dir / "input").is_dir():
             errors.append(f"ERROR: {rel} missing input/ directory")
 
-        # expected/
         expected_dir = ex_dir / "expected"
         if not expected_dir.is_dir():
             errors.append(f"ERROR: {rel} missing expected/ directory")

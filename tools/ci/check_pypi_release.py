@@ -1,14 +1,13 @@
 """Check that PyPI serves a release's Python packages with the release's bytes.
 
 The owner uploads the wheels and the Python source archive of a GitHub release
-to PyPI (#3030 D57), as CONTRIBUTING.md describes under "Releasing", and then
-runs this check. It downloads every file that PyPI lists for the release's
-Python version, and the asset of the same name from the GitHub release of the
-tag, and compares their bytes. The release must hold exactly the assets that
-tools/ci/release_assets.py declares, and PyPI exactly the Python packages among
-them: a file that differs, that is missing on either side or that is extra
-fails the check. PyPI and GitHub also list digests of their files; the check
-ignores them and computes none.
+to PyPI (#3030 D57), and then runs this check. It downloads every file that
+PyPI lists for the release's Python version, and the asset of the same name
+from the GitHub release of the tag, and compares their bytes. The release must
+hold exactly the assets that tools/ci/release_assets.py declares, and PyPI
+exactly the Python packages among them: a file that differs, that is missing on
+either side or that is extra fails the check. PyPI and GitHub also list digests
+of their files; the check ignores them and computes none.
 """
 
 from __future__ import annotations
@@ -26,7 +25,6 @@ from tools.packaging import release_identity
 
 # PyPI's JSON API lists the files of one version of the project under "urls".
 PYPI_VERSION = "https://pypi.org/pypi/yamaa/{version}/json"
-# Seconds to wait for PyPI to answer.
 TIMEOUT = 60
 
 
@@ -36,19 +34,16 @@ def require(condition, message):
 
 
 def fetch(url):
-    """Return the body that an HTTPS GET of `url` receives."""
     require(url.startswith("https://"), f"not an HTTPS URL: {url}")
     with urllib.request.urlopen(url, timeout=TIMEOUT) as response:
         return response.read()
 
 
 def gh(*arguments):
-    """Return the standard output of a GitHub CLI call."""
     return subprocess.run(["gh", *arguments], check=True, stdout=subprocess.PIPE).stdout
 
 
 def release_files(repository, tag):
-    """List the name and id of each asset of the GitHub release of `tag`."""
     release = json.loads(gh("api", f"repos/{repository}/releases/tags/{tag}"))
     require(
         isinstance(release, dict) and release.get("tag_name") == tag,
@@ -70,7 +65,6 @@ def release_files(repository, tag):
 
 
 def asset_bytes(repository, identifier):
-    """Return the bytes of one GitHub release asset."""
     return gh(
         "api",
         "-H",
@@ -80,7 +74,6 @@ def asset_bytes(repository, identifier):
 
 
 def pypi_files(version):
-    """Map each file name that PyPI lists for `version` to its download URL."""
     try:
         listing = json.loads(fetch(PYPI_VERSION.format(version=version)))
     except urllib.error.HTTPError as error:
@@ -104,13 +97,6 @@ def pypi_files(version):
 
 
 def compare(repository, tag):
-    """Compare what PyPI serves for the release of `tag` with its GitHub assets.
-
-    Return the names of the Python packages compared, in declaration order.
-    Raise ValueError unless the GitHub release holds exactly the declared
-    assets and PyPI serves exactly its Python packages, each with the bytes
-    that the release holds.
-    """
     require(
         re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository),
         "invalid release repository",

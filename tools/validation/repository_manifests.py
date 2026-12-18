@@ -30,7 +30,6 @@ def validation_phase_contracts(root: Path):
 
 
 def load_validation_fixtures(root: Path):
-    """Collect each validation-phase case's independently authored error truth."""
     fixtures = {}
     errors = []
     directory = root / "benchmarks"
@@ -108,7 +107,6 @@ MESSAGE_TOKEN = re.compile(r"\{\{|\}\}|\{([a-z][a-z0-9_]*)(?::quoted)?\}|[{}]")
 
 
 def message_placeholders(template: str) -> list[str] | None:
-    """The keys a message template names, or None when a brace is stray."""
     keys = []
     for token in MESSAGE_TOKEN.finditer(template):
         if token[0] in ("{{", "}}"):
@@ -120,12 +118,7 @@ def message_placeholders(template: str) -> list[str] | None:
 
 
 def message_errors(template) -> list[str]:
-    """Why a condition's message template breaks the message form (P-MSG-1).
-
-    A message is one plain clause: printable ASCII on one line, starting in
-    lower case or with a placeholder, with no final period. Braces are
-    `{key}` or `{key:quoted}` placeholders or doubled literal braces.
-    """
+    """Why a condition's message template breaks the message form (P-MSG-1)."""
     if not isinstance(template, str) or not template:
         return ["expected non-empty text"]
     errors = []
@@ -147,19 +140,15 @@ def message_errors(template) -> list[str]:
 
 SNAKE_CASE = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 RULE_ID = re.compile(r"[A-Z]+-[0-9]+")
-# A release, as `retired_in` names the one that retired a condition.
 RELEASE = re.compile(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}")
 
 
 def retired_conditions(registry) -> dict:
-    """Each retired condition of a readable registry, with its entry."""
     retired = registry.get("retired") if isinstance(registry, dict) else None
     return retired if isinstance(retired, dict) else {}
 
 
 def retired_errors(label: str, registry, conditions: dict) -> list[str]:
-    """Why the registry's `retired` section is malformed: each entry names a
-    condition no longer registered and the release that retired it."""
     retired = registry.get("retired", {})
     if not isinstance(retired, dict):
         return [f"ERROR: {label}.retired: expected a mapping"]
@@ -188,9 +177,6 @@ def retired_errors(label: str, registry, conditions: dict) -> list[str]:
 
 
 def renamed_from_errors(label: str, conditions: dict, retired: dict) -> list[str]:
-    """Why a registration's `renamed_from` is malformed: the former name is a
-    snake-case name that no condition still has or retired with, and that
-    only one condition had."""
     errors = []
     former = {}
     for condition, registration in conditions.items():
@@ -210,9 +196,6 @@ def renamed_from_errors(label: str, conditions: dict, retired: dict) -> list[str
 
 
 def registry_errors(registry) -> list[str]:
-    """Why the condition registry's own form is wrong: its sections, each
-    registration's name, phases, message and former name, and each retired
-    condition."""
     errors = []
     label = "yaml/conditions.yaml"
     if not isinstance(registry, dict):

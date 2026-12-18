@@ -1,9 +1,6 @@
 """Keep the closed CDISC vocabularies in one data file.
 
-``yaml/vocabulary/cdisc.yaml`` holds the models, dataset classes and
-subclasses, standard names and statuses, publishing sets, origin types and
-sources, column roles, core designations, submission data types, method
-types, page reference types, document contexts and where comparators that a
+``yaml/vocabulary/cdisc.yaml`` holds the closed vocabularies that a
 specification and a project file are read against (#3030 P-VOC-1). This check
 keeps the file the one source of those lists:
 
@@ -36,7 +33,6 @@ SCHEMAS = Path("yaml")
 XSD = "{http://www.w3.org/2001/XMLSchema}"
 VERSION = re.compile(r"1\.(?:0|[1-9][0-9]*)")
 PACKAGE_DATE = re.compile(r"\(version (\d{4}-\d{2}-\d{2})\)")
-# A class field, written ``class.field``.
 FIELD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*")
 DOCUMENT_KEYS = {"version", "source", "vocabularies"}
 SOURCE_KEYS = {"define_xml", "terminology"}
@@ -44,12 +40,10 @@ VOCABULARY_KEYS = {"type", "field", "enumeration", "values"}
 
 
 def minor(version):
-    """The minor number of a ``1.N`` version, which orders versions."""
     return int(version.split(".", 1)[1])
 
 
 def load_vocabulary(root):
-    """The data file, or the error that makes it unreadable."""
     path = root / VOCABULARY
     try:
         document = yaml.load(path.read_text(encoding="utf-8"), Loader=UniqueKeyLoader)
@@ -61,7 +55,6 @@ def load_vocabulary(root):
 
 
 def document_errors(document):
-    """The file's own shape: keys, versions and unique values."""
     errors = []
     for key in sorted(set(document) - DOCUMENT_KEYS):
         errors.append(f"ERROR: {VOCABULARY}.{key}: unknown field")
@@ -128,12 +121,10 @@ def document_errors(document):
 
 
 def values(vocabulary):
-    """The values a well-formed vocabulary lists, in order."""
     return [entry["value"] for entry in vocabulary["values"]]
 
 
 def load_enumerations(root):
-    """Each simple type of the bundled schema with its values, and its release."""
     tree = ElementTree.parse(root / ENUMERATIONS)
     schema = tree.getroot()
     enumerations = {
@@ -155,7 +146,6 @@ def load_enumerations(root):
 
 
 def enumeration_errors(document, enumerations, release):
-    """Define-XML-backed vocabularies against the bundled schema."""
     errors = []
     for key in sorted(SOURCE_KEYS):
         if document["source"][key] != release[key]:
@@ -183,8 +173,6 @@ def enumeration_errors(document, enumerations, release):
 
 
 def spelling(bundle, vocabulary):
-    """The module declaring the type or class field that spells a vocabulary,
-    and the values it lists; None when the schema has neither."""
     if "type" in vocabulary:
         alias = bundle.aliases.get(vocabulary["type"])
         if alias is None:
@@ -203,8 +191,6 @@ def spelling(bundle, vocabulary):
 
 
 def schema_errors(root, document):
-    """The schema declares the file's version in each module and spells each
-    vocabulary with exactly its values."""
     try:
         bundle = Bundle(root / SCHEMAS)
     except SchemaSourceError as exc:
@@ -239,7 +225,6 @@ def schema_errors(root, document):
 
 
 def check(root):
-    """Every error in the data file and its two comparisons."""
     root = Path(root)
     document, errors = load_vocabulary(root)
     if document is None:

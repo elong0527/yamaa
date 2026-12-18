@@ -2,9 +2,7 @@
 
 Prints one `file:line:column: finding message` line per finding, then the
 count of findings and of the files that hold them, and exits 1 while a
-finding remains and 2 when a file cannot be read or parsed. `--fix` applies
-the proved layout fixes first. `make check-repository` runs it over every
-benchmark specification.
+finding remains and 2 when a file cannot be read or parsed.
 """
 
 import argparse

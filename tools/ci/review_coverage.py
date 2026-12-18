@@ -43,9 +43,9 @@ WALKTHROUGH = "<!-- walkthrough_start -->"
 FORMAL_REVIEW = (
     "<!-- This is an auto-generated comment by CodeRabbit for review status -->"
 )
-# The app's Commits heading: the inbox emoji, or, since November 2026 (#4469),
-# an icon <picture> of an optional dark-scheme <source> and one <img>. The
-# newer section also wraps the range in <dl><dd><br> ... </dd></dl>.
+# The app's Commits heading: the inbox emoji, or an icon <picture> of an
+# optional dark-scheme <source> and one <img> (#4469). The icon section also
+# wraps the range in <dl><dd><br> ... </dd></dl>.
 EMOJI_COMMITS_HEADER = r"<summary>\U0001f4e5 Commits</summary>"
 ICON_COMMITS_HEADER = (
     r"<summary><picture>(?:<source [^<>]*>)?<img [^<>]*></picture> Commits</summary>"
@@ -79,7 +79,6 @@ def require(condition, message):
 
 
 def target_base(ref):
-    """Whether a PR base is main, the one branch PRs merge into."""
     return ref == TARGET_BASE
 
 
@@ -283,7 +282,6 @@ def delta(old, new):
 
 
 def check_files(api, pull, changes):
-    """Match fully paginated PR files to the raw tree paths, including renames."""
     rows = api.pages(f"pulls/{pull.number}/files")
     require(
         isinstance(rows, list) and len(rows) == pull.changed_files,

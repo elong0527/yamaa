@@ -15,10 +15,9 @@ from dataclasses import dataclass
 
 from tools.ci import native
 
-# Placeholders in a declared file name. In a wheel's platform tag, `*` stands
-# for the platform version, such as the 11_0 of macosx_11_0_arm64. The Cargo
-# version is the engine's, which `yamaa --version` prints, and the release's
-# own, as its tag and title spell it.
+# In a wheel's platform tag, `*` stands for the platform version, such as the
+# 11_0 of macosx_11_0_arm64. The Cargo version is the engine's, which
+# `yamaa --version` prints, and the release's own, as its tag and title spell it.
 PLACEHOLDERS = {
     "<Python version>": lambda identity: re.escape(identity.python),
     "<R version>": lambda identity: re.escape(identity.r),
@@ -26,11 +25,9 @@ PLACEHOLDERS = {
     "*": lambda identity: "[0-9]+_[0-9]+",
 }
 
-# The asset kinds that PyPI receives as well: the wheels and the source archive.
+# The asset kinds that PyPI receives as well.
 PYTHON_KINDS = frozenset({"wheel", "sdist"})
 
-# The platform that each Python build lane builds its wheel for, and the
-# platform tag of that wheel. tools/ci/manylinux.py builds the Linux wheels.
 WHEEL_PLATFORMS = {
     "ubuntu-24.04": ("Linux x86_64", "manylinux_2_28_x86_64"),
     "macos-15": ("macOS arm64", "macosx_*_arm64"),
@@ -46,8 +43,6 @@ R_BINARY_PLATFORMS = {
     "windows-2025": ("Windows x64", "zip", "x86_64-w64-mingw32"),
 }
 
-# The platform that each command-line lane builds its binary for; the lane
-# names the Rust target (tools/ci/native.py).
 CLI_PLATFORMS = {
     "ubuntu-24.04": "Linux x86_64",
     "macos-15": "macOS arm64",
@@ -58,23 +53,16 @@ CLI_PLATFORMS = {
 
 @dataclass(frozen=True)
 class Asset:
-    """One file that a release publishes, and the native artifact holding it."""
-
-    # What the selector checks inside the file: "wheel", "sdist", "r-source",
-    # "r-binary", "cli" or "conformance".
     kind: str
     title: str
-    # The file name, with the placeholders above.
     file: str
     artifact: str
-    # The native job that uploads the artifact.
     producer: str
     # For an R binary package, the start of the Built field of its
     # DESCRIPTION: the R version and platform that it was built for.
     built: str | None = None
 
     def pattern(self, identity):
-        """Return the pattern of this asset's file name in release `identity`."""
         pieces = re.split("(" + "|".join(map(re.escape, PLACEHOLDERS)) + ")", self.file)
         return re.compile(
             "".join(
@@ -156,9 +144,7 @@ def declared(coverage=None):
                 f"native-cli ({platform}, {target})",
             )
         )
-    # The conformance archive (#3690): the closed grammars and the evaluation
-    # set of the expression language as committed, named with the release's
-    # version in its Cargo spelling, as tools/packaging/conformance_archive.py
+    # The conformance archive (#3690), as tools/packaging/conformance_archive.py
     # writes it. Its files are the same for every platform, so the source
     # platform builds it once.
     assets.append(
@@ -174,7 +160,6 @@ def declared(coverage=None):
 
 
 def artifacts(assets):
-    """Map each release artifact to the one native job that uploads it."""
     producers = {}
     for asset in assets:
         if producers.setdefault(asset.artifact, asset.producer) != asset.producer:

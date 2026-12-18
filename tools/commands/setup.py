@@ -32,9 +32,7 @@ def main(argv=None):
     uv = arguments.uv
     # The toolchain file names only what a build needs, so `make quick` needs
     # Clippy and rustfmt for its lint, and rust-src for its notice check,
-    # added to the pinned toolchain where rustup runs. CI's setup action adds
-    # rust-src only for the jobs that run the notices generator
-    # (tools.ci.toolchain --notices), and passes --keep-toolchain.
+    # added to the pinned toolchain where rustup runs.
     if shutil.which("rustup") and not arguments.keep_toolchain:
         subprocess.run(
             install_command(declaration(), notices=True), cwd=ROOT, check=True
@@ -56,7 +54,6 @@ def main(argv=None):
             "--no-editable",
             "--config-setting",
             "build-args=--profile=dev",
-            # The docs workflow leaves the package out of its sync the same way.
             *(("--no-install-package", "yamaa") if arguments.without_package else ()),
         ],
         cwd=ROOT,

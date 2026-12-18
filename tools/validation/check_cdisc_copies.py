@@ -43,13 +43,10 @@ MAPPING_DOC = Path("tools/benchmark_docs/mapping_doc.py")
 
 @dataclass(frozen=True)
 class Passage:
-    """Prose that lists values of one vocabulary.
-
-    ``place`` is a card ID or a page's path. The passage follows ``start``,
+    """``place`` is a card ID or a page's path. The passage follows ``start``,
     which opens it once in that card or page, and runs to ``end`` or, without
     one, to the end of the sentence. It may also name values of the
-    vocabularies in ``also``, and names none of those in ``omitted``.
-    """
+    vocabularies in ``also``, and names none of those in ``omitted``."""
 
     place: str
     start: str
@@ -68,8 +65,6 @@ PASSAGES = (
         "submission_data_type",
         omitted=("text", "integer", "float"),
     ),
-    # The designations each model publishes, in the statement and again with
-    # their meanings.
     Passage(
         "SUB-10",
         "is declared for every model:",
@@ -92,7 +87,6 @@ PASSAGES = (
     Passage("SUB-14", "and its `source` one of", "origin_source"),
     Passage("CT-2", "its publishing set (", "publishing_set", end=")"),
     Passage("DEFINE-6", "A guide's `status`,", "standard_status", end=", is its"),
-    # The published reasons and purposes of an analysis result.
     Passage(
         "DEFINE-31",
         "`reason` takes one of",
@@ -100,8 +94,6 @@ PASSAGES = (
         end="and `purpose` one of",
     ),
     Passage("DEFINE-31", "and `purpose` one of", "analysis_purpose"),
-    # The page on spreadsheet specifications gives each model's designations
-    # beside the Core column, in a list item and in a table row.
     Passage(
         "docs/articles/excel.md",
         "It travels in `submission.core` (",
@@ -125,13 +117,10 @@ def phrase(words):
 
 
 def line_of(text, offset):
-    """The one-based line of an offset into ``text``."""
     return text.count("\n", 0, offset) + 1
 
 
 def place_text(root, rules, place):
-    """The text of a card or a page, its file, the line it starts on and
-    its label; or None with the error when it is gone."""
     if CARD.fullmatch(place):
         card = rules.resolve(place)
         if card is None:
@@ -147,7 +136,6 @@ def place_text(root, rules, place):
 
 
 def passage_errors(document, root, rules, passage):
-    """How one passage departs from the vocabularies it names."""
     found, error = place_text(root, rules, passage.place)
     if found is None:
         return [error]
@@ -225,7 +213,6 @@ def passage_errors(document, root, rules, passage):
 
 
 def temporal_errors(document):
-    """How the mapping doc's date and time types depart from the data file."""
     column = next(table for table in TABLES if table.card == "SUB-26").columns[0]
     spelled = f"{VOCABULARY}.vocabularies.{column.vocabulary}"
     expected = [
@@ -247,7 +234,6 @@ def temporal_errors(document):
 
 
 def check(root):
-    """Every way the lists depart from the data file."""
     root = Path(root)
     document, errors = load_vocabulary(root)
     if document is None:

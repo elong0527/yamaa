@@ -1,17 +1,13 @@
 """The line manifests of the interface stability check (#3030 P-STAB-1).
 
-Each manifest lists frozen elements one per entry or line. `compare` diffs the
-working tree's copy with the baseline release tag's
-(`tools/validation/check_interface_stability.py`):
-
 - `yaml/conditions.yaml`: each condition, with the phases that may raise it. A
   removed condition, or a phase removed from a condition, breaks. Messages are
   not compared.
 - `rust/interface/manifest.txt`: a line `<element>: <facts>`, or a bare
   `<element>`, per frozen element of the bindings definition. A removed line
-  breaks: the element is removed, or changed when it keeps other facts. An
-  added line is an addition. Comment lines are ignored, and an element listed
-  on several lines, such as `cli.synopsis`, compares as the set of its facts.
+  breaks: the element is removed, or changed when it keeps other facts.
+  Comment lines are ignored, and an element listed on several lines, such as
+  `cli.synopsis`, compares as the set of its facts.
 - `rust/crates/yamaa/public-api.txt`: a line per public item of the `yamaa`
   crate, each distinct line one element. A removed line breaks, so a changed
   signature shows as a removed line plus an added one.
@@ -30,7 +26,6 @@ PUBLIC_API = "rust/crates/yamaa/public-api.txt"
 
 
 def compare(baseline, current):
-    """Every change of the line manifests from `baseline` to `current`."""
     return [
         *_compare_conditions(baseline, current),
         *_compare_interface(baseline, current),
@@ -46,12 +41,10 @@ def _text(tree, path, required):
 
 
 def _lines(text):
-    """The lines of a line manifest, without blank and comment lines."""
     return [line for line in text.splitlines() if line.strip() and line[0] != "#"]
 
 
 def conditions(tree, required=True):
-    """Map each condition of the registry to its phases; None when absent."""
     text = _text(tree, CONDITIONS, required)
     if text is None:
         return None
@@ -95,8 +88,6 @@ def _compare_conditions(baseline, current):
 
 
 def interface_elements(tree, required=True):
-    """Map each element of the interface manifest to the facts of its lines,
-    in order: a bare line's facts are empty. None when absent."""
     text = _text(tree, INTERFACE, required)
     if text is None:
         return None
@@ -112,7 +103,6 @@ def _quoted(facts):
 
 
 def _lines_of(verb, facts):
-    """Lines removed or added: the verb, then their facts, if any."""
     facts = [fact for fact in facts if fact]
     return f"{verb} {_quoted(facts)}" if facts else verb
 
@@ -137,7 +127,6 @@ def _compare_interface(baseline, current):
 
 
 def public_api_lines(tree, required=True):
-    """The distinct lines of the public API inventory; None when absent."""
     text = _text(tree, PUBLIC_API, required)
     if text is None:
         return None

@@ -52,8 +52,6 @@ SHARED_WORKFLOW = {
     "python/pyproject.toml",
     "python/uv.lock",
 }
-# Inputs to the advisory check: the two locks it scans, the manifests they
-# are resolved from, its ignore policies, and the action that runs it.
 ADVISORY_INPUTS = {
     "rust/Cargo.lock",
     "python/uv.lock",
@@ -89,7 +87,6 @@ def advisory_input(path):
 
 
 def select(paths):
-    """Return the complete lane decision for the given changed paths."""
     paths = tuple(paths)
     result = dict.fromkeys(FLAGS, False) | {"repository": "docs"}
     for path in paths:
@@ -120,10 +117,7 @@ def select(paths):
 
 
 def changed_paths(base, head, root=ROOT):
-    """Read the PR's or merge group's own diff, refusing missing refs or a
-    checkout of any other commit.
-
-    --no-renames includes a renamed file's old path too, and -z keeps spaces,
+    """--no-renames includes a renamed file's old path too, and -z keeps spaces,
     tabs and newlines in a filename from changing the selection.
     """
     if not base or not head:
@@ -139,15 +133,8 @@ def changed_paths(base, head, root=ROOT):
 
 
 def decision(event, base="", head="", root=ROOT):
-    """Select a PR's work, or the complete development work on other events.
-
-    A merge group is selected like a pull request with the group's changes:
-    its base and head are the group's, so engine and build changes still
-    qualify both hosts on the tree that lands.
-
-    Main's schedule and a dispatch qualify both installed hosts. The weekly
-    Dependency graphs run checks main's locks for new advisories, so only a
-    pull request that moves them runs the advisory check here.
+    """The weekly Dependency graphs run checks main's locks for new advisories,
+    so only a pull request that moves them runs the advisory check here.
     """
     if event in ("pull_request", "merge_group"):
         return select(changed_paths(base, head, root))

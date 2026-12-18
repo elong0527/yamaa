@@ -17,7 +17,6 @@ from tools.conformance import public_conformance
 
 
 def record(failed, label, check):
-    """Record a failed check and allow independent checks to finish."""
     try:
         result = check()
         if result:
@@ -29,10 +28,7 @@ def record(failed, label, check):
 
 
 def benchmark(work, check):
-    """Plan and judge benchmarks inside their check, after ordinary tests.
-
-    A malformed benchmark plan must not prevent the package tests from running.
-    """
+    """A malformed benchmark plan must not prevent the package tests from running."""
     revision = git.revision()
     plan = work / "plan"
     status = public_conformance.main(
@@ -42,7 +38,6 @@ def benchmark(work, check):
 
 
 def run(host, work, uv, qualify):
-    """Return every failed check for the selected host."""
     failed = []
     if host == "python":
         python = equivalence.install_python(work / "install", uv, tooling=True)
