@@ -22,9 +22,11 @@ needed.
 - `FASEQ` numbers the subject's records by linked event, then by test
   order (`LOC`, `SIZE`, `BIOPSY`); the collected result breaks any
   remaining ties so the numbering is fully determined.
-- `FASPID` is the sponsor-defined identifier of the linked adverse
-  event, the same value as its `AESPID`, tying each finding to its
-  specific event.
+- `FASPID` is the event number the findings form records
+  (`IT.FA.AESPID`), one value for all the findings about one event.
+  This sponsor numbers the findings with the event's own number, so
+  here it matches that event's `AESPID`; SDTM does not require the two
+  to be equal.
 - `FATESTCD` is `LOC` for the location record, `SIZE` for the size
   record, and `BIOPSY` for the biopsy record. A test with no answer on
   the form has no record.
@@ -43,9 +45,9 @@ needed.
 
 **Note:** an adverse event with no findings form has no FA records. Two
 events can share the same term, so `FAOBJ` alone does not distinguish
-them; `FASPID` is what ties each finding to its specific event record. FA
-carries no link variable such as `FALNKID`: the link between the two
-domains lives in the separate related records dataset (RELREC), which is
-not built here. There the findings are named by `FASPID`, one value for
-all the findings about one event, and the event by its `AESPID` or its
-`AESEQ`. A finding whose event term is absent stops the run.
+them; `FASPID` keeps each event's findings apart. Neither variable is the
+link itself, and FA here carries no link variable such as `FALNKID`: the
+link between the two domains lives in the separate related records dataset
+(RELREC), which is not built here. There the findings are named by
+`FASPID` and the event by its `AESEQ` or its `AESPID`. A finding whose
+event term is absent stops the run.
