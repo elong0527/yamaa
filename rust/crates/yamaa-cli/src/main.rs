@@ -2,15 +2,10 @@
 //! `yamaa` facade alone (section 2.10).
 //!
 //! The commands, what they print on which stream and their exit statuses
-//! are the facade's `yamaa::cli`, which the Python and R packages run too,
-//! over their own engines. This binary runs them over [`Standalone`]: an
-//! engine that claims no host language (D110, D123) until a `run` of a
-//! project settles the language of the project functions it calls, with
-//! `--host` or from the project file, which an interpreter's worker then
-//! runs ([`worker`]); on the process's standard streams, with its Ctrl+C
-//! handler. Every line it writes to standard error, its refusals, each
-//! `--verbose` progress line and each failure of a worker, goes through the
-//! one writer it gives `cli::run`, a [`Stderr`].
+//! are the facade's `yamaa::cli`, which the Python and R packages run too.
+//! This binary runs them over [`Standalone`]: an engine that claims no host
+//! language (D110, D123) until a `run` of a project settles the language of
+//! the project functions it calls, which an interpreter's worker then runs.
 //!
 //! Ctrl+C stops `check`, `run` and `submission` at the facade's next
 //! cancellation checkpoint, so they print nothing and a save writes every
@@ -36,12 +31,9 @@ use yamaa::cli::{self, Functions, Neutral, Reporter, Runtime, NOT_RUN};
 use yamaa::{EngineOptions, Host};
 
 /// The binary's standard error, which every line it writes there shares
-/// (#5111): what `cli::run` writes, each `--verbose` progress line, which
-/// the engine reports as it happens, and each failure of a worker, which a
-/// thread of the command may meet while the calling thread waits for it.
-/// Each write takes the stream for itself alone and gives it back, so no
-/// thread holds it across the command's work (#5074), and no line is split
-/// by another's.
+/// (#5111). Each write takes the stream for itself alone and gives it back,
+/// so no thread holds it across the command's work (#5074), and no line is
+/// split by another's.
 #[derive(Clone)]
 pub(crate) struct Stderr(Arc<Mutex<dyn Write + Send>>);
 
@@ -51,7 +43,7 @@ impl Stderr {
     }
 
     /// Write `line` and its line feed at once. A line that cannot be
-    /// written is lost, and the command goes on.
+    /// written is lost.
     pub(crate) fn line(&self, line: &str) {
         let _ = self.stream().write_all(format!("{line}\n").as_bytes());
     }
@@ -81,10 +73,6 @@ impl Write for Stderr {
     }
 }
 
-/// The binary's runtime: the neutral runtime, which runs no project
-/// function, except for a `run` that settled on a language, whose
-/// functions a [`worker::Worker`] of that language runs; its progress lines
-/// and its worker's failures go to its standard error.
 struct Standalone {
     stderr: Stderr,
 }
@@ -137,9 +125,6 @@ fn main() -> ExitCode {
             return ExitCode::from(NOT_RUN);
         }
     };
-    // The streams stay unlocked between writes: a thread the command starts
-    // may write to standard error, as a worker's failure does, while this
-    // one waits for it (#5074).
     let runtime = Standalone {
         stderr: stderr.clone(),
     };
@@ -160,7 +145,6 @@ mod tests {
     // and a worker's failure go through the writer it gave.
     use super::*;
 
-    /// A standard error the test reads back once the command has run.
     #[derive(Clone, Default)]
     struct Captured(Arc<Mutex<Vec<u8>>>);
 
@@ -174,7 +158,6 @@ mod tests {
         }
     }
 
-    /// A scratch study, removed when the test ends.
     struct Study(std::path::PathBuf);
 
     impl Drop for Study {
@@ -191,9 +174,7 @@ mod tests {
     /// still publishes its report (OUTPUT-10), here none; no division, since
     /// the run never reached its input; then the timings table of the three
     /// phases (docs/articles/api.md, "Progress and timings" and the command
-    /// line's "Output"). Spawning
-    /// the interpreter fails with the operating system's "not found", code 2
-    /// on every platform. The milliseconds are facts of the call, so each is
+    /// line's "Output"). The milliseconds are facts of the call, so each is
     /// checked as a number and shown as `ms`.
     #[test]
     fn progress_lines_and_worker_failures_go_through_the_callers_standard_error() {
@@ -262,10 +243,9 @@ mod tests {
                 cells.join("\t")
             })
             .collect::<Vec<_>>();
-        // The worker reports the operating system's own refusal to start a
-        // program it cannot find, whose text differs by platform: Windows
-        // says `program not found` where Unix gives errno 2's text. Asking
-        // the same of `std::process::Command` derives it here.
+        // The operating system's refusal to start a program it cannot find
+        // differs by platform; asking the same of `std::process::Command`
+        // derives it here.
         let not_found = std::process::Command::new("yamaa-no-such-interpreter")
             .spawn()
             .expect_err("no program of that name exists");

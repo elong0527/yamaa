@@ -30,7 +30,6 @@ struct Study(crate::support::Scratch);
 impl Study {
     fn new() -> Self {
         let root = crate::support::Scratch::new("project-operations");
-        // The engine's spelling: no Windows verbatim prefix.
         Self(root)
     }
     fn write(&self, name: &str, contents: impl AsRef<[u8]>) {
@@ -63,7 +62,6 @@ const PROJECT: &str =
     "yamaa: \"1.0\"\ntype: project\nsdtm:\n  specs: [sdtm/dm.yaml, sdtm/ae.yaml]\nadam:\n  specs: [adam/adsl.yaml]\n";
 const DM_CSV: &str = "USUBJID,AGE\nS1,30\nS2,41\n";
 
-/// DM and AE in SDTM, ADSL in ADaM reading DM through its `schema` link.
 fn study() -> Study {
     let study = Study::new();
     study.write("raw/dm.csv", "USUBJID,AGE\nS1,30\nS2,41\n");
@@ -131,7 +129,6 @@ fn conditions(table: &Table) -> Vec<String> {
     rows(table).into_iter().map(|row| row.condition).collect()
 }
 
-/// The `ARTIFACT` cell of every run report row.
 fn artifacts(table: &Table) -> Vec<String> {
     let mut cells = Vec::new();
     for batch in table.batches() {
@@ -150,8 +147,7 @@ fn text(value: &str) -> Value {
     Value::String(value.into())
 }
 
-/// D39's error text for a save of `subject` that `failure` refused: the
-/// call, the first issue's printed line and the count of the others.
+/// D39's error text for a save of `subject` that `failure` refused.
 fn save_refusal(subject: &str, failure: &yamaa::Failure) -> String {
     let count = match failure.diagnostics.len() - 1 {
         0 => String::new(),
@@ -219,7 +215,6 @@ fn project_names_list_the_run_order_and_refuse_as_a_read() {
         PROJECT.replace("[adam/adsl.yaml]", "[adam/adsl.yaml, adam/dm.yaml]"),
     );
     let duplicate = engine.project(&study.project()).names().unwrap_err();
-    // Listing and selecting report the same located duplicate-name finding.
     let selected = engine.project(&study.project()).spec("DM").unwrap_err();
     assert_eq!(duplicate.diagnostics, selected.diagnostics);
     assert!(
@@ -338,8 +333,7 @@ fn names_select_listed_specifications_and_refuse_unknown_or_shared_names() {
 
 /// A listed specification that fails validation keeps the `domain` its file
 /// writes as its name (PROJECT-5), and selecting it checks it exactly as
-/// naming its file with the project file does (PROJECT-6): here AE's input
-/// writes a field its class does not declare (`unknown_field`, SCHEMA-13).
+/// naming its file with the project file does (PROJECT-6).
 #[test]
 fn a_listed_specification_with_a_validation_finding_keeps_its_name_and_selects() {
     let study = study();
@@ -416,7 +410,6 @@ fn a_project_spelled_through_a_linked_directory_keeps_its_authority() {
     let run = engine.project(&project).cancel_with(&token).run().unwrap();
     assert_eq!(run.names(), ["DM", "AE", "ADSL"]);
     assert_eq!(run.issues().rows(), 0, "{:?}", rows(&run.issues()));
-    // A selected specification is checked and run as the caller named it.
     let dm = engine
         .project(&project)
         .cancel_with(&token)
@@ -437,8 +430,6 @@ fn a_project_spelled_through_a_linked_directory_keeps_its_authority() {
     assert_eq!(conditions(&run.issues()), ["resource_path_symlink"]);
 }
 
-/// The issue of a call refused for selecting `section`, which the project
-/// does not declare; `declared` are the sections it does, sorted.
 fn assert_unknown_section(failure: Option<yamaa::Failure>, section: &str, declared: &[&str]) {
     let failure = failure.unwrap_or_else(|| panic!("selecting {section} refuses the call"));
     assert!(
@@ -541,7 +532,6 @@ fn a_section_the_project_does_not_declare_refuses_the_call() {
     assert_eq!(conditions(&submission.issues()), ["resource_path_missing"]);
 }
 
-/// Counts its calls and interrupts every one, as a user's Ctrl-C would.
 struct Interrupting(AtomicUsize);
 impl ProjectFunctions for Interrupting {
     fn verify_lock(
@@ -602,9 +592,6 @@ fn a_user_interrupt_cancels_the_project_run() {
     assert_eq!(functions.0.load(Ordering::Relaxed), 1);
 }
 
-/// The one issue of a save that had nothing to write, under `rule`.
-/// The one issue of a save with nothing to write, which names the operation
-/// whose result it is: `run` under PROJECT-12, `submission` under PROJECT-13.
 fn assert_nothing_to_save(issues: &Table, rule: &str) {
     let issues = rows(issues);
     assert_eq!(issues.len(), 1, "{issues:?}");
@@ -626,7 +613,6 @@ fn assert_nothing_to_save(issues: &Table, rule: &str) {
 #[test]
 fn a_save_that_would_write_nothing_fails() {
     let study = study();
-    // The `send` section lists no specification: the run builds nothing.
     study.write("project.yaml", format!("{PROJECT}send:\n  specs: []\n"));
     let engine = engine();
     let token = CancellationToken::new();
@@ -638,7 +624,6 @@ fn a_save_that_would_write_nothing_fails() {
         .unwrap();
     assert!(send.names().is_empty());
     assert_eq!(send.issues().rows(), 0);
-    // An empty scope succeeds; its save refuses.
     assert_eq!(send.status(), Status::Succeeded);
     let failure = send.save(&CancellationToken::new()).unwrap_err();
     assert_eq!(
@@ -676,7 +661,7 @@ fn a_project_run_refuses_a_name_it_did_not_build() {
     let study = study();
     let engine = engine();
     let token = CancellationToken::new();
-    // The SDTM run builds DM and AE. ADSL is listed too, in another section.
+    // ADSL is listed too, in another section.
     let sdtm = engine
         .project(&study.project())
         .section("sdtm")
@@ -706,7 +691,6 @@ fn a_project_run_refuses_a_name_it_did_not_build() {
             Value::Array(vec![text("AE"), text("DM")])
         );
     }
-    // A run that built nothing has no name to offer.
     study.write("project.yaml", format!("{PROJECT}send:\n  specs: []\n"));
     let send = engine
         .project(&study.project())
@@ -1058,8 +1042,6 @@ fn a_failed_specification_stops_only_its_consumers_and_saves_reports_alone() {
     let adsl = run.get("ADSL").unwrap();
     assert!(adsl.output().is_none());
     assert!(adsl.report().is_none(), "ADSL did not run");
-    // DM failed, AE succeeded, and ADSL, whose producer did not complete,
-    // was skipped; the run failed.
     assert_eq!(dm.status(), Status::Failed);
     assert_eq!(run.get("AE").unwrap().status(), Status::Succeeded);
     assert_eq!(adsl.status(), Status::Skipped);
@@ -1103,8 +1085,7 @@ fn a_failed_specification_stops_only_its_consumers_and_saves_reports_alone() {
     ] {
         assert!(!study.exists(absent), "{absent}");
     }
-    // DM run alone fails the same way: its save writes the report, then
-    // refuses with the run's issues and names what it wrote.
+    // DM run alone fails the same way.
     std::fs::remove_file(study.0.join("out/dm-report.csv")).unwrap();
     let mut alone = engine
         .spec(&study.path("sdtm/dm.yaml"))
@@ -1125,7 +1106,6 @@ fn every_target_is_validated_before_the_first_file_is_written() {
     let study = study();
     let engine = engine();
     let token = CancellationToken::new();
-    // ADSL publishes into a directory that does not exist.
     study.write(
         "adam/adsl.yaml",
         ADSL.replace("../out/adsl.csv", "../missing/adsl.csv"),
@@ -1201,11 +1181,9 @@ fn a_file_that_cannot_be_staged_stops_the_save_before_any_target_is_replaced() {
     assert_eq!(issues[0].spec_paths, ["output.report"]);
     assert_eq!(issues[0].context["entered"], Value::from(1));
     assert_eq!(issues[0].context["completed"], Value::from(0));
-    // Neither DM's nor AE's staged files became visible, and none is left.
     assert_eq!(std::fs::read_dir(study.0.join("out")).unwrap().count(), 0);
     std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o700)).unwrap();
     assert_eq!(std::fs::read_dir(&locked).unwrap().count(), 0);
-    // Once the directory admits it, the same run saves every file.
     assert_eq!(run.save(&CancellationToken::new()).unwrap().len(), 5);
     assert_eq!(run.get("ADSL").unwrap().issues().rows(), 0);
     assert_eq!(study.read("locked/adsl.csv").unwrap(), DM_CSV);
@@ -1253,8 +1231,6 @@ fn a_specification_runs_alike_alone_and_in_a_project_run_with_computed_statuses(
             "{name}"
         );
     }
-    // The member and the specification run alone hold the same output,
-    // report and evidence.
     let member = runs.get("DM").unwrap();
     assert_eq!(
         member.output().unwrap().batches(),
@@ -1375,8 +1351,6 @@ fn an_engine_without_functions_runs_every_build_that_calls_no_project_function()
     assert_eq!(runs.status(), Status::Succeeded);
     assert_eq!(runs.names(), ["DM", "AE", "ADSL"]);
 
-    // A project whose function file defines the function a listed
-    // specification calls.
     let study = Study::new();
     study.write("raw.csv", "ID,V\n1,2\n");
     study.write(
@@ -1811,7 +1785,6 @@ fn a_later_section_whose_target_cannot_be_written_saves_nothing() {
     let engine = engine();
     let token = CancellationToken::new();
     let project = std::fs::read_to_string(study.0.join("project.yaml")).unwrap();
-    // ADaM copies SDTM's section metadata with a define target of its own.
     study.write(
         "project.yaml",
         format!("{project}{}", adam_section(&project)),
@@ -1928,7 +1901,6 @@ submission:
   repeating: false
 "#;
 
-/// ADSL over DM's artifact through its `schema` link.
 const GUARDED_ADSL: &str = r#"yamaa: "1.0"
 type: spec
 model: ADaM

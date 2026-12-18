@@ -1,12 +1,8 @@
-//! The positional reading of the csv profile (CSV-18): the leading lines it
-//! skips, then each record's fields at their declared character positions.
-//! The first bytes of each input declare the reading, as a validated
-//! `fixed_width` would: a `skip` count and up to four fields, each beginning
-//! after the previous one's last position (the declaration's check). The rest
-//! is the text, read undeclared, then with every field declared each typed
-//! column type in turn. Each read by partition, the record scan then one
-//! range of records at a time, gives the whole read's table or finding
-//! (#3792).
+//! The positional reading of the csv profile (CSV-18). The first bytes of
+//! each input declare the reading, as a validated `fixed_width` would: a
+//! `skip` count and up to four fields, each beginning after the previous one's
+//! last position (the declaration's check). The rest is the text. Each read by
+//! partition gives the whole read's table or finding (#3792).
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;

@@ -4,12 +4,9 @@
 //! records at a time, so a run holds a partition rather than the input.
 //!
 //! Each partition-safe shape of #3697's corpus (`partitioned_corpus.rs`)
-//! runs over an input the test generates in a scratch directory, and its
-//! output is compared with a whole-table run over a subset of the same
-//! records: the first and the last subjects. Nothing is compared with a
-//! captured file. The output is encoded and saved one partition at a time
-//! too (#3793), and its saved file holds a line for every
-//! subject, the last ones the subset run's.
+//! is compared with a whole-table run over a subset of the same records: the
+//! first and the last subjects. The output is encoded and saved one partition
+//! at a time too (#3793).
 //!
 //! The seam is the facade's partitioned engine mode, which neither the
 //! benchmark reader nor the host fixtures run before #3794, and inputs
@@ -24,16 +21,11 @@ use arrow_array::RecordBatch;
 use crate::support::scratch::Scratch;
 use yamaa::{Engine, EngineOptions, HostLanguage, Partitions};
 
-/// One partition-safe shape of the corpus: the benchmark whose
-/// specification runs, the input file it reads with its header, and the
-/// records of one subject.
 struct Shape {
     benchmark: &'static str,
     input: &'static str,
     header: &'static str,
-    /// The records each subject has.
     records: usize,
-    /// Append the records of subject `subject`, counted from 1.
     write: fn(usize, &mut String),
 }
 
@@ -83,8 +75,6 @@ fn benchmarks() -> &'static Path {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../benchmarks"))
 }
 
-/// Write `shape`'s input of `subjects` into `directory` beside its
-/// specification, and return the specification's path.
 fn stage(directory: &Path, shape: &Shape, subjects: impl Iterator<Item = usize>) -> String {
     let spec = directory.join("spec.yaml");
     std::fs::copy(benchmarks().join(shape.benchmark).join("spec.yaml"), &spec).unwrap();
@@ -113,7 +103,6 @@ fn engine(partitions: Option<Partitions>) -> Engine {
     })
 }
 
-/// The rows `rows` of `batches`, one batch each.
 fn rows(batches: &[RecordBatch], rows: impl Iterator<Item = usize>) -> Vec<RecordBatch> {
     let mut starts = Vec::with_capacity(batches.len());
     let mut start = 0;
@@ -151,11 +140,6 @@ fn saved_output(run: &mut yamaa::Run) -> String {
     run.save(&token).unwrap().pop().unwrap()
 }
 
-/// Run each partition-safe shape over `records` generated
-/// driver records, in partitions of `rows`: for its first and its last
-/// subjects, the output holds the rows a whole-table run of only their
-/// records gives, and its saved file holds a header and a line for every
-/// subject, the last ones those of the whole-table run's saved file.
 fn check_shapes(records: usize, rows_per_partition: usize) {
     const EDGE: usize = 3;
     let partitions = Partitions::new(NonZeroUsize::new(rows_per_partition).unwrap());
@@ -173,7 +157,6 @@ fn check_shapes(records: usize, rows_per_partition: usize) {
             panic!("{case}: {:?}", run.diagnostics());
         });
         assert_eq!(output.rows(), subjects, "{case}");
-        // The whole-table run of the first and the last subjects alone.
         let subset = Scratch::new("partitioned-reading-subset");
         let edges = (1..=EDGE).chain(subjects - EDGE + 1..=subjects);
         let subset_spec = stage(&subset, &shape, edges);
@@ -197,23 +180,16 @@ fn check_shapes(records: usize, rows_per_partition: usize) {
 }
 
 /// Inputs of 10,002 driver records in partitions of 1,000, which every lane
-/// runs: each partition is read on its own and the output is the
-/// whole-table run's.
+/// runs.
 #[test]
 fn every_partition_safe_shape_reads_its_input_by_partition() {
     check_shapes(10_002, 1_000);
 }
 
-/// An input of 10,000,002 driver records, beyond the former row limit, in
-/// partitions of 1,000,000 (#3792): every shape runs, each with a row for
-/// every record included (#3870). The run holds its output once, a column
-/// at a time in the executor's buffers, beside its host view and its encoded
-/// bytes, and its observations encode the output only when they are
-/// serialized, so a native runner holds it. The input and the run take
-/// several gigabytes and minutes unoptimized, so the test runs in the
-/// optimized `release-test` profile, as the native lane runs every test, and
-/// no other test beyond the former row limit runs beside it
-/// (`support::beyond_the_row_limit`).
+/// The input and the run take several gigabytes and minutes unoptimized, so
+/// the test runs in the optimized `release-test` profile, as the native lane
+/// runs every test, and no other test beyond the former row limit runs beside
+/// it (`support::beyond_the_row_limit`).
 #[test]
 #[cfg_attr(
     debug_assertions,
@@ -224,13 +200,8 @@ fn every_partition_safe_shape_reads_a_driver_input_beyond_the_row_limit_by_parti
     check_shapes(10_000_002, 1_000_000);
 }
 
-/// A subject-keyed window over 10,000,001 records, beyond the former row limit,
-/// runs over key-bounded partitions of at most 1,000,000 records (#3870):
-/// each subject's ten records, SEQ 1 to 10 in order, number 1 to 10, and
-/// the last record is a subject of its own. The output holds a row for
-/// every record, in input order, and its saved file a header and a line for
-/// each, the last three those of the subjects 00999999 and 01000000. It runs
-/// in the optimized `release-test` profile, alone, as the test above does.
+/// Each subject's ten records, SEQ 1 to 10 in order, number 1 to 10, and the
+/// last record is a subject of its own (#3870).
 #[test]
 #[cfg_attr(
     debug_assertions,
@@ -275,9 +246,7 @@ fn a_subject_keyed_window_beyond_the_row_limit_runs_by_key_bounded_partition() {
     );
 }
 
-/// A defect in a record past the first partition of two refuses the
-/// partitioned run with the whole-table run's issues, context included:
-/// the record counts the header, so the fifth record is the fourth data
+/// The record counts the header, so the fifth record is the fourth data
 /// record, in the second partition.
 #[test]
 fn a_malformed_record_past_the_first_partition_reports_the_whole_table_runs_issues() {
@@ -345,10 +314,9 @@ fn a_malformed_record_past_the_first_partition_reports_the_whole_table_runs_issu
     }
 }
 
-/// The observations of a run that read its input by partition are the
-/// whole-table run's, the source's records included: the run holds no copy
-/// of them, and they are decoded again from the held bytes, a partition at
-/// a time, when the observations are serialized (#3830).
+/// The run holds no copy of the source's records: they are decoded again from
+/// the held bytes, a partition at a time, when the observations are serialized
+/// (#3830).
 #[test]
 fn a_partitioned_runs_observations_hold_the_whole_reads_source_records() {
     let partitions = Partitions::new(NonZeroUsize::new(7).unwrap());
@@ -369,9 +337,7 @@ fn a_partitioned_runs_observations_hold_the_whole_reads_source_records() {
 /// A required ODM field missing from records in two partitions refuses the
 /// partitioned run with the whole read's one finding: the field, its first
 /// missing record, the header being record 1, and the number of records it
-/// is missing from, every partition's (NAME-9, #3830). The fifth and the
-/// seventh records, the second and the fourth data records, lack a subject
-/// key, in the first and the second partitions of two records.
+/// is missing from, every partition's (NAME-9, #3830).
 #[test]
 fn an_odm_field_missing_in_two_partitions_is_the_whole_reads_one_finding() {
     let spec = "yamaa: \"1.0\"\ntype: spec\ndomain: TEST\nkeys: [ID]\ninput:\n  ODM: input.csv\noutput: {path: out.csv, columns: [ID, AGE]}\ncolumns:\n  - {name: ID, type: str, derivation: ODM.SubjectKey}\n  - {name: AGE, type: str, derivation: {odm: ODM.IT.AGE}}\n";

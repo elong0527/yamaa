@@ -74,7 +74,6 @@ fn clinical_items_read_into_the_fixed_table() {
     assert_eq!(text("Value", 1), None);
 }
 
-/// The one issue of a refusal, which a rejected failure carries.
 #[cfg(feature = "odm")]
 #[track_caller]
 fn refusal(result: Result<yamaa::Table, Failure>) -> yamaa::Diagnostic {
@@ -202,14 +201,10 @@ fn builds_without_the_odm_feature_report_the_capability() {
 }
 
 /// The hosts' ODM limit arguments (#5080) reach the host-internal
-/// `odm_options` seam, which no reader of a file reaches: a whole number
-/// within the limit is admitted, which only R gives as a double, and then
-/// only exactly, within 2^53; Python's limits are `int`s (`bindings.yaml`,
-/// `types.count`). Any other value refuses at its argument, before a source
-/// is read, as `value_not_permitted` (ODM-1), with the registry's message
-/// `{argument} has the value {value}, which is not permitted` and the
-/// context `{minimum, value}`. R's whole double shows as the integer it
-/// spells; Python's float keeps its own spelling.
+/// `odm_options` seam, which no reader of a file reaches. Only R gives a whole
+/// number as a double, and then only exactly, within 2^53; Python's limits are
+/// `int`s (`bindings.yaml`, `types.count`). R's whole double shows as the
+/// integer it spells; Python's float keeps its own spelling.
 #[test]
 fn a_host_odm_limit_is_a_whole_number_that_only_r_gives_as_a_double() {
     use yamaa::host_internal::odm_options;
@@ -236,8 +231,6 @@ fn a_host_odm_limit_is_a_whole_number_that_only_r_gives_as_a_double() {
             ))
         })
     };
-    // The whole refusal of `max_xml_depth`, whose minimum is 8, showing
-    // `shown`.
     let refused = |shown: &str| {
         Err(Box::new((
             1,
@@ -249,7 +242,6 @@ fn a_host_odm_limit_is_a_whole_number_that_only_r_gives_as_a_double() {
             format!("{{\"minimum\":8,\"value\":{shown}}}"),
         )))
     };
-    // Each case: its label, the value, and what Python and R give.
     let cases = [
         ("an integer", V::Int(64), Ok(64), Ok(64)),
         ("a whole double", V::Float(64.0), refused("64.0"), Ok(64)),

@@ -4,9 +4,7 @@
 //! A [`Plans`] holder keeps the plan each specification's first run compiled.
 //! A later run reuses it once the run-start check finds every file it was
 //! compiled from unchanged, and compiles again when one changed, so no run is
-//! stale. A run's private measurements say how it got its plan: `compiled`,
-//! `refused` or `reused`; a compiling run's also start with the `preparation`
-//! phase. The host suites and the conformance repeat pass read the same.
+//! stale.
 use std::sync::{
     atomic::{AtomicUsize, Ordering},
     Arc, Mutex,
@@ -29,7 +27,6 @@ const INPUT: &str = "ID\n1\n2\n";
 const SAME: &str = "ID,VALUE\n1,1\n2,2\n";
 const DOUBLED: &str = "ID,VALUE\n1,2\n2,4\n";
 
-/// The doubling contract: another callable, with tests of its own.
 fn doubling() -> String {
     IDENTITY
         .replace("program.same", "program.double")
@@ -37,8 +34,6 @@ fn doubling() -> String {
         .replace("result: 7", "result: 14")
 }
 
-/// Installed host functions: `program.same` returns its argument and
-/// `program.double` twice it. Binds are counted per installed port.
 #[derive(Default)]
 struct Installed {
     binds: AtomicUsize,
@@ -124,7 +119,6 @@ fn engine(resolver: Option<Arc<dyn ResourceResolver>>, installed: &Arc<Installed
     Engine::new(options)
 }
 
-/// How the run got its plan, from its private measurements.
 fn plan_of(run: &Run) -> &'static str {
     let observed = yamaa::host_internal::observations(run, true).unwrap();
     let statuses = ["compiled", "refused", "reused"]
@@ -135,8 +129,6 @@ fn plan_of(run: &Run) -> &'static str {
     statuses[0]
 }
 
-/// Whether the run compiled: its plan status, and its measurements include
-/// the `preparation` phase.
 fn compiled(run: &Run) -> bool {
     let preparation = yamaa::host_internal::observations(run, true)
         .unwrap()
@@ -145,7 +137,6 @@ fn compiled(run: &Run) -> bool {
     preparation
 }
 
-/// The saved output bytes of a run through a memory resolver.
 fn saved(run: &mut Run, resolver: &Recording) -> String {
     assert_eq!(run.issues().rows(), 0, "{:?}", run.diagnostics());
     run.save(&CancellationToken::new()).unwrap();
@@ -153,8 +144,6 @@ fn saved(run: &mut Run, resolver: &Recording) -> String {
     String::from_utf8(bytes.to_vec()).unwrap()
 }
 
-/// A memory study: the specification, the project file and the function file
-/// it lists, plus the input.
 fn memory_study() -> Arc<Recording> {
     let resolver = Arc::new(Recording::default());
     for (declaring, written, text) in [
@@ -211,7 +200,6 @@ fn later_runs_reuse_the_plan_the_first_run_compiled() {
         // Each run still activates the project function afresh.
         assert_eq!(installed.binds(), attempt);
     }
-    // A one-shot run, and a run through another holder, compile.
     let one_shot = engine
         .spec("spec.yaml")
         .project("project.yaml")
@@ -260,7 +248,6 @@ fn a_changed_project_or_function_contract_compiles_again_and_runs_the_change() {
     assert!(compiled(&recompiled));
     assert_eq!(saved(&mut recompiled, &resolver), DOUBLED);
     assert!(!compiled(&run(&engine, &plans)));
-    // The project now lists the identity contract in another function file.
     resolver.inner.insert(
         "/project.yaml",
         "g.yaml",
@@ -321,7 +308,6 @@ fn a_kept_plan_runs_with_the_calling_engines_functions() {
     let calling = engine(Some(resolver.clone()), &second);
     assert!(!compiled(&run(&calling, &plans)));
     assert_eq!((first.binds(), second.binds()), (1, 1));
-    // An engine over another resolver compiles anew.
     let other = engine(Some(memory_study()), &second);
     assert!(compiled(&run(&other, &plans)));
 }
@@ -362,11 +348,8 @@ fn a_run_started_from_a_project_function_reuses_the_same_holder() {
     assert_eq!(*nested.lock().unwrap(), Some(false));
 }
 
-/// A local study for project runs: DM, then ADSL reading DM through its
-/// `schema` link.
 struct Study(crate::support::Scratch);
 impl Study {
-    /// An empty directory for a test of its own.
     fn empty(name: &str) -> Self {
         Self(crate::support::Scratch::new(&format!("plan-reuse-{name}")))
     }
@@ -394,8 +377,6 @@ impl Study {
     }
 }
 
-/// Run the whole project; return each specification's output CSV and whether
-/// its run compiled.
 fn project_run(engine: &Engine, study: &Study, plans: &Plans) -> Vec<(String, String, bool)> {
     let runs = engine
         .project(&study.path("project.yaml"))
@@ -413,8 +394,6 @@ fn project_run(engine: &Engine, study: &Study, plans: &Plans) -> Vec<(String, St
         .collect()
 }
 
-/// What [`project_run`] gives for the study when DM's and ADSL's runs
-/// compiled as `compiled` says.
 fn rows(compiled: [bool; 2]) -> Vec<(String, String, bool)> {
     vec![
         ("DM".to_owned(), "2 rows".to_owned(), compiled[0]),
@@ -430,7 +409,6 @@ fn project_runs_reuse_each_specifications_plan_and_compile_only_what_changed() {
     let plans = Plans::new();
     assert_eq!(project_run(&engine, &study, &plans), rows([true, true]));
     assert_eq!(project_run(&engine, &study, &plans), rows([false, false]));
-    // ADSL's own specification changed: only ADSL compiles again.
     study.write(
         "adam/adsl.yaml",
         &std::fs::read_to_string(study.0.join("adam/adsl.yaml"))
@@ -457,9 +435,7 @@ fn project_runs_reuse_each_specifications_plan_and_compile_only_what_changed() {
 }
 
 /// The request of a specification a project lists reuses none of the
-/// project request's plans, as each host object keeps a holder of its own:
-/// each of its runs compiles, and the project's holder keeps every plan it
-/// kept, so the next project run compiles nothing.
+/// project request's plans, as each host object keeps a holder of its own.
 #[test]
 fn a_listed_specifications_request_takes_none_of_the_project_requests_plans() {
     let study = Study::new("listed");
@@ -475,13 +451,12 @@ fn a_listed_specifications_request_takes_none_of_the_project_requests_plans() {
     assert_eq!(project_run(&engine, &study, &plans), rows([false, false]));
 }
 
-/// Symbolic links need privileges on Windows, so this test runs on Unix only,
-/// as the host suites' link tests do. Its specification is declared inside it,
-/// so a platform that skips the test does not compile that text unused.
+/// Symbolic links need privileges on Windows, so this test runs on Unix only.
+/// Its specification is declared inside it, so a platform that skips the test
+/// does not compile that text unused.
 #[cfg(unix)]
 #[test]
 fn a_path_through_a_retargeted_link_compiles_the_study_it_now_names() {
-    /// A specification without project functions: its output repeats its input.
     const PLAIN: &str = "yamaa: \"1.0\"\ntype: spec\ndomain: TEST\nkeys: [ID]\ninput: {SRC: {path: input.csv, types: {ID: int}}}\noutput: {path: out.csv, columns: [ID]}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n";
     let study = Study::empty("link");
     for (name, input) in [("a", "ID\n1\n2\n"), ("b", "ID\n1\n2\n3\n")] {

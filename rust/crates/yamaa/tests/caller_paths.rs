@@ -3,9 +3,7 @@
 //! that reaches no entry, reaches a directory or another entry that is not a
 //! regular file, or is a link fails with FILE-7's or FILE-8's condition on
 //! every route, at no field, naming the path as given (FILE-11), exactly as
-//! `Engine::file_type` and `lint` refuse it (D125). The same holds whether
-//! the local file resolver or a caller's resolver reports the kind; any
-//! other failure to read the path stays the opaque engine fault.
+//! `Engine::file_type` and `lint` refuse it (D125).
 #![cfg(feature = "yaml")]
 
 use std::sync::Arc;
@@ -23,7 +21,6 @@ struct Study(crate::support::Scratch);
 impl Study {
     fn new() -> Self {
         let root = crate::support::Scratch::new("caller-paths");
-        // The engine's spelling: no Windows verbatim prefix.
         let study = Self(root);
         study.write("dm.yaml", SPEC);
         study.write("project.yaml", PROJECT);
@@ -41,8 +38,6 @@ impl Study {
         let path = path.replace('\\', "/");
         path
     }
-    /// Each path that reaches no regular file, as the caller gives it, with
-    /// the condition and rule that refuse it.
     fn unreadable(&self) -> Vec<(String, &'static str, &'static str)> {
         #[cfg_attr(not(unix), allow(unused_mut))]
         let mut paths = vec![
@@ -97,8 +92,6 @@ fn engine_with(resolver: Arc<dyn ResourceResolver>) -> Engine {
     )
 }
 
-/// An issue as the tests compare it: phase, condition, rule, spec paths and
-/// context as canonical JSON.
 type Row = (String, String, Option<String>, Vec<String>, String);
 
 fn rows(diagnostics: &[Diagnostic]) -> Vec<Row> {
@@ -116,8 +109,6 @@ fn rows(diagnostics: &[Diagnostic]) -> Vec<Row> {
         .collect()
 }
 
-/// The one issue that refuses `path`: its file rule's condition, at no
-/// field, naming the path as given.
 fn unread(condition: &str, rule: &str, path: &str) -> Vec<Row> {
     vec![(
         "validation".into(),
@@ -138,8 +129,6 @@ fn refused(failure: &Failure, call: &str, expected: &[Row]) {
     assert!(failure.paths.is_empty());
 }
 
-/// Every route that reads the specification `path` refuses it with
-/// `expected`, and names it as given.
 fn spec_routes(engine: &Engine, path: &str, expected: &[Row]) {
     let token = CancellationToken::new();
     let check = engine.spec(path).cancel_with(&token).check().unwrap();
@@ -148,7 +137,6 @@ fn spec_routes(engine: &Engine, path: &str, expected: &[Row]) {
     let mut run = engine.spec(path).cancel_with(&token).run().unwrap();
     assert_eq!(rows(&run.diagnostics()), expected, "run {path}");
     assert!(run.output().is_none() && run.report().is_none());
-    // A run whose file was not read names the path as given.
     for _ in 0..2 {
         refused(
             &run.save(&CancellationToken::new()).unwrap_err(),
@@ -169,8 +157,6 @@ fn spec_routes(engine: &Engine, path: &str, expected: &[Row]) {
     );
 }
 
-/// Every route that reads the project file `project` refuses it with
-/// `expected` before any specification is read, and names it as given.
 fn project_routes(engine: &Engine, project: &str, specification: &str, expected: &[Row]) {
     let token = CancellationToken::new();
     assert_eq!(
@@ -277,8 +263,6 @@ fn a_project_path_that_reaches_no_regular_file_fails_with_its_file_rule_on_every
     }
 }
 
-/// Each kind a caller's resolver can report for a path that reaches no
-/// regular file, with the condition and rule that refuse it.
 const KINDS: [(ResourceKind, &str, &str); 6] = [
     (ResourceKind::Missing, "resource_path_missing", "FILE-7"),
     (
@@ -331,11 +315,8 @@ fn every_kind_a_caller_resolver_reports_for_a_caller_path_raises_its_file_rule_c
     }
 }
 
-/// The parent a fragment is checked on is a caller path too (#3694): one
-/// that reaches no regular file is the check's issue, at no field, naming the
-/// path as given, whether the local file resolver or a caller's resolver
-/// reports the kind. `dm.yaml` declares neither `parent` nor `include`, so it
-/// is a fragment a given parent could compose.
+/// `dm.yaml` declares neither `parent` nor `include`, so it is a fragment a given parent could
+/// compose.
 #[test]
 fn a_parent_path_that_reaches_no_regular_file_is_the_check_s_issue_named_as_given() {
     let study = Study::new();
@@ -402,8 +383,6 @@ fn a_caller_resolver_serves_the_given_parent_by_the_path_the_caller_gives() {
     );
 }
 
-/// A resolver that reports every caller path as unreadable, a failure no
-/// file rule classifies.
 struct Unreadable;
 impl ResourceResolver for Unreadable {
     fn request(&self, _: ResolverRequest<'_>) -> Result<ResolverReply, ResolverFailure> {
@@ -426,9 +405,7 @@ fn any_other_failure_to_read_a_caller_path_stays_the_opaque_engine_fault() {
 }
 
 /// A specification a project lists is not the caller's path but the project
-/// file's: one the walk cannot reach fails with its file rule's condition at
-/// its listing, naming the path as written (FILE-11), as a listed function or
-/// codelist file does (#3030 D107).
+/// file's (#3030 D107).
 #[test]
 fn a_listed_specification_the_walk_cannot_reach_fails_at_its_listing_as_written() {
     let study = Study::new();

@@ -2,11 +2,9 @@
 //! (#2821). There is no public compile-once plan handle (#3030 D22, D72):
 //! a holder keeps what a run compiled, and a later run reuses it.
 //!
-//! A run that fails on its input keeps its plan, and the next run reuses it
-//! and reads its input afresh; runs through one holder from several threads
-//! are independent; and a run outlives its engine. Expected bytes are
-//! written here from the authored inputs: the output declares exactly the
-//! input's columns, so each study's saved CSV is its input text.
+//! Expected bytes are written here from the authored inputs: the output
+//! declares exactly the input's columns, so each study's saved CSV is its
+//! input text.
 #![cfg(feature = "yaml")]
 
 use std::sync::Arc;
@@ -18,7 +16,6 @@ const STUDY_A: &[u8] = b"ID,NAME\n1,alpha\n2,beta\n";
 const STUDY_B: &[u8] = b"ID,NAME\n7,gamma\n";
 const SAVED: &str = "memory:/out.csv";
 
-/// The specification, and the input `study` when there is one.
 fn resolver(study: Option<&[u8]>) -> Arc<MemoryResolver> {
     let resolver = Arc::new(MemoryResolver::new());
     resolver.insert("/", "spec.yaml", "spec:1", Arc::from(SPECIFICATION));
@@ -39,7 +36,6 @@ fn run(engine: &Engine, plans: &Plans) -> Run {
     engine.spec("spec.yaml").reusing(plans).run().unwrap()
 }
 
-/// How the run got its plan, from its private measurements.
 fn plan_of(run: &Run) -> &'static str {
     let observed = yamaa::host_internal::observations(run, true).unwrap();
     ["compiled", "refused", "reused"]
@@ -48,7 +44,6 @@ fn plan_of(run: &Run) -> &'static str {
         .unwrap()
 }
 
-/// Save the run there and return the saved bytes.
 fn saved(mut run: Run, resolver: &MemoryResolver) -> Vec<u8> {
     assert!(run.diagnostics().is_empty(), "{:?}", run.diagnostics());
     run.save(&CancellationToken::new()).unwrap();
@@ -70,7 +65,6 @@ fn a_failed_run_keeps_its_plan_and_the_next_run_reads_its_input_afresh() {
     assert_eq!(first.spec_paths, ["input.SRC.path"]);
     assert!(failed.save(&CancellationToken::new()).is_err());
     assert!(resolver.published(SAVED).is_none());
-    // The input arrives; the kept plan runs it.
     resolver.insert("/spec.yaml", "input.csv", "data:1", Arc::from(STUDY_A));
     let second = run(&engine, &plans);
     assert_eq!(plan_of(&second), "reused");

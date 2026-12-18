@@ -7,9 +7,8 @@ use std::process::Command;
 
 use serde_json::Value;
 
-/// The platform Cargo builds these tests for. Unfiltered, `cargo metadata`
-/// loads every platform's packages, and `--frozen` cannot download the ones
-/// this build did not use.
+/// Unfiltered, `cargo metadata` loads every platform's packages, and
+/// `--frozen` cannot download the ones this build did not use.
 fn host() -> String {
     let output = Command::new(env!("CARGO")).arg("-vV").output().unwrap();
     assert!(

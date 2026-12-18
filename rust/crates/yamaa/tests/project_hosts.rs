@@ -1,6 +1,5 @@
 //! `ProjectRequest::host_languages`: the languages a run of a project could
-//! call its project functions in, read with no study data. The command
-//! line settles a standalone run's functions on the one language it names.
+//! call its project functions in, read with no study data.
 #![cfg(feature = "yaml")]
 
 use yamaa::{Engine, EngineOptions, HostLanguage};
@@ -28,7 +27,6 @@ impl Study {
     }
 }
 
-/// A function file implemented in `languages`.
 fn function_file(languages: &str) -> String {
     format!(
         "yamaa: \"1.0\"\ntype: function\nname: shout\ndescription: The value in capitals.\nparams: [{{name: x, type: str}}]\nreturns: str\nimplementations: {{{languages}}}\ntests:\n  - {{id: normal, covers: [normal], args: {{x: a}}, result: A}}\n  - {{id: empty, covers: [boundary], args: {{x: ''}}, result: ''}}\n  - {{id: missing, covers: ['short-circuit-missing:x'], args: {{x: null}}, result: null}}\n"

@@ -1,10 +1,9 @@
-//! The closed CSV profile and declared typing: undeclared under both source
-//! interpretations, then every admitted field declared as each typed column
-//! type in turn, so each conversion runs over text the fuzzer controls. A
-//! declared byte-order mark is skipped once (CSV-10): the mark followed by
-//! the input reads as the input alone, unless the input starts with a mark of
-//! its own. Each read by partition, the record scan then one range of records
-//! at a time, gives the whole read's table or finding (#3792).
+//! The closed CSV profile and declared typing: every admitted field declared
+//! as each typed column type in turn, so each conversion runs over text the
+//! fuzzer controls. A declared byte-order mark is skipped once (CSV-10): the
+//! mark followed by the input reads as the input alone, unless the input
+//! starts with a mark of its own. Each read by partition gives the whole
+//! read's table or finding (#3792).
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;

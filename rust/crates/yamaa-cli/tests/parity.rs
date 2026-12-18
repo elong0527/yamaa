@@ -5,55 +5,12 @@
 //! installed Python and R suites compare their own results with. All three
 //! equal one truth, so they equal each other.
 //!
-//! - **Issues.** Each case of `diagnostic-parity` and `project-parity`, and
-//!   the invalid files of `parquet-containment`, writes its files and makes
-//!   its call, or each of its calls: `check` or `run` of `spec.yaml`, given as
-//!   that relative path, or `check`, `run` or `submission` of a project. Every
-//!   issue the document holds is compared with the case's rows in report
-//!   order, all twelve columns of D28 (`public-contract.issue_columns`), and
-//!   each issue object has exactly those keys. A context is compared as the
-//!   canonical JSON text that the binary printed, so no reader chooses a
-//!   number type.
-//! - **Run reports.** The command line sees a run's report in the file its
-//!   save writes (OUTPUT-10). `public-contract.value_level_report`,
-//!   `public-contract.text_date_order_report`,
-//!   `public-contract.unchosen_selection_report` and
-//!   `public-contract.numeric_width_report` each declare one, whose warning
-//!   rows are compared with the case's, all fourteen columns
-//!   (`public-contract.report_columns`). The failed run of
-//!   `public-contract`, assembled as both hosts assemble it, saves only its
-//!   report, whose bytes are compared with `failed_report_csv`.
-//! - **Fragments.** Each check case of `include-fragments` prints every issue
-//!   row that both hosts return for it, and `resolve` prints the layers, the
-//!   `parent` and `include` resources, the resolved columns and the origins
-//!   that both hosts read from the resolved facts. A fragment checked with
-//!   `--parent` prints the rows that its child, which names that parent and
-//!   includes the fragment, prints, and a parent given for a file that is no
-//!   fragment is refused with the rows and error text both hosts raise.
-//! - **Locations.** Each case of `issue-locations` makes its call, and its
-//!   first issue has the condition, the first spec path, and the file, line
-//!   and column that both hosts compare (P-ISSUE-1).
-//! - **Lint.** The `lint` family's partial restatement, a layer and the
-//!   parent it reads, is linted with and without `--fix`; each finding the
-//!   document prints is compared with the case's rows, all six lint columns,
-//!   and the layer stays as written.
-//! - **Conditions.** `yamaa conditions` prints the catalogue as text and as
-//!   JSON, and both name every condition of the `conditions` family in its
-//!   order, with each authored row's cells (#3700).
-//!
-//! A case whose rows or files differ by host gives them by host, under
-//! `python`, `r` and `cli`, and the command line reads its own: a case that
-//! gives them by host gives the command line's too. The command line runs
-//! no project function and checks no lock (D110, D123), so a case that calls
-//! one gives the command line's `unsupported_operation`. A project run prints
-//! any project finding, then every member's issues in run order, and counts
-//! each member's, so a case that names a member compares that member's
-//! issues.
-//!
-//! `{path}` stands for the path the case gave, `{root}` for its directory as
-//! the engine spells it and `{version}` for the engine's version; in a
-//! context they are JSON text. A row's `file` names a file of the case's
-//! directory, which a location names by its absolute path (P-ISSUE-1).
+//! A context is compared as the canonical JSON text that the binary printed,
+//! so no reader chooses a number type. A case whose rows or files differ by
+//! host gives them by host, under `python`, `r` and `cli`, and the command
+//! line reads its own. The command line runs no project function and checks
+//! no lock (D110, D123), so a case that calls one gives the command line's
+//! `unsupported_operation`.
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -63,7 +20,6 @@ use serde_json::Value;
 
 use crate::support::{yamaa_in, Scratch};
 
-/// The shared truth, read once for every test of this family.
 static TRUTH: LazyLock<Value> = LazyLock::new(|| {
     let truth: Value =
         serde_json::from_str(include_str!("../../../tests/host-fixtures/cases.json")).unwrap();
@@ -71,11 +27,8 @@ static TRUTH: LazyLock<Value> = LazyLock::new(|| {
     truth
 });
 
-/// One JSON document the binary printed, each member as the exact text it
-/// printed.
 type Document = BTreeMap<String, Box<RawValue>>;
 
-/// One issue or report row: each column's name and value, in column order.
 type Row = Vec<(&'static str, Value)>;
 
 fn family(name: &str) -> &'static Value {
@@ -84,7 +37,6 @@ fn family(name: &str) -> &'static Value {
     family
 }
 
-/// The names that a family lists under `key`, in order.
 fn names(family: &'static Value, key: &str) -> Vec<&'static str> {
     family[key]
         .as_array()
@@ -104,15 +56,12 @@ fn report_columns() -> Vec<&'static str> {
     names(family("public-contract"), "report_columns")
 }
 
-/// The text that `value` holds under `key`.
 fn text<'a>(value: &'a Value, key: &str) -> &'a str {
     value[key]
         .as_str()
         .unwrap_or_else(|| panic!("{key} is text: {value}"))
 }
 
-/// A fixture's bytes: UTF-8 text, or `{"hex": ...}` for bytes that no text
-/// holds.
 fn bytes(value: &Value) -> Vec<u8> {
     match value {
         Value::String(text) => text.as_bytes().to_vec(),
@@ -127,8 +76,6 @@ fn bytes(value: &Value) -> Vec<u8> {
     }
 }
 
-/// The value a case gives every host, or the command line's where it gives
-/// one by host.
 fn for_command_line<'a>(value: &'a Value, what: &str, case: &str) -> &'a Value {
     match value.as_object() {
         Some(hosts) => hosts.get("cli").unwrap_or_else(|| {
@@ -138,9 +85,6 @@ fn for_command_line<'a>(value: &'a Value, what: &str, case: &str) -> &'a Value {
     }
 }
 
-/// The one JSON document that the binary prints for `arguments` in
-/// `directory`: it exits with status 0 or 1 and prints one line, and nothing
-/// on standard error.
 fn document(directory: &Scratch, arguments: &[&str], case: &str) -> Document {
     let mut all = vec!["--format", "json"];
     all.extend_from_slice(arguments);
@@ -159,7 +103,6 @@ fn document(directory: &Scratch, arguments: &[&str], case: &str) -> Document {
     serde_json::from_str(line).unwrap_or_else(|error| panic!("{case}: {error}: {line}"))
 }
 
-/// The text that a document printed for its member `key`.
 fn raw<'a>(document: &'a Document, key: &str, case: &str) -> &'a str {
     document
         .get(key)
@@ -167,13 +110,10 @@ fn raw<'a>(document: &'a Document, key: &str, case: &str) -> &'a str {
         .get()
 }
 
-/// The paths that a run's save wrote, as the document prints them.
 fn paths(document: &Document, case: &str) -> Vec<String> {
     serde_json::from_str(raw(document, "paths", case)).unwrap()
 }
 
-/// The issues of a document, each as its twelve columns in order, with its
-/// context as the JSON text that the binary printed.
 fn printed_rows(document: &Document, case: &str) -> Vec<Row> {
     let columns = issue_columns();
     let mut keys = columns.clone();
@@ -183,8 +123,6 @@ fn printed_rows(document: &Document, case: &str) -> Vec<Row> {
     issues
         .iter()
         .map(|issue| {
-            // Each issue has exactly the twelve keys, which the map holds
-            // sorted, as `keys` holds the columns.
             assert_eq!(
                 issue.keys().map(String::as_str).collect::<Vec<_>>(),
                 keys,
@@ -237,9 +175,6 @@ fn member_rows(document: &Document, rows: Vec<Row>, name: &str, case: &str) -> V
     rows.into_iter().skip(start).take(counts[index].1).collect()
 }
 
-/// A case's rows, each as its twelve columns in order, with each stand-in
-/// filled: as text in a message and as JSON text in a context. A row's `file`
-/// becomes the absolute path of that file of `directory`.
 fn truth_rows(rows: &Value, directory: &Scratch, stand_ins: &[(&str, String)]) -> Vec<Row> {
     let columns = issue_columns();
     let fill = |text: &str, json: bool| {
@@ -330,14 +265,11 @@ fn each_diagnostic_parity_case_prints_the_issue_rows_both_hosts_return() {
     for case in family("diagnostic-parity")["cases"].as_array().unwrap() {
         let name = text(case, "name");
         let directory = Scratch::new("parity");
-        // A case whose specification is absent writes no file.
         if let Some(specification) = case["specification_yaml"].as_str() {
             directory.write("spec.yaml", specification);
             directory.write("input.csv", bytes(&case["input_csv"]));
         }
         let document = document(&directory, &[text(case, "call"), "spec.yaml"], name);
-        // `{entry}` stands for the specification's absolute path as the
-        // engine resolves it.
         assert_eq!(
             printed_rows(&document, name),
             truth_rows(
@@ -431,10 +363,7 @@ fn each_project_parity_case_prints_the_issue_rows_both_hosts_return() {
 /// that both hosts return for it, each fragment checked on a given parent the
 /// rows of the child that includes it under that parent, each refused parent
 /// its rows and error text (#3694), and `resolve` prints the facts both hosts
-/// compare: the layers in contribution order, the `parent` and `include`
-/// resources, the resolved columns, the origin of each named value, its layer
-/// and the line and column it was written at, and the fields the resolved
-/// specification never holds (LAYER-1 to LAYER-4, LAYER-14).
+/// compare (LAYER-1 to LAYER-4, LAYER-14).
 #[test]
 fn the_include_fragments_study_prints_the_rows_and_facts_both_hosts_return() {
     let truth = family("include-fragments");
@@ -452,8 +381,6 @@ fn the_include_fragments_study_prints_the_rows_and_facts_both_hosts_return() {
             "{name}"
         );
     }
-    // A fragment checked on a given parent prints the rows that a child
-    // naming that parent and including the fragment prints (#3694).
     for case in truth["parent_checks"].as_array().unwrap() {
         let name = text(case, "name");
         let rows = truth_rows(&case["issues"], &directory, &stand_ins);
@@ -475,8 +402,6 @@ fn the_include_fragments_study_prints_the_rows_and_facts_both_hosts_return() {
             );
         }
     }
-    // A parent given for a file that is no fragment is refused: the error text
-    // and the issue row both hosts raise.
     for case in truth["parent_refusals"].as_array().unwrap() {
         let name = text(case, "name");
         let arguments = [
@@ -485,7 +410,6 @@ fn the_include_fragments_study_prints_the_rows_and_facts_both_hosts_return() {
             "--parent",
             text(case, "parent"),
         ];
-        // `{parent}` stands for the parent the case gave.
         let refused = [stand_ins[0].clone(), ("{parent}", arguments[3].to_owned())];
         let document = document(&directory, &arguments, name);
         assert_eq!(
@@ -592,11 +516,10 @@ fn the_include_fragments_study_prints_the_rows_and_facts_both_hosts_return() {
     }
 }
 
-/// `issue-locations`: each case writes its files and makes its call, and the
-/// first issue the document prints has the condition, the first spec path,
-/// and the file, line and column that both hosts compare (P-ISSUE-1). The
-/// hosts' selection of a project's specification by name is the command
-/// line's check of the project with `--spec`.
+/// `issue-locations`: the first issue the document prints has the condition,
+/// the first spec path, and the file, line and column that both hosts compare
+/// (P-ISSUE-1). The hosts' selection of a project's specification by name is
+/// the command line's check of the project with `--spec`.
 #[test]
 fn each_issue_locations_case_prints_its_first_issue_where_both_hosts_locate_it() {
     for case in family("issue-locations")["cases"].as_array().unwrap() {
@@ -825,15 +748,9 @@ fn a_failed_run_saves_the_report_bytes_both_hosts_save() {
     );
 }
 
-/// The `lint` family's layer cases: a layer that restates its parent's row
-/// template without one derivation, one that writes values exactly as it
-/// inherits them, a copied column's label among them, one that writes
-/// declarations its resolved specification prunes, and a project that lists
-/// a function its specification does not call, and the `window_tie` cases,
-/// windows whose terms leave out a declared key, print the rows both hosts
-/// return, all six lint columns, with the `failed` status a remaining
-/// finding gives, and `--fix` writes nothing and leaves the rows, since
-/// either meaning may be the author's.
+/// The `lint` family's layer cases print the rows both hosts return, with the
+/// `failed` status a remaining finding gives, and `--fix` writes nothing and
+/// leaves the rows, since either meaning may be the author's.
 #[test]
 fn a_layer_prints_the_lint_rows_both_hosts_return() {
     let lint = family("lint");
@@ -925,8 +842,7 @@ fn the_value_findings_print_the_lint_rows_and_fix_writes_the_quotes() {
 
 type LintRow = Vec<(&'static str, Value)>;
 
-/// The `lint` family's authored `rows` for `file`, each as the six lint
-/// columns in order; integer columns are decimal text in the truth.
+/// Integer columns are decimal text in the truth.
 fn authored_lint_rows(rows: &Value, directory: &Scratch, file: &str) -> Vec<LintRow> {
     let lint = family("lint");
     let columns = names(lint, "columns");
@@ -952,8 +868,6 @@ fn authored_lint_rows(rows: &Value, directory: &Scratch, file: &str) -> Vec<Lint
         .collect()
 }
 
-/// The findings a lint document printed, each as the six lint columns in
-/// order, after checking each finding has exactly those keys.
 fn printed_lint_rows(document: &Document, name: &str) -> Vec<LintRow> {
     let columns = names(family("lint"), "columns");
     let mut keys = columns.clone();
@@ -981,9 +895,7 @@ fn printed_lint_rows(document: &Document, name: &str) -> Vec<LintRow> {
 /// names, in its order, each cell separated by a tab, a list joined with
 /// `, ` and a missing cell empty; with `--format json` it prints the status
 /// and each condition as an object with exactly those columns, its lists as
-/// lists and a missing cell null. Each authored row is the line and the
-/// object of its condition, as the hosts' tables hold it, and both forms
-/// exit 0 with nothing on standard error.
+/// lists and a missing cell null.
 #[test]
 fn the_conditions_command_prints_the_catalogue_both_hosts_return() {
     let truth = family("conditions");

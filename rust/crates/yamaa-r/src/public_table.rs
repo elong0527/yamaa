@@ -3,9 +3,7 @@
 //! Every value either keeps its exact value in R or the conversion fails:
 //! integers become doubles up to 2^53 in magnitude, text becomes character
 //! unless it contains NUL or exceeds 2^31 - 1 bytes (the host-internal
-//! `unheld` judgement), dates become `Date`, zone-free datetimes
-//! `POSIXct` in UTC and times of day `hms` seconds. List columns, which only engine-built tables such as
-//! issues carry, become lists of such vectors, with `NULL` for a missing list.
+//! `unheld` judgement).
 use extendr_api::prelude::*;
 use yamaa::{
     Array, DataType, Date32Array, Float64Array, Int64Array, LargeStringArray, ListArray,
@@ -170,9 +168,8 @@ fn finish(column: Column) -> std::result::Result<Robj, String> {
     })
 }
 
-/// `seconds`, doubles counting seconds since midnight, as an `hms` time of
-/// day: a `difftime` of seconds, the class the hms package and haven give
-/// one, which needs neither package.
+/// An `hms` time of day: a `difftime` of seconds, the class the hms package
+/// and haven give one, which needs neither package.
 pub(crate) fn hms(mut seconds: Robj) -> std::result::Result<Robj, String> {
     seconds
         .set_class(["hms", "difftime"])
@@ -183,8 +180,6 @@ pub(crate) fn hms(mut seconds: Robj) -> std::result::Result<Robj, String> {
     Ok(seconds)
 }
 
-/// `value` as the R double that holds it exactly, or the facade's reason
-/// R cannot hold it ([`yamaa::host_internal::unheld`]).
 pub(crate) fn exact_double(value: i64) -> std::result::Result<f64, String> {
     match yamaa::host_internal::unheld(yamaa::HostLanguage::R, yamaa::scalar::ScalarRef::Int(value))
     {

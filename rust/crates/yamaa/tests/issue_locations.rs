@@ -1,8 +1,6 @@
 //! Issue locations (P-ISSUE-1, D28): each case of
 //! `docs/design/interface-1.0/api.md` at tag `yamaa-v0.6.2`, "Issue
-//! locations", through the public engine. Every expected line and column was
-//! counted by hand in the files below; each test names the text that
-//! precedes the column.
+//! locations", through the public engine.
 //!
 //! 1. An issue without a spec path has no location, except `invalid_yaml` and
 //!    `non_ascii_source`, which give the file read and the reader's position.
@@ -39,7 +37,6 @@ impl Study {
         let root = crate::support::Scratch::new("issue-locations");
         Self(root)
     }
-    /// Write `lines`, each ended by LF.
     fn write(&self, name: &str, lines: &[&str]) {
         let path = self.0.join(name);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -55,17 +52,14 @@ impl Study {
     }
 }
 
-/// The first issue's location as (file, line, column).
 fn location(issues: &[Diagnostic]) -> Option<(String, usize, usize)> {
     let location = issues.first().expect("an issue").location.clone()?;
     let position = location.position.expect("a located node");
     Some((location.file, position.line, position.column))
 }
 
-/// The header of a specification.
 const HEADER: [&str; 2] = ["yamaa: \"1.0\"", "type: spec"];
 
-/// `lines` after [`HEADER`], and the number of header lines.
 fn spec(lines: &[&str]) -> (Vec<String>, usize) {
     let mut text = HEADER.map(str::to_owned).to_vec();
     text.extend(lines.iter().map(|line| (*line).to_owned()));
@@ -76,8 +70,7 @@ fn write(study: &Study, name: &str, lines: &[String]) {
     study.write(name, &lines.iter().map(String::as_str).collect::<Vec<_>>());
 }
 
-/// Rule 5: ASTDY reads TRTSDT, declared after it (COLUMN-5). The path ends
-/// at the expression field, `columns.ASTDY.derivation`.
+/// Rule 5: ASTDY reads TRTSDT, declared after it (COLUMN-5).
 #[test]
 fn a_path_locates_at_the_key_of_its_deepest_written_member() {
     let study = Study::new();
@@ -98,8 +91,7 @@ fn a_path_locates_at_the_key_of_its_deepest_written_member() {
     study.write("ae.csv", &["USUBJID,TRTSDT", "S1,3"]);
     let check = engine().spec(&study.path("adae.yaml")).check().unwrap();
     let issues = check.diagnostics();
-    // Line 9 of the body: the `derivation` key at column 5, after four
-    // spaces.
+    // Line 9 of the body: the `derivation` key, after four spaces.
     let column = 5;
     assert_eq!(
         location(&issues),
@@ -107,8 +99,6 @@ fn a_path_locates_at_the_key_of_its_deepest_written_member() {
         "{:?}",
         issues
     );
-    // The issue line starts with the location, and the table and the
-    // JSON object carry it.
     assert!(issues[0].text().starts_with(&format!(
         "{}:{}:{column}: column ASTDY reads TRTSDT",
         study.file("adae.yaml"),
@@ -123,11 +113,8 @@ fn a_path_locates_at_the_key_of_its_deepest_written_member() {
     assert_eq!(check.issues().rows(), 1);
 }
 
-/// Rule 2: a path into an expanded long form stops at the written node. AGE
-/// reads `RAW.AGEYRS`, which the input does not hold, through the shorthand
-/// that expands to `source`; the issue cites `columns.AGE.derivation.source`
-/// and is located at the `derivation` key that wrote the shorthand. A list
-/// item a path names by identity is located at its first character.
+/// Rule 2: AGE reads `RAW.AGEYRS`, which the input does not hold, through the
+/// shorthand that expands to `source`.
 #[test]
 fn a_path_into_an_expanded_long_form_stops_at_the_written_node() {
     let body = [
@@ -163,11 +150,9 @@ fn a_path_into_an_expanded_long_form_stops_at_the_written_node() {
     );
 }
 
-/// Rule 3: a value a child layer writes is located in the child, one it
-/// inherits in the parent. RATIO divides by zero at run time, in the
-/// derivation the parent writes, unless the child writes its own; each
-/// writes the expression as the field's text, located at its `derivation`
-/// key, after four spaces.
+/// Rule 3: RATIO divides by zero at run time, in the derivation the parent
+/// writes, unless the child writes its own; each is located at its
+/// `derivation` key, after four spaces.
 #[test]
 fn a_layered_issue_is_located_in_the_layer_whose_value_took_effect() {
     let (path, column) = ("columns.RATIO.derivation", 5);
@@ -211,20 +196,17 @@ fn a_layered_issue_is_located_in_the_layer_whose_value_took_effect() {
         assert_eq!(issues[0].spec_paths, [path], "{issues:?}");
         location(&issues)
     };
-    // Line 9 of the parent's body.
     assert_eq!(
         first("relabelled.yaml"),
         Some((study.file("parent.yaml"), offset + 9, column))
     );
-    // Line 4 of the child's own body.
     assert_eq!(
         first("rederived.yaml"),
         Some((study.file("rederived.yaml"), child_offset + 4, column))
     );
 }
 
-/// A shorthand contributes the same source variable as its long form. A
-/// label-only child keeps the parent's source; a text expression replaces
+/// A label-only child keeps the parent's source; a text expression replaces
 /// it whole, so the parent's filter no longer applies.
 #[test]
 fn a_child_source_shorthand_is_located_in_the_child_over_a_structured_parent() {
@@ -267,7 +249,6 @@ fn a_child_source_shorthand_is_located_in_the_child_over_a_structured_parent() {
             Some((study.file("child.yaml"), offset + 4, column))
         );
     }
-    // A label-only contribution keeps the parent's source location.
     let (text, _) = spec(&[
         "parent: parent.yaml",
         "columns:",
@@ -282,8 +263,6 @@ fn a_child_source_shorthand_is_located_in_the_child_over_a_structured_parent() {
         Some((study.file("parent.yaml"), parent_offset + 11, 7))
     );
 
-    // Exercise the source's inherited sibling, rather than assigning
-    // every path below derivation to the latest layer indiscriminately.
     let parent = std::fs::read_to_string(study.path("parent.yaml"))
         .unwrap()
         .replace(
@@ -304,10 +283,9 @@ fn a_child_source_shorthand_is_located_in_the_child_over_a_structured_parent() {
     assert!(issues.is_empty(), "{issues:?}");
 }
 
-/// A child's output composes field by field with its parent's (LAYER-5), so
-/// it keeps the inherited report; a clear removes the named inherited field,
-/// which then locates at that clear, never at the parent's old key, even
-/// where a later layer writes the output again (LAYER-9).
+/// A child's output composes field by field with its parent's (LAYER-5); a
+/// clear removes the named inherited field, which then locates at that clear,
+/// even where a later layer writes the output again (LAYER-9).
 #[test]
 fn cleared_fields_do_not_locate_in_overridden_parent_values() {
     let study = Study::new();
@@ -365,8 +343,6 @@ fn cleared_fields_do_not_locate_in_overridden_parent_values() {
             Some((study.file("cleared.yaml"), offset + 2, 9))
         );
     }
-    // The grandchild's output merges with the one `cleared.yaml` left
-    // without a report, so the report stays removed, by that clear.
     let (text, offset) = spec(&["parent: parent.yaml", "clear: [output.report]"]);
     write(&study, "cleared.yaml", &text);
     let (text, _) = spec(&[
@@ -390,11 +366,8 @@ fn cleared_fields_do_not_locate_in_overridden_parent_values() {
     );
 }
 
-/// Rule 4: a path that starts in the project file locates there, or in the
-/// listed file it continues into. Two listings name one dataset; the first
-/// path, `sdtm.specs[0]`, is the first listing, at its first character. A
-/// 1.0 submission of an SDTM section lists a specification of model ADaM, at
-/// `sdtm.specs[0].model`, which continues into that specification.
+/// Rule 4: two listings name one dataset, and a 1.0 submission of an SDTM
+/// section lists a specification of model ADaM.
 #[test]
 fn a_project_path_locates_in_the_project_or_the_file_it_lists() {
     let study = Study::new();
@@ -471,16 +444,11 @@ fn a_project_path_locates_in_the_project_or_the_file_it_lists() {
         .unwrap();
     let issues = submission.diagnostics();
     assert_eq!(issues[0].spec_paths, ["sdtm.specs[0].model"], "{issues:?}");
-    // The specification's `model` key, line 3.
     assert_eq!(location(&issues), Some((study.file("spec.yaml"), 3, 1)));
 }
 
-/// Rule 4 through a project's parent (PROJECT-16): a child project that
-/// inherits its `sdtm` section, listing included, continues a path from the
-/// listing its parent writes into the file that listing names, as the second
-/// case above does from the project's own listing; and a field the child
-/// clears locates at that clear, never at the parent's key (LAYER-9), as
-/// rule 3 locates a specification's.
+/// Rule 4 through a project's parent (PROJECT-16); a field the child clears
+/// locates at that clear, never at the parent's key (LAYER-9).
 #[test]
 fn an_inherited_project_path_locates_in_the_file_its_parent_lists() {
     let study = Study::new();
@@ -518,11 +486,8 @@ fn an_inherited_project_path_locates_in_the_file_its_parent_lists() {
         ],
     );
     for (clear, path, (file, line, column)) in [
-        // The specification's `model` key, line 3, never the parent's
-        // listing.
         (None, "sdtm.specs[0].model", ("study/spec.yaml", 3, 1)),
-        // The clear entry, line 4 after `clear: [` (eight characters), never
-        // the parent's `define` key.
+        // The clear entry, line 4 after `clear: [` (eight characters).
         (
             Some("clear: [sdtm.define]"),
             "sdtm.define",
@@ -555,9 +520,7 @@ fn an_inherited_project_path_locates_in_the_file_its_parent_lists() {
 
 /// Rule 5: a finding in the header of the producer a `schema` link names
 /// names that producer as `source`, so it is located in the producer even
-/// where the consumer writes the same field: a malformed version, where the
-/// consumer's own `yamaa` ties with the producer's, on the check and run
-/// routes of each host (SCHEMA-2, #3581).
+/// where the consumer writes the same field (SCHEMA-2, #3581).
 #[test]
 fn a_linked_producer_s_header_finding_locates_in_the_producer() {
     let token = CancellationToken::new();
@@ -594,7 +557,6 @@ fn a_linked_producer_s_header_finding_locates_in_the_producer() {
                     "invalid_field_type",
                     ["yamaa".to_string()].as_slice(),
                     Some(&ContextValue::Text(study.file("producer.yaml"))),
-                    // The producer's `yamaa` key, line 1.
                     Some((study.file("producer.yaml"), 1, 1)),
                 ),
                 "{host:?}: {issues:?}"
@@ -603,9 +565,7 @@ fn a_linked_producer_s_header_finding_locates_in_the_producer() {
     }
 }
 
-/// Rule 6: a position never points into a data file. AGE is `NA` in the
-/// second record of the input: the issue is located at the declaration of
-/// AGE's type in the specification, and the record stays in the context.
+/// Rule 6: AGE is `NA` in the second record of the input.
 #[test]
 fn a_location_never_points_into_a_data_file() {
     let body = [
@@ -636,10 +596,8 @@ fn a_location_never_points_into_a_data_file() {
     );
 }
 
-/// Rule 1: an issue without a spec path has no location. `invalid_yaml` and
-/// `non_ascii_source` have none either, yet are located in the file the
-/// reader refused, at the position it reported, which their context names;
-/// in a parent layer, that parent.
+/// Rule 1: `invalid_yaml` and `non_ascii_source` are located in the file the
+/// reader refused, at the position it reported, which their context names.
 #[test]
 fn only_a_refused_file_locates_an_issue_without_a_written_node() {
     let study = Study::new();
@@ -677,8 +635,6 @@ fn only_a_refused_file_locates_an_issue_without_a_written_node() {
         Some((study.file("accented.yaml"), 4, 6))
     );
 
-    // A specification whose project file the reader refuses, read with it
-    // and read alone: the project file is the file refused.
     study.write(
         "project.yaml",
         &[
@@ -707,9 +663,8 @@ fn only_a_refused_file_locates_an_issue_without_a_written_node() {
 }
 
 /// A parent layer the reader refuses gives the issue an entry it refuses
-/// gives, `invalid_yaml` or `non_ascii_source` at `$` with the reader's
-/// position, located in that parent, on every route that reads the
-/// specification (SCHEMA-3, SPEC-8; #3519).
+/// gives, on every route that reads the specification (SCHEMA-3, SPEC-8;
+/// #3519).
 #[test]
 fn a_parent_the_reader_refuses_locates_its_issue_in_that_parent() {
     let token = CancellationToken::new();
@@ -762,9 +717,7 @@ fn a_parent_the_reader_refuses_locates_its_issue_in_that_parent() {
     }
 }
 
-/// Every negative benchmark whose failure belongs to its submission locates
-/// its first issue, as the memory route checks for every other negative. A
-/// dataset-level submission issue names the composed dataset metadata rather
+/// A dataset-level submission issue names the composed dataset metadata rather
 /// than a positioned project node. A submission composed here also reads no
 /// saved artifact, so transport failures stop earlier at the missing artifact,
 /// which likewise has no authored location.

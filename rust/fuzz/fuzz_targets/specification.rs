@@ -1,9 +1,7 @@
 //! YAML specifications: the vendored YAML parser, schema admission,
 //! normalization, inheritance and compilation with its static checks. Each
 //! input is an entry specification that a host would check, prepared through
-//! the same shipped-schema entry as the host route. The engine admits the
-//! shipped 1.0 specification closure once per process, so every execution
-//! spends its time on the input.
+//! the same shipped-schema entry as the host route.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;

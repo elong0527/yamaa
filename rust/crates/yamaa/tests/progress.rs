@@ -4,8 +4,7 @@
 //! result, a callback that runs the engine again, and the timings every
 //! result carries. These are seams the benchmark readers cannot reach: the
 //! readers compare saved files, and neither the events nor the timings are
-//! saved (the memory route runs every benchmark with a callback, so the
-//! saved bytes are proven unchanged there).
+//! saved.
 //!
 //! The expected events of `adam-adsl-analysis-age` are derived from the
 //! engine's documented geometry: a run without project functions passes
@@ -27,8 +26,6 @@ use yamaa::{
     ProgressEvent, ProgressKind, ProgressPhase, Status, SubmissionOptions,
 };
 
-/// One event as the tests compare it: name, phase, kind, outcome, number
-/// and rows.
 type Heard = (
     String,
     ProgressPhase,
@@ -44,7 +41,6 @@ fn benchmark(name: &str) -> PathBuf {
         .join(name)
 }
 
-/// An engine that keeps every event it reports in `heard`.
 fn hearing(heard: &Arc<Mutex<Vec<Heard>>>, partitions: Option<Partitions>) -> Engine {
     let kept = Arc::clone(heard);
     let options = EngineOptions::new(HostLanguage::Python, "test".into(), "0".into())
@@ -160,8 +156,6 @@ fn a_run_reports_each_phase_partition_and_batch_in_order() {
     }
 }
 
-/// A specification and its input, served from memory, whose save writes
-/// `out.csv` and `report.csv`.
 fn served() -> Arc<MemoryResolver> {
     let resolver = Arc::new(MemoryResolver::new());
     resolver.insert(
@@ -181,7 +175,6 @@ fn served() -> Arc<MemoryResolver> {
     resolver
 }
 
-/// The one issue of an operation whose progress callback failed at `step`.
 fn progress_failure(step: &str, panics: bool) -> String {
     let (class, message) = if panics {
         ("panic", "the progress callback panics")
@@ -270,8 +263,6 @@ fn a_callback_may_run_the_engine_again_with_the_same_holder() {
         EngineOptions::new(HostLanguage::Python, "test".into(), "0".into())
             .with_resolver(Arc::clone(&resolver) as Arc<dyn yamaa::ResourceResolver>)
             .with_progress(move |event: &ProgressEvent| {
-                // In the outer run's derivation, run the same specification
-                // through the same engine and holder, once.
                 if event.phase == ProgressPhase::Derivation && !once.swap(true, Ordering::SeqCst) {
                     let engine = slot.lock().unwrap().clone().expect("the engine");
                     let run = engine.spec("spec.yaml").reusing(&holder).run().unwrap();

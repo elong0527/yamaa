@@ -1,8 +1,7 @@
 //! A relative OUT is a caller path: it is made absolute against the working
 //! directory, as `read_odm`'s source is, and the save returns the absolute
-//! path it wrote (#3030 D38, D134), as the command line's
-//! `yamaa read-odm SOURCE OUT` usually passes it. This binary holds this one
-//! test, since it changes the process's working directory.
+//! path it wrote (#3030 D38, D134). This binary holds this one test, since it
+//! changes the process's working directory.
 #![cfg(feature = "odm")]
 
 #[allow(dead_code)]

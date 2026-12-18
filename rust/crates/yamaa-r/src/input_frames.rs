@@ -138,8 +138,6 @@ fn array(name: &str, column: &Robj) -> Result<Arc<dyn Array>, Refusal> {
         return Ok(Arc::new(TimestampSecondArray::from(seconds)));
     }
     if inherits(&value, "hms") {
-        // An hms counts seconds since midnight; one of other units or past
-        // one day is no time of day.
         if !crate::function_callback::seconds_unit(&value) {
             return Err("input hms values must count seconds".into());
         }
@@ -180,7 +178,7 @@ fn array(name: &str, column: &Robj) -> Result<Arc<dyn Array>, Refusal> {
     if let Some(values) = value.as_logical_slice() {
         // A logical vector of NA alone, such as `data.frame(x = NA)` or an
         // empty column `read.csv` reads, holds no value: Arrow's null type,
-        // which a declared type retypes. One that holds a value is refused.
+        // which a declared type retypes.
         if values.iter().all(|value| value.is_na()) {
             return Ok(Arc::new(NullArray::new(values.len())));
         }
@@ -202,8 +200,6 @@ fn array(name: &str, column: &Robj) -> Result<Arc<dyn Array>, Refusal> {
             .into(),
     )
 }
-/// A character column, each element checked as strict UTF-8 in Rust with no
-/// R-level loop (#4883); a refused element is named by row and bytes.
 fn strings(name: &str, value: &Robj) -> Result<Arc<dyn Array>, Refusal> {
     let mut builder = StringBuilder::with_capacity(value.len(), 0);
     crate::function_callback::each_text(value, |text| builder.append_option(text))
@@ -211,9 +207,8 @@ fn strings(name: &str, value: &Robj) -> Result<Arc<dyn Array>, Refusal> {
     Ok(Arc::new(builder.finish()))
 }
 
-/// A factor column: each level is decoded on its first use and kept, and
-/// every row takes its level's text, so an unused level is never read; an
-/// `NA` code or an `NA` level is missing (#4883).
+/// A factor column: each level is decoded on its first use and kept, so an
+/// unused level is never read (#4883).
 fn factor(name: &str, value: &Robj) -> Result<Arc<dyn Array>, Refusal> {
     let codes = value
         .as_integer_slice()
@@ -245,8 +240,6 @@ fn factor(name: &str, value: &Robj) -> Result<Arc<dyn Array>, Refusal> {
     Ok(Arc::new(builder.finish()))
 }
 
-/// The refusal of one input text value: its column, its 1-based row and its
-/// held bytes, escaped, since they are not text the engine can hold.
 fn refused_text(name: &str, index: usize, bytes: &[u8], reason: &str) -> Refusal {
     format!(
         "input column {name:?} row {} holds \"{}\", which is refused: {reason}",
@@ -256,8 +249,6 @@ fn refused_text(name: &str, index: usize, bytes: &[u8], reason: &str) -> Refusal
     .into()
 }
 
-/// Refuse a POSIXct column whose tzone is not UTC or GMT, naming the column
-/// and its zone, with the conversion that keeps the clock time.
 fn utc_zone(name: &str, value: &Robj) -> Result<(), Refusal> {
     crate::function_callback::utc_tzone(value).map_err(|zone| {
         format!(

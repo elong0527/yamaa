@@ -26,8 +26,6 @@ const CALLS: [&str; 5] = [
     "unprovided",
 ];
 
-/// A CPython 3.12 installation on Linux, whose every distribution reports
-/// the input's version text and whose integer limit is CPython's default.
 struct Installation<'a> {
     version: &'a str,
 }

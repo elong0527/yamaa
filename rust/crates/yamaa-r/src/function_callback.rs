@@ -1,14 +1,8 @@
 //! Plain R values for project function calls; all R access stays on the
 //! calling thread.
 //!
-//! An argument becomes an ordinary R value: missing is `NA`, `str` a
-//! character string, `int` and `float` a double, `bool` a logical, `date` a
-//! `Date`, `datetime` a `POSIXct` in UTC and `time` an `hms` of seconds since
-//! midnight. A value R cannot hold exactly is
-//! refused, never changed. A result converts by the declared column type, and
-//! R text is copied as checked UTF-8, never borrowed unchecked. The command
-//! line's R worker converts a result through [`worker_result`], so both
-//! routes share this one conversion (#5100).
+//! A value R cannot hold exactly is refused, never changed, and R text is
+//! copied as checked UTF-8, never borrowed unchecked.
 use extendr_api::prelude::*;
 use std::borrow::Cow;
 use std::ffi::c_void;
@@ -20,12 +14,10 @@ use yamaa::HostLanguage;
 
 use crate::api_entry::reply;
 
-/// The largest magnitude up to which binary64 holds every integer exactly.
 const EXACT_DOUBLE_MAGNITUDE: f64 = 9_007_199_254_740_992.0;
 
 // R's C API for the bytes and declared encoding of one string; extendr's own
-// string views assume valid UTF-8 without checking it. A `SEXP` is an opaque
-// pointer, declared here as `void *`.
+// string views assume valid UTF-8 without checking it.
 unsafe extern "C" {
     fn STRING_ELT(x: *mut c_void, i: isize) -> *mut c_void;
     fn R_CHAR(x: *mut c_void) -> *const c_char;
@@ -38,7 +30,6 @@ unsafe extern "C" {
 const CE_LATIN1: c_int = 2;
 const CE_BYTES: c_int = 3;
 
-/// Decode exact host detail bytes strictly.
 /// Invalid encodings retain a stable fallback; raw invalid text is never repaired.
 pub(super) fn detail(value: &Robj, fallback: &str) -> std::result::Result<String, String> {
     let bytes = value
@@ -51,9 +42,6 @@ pub(super) fn detail(value: &Robj, fallback: &str) -> std::result::Result<String
     Ok(text.into())
 }
 
-/// Convert one engine argument to the plain R value a project function
-/// receives, or say why R cannot hold it exactly: the facade's one judgement
-/// ([`yamaa::host_internal::unheld`]), which the command line's R worker applies too.
 pub(crate) fn argument(value: ScalarRef<'_>) -> std::result::Result<Robj, String> {
     if let Some(reason) = yamaa::host_internal::unheld(HostLanguage::R, value) {
         return Err(reason);
@@ -88,10 +76,8 @@ pub(crate) fn argument(value: ScalarRef<'_>) -> std::result::Result<Robj, String
     })
 }
 
-/// Convert one plain R result to the declared column type. `NULL`, a
-/// length-one `NA` and a non-finite double are missing; the engine still
-/// checks whether the function may return missing. Anything else must be one
-/// value of the declared type, or the reason it is not is returned.
+/// `NULL`, a length-one `NA` and a non-finite double are missing; the engine
+/// still checks whether the function may return missing.
 pub(crate) fn result(value: &Robj, returns: ColumnType) -> std::result::Result<Scalar, String> {
     if value.is_null() || missing(value) {
         return Ok(Scalar::Missing);
@@ -217,11 +203,7 @@ pub(crate) fn result(value: &Robj, returns: ColumnType) -> std::result::Result<S
 }
 
 /// The standalone command line's R worker's conversion of one project
-/// function result (#5100): [`result`], the in-process port's, by the
-/// declared type the worker protocol names in `returns`, spelled as the
-/// protocol spells a value. The reply's value is a list of `value`, the
-/// spelled result, and `rejected`, the reason a refused result gives, which
-/// the worker replies `rejected`; one of them is `NULL`.
+/// function result (#5100): [`result`], the in-process port's.
 #[extendr]
 fn worker_result(value: Robj, returns: Raw) -> List {
     reply(|| {
@@ -241,8 +223,6 @@ fn worker_result(value: Robj, returns: Raw) -> List {
     })
 }
 
-/// A length-one `NA` of a plain atomic type, or a non-finite double, which
-/// the engine normalizes to missing before it checks the result.
 fn missing(value: &Robj) -> bool {
     if value.len() != 1 {
         return false;
@@ -262,7 +242,6 @@ fn missing(value: &Robj) -> bool {
     }
 }
 
-/// One integer or double value, whatever its class.
 fn number(value: &Robj) -> Option<f64> {
     if value.len() != 1 {
         return None;
@@ -274,13 +253,11 @@ fn number(value: &Robj) -> Option<f64> {
     }
 }
 
-/// One unclassed integer or double value: a factor or another classed
-/// number is not a plain number.
+/// A factor or another classed number is not a plain number.
 fn plain_number(value: &Robj, class: Option<&[String]>) -> Option<f64> {
     class.is_none().then(|| number(value)).flatten()
 }
 
-/// Whether the class attribute is exactly `expected`, in order.
 fn class_is(class: Option<&[String]>, expected: &[&str]) -> bool {
     class.is_some_and(|class| {
         class
@@ -290,23 +267,19 @@ fn class_is(class: Option<&[String]>, expected: &[&str]) -> bool {
     })
 }
 
-/// Whether a `difftime` counts seconds: its `units` attribute is `secs`, as
-/// checked text. The one judgement of hms inputs and time function results.
 pub(crate) fn seconds_unit(value: &Robj) -> bool {
     value.get_attrib("units").is_some_and(|units| {
         units.len() == 1 && text_at(&units, 0).is_ok_and(|units| units == "secs")
     })
 }
 
-/// Whether the class attribute names `class`, read as checked text: a class
-/// name that is not readable text names no class. extendr's own
-/// `Robj::inherits` reads the names unchecked.
+/// extendr's own `Robj::inherits` reads the names unchecked.
 pub(crate) fn inherits(value: &Robj, class: &str) -> bool {
     classes(value).is_some_and(|classes| classes.iter().any(|name| name == class))
 }
 
-/// The class attribute, or `None` for an unclassed value. A class name that
-/// is not readable text is kept as empty, so it matches no expected class.
+/// A class name that is not readable text is kept as empty, so it matches no
+/// expected class.
 fn classes(value: &Robj) -> Option<Vec<String>> {
     let class = value.get_attrib(class_symbol())?;
     Some(
@@ -316,8 +289,6 @@ fn classes(value: &Robj) -> Option<Vec<String>> {
     )
 }
 
-/// Show a refused number in a message: plain decimal digits, or an exponent
-/// once the digits would be unreadably long.
 fn shown(value: f64) -> String {
     if value.abs() < 1e21 {
         value.to_string()
@@ -326,7 +297,6 @@ fn shown(value: f64) -> String {
     }
 }
 
-/// Name a refused R value in a result message.
 fn describe(value: &Robj, class: Option<&[String]>) -> String {
     if let Some(class) = class {
         let name = class.first().map(String::as_str).unwrap_or_default();
@@ -347,10 +317,6 @@ fn describe(value: &Robj, class: Option<&[String]>) -> String {
     format!("{kind} of length {}", value.len())
 }
 
-/// Copy one element of a character vector under the strict host text rules:
-/// byte-marked text has no declared Unicode encoding, Latin-1 has one defined
-/// decoding, and any other text must already be valid UTF-8. Nothing is
-/// repaired.
 pub(crate) fn text_at(value: &Robj, index: usize) -> std::result::Result<String, String> {
     if value.rtype() != Rtype::Strings || index >= value.len() {
         return Err("expected an R character value".into());
@@ -361,11 +327,8 @@ pub(crate) fn text_at(value: &Robj, index: usize) -> std::result::Result<String,
         .map_err(str::to_owned)
 }
 
-/// Visit every element of a character vector in order, each as its text
-/// under the rules of [`text_at`], or `None` for `NA`. A refused element
-/// stops the walk with its 0-based index, its held bytes and the reason, so
-/// the caller can name the offending value. No R object is allocated, so a
-/// column of any length crosses without an R-level loop.
+/// No R object is allocated, so a column of any length crosses without an
+/// R-level loop.
 pub(crate) fn each_text(
     value: &Robj,
     mut visit: impl FnMut(Option<&str>),
@@ -381,9 +344,7 @@ pub(crate) fn each_text(
     Ok(())
 }
 
-/// One in-bounds element of a character vector under the rules of
-/// [`text_at`], or `None` for `NA`; a refused element gives its held bytes
-/// and the reason.
+/// One in-bounds element of a character vector, or `None` for `NA`.
 pub(crate) fn optional_text_at(
     value: &Robj,
     index: usize,
@@ -398,10 +359,8 @@ pub(crate) fn optional_text_at(
 }
 
 /// Whether a POSIXct's seconds are the clock times it shows: its `tzone` is
-/// `"UTC"` or `"GMT"`. Otherwise the zone is described for a refusal: a
-/// named zone, the session's zone that an empty or absent `tzone` means, or
-/// an unreadable `tzone` (not one character string). The one judgement of
-/// both datetime inputs and datetime function results (#4882).
+/// `"UTC"` or `"GMT"`. The one judgement of both datetime inputs and datetime
+/// function results (#4882).
 pub(crate) fn utc_tzone(value: &Robj) -> std::result::Result<(), String> {
     let Some(zone) = value.get_attrib("tzone") else {
         return Err("the session's time zone".into());
@@ -418,8 +377,7 @@ pub(crate) fn utc_tzone(value: &Robj) -> std::result::Result<(), String> {
 }
 
 /// Whether one in-bounds element of a live character vector is
-/// `NA_character_`, with its declared encoding and held bytes (`NA` for
-/// `NA_character_`).
+/// `NA_character_`, with its declared encoding and held bytes.
 fn element(value: &Robj, index: usize) -> std::result::Result<(bool, c_int, &[u8]), &'static str> {
     let index = isize::try_from(index).map_err(|_| "invalid R character index")?;
     // SAFETY: `value` is a live, protected character vector and `index` is in

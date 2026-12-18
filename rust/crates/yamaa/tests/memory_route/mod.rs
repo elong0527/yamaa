@@ -6,19 +6,14 @@
 //! runner in `tools/conformance`). No benchmark is exempt: the shipped
 //! runtime is the tested runtime (#2845).
 //!
-//! The resolver serves what the conformance runners stage: every file of the
-//! case but its expected truth, its README and its benchmark.yaml. Inputs are
-//! bytes, so the engine decodes them as it decodes files, and ingest findings
-//! arise from their text. A directory or symbolic link is served as a kind
-//! fact: the resolver reports it instead of serving bytes, as the file
-//! resolver does, and the engine raises the file rules' conditions from that
-//! report.
+//! Inputs are bytes, so the engine decodes them as it decodes files, and
+//! ingest findings arise from their text. A directory or symbolic link is
+//! served as a kind fact: the resolver reports it instead of serving bytes,
+//! as the file resolver does, and the engine raises the file rules'
+//! conditions from that report.
 //!
 //! The engine claims R, as the R host does. Its project functions are
-//! [`functions::Benchmarks`], a Rust port of the benchmarks' R package, so a
-//! project reads its R environment file and that file's renv.lock, and the
-//! engine runs every declared function contract test through the port before
-//! it reads study data.
+//! [`functions::Benchmarks`], a Rust port of the benchmarks' R package.
 //!
 //! In a build without the `parquet` feature, cases involving Parquet are
 //! skipped (the per-feature lanes exercise everything else).
@@ -143,9 +138,6 @@ fn case_entries(case: &Path) -> Vec<(String, PathBuf, ResourceKind)> {
     out
 }
 
-/// Declaring identities a capture may use: the case root and every YAML file
-/// of the case (entries, parents, producers, projects and environment
-/// files), each named by its canonical leading-slash form.
 fn declaring_identities(entries: &[(String, PathBuf, ResourceKind)]) -> Vec<String> {
     let mut identities = vec!["/".to_string()];
     for (written, _, kind) in entries {
@@ -178,17 +170,12 @@ fn spellings(identity: &str, target: &str) -> Vec<String> {
     }
 }
 
-/// One served case: its resolver and the declaring identities its files
-/// are served under.
 struct Served {
     resolver: Arc<MemoryResolver>,
     identities: Vec<String>,
 }
 
 impl Served {
-    /// Serve every staged file of a case as held bytes under a per-file
-    /// reference, and every directory and link as a kind fact. The resolver
-    /// holds one reply per declaring and written pair.
     fn case(case: &Path) -> Self {
         let entries = case_entries(case);
         let served = Self {
@@ -209,8 +196,7 @@ impl Served {
         served
     }
 
-    /// Serve `bytes` as the file at the case-relative `written` path. A
-    /// repeated reference always carries the same bytes, or a capture fails
+    /// A repeated reference always carries the same bytes, or a capture fails
     /// as changed.
     fn offer(&self, written: &str, bytes: Arc<[u8]>) {
         let reference = format!("object:{written}");
@@ -238,10 +224,10 @@ impl Served {
         }
     }
 
-    /// An engine over this case's resolver as the R host configures it, with
-    /// `functions`, or with none, as the command line runs. It reports its
-    /// progress to a callback, so every benchmark's saved files are compared
-    /// with their expected bytes with progress and timings taken (#3762).
+    /// An engine over this case's resolver as the R host configures it. It
+    /// reports its progress to a callback, so every benchmark's saved files
+    /// are compared with their expected bytes with progress and timings taken
+    /// (#3762).
     fn engine_with(&self, functions: Option<Arc<dyn ProjectFunctions>>) -> Engine {
         let options = EngineOptions::new(HostLanguage::R, "rust".into(), "memory".into())
             .with_resolver(Arc::clone(&self.resolver) as Arc<dyn ResourceResolver>)
@@ -253,7 +239,6 @@ impl Served {
     }
 }
 
-/// The benchmarks' project functions, as the R host supplies them.
 fn benchmarks() -> Option<Arc<dyn ProjectFunctions>> {
     Some(Arc::new(functions::Benchmarks))
 }
@@ -263,7 +248,6 @@ fn expected_error(case: &Path) -> Option<Json> {
     Some(yaml_json(&bytes))
 }
 
-/// Whether the case's benchmark.yaml declares a Define call.
 fn declares_define(case: &Path) -> bool {
     fs::read(case.join("benchmark.yaml"))
         .ok()
@@ -271,8 +255,6 @@ fn declares_define(case: &Path) -> bool {
         .is_some_and(|define| !define.is_null())
 }
 
-/// The authored reason a case is excluded from the file route's own
-/// conformance plan (benchmark.yaml `conformance.excluded`), if any.
 fn conformance_exclusion(case: &Path) -> Option<String> {
     let bytes = fs::read(case.join("benchmark.yaml")).ok()?;
     let doc = yaml_json(&bytes);
@@ -292,8 +274,6 @@ fn basename(path: &str) -> String {
     path.rsplit('/').next().unwrap_or(path).to_string()
 }
 
-/// One entry's run and, for a positive case, its save; or the panic that
-/// stopped it.
 enum EntryOutcome {
     Ran {
         run: Box<Run>,
@@ -307,8 +287,7 @@ struct EntryRun {
     outcome: EntryOutcome,
 }
 
-/// Run one entry through the facade, as a host's specification object runs:
-/// with its project when it has one. Only cancellation fails the call.
+/// Run one entry through the facade, as a host's specification object runs.
 fn run_entry(engine: &Engine, call: &EntryCall) -> Result<Run, String> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let request = engine.spec(&call.specification);
@@ -425,8 +404,6 @@ fn check_negative(name: &str, want: &Json, runs: Vec<EntryRun>, findings: &mut V
     }
 }
 
-/// One positive entry under comparison: its case and specification, and the
-/// resolver its save published to.
 struct Entry<'a> {
     name: &'a str,
     case: &'a Path,
@@ -434,9 +411,6 @@ struct Entry<'a> {
     resolver: &'a MemoryResolver,
 }
 
-/// Compare one declared slot of a positive entry, the output or its run
-/// report, with its authored artifact: the saved bytes (CSV) or the saved
-/// table (Parquet), and the host table.
 fn check_slot(
     entry: &Entry<'_>,
     slot: &str,
@@ -527,8 +501,7 @@ fn check_slot(
             }
         }
     };
-    // The host table agrees with the expected table too; a Parquet artifact
-    // holds unprojected values.
+    // A Parquet artifact holds unprojected values.
     let decimals = decimals.filter(|_| slot == "output" && artifact.ends_with(".csv"));
     match host.map(|table| typed_from_table(table, decimals)) {
         None => findings.push(format!("{name}: entry {spec} has no host table for {slot}")),
@@ -643,17 +616,12 @@ fn check_positive(
     }
 }
 
-/// The outcome of checking one case: agreement, disagreement with findings,
-/// or a skip when this build lacks a feature the case needs (the per-feature
-/// lanes exercise everything else).
 enum CaseOutcome {
     Pass,
     Findings(Vec<String>),
     Skipped,
 }
 
-/// Whether the case involves Parquet anywhere (inputs or expected
-/// artifacts); such cases need the `parquet` feature to run at all.
 fn case_needs_parquet(case: &Path) -> bool {
     fn walk(dir: &Path) -> bool {
         let Ok(entries) = fs::read_dir(dir) else {
@@ -671,13 +639,10 @@ fn case_needs_parquet(case: &Path) -> bool {
     walk(case)
 }
 
-/// Run one benchmark case entirely through the memory resolver and compare
-/// the outcome with the authored expectation, the file route's way.
 fn check_case(name: &str, case: &Path) -> CaseOutcome {
     check_case_with(name, case, benchmarks())
 }
 
-/// [`check_case`] on an engine with `functions`, or with none.
 fn check_case_with(
     name: &str,
     case: &Path,
@@ -754,11 +719,8 @@ fn check_all<'a>(cases: impl IntoIterator<Item = (&'a str, &'a Path)>) -> Vec<St
     failures
 }
 
-/// A representative subset across every mechanism class (inheritance,
-/// schema-linked stored artifacts and ordered entries, metadata documents,
-/// ODM, Parquet in and out, reported precision, log artifacts, project
-/// functions, kind facts, ingest findings from input text, negatives of
-/// several phases), for a fast signal while iterating.
+/// A representative subset across every mechanism class, for a fast signal
+/// while iterating.
 const REPRESENTATIVE: &[&str] = &[
     "adam-adsl-age-group",
     "adam-adlb-reported-precision",
@@ -832,9 +794,6 @@ fn memory_route_plan_passes_the_root_project() {
     }
 }
 
-/// The first issue of a function benchmark's entry, run through `functions`
-/// over the case as served, after `edit` changes what it serves; the run
-/// builds no output.
 fn first_issue(
     name: &str,
     functions: Arc<dyn ProjectFunctions>,

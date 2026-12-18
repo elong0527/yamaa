@@ -1,11 +1,5 @@
-//! Native half of the host API: specification operations, their results and
-//! one error type. The Python facade keeps paths in lazy objects and calls
-//! these functions, which call the `yamaa` facade; behavior, validation and
-//! messages stay in Rust.
-//!
-//! The facade engine of every call is built in one place, [`engine`], from
-//! the Python host, the running interpreter's version and, for a call that
-//! may run project functions, the installed functions' port.
+//! Native half of the host API. The Python facade keeps paths in lazy objects
+//! and calls these functions; behavior, validation and messages stay in Rust.
 //!
 //! Each call that runs the engine, or reads a result that may run it, runs
 //! detached from the interpreter, so that other threads run meanwhile
@@ -29,7 +23,6 @@ use crate::interface::{gate, CENSUS};
 use crate::progress::{Causes, Progress};
 use crate::project_activation::Port;
 
-/// Why a call answered no value.
 pub(crate) enum Refused {
     /// The engine refused the operation: D39's text, the issues that explain
     /// it and the files a refused save wrote.
@@ -40,8 +33,6 @@ pub(crate) enum Refused {
     Cancelled,
 }
 
-/// A facade failure: a cancelled one answers the cancellation, and any other
-/// the refusal, with its message, issues and paths.
 impl From<Failure> for Refused {
     fn from(failure: Failure) -> Self {
         match failure.kind {
@@ -51,16 +42,10 @@ impl From<Failure> for Refused {
     }
 }
 
-/// A streamed run's refusal of a reader or of its result (#3697), whose text
-/// is the failure's, `cannot read <subject>: ...`: a binding refusal, as a
-/// busy handle's is.
 pub(crate) fn streamed(failure: Failure) -> Refused {
     Refused::Engine(failure)
 }
 
-/// Raise `Error` carrying the issues that explain it as an `issues` table,
-/// and the files a refused save wrote before it stopped as `paths`; a
-/// binding refusal is a StateError, carrying an empty issues table.
 pub(crate) fn raise(py: Python<'_>, refusal: Refused) -> PyErr {
     match refusal {
         Refused::Engine(failure) => crate::errors::failure(py, failure),
@@ -69,18 +54,12 @@ pub(crate) fn raise(py: Python<'_>, refusal: Refused) -> PyErr {
     }
 }
 
-/// The running interpreter's full version, as the engine's runtime reports
-/// it.
 // `Python::version` builds on the PyO3 0.27.2 floor; 0.29 renamed it `version_str`.
 #[allow(deprecated)]
 fn runtime(py: Python<'_>) -> String {
     py.version().to_owned()
 }
 
-/// The partitions every client builds over ([`Partitions::client_default`]),
-/// up to `threads` of one run deriving at once when it is given and not
-/// None (#4193); a `threads` that is no positive integer
-/// raises `Error`.
 fn partitions(threads: Option<&Bound<'_, PyAny>>) -> PyResult<Partitions> {
     let partitions = Partitions::client_default();
     let Some(threads) = threads else {
@@ -96,10 +75,7 @@ fn partitions(threads: Option<&Bound<'_, PyAny>>) -> PyResult<Partitions> {
         })
 }
 
-/// The facade engine of one call: the Python host on the interpreter of
-/// `version`, over `partitions`, with the installed project functions when
-/// `functions`, and reporting to `progress` when one is given (#3762). Every
-/// call builds its engine here.
+/// Every call builds its engine here.
 fn engine(
     version: &str,
     functions: bool,
@@ -121,10 +97,8 @@ fn engine(
     })
 }
 
-/// Run `run` detached from the interpreter, with the interpreter's
-/// interrupts behind its token. Once it returns the token is polled once
-/// more, so an interrupt that arrived as it returned still cancels it
-/// (D186).
+/// Once `run` returns the token is polled once more, so an interrupt that
+/// arrived as it returned still cancels it (D186).
 fn cancellable<T: Send>(
     py: Python<'_>,
     run: impl Send + FnOnce(&CancellationToken) -> Result<T, Refused>,
@@ -148,9 +122,6 @@ fn cancellable<T: Send>(
 /// (#3762) and its `threads` (#4193). None is neither.
 type Settings<'py> = Option<(Option<Bound<'py, PyAny>>, Option<Bound<'py, PyAny>>)>;
 
-/// The interpreter's version, the partitions and the progress callback of a
-/// call that runs the engine, from its `settings`; a `threads` or a progress
-/// callback the call cannot take raises `Error`.
 fn configured(
     py: Python<'_>,
     settings: Settings<'_>,
@@ -161,8 +132,6 @@ fn configured(
     Ok((runtime(py), partitions, progress, causes))
 }
 
-/// Run a cancellable call of the engine, which may call project functions,
-/// as its `settings` configure it.
 fn called<T: Send>(
     py: Python<'_>,
     settings: Settings<'_>,
@@ -180,8 +149,6 @@ fn called<T: Send>(
     Ok((value, causes))
 }
 
-/// Run a call of the engine that reads files and calls no project function,
-/// detached from the interpreter.
 fn plain<T: Send>(
     py: Python<'_>,
     run: impl Send + FnOnce(&yamaa::Engine) -> Result<T, Refused>,
@@ -201,15 +168,13 @@ fn read<T: Send>(py: Python<'_>, read: impl Send + FnOnce() -> Result<T, Refused
     })
 }
 
-/// A result, unless another call holds it (D258): `noun` names its kind in
-/// words.
+/// A result, unless another call holds it (D258).
 fn locked<'a, T>(value: &'a Mutex<T>, noun: &str) -> Result<MutexGuard<'a, T>, Refused> {
     value
         .try_lock()
         .map_err(|_| Refused::State(format!("{noun} handle is in use or poisoned")))
 }
 
-/// Save a result with `save`, a cancellable call.
 fn save(
     py: Python<'_>,
     save: impl Send + FnOnce(&CancellationToken) -> Result<Vec<String>, Refused>,
@@ -217,8 +182,7 @@ fn save(
     cancellable(py, save)
 }
 
-/// A run built whole, or a streamed run (#3697), whose result is known once
-/// it ran whole.
+/// A run built whole, or a streamed run (#3697).
 enum Held {
     Built(Box<Mutex<yamaa::Run>>),
     Streamed(Arc<yamaa::Streamed>),
@@ -240,9 +204,8 @@ impl Run {
         }
     }
 
-    /// Read the run's result with `read`. A streamed run nobody started to
-    /// read runs whole first; one whose stream has not ended, or that was
-    /// cancelled, refuses.
+    /// A streamed run nobody started to read runs whole first; one whose
+    /// stream has not ended, or that was cancelled, refuses.
     fn result<T: Send>(
         &self,
         py: Python<'_>,
@@ -255,8 +218,6 @@ impl Run {
         self.ended(py).and(value)
     }
 
-    /// A streamed run that ended, failed or was cancelled releases its
-    /// callback, as a built run's call does when it returns.
     fn ended(&self, py: Python<'_>) -> PyResult<()> {
         match &self.held {
             Held::Built(_) => Ok(()),
@@ -274,8 +235,6 @@ impl Run {
     fn status(&self, py: Python<'_>) -> PyResult<&'static str> {
         self.result(py, |run| run.status().as_str())
     }
-    /// The output: a table, none for a failed run, or for a streamed run a
-    /// table over its stream until it ran whole.
     fn output(&self, py: Python<'_>) -> PyResult<Option<Table>> {
         let Held::Streamed(run) = &self.held else {
             return self.result(py, |run| run.output().map(Table::from));
@@ -300,7 +259,6 @@ impl Run {
     fn report(&self, py: Python<'_>) -> PyResult<Option<Table>> {
         self.result(py, |run| run.report().map(Table::from))
     }
-    /// The time each phase of the run took (#3762).
     fn timings(&self, py: Python<'_>) -> PyResult<Table> {
         self.result(py, |run| Table::from(&run.timings().table()))
     }
@@ -311,7 +269,6 @@ impl Run {
         });
         self.ended(py).and(saved)
     }
-    /// The printed text (D37), which `repr()` returns.
     fn summary(&self, py: Python<'_>) -> PyResult<String> {
         self.result(py, |run| run.summary().to_string())
     }
@@ -324,9 +281,7 @@ impl Run {
     }
 }
 
-/// The static check of a specification or a project (D36, D37): the facade's
-/// result, whose status, issues and printed text the public class returns as
-/// they are.
+/// The static check of a specification or a project (D36, D37).
 #[pyclass(frozen, module = "yamaa._native", name = "_Check")]
 pub struct Check {
     check: Mutex<yamaa::Check>,
@@ -367,7 +322,6 @@ impl Check {
     fn timings(&self, py: Python<'_>) -> PyResult<Table> {
         self.result(py, |check| Table::from(&check.timings().table()))
     }
-    /// The printed text (D37), which `repr()` returns.
     fn summary(&self, py: Python<'_>) -> PyResult<String> {
         self.result(py, |check| check.summary().to_string())
     }
@@ -405,7 +359,6 @@ pub fn _spec_summary(specification: &str) -> PyResult<String> {
     Ok(yamaa::host_internal::spec_summary(specification).to_string())
 }
 
-/// The printed text of a lazy project object: `yamaa project <path>`.
 #[pyfunction]
 pub fn _project_summary(project: &str) -> PyResult<String> {
     gate()?;
@@ -413,15 +366,14 @@ pub fn _project_summary(project: &str) -> PyResult<String> {
 }
 
 /// The compiled plans one lazy specification or project object keeps between
-/// its runs (#2821); see `yamaa::Plans`. A holder is shared without a lock,
-/// so a run started from a project function can use it too.
+/// its runs (#2821). A holder is shared without a lock, so a run started from
+/// a project function can use it too.
 #[pyclass(frozen, module = "yamaa._native", name = "_Plans")]
 pub struct Plans {
     plans: yamaa::Plans,
     _live: Live,
 }
 
-/// An empty holder for one lazy object. Creating it reads nothing.
 #[pyfunction]
 pub fn _plans() -> PyResult<Plans> {
     gate()?;
@@ -556,8 +508,6 @@ fn host_number(value: &Bound<'_, PyAny>) -> PyResult<yamaa::ContextValue> {
     })
 }
 
-/// The lint result of every file `paths` names, fixing them first when `fix`
-/// is true; a file that cannot be read or admitted raises `Error`.
 #[pyfunction]
 #[pyo3(signature=(paths, fix=false))]
 pub fn _lint(py: Python<'_>, paths: Vec<String>, fix: bool) -> PyResult<Lint> {
@@ -568,7 +518,6 @@ pub fn _lint(py: Python<'_>, paths: Vec<String>, fix: bool) -> PyResult<Lint> {
     })
 }
 
-/// Immutable lint findings and rewritten paths, held after the files change.
 #[pyclass(frozen, module = "yamaa._native", name = "_Lint")]
 pub struct Lint {
     result: yamaa::Lint,
@@ -591,8 +540,7 @@ impl Lint {
     }
 }
 
-/// The JSON Schema of a file type as canonical JSON text (#3030 D149); a
-/// type the facade does not know raises `Error`.
+/// The JSON Schema of a file type as canonical JSON text (#3030 D149).
 #[pyfunction]
 pub fn _schema(py: Python<'_>, file_type: &str) -> PyResult<String> {
     plain(py, |_| Ok(yamaa::schema(file_type)?))
@@ -606,9 +554,7 @@ pub fn _conditions() -> PyResult<Table> {
     Ok(Table::from(&yamaa::conditions().table()))
 }
 
-/// The installation self-test (#3030 D28, D119): the facade's result, whose
-/// status, cases, engine information and printed report the public class
-/// returns as they are.
+/// The installation self-test (#3030 D28, D119).
 #[pyclass(frozen, module = "yamaa._native", name = "_SelfTest")]
 pub struct SelfTest {
     selftest: yamaa::SelfTest,
@@ -623,7 +569,6 @@ impl SelfTest {
     fn cases(&self) -> Table {
         Table::from(&self.selftest.table())
     }
-    /// The engine information that ran the cases, as `info()` gives it.
     fn info<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
         info_dict(py, self.selftest.info())
     }
@@ -667,8 +612,6 @@ pub fn _info(py: Python<'_>) -> PyResult<Bound<'_, PyDict>> {
     info_dict(py, &yamaa::info(yamaa::Host::Python, Some(&version)))
 }
 
-/// Run every selftest case through this engine as the Python host, with the
-/// running interpreter's version.
 #[pyfunction]
 pub fn _selftest(py: Python<'_>) -> PyResult<SelfTest> {
     gate()?;
@@ -680,10 +623,6 @@ pub fn _selftest(py: Python<'_>) -> PyResult<SelfTest> {
     })
 }
 
-/// The command line run as the Python host (`cli.entries`): the runtime of
-/// `python -m yamaa` and `yamaa.cli()`, which names this host and the running
-/// interpreter, and whose engines are the ones every other call builds, with
-/// the installed project functions.
 struct CommandLine {
     version: String,
     host_version: String,
@@ -694,8 +633,7 @@ impl yamaa::cli::Runtime for CommandLine {
         (yamaa::Host::Python, Some(self.host_version.clone()))
     }
 
-    /// The engine every call builds, with the installed project functions;
-    /// a run never settles functions here, so none are asked for.
+    /// A run never settles functions here, so none are asked for.
     fn options(&self, _: Option<&yamaa::cli::Functions<'_>>) -> Result<EngineOptions, String> {
         Ok(
             EngineOptions::new(HostLanguage::Python, "python".into(), self.version.clone())
@@ -719,9 +657,8 @@ impl yamaa::cli::Runtime for CommandLine {
 /// A stream with a binary `buffer` takes the bytes there, after the text it
 /// holds, so a redirect receives what the binary writes, line feeds and
 /// all, whatever the stream's encoding; a replacement without one, such as
-/// `io.StringIO` or a notebook's, takes the text. A stream without `flush`
-/// has nothing to flush, and an interpreter without the stream, such as a
-/// windowed one, drops it.
+/// `io.StringIO` or a notebook's, takes the text. An interpreter without the
+/// stream, such as a windowed one, drops it.
 fn write_stream(py: Python<'_>, name: &str, bytes: &[u8]) -> PyResult<()> {
     if bytes.is_empty() {
         return Ok(());
@@ -729,7 +666,6 @@ fn write_stream(py: Python<'_>, name: &str, bytes: &[u8]) -> PyResult<()> {
     write_to(py, &py.import("sys")?.getattr(name)?, bytes)
 }
 
-/// Write `bytes` to `stream`, as [`write_stream`] does.
 fn write_to(py: Python<'_>, stream: &Bound<'_, PyAny>, bytes: &[u8]) -> PyResult<()> {
     if bytes.is_empty() || stream.is_none() {
         return Ok(());
@@ -817,7 +753,6 @@ impl Drop for Emission<'_> {
     }
 }
 
-/// Flush `stream`, which has nothing to flush without a `flush` method.
 fn flush(stream: &Bound<'_, PyAny>) -> PyResult<()> {
     if let Some(flush) = stream.getattr_opt("flush")? {
         flush.call0()?;
@@ -832,17 +767,15 @@ fn flush(stream: &Bound<'_, PyAny>) -> PyResult<()> {
 /// which may release the GIL or run a command of its own (#5074).
 static HOLDING: Mutex<(usize, Option<Py<PyAny>>)> = Mutex::new((0, None));
 
-/// The commands running in this process, held.
 fn holding() -> std::sync::MutexGuard<'static, (usize, Option<Py<PyAny>>)> {
     HOLDING
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// One running command's hold of `sys.stdout` as `sys.stderr`. Each hold
-/// and release reads what it needs from `sys` first, then changes the count
-/// and `sys.stdout` with no Python run in between, so, attached, no other
-/// thread sees one changed without the other.
+/// Each hold and release reads what it needs from `sys` first, then changes
+/// the count and `sys.stdout` with no Python run in between, so, attached, no
+/// other thread sees one changed without the other.
 struct HeldStdout {
     nested: Option<Py<PyAny>>,
 }
@@ -880,7 +813,6 @@ impl HeldStdout {
         Ok(HeldStdout { nested: None })
     }
 
-    /// The callback's held stream when nested, otherwise the first stdout.
     /// Keep the hold alive through the complete emission, including flush.
     fn target<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let held = match self.nested.as_ref() {
@@ -913,27 +845,10 @@ impl HeldStdout {
     }
 }
 
-/// One command of the command line, run as the Python host (`cli.entries`):
-/// `arguments` are the words after the program name, as the `yamaa` binary
-/// takes them. The command runs over this interpreter's engine, with the
-/// project functions installed here, and prints what the binary prints on
-/// `sys.stdout` and `sys.stderr` once it ran, except `--verbose` progress
-/// lines, which reach `sys.stderr` as they happen. While it runs,
-/// `sys.stdout` is `sys.stderr`, as in the standalone binary's worker, so
-/// what a project function prints reaches standard error and the command's
-/// own output stays whole; with commands on several threads, `sys.stdout`
-/// is held from the first one's start to the last one's end, and every
-/// thread's `print()` meanwhile reaches standard error, while each
-/// top-level command's output reaches the `sys.stdout` the first held. A
-/// command called by a project function writes where that callback prints.
-/// It answers
-/// the binary's exit status, 0, 1 or 2: a `sys.stdout` that cannot be written,
-/// or that takes none of the bytes, exits 2 with
-/// `yamaa: cannot write to standard output: <error>` on `sys.stderr`, as
-/// the binary's closed pipe does. A cancelled command prints nothing and
-/// raises the interrupt, as every call does, and an interrupt a stream
-/// raises while the command prints, such as `KeyboardInterrupt`, reaches
-/// the caller.
+/// One command of the command line, run as the Python host (`cli.entries`).
+/// While it runs, `sys.stdout` is `sys.stderr`, as in the standalone binary's
+/// worker, so what a project function prints reaches standard error and the
+/// command's own output stays whole.
 #[pyfunction]
 pub fn _cli(py: Python<'_>, arguments: Vec<String>) -> PyResult<usize> {
     gate()?;
@@ -982,9 +897,6 @@ pub fn _cli(py: Python<'_>, arguments: Vec<String>) -> PyResult<usize> {
     printed.and_then(|status| restored.map(|()| status))
 }
 
-/// The `error` a stream raised, which the command reports, unless it is an
-/// interrupt, a `BaseException` that is no `Exception`, such as
-/// `KeyboardInterrupt` or `SystemExit`, which the call raises instead.
 fn unless_interrupt(py: Python<'_>, error: PyErr) -> PyResult<PyErr> {
     if error.is_instance_of::<pyo3::exceptions::PyException>(py) {
         Ok(error)
@@ -1009,7 +921,6 @@ impl ProjectRun {
         self::read(py, || read(&*locked(&self.runs, "project run")?))
     }
 
-    /// Read the member `name` of the project run with `read`.
     fn member<T: Send>(
         &self,
         py: Python<'_>,
@@ -1047,7 +958,6 @@ impl ProjectRun {
     fn member_timings(&self, py: Python<'_>, name: &str) -> PyResult<Table> {
         self.member(py, name, |run| Table::from(&run.timings().table()))
     }
-    /// One member's printed text, its run's under its name (D37).
     fn member_summary(&self, py: Python<'_>, name: &str) -> PyResult<String> {
         self.member(py, name, |run| run.summary().to_string())
     }
@@ -1065,7 +975,6 @@ impl ProjectRun {
             Ok(locked(&self.runs, "project run")?.save(token)?)
         })
     }
-    /// The printed text with one line per member (D37).
     fn summary(&self, py: Python<'_>) -> PyResult<String> {
         self.result(py, |runs| Ok(runs.summary().to_string()))
     }
@@ -1112,7 +1021,6 @@ impl Submission {
             Ok(locked(&self.submission, "submission")?.save(token)?)
         })
     }
-    /// The printed text (D37).
     fn summary(&self, py: Python<'_>) -> PyResult<String> {
         self.result(py, |submission| submission.summary().to_string())
     }

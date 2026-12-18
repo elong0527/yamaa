@@ -1,4 +1,4 @@
-//! Per-call Arrow inputs. No host object survives the owned frame import.
+//! No host object survives the owned frame import.
 use pyo3::{
     prelude::*,
     types::{PyCapsule, PyDict, PyModule},
@@ -52,7 +52,7 @@ fn import_one(
     let converted;
     let frame = if is_pandas_frame(frame)? {
         // pandas uses PyArrow's preserving conversion; index values are not
-        // study columns. Other frames can export the capsule protocol directly.
+        // study columns.
         let kwargs = PyDict::new(py);
         kwargs.set_item("preserve_index", false)?;
         converted = PyModule::import(py, "pyarrow")?

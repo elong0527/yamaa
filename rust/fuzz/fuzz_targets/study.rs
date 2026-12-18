@@ -3,14 +3,10 @@
 //! input is a directory: the entry specification `spec.yaml`, then each
 //! other file as a NUL byte, its path from the directory, a line feed and its
 //! bytes (YAML text holds no NUL, nor does the small text data a run reads).
-//! A file named `project.yaml` is the project of both calls, so its layers,
-//! function files, codelist files, analysis results files and lock are read
-//! and admitted as their own file types, and the specification compiles
-//! against them; the run then reads its inputs and evaluates every
-//! derivation. The check is a Python host's and the run an R host's, so each
-//! reads its own `environments` entry; the run's host-functions port is the
-//! empty one, which refuses a call to a project function before any input is
-//! read, as the command line's does.
+//! A file named `project.yaml` is the project of both calls. The check is a
+//! Python host's and the run an R host's, so each reads its own `environments`
+//! entry; the run's host-functions port is the empty one, which refuses a call
+//! to a project function before any input is read, as the command line's does.
 #![no_main]
 
 use std::{collections::BTreeMap, convert::Infallible, sync::Arc};
@@ -26,7 +22,6 @@ use yamaa_core::{
 const ENTRY: &str = "spec.yaml";
 const PROJECT: &str = "project.yaml";
 
-/// The files of an input by their paths from the directory, the entry first.
 fn directory(data: &[u8]) -> BTreeMap<String, &[u8]> {
     let mut parts = data.split(|&byte| byte == 0);
     let mut files = BTreeMap::from([(ENTRY.to_owned(), parts.next().unwrap_or_default())]);

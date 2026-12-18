@@ -1,8 +1,4 @@
-//! The version and feature handshake (`rust/interface/README.md`): each
-//! request of the shared truth's `interface` family negotiates to its
-//! authored outcome, the version is compared before anything else is read,
-//! R's vectors read as their element and as sequences, and a binding's gate
-//! opens on the first acceptance only.
+//! The version and feature handshake (`rust/interface/README.md`).
 use serde_json::{json, Value as Json};
 use yamaa_boundary::{
     negotiate, Accepted, Closed, EngineFacts, Gate, Outcome, Reason, Refusal, Value,
@@ -11,8 +7,6 @@ use yamaa_boundary::{
 
 use crate::support::{family, texts};
 
-/// The engine of a shipped build, which compiles every format, as the
-/// truth's `info` family gives it, with this crate's release.
 fn shipped() -> EngineFacts {
     let info = family("info");
     EngineFacts::new(
@@ -22,9 +16,6 @@ fn shipped() -> EngineFacts {
     )
 }
 
-/// The truth with its placeholders filled: `{version}` is the boundary
-/// version, `{next_version}` the one after it and `{core_version}` the
-/// engine's release.
 fn resolved(value: &Json) -> Json {
     match value {
         Json::String(text) if text == "{version}" => json!(BOUNDARY_VERSION),
@@ -41,9 +32,6 @@ fn resolved(value: &Json) -> Json {
     }
 }
 
-/// A request as a host builds it from JSON: an object is a mapping, an array
-/// a list, a whole number within 64 bits an integer, and a boolean, a
-/// fraction or null no field of a request.
 fn request(value: &Json) -> Value {
     match value {
         Json::Number(number) => number.as_i64().map_or(Value::Other, Value::Integer),
@@ -59,7 +47,6 @@ fn request(value: &Json) -> Value {
     }
 }
 
-/// An outcome as the hosts return it: the accepted record or the envelope.
 fn record(outcome: &Outcome) -> Json {
     match outcome {
         Outcome::Accepted(accepted) => json!({
@@ -84,7 +71,6 @@ fn text(identifier: &str) -> Value {
     Value::Text(identifier.to_owned())
 }
 
-/// The three required identifiers of the generated request, as `items`.
 fn required(items: fn(Vec<Value>) -> Value) -> Value {
     items(
         ["structured_records", "arrow_c_stream", "plan_reuse"]
@@ -151,7 +137,6 @@ fn an_r_request_negotiates_by_its_vectors_and_names() {
     let one = |value: Value| Value::Vector(vec![value]);
     let empty = Value::Vector(Vec::new());
     let field = |key: &str, value: Value| (key.to_owned(), value);
-    // The accepted record of the truth, with the identifiers each case enables.
     let accepted = |enabled: &[&str]| {
         Outcome::Accepted(Accepted {
             version: BOUNDARY_VERSION,

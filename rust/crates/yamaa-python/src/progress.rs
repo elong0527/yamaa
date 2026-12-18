@@ -85,14 +85,12 @@ impl StreamCauses {
 }
 
 impl yamaa::host_internal::StreamLifetime for StreamCauses {
-    /// The pull that ended the stream, whose run then reports no event.
     fn ended(&mut self) {
         self.release();
     }
 }
 
 impl Drop for StreamCauses {
-    /// The release, which may come before the stream's end and cancel it.
     fn drop(&mut self) {
         self.release();
     }

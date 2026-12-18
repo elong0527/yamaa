@@ -1,9 +1,5 @@
 //! A specification checked or run without a project file binds nothing a
-//! project supplies (CT-13, #3030 D32 and D85): each codelist, inventory
-//! vocabulary and project function a 1.0 specification names fails
-//! validation as `project_binding_missing`, before any input is read. With
-//! a project file, a binding to an item the project does not declare keeps
-//! that item's condition.
+//! project supplies (CT-13, #3030 D32 and D85).
 #![cfg(feature = "yaml")]
 
 use arrow_array::{Array, ListArray, StringArray};
@@ -35,7 +31,6 @@ fn engine() -> Engine {
     ))
 }
 
-/// One issue row: condition, rule, spec paths, message and context.
 #[derive(Clone, Debug, PartialEq)]
 struct Issue {
     condition: String,
@@ -87,8 +82,6 @@ fn issues(table: &Table) -> Vec<Issue> {
     issues
 }
 
-/// `project_binding_missing` at `path`, with the context `context` writes
-/// as canonical JSON, whose `binding` the message names.
 fn missing(path: &str, context: &str) -> Issue {
     let context = yamaa_adapters::json_wire::decode(context).unwrap();
     let binding = context["binding"].as_str().expect("a binding").to_owned();
@@ -101,10 +94,6 @@ fn missing(path: &str, context: &str) -> Issue {
     }
 }
 
-/// A 1.0 ADaM specification whose `PARAMCD` binds the codelist `PARAMCD`,
-/// whose `AVALU` binds `GLUCU` on its glucose rows, and whose `SRCDOM` binds
-/// the dataset inventory on its glucose rows, which `inventory` turns on or
-/// off; with `call`, its published `BMI` calls the project function `bmi`.
 fn spec(inventory: bool, call: bool) -> String {
     let (published, column) = if call {
         (
@@ -157,8 +146,6 @@ columns:
     )
 }
 
-/// The issues of a check and of a run of `spec` without a project file, as
-/// `engine` gives them, after asserting that the run built nothing.
 fn without_project(engine: &Engine, study: &Study, spec: &str) -> [Vec<Issue>; 2] {
     study.write("spec.yaml", spec);
     let path = study.path("spec.yaml");
@@ -234,8 +221,6 @@ fn each_binding_of_a_specification_without_its_project_fails_before_any_input_is
     }
 }
 
-/// A 1.0 project whose `adam` section lists `spec.yaml` and that declares
-/// the codelists `codelists` writes.
 fn project(codelists: &str) -> String {
     format!(
         "yamaa: \"1.0\"\ntype: project\ncodelists:\n  - codelists:\n{codelists}adam:\n  specs: [spec.yaml]\n"

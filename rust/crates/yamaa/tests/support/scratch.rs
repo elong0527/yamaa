@@ -1,5 +1,3 @@
-//! Owned temporary directories for facade tests; each value cleans up on drop.
-//!
 //! Every family shares one test process (#3556), so a name carries the
 //! process, a counter shared by every scratch directory and the caller's label.
 //! Removal ignores errors: a `Drop` that panicked while a failing test unwinds
@@ -12,7 +10,6 @@ static NEXT: AtomicUsize = AtomicUsize::new(0);
 
 /// Replace a scratch root in native paths and diagnostic paths, which use
 /// forward slashes and omit Windows verbatim prefixes even for long roots.
-/// Leave suffixes and other text intact.
 pub fn replace_scratch_root(text: String, root: &str, replacement: &str) -> String {
     let mut roots = vec![root.to_owned()];
     if let Some(plain) = yamaa_adapters::canonical_path::without_verbatim_prefix(root) {
@@ -41,8 +38,6 @@ impl Scratch {
         Self(yamaa_adapters::canonical_path::canonicalize(path).unwrap())
     }
 
-    /// Write `bytes` to `name` inside the directory, creating its parent
-    /// directories, and return its path.
     pub fn write(&self, name: impl AsRef<Path>, bytes: impl AsRef<[u8]>) -> PathBuf {
         let path = self.0.join(name);
         if let Some(parent) = path.parent() {

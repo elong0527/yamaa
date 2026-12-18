@@ -23,12 +23,10 @@ use yamaa::{
 
 use crate::support::NoFunctions;
 
-/// Five records of four types, ordered by descending ID.
 const SPEC: &str = "yamaa: \"1.0\"\ntype: spec\ndomain: TEST\nkeys: [ID]\ninput: {SRC: {path: input.csv, types: {ID: int, V: float, D: date}}}\noutput: {path: out.csv, columns: [ID, NAME, V, D], order_by: [{variable: ID, direction: desc}]}\ncolumns:\n  - {name: ID, type: int, label: Identifier, derivation: SRC.ID}\n  - {name: NAME, type: str, label: Name, derivation: SRC.NAME}\n  - {name: V, type: float, label: Value, derivation: SRC.V}\n  - {name: D, type: date, label: Day, derivation: SRC.D}\n";
 const INPUT: &[u8] = b"ID,NAME,V,D\n1,alpha,1.5,2024-01-01\n2,beta,,2024-02-29\n3,gamma,2.25,\n4,delta,-0.5,2023-12-31\n5,epsilon,10,2024-03-01\n";
 const PROJECT: &str = "yamaa: \"1.0\"\ntype: project\nadam: {specs: [spec.yaml]}\n";
 
-/// The specification served from memory, with its input when `input`.
 fn resolver(input: bool) -> Arc<MemoryResolver> {
     let resolver = Arc::new(MemoryResolver::new());
     for declaring in ["/", "/project.yaml"] {
@@ -50,7 +48,6 @@ fn insert_input(resolver: &MemoryResolver) {
     resolver.insert("/spec.yaml", "input.csv", "input:1", Arc::from(INPUT));
 }
 
-/// An engine over `resolver`, with partitions of `rows` records when given.
 fn engine(resolver: Arc<MemoryResolver>, rows: Option<usize>) -> Engine {
     partitioned(
         resolver,
@@ -58,7 +55,6 @@ fn engine(resolver: Arc<MemoryResolver>, rows: Option<usize>) -> Engine {
     )
 }
 
-/// An engine over `resolver`, with `partitions` when given.
 fn partitioned(resolver: Arc<MemoryResolver>, partitions: Option<Partitions>) -> Engine {
     let options =
         EngineOptions::new(HostLanguage::Python, "test".into(), "0".into()).with_resolver(resolver);
@@ -68,7 +64,6 @@ fn partitioned(resolver: Arc<MemoryResolver>, partitions: Option<Partitions>) ->
     })
 }
 
-/// The IDs and names of each batch.
 fn identities(batches: &[RecordBatch]) -> Vec<Vec<(i64, String)>> {
     batches
         .iter()
@@ -198,13 +193,10 @@ fn a_streamed_run_reads_its_input_at_its_first_pull() {
     assert_eq!(rows, 5);
 }
 
-/// The pull is the backpressure: the run polls its token once before each
-/// batch it builds, beyond the polls of the build, and a reader released
-/// after its first batch builds nothing more and cancels the run.
-///
-/// The partitions derive on one thread: on several, the first pull's build
-/// also polls each time it waits for a partition's thread, so its count
-/// would depend on timing (#4227).
+/// The run polls its token once before each batch it builds, beyond the polls
+/// of the build. The partitions derive on one thread: on several, the first
+/// pull's build also polls each time it waits for a partition's thread, so its
+/// count would depend on timing (#4227).
 #[test]
 fn a_consumer_that_stops_pulling_stops_production() {
     let polls = Arc::new(AtomicUsize::new(0));
@@ -219,8 +211,6 @@ fn a_consumer_that_stops_pulling_stops_production() {
             Some(Partitions::new(NonZeroUsize::MIN).with_threads(NonZeroUsize::MIN)),
         )
     };
-    // The polls of the build and of the first batch, counted on a stream
-    // that is read whole.
     let read = serial()
         .spec("spec.yaml")
         .cancel_with(&token)
@@ -318,9 +308,7 @@ fn a_started_stream_belongs_to_its_reader_until_it_ends() {
 
 /// A run that can call its host, an engine with project functions running
 /// a specification with a project, is built only on the thread that started
-/// it: a reader's pull or the result on another thread is refused with
-/// `host_thread`, starting nothing. A run that cannot call its host builds
-/// on any thread.
+/// it.
 #[test]
 fn a_run_that_can_call_its_host_is_built_only_on_its_own_thread() {
     let token = CancellationToken::new();
@@ -384,10 +372,8 @@ fn a_run_that_can_call_its_host_is_built_only_on_its_own_thread() {
     assert_eq!(rows, 5, "a run that cannot call its host");
 }
 
-/// Exported as an Arrow C stream, a reader gives its schema before any
-/// pull, each `get_next` builds one batch, and an error ends the stream
-/// with D39's text of reading the run, behind the prefixes the Arrow
-/// crate's C stream export and import add.
+/// An error ends the stream with D39's text of reading the run, behind the
+/// prefixes the Arrow crate's C stream export and import add.
 #[test]
 fn a_reader_exported_as_a_c_stream_pulls_as_the_reader_does() {
     let token = CancellationToken::new();
@@ -431,13 +417,9 @@ impl yamaa::host_internal::StreamLifetime for Owner {
 
 /// The C ownership seam: moving a stream into a foreign reader transfers
 /// its external owner too, either release path drops it exactly once, and
-/// the pull that ends the stream, by its end or by its error, tells the
-/// still-held owner once, however often the consumer pulls again.
+/// the pull that ends the stream tells the still-held owner once.
 #[test]
 fn an_exported_reader_retains_its_external_owner_until_release() {
-    // Label, whether a foreign reader imports the stream, whether the run's
-    // token is cancelled first, what each of its pulls gives, and how often
-    // the owner was told while the reader stays held.
     let cases: [(&str, bool, bool, &[&str], usize); 4] = [
         ("released unread", false, false, &[], 0),
         ("released after a batch", true, false, &["2"], 0),
@@ -502,8 +484,7 @@ fn an_exported_reader_retains_its_external_owner_until_release() {
 }
 
 /// A reader released after it handed out the last batch, before its
-/// end-of-stream pull, has read the whole output: the run keeps its result
-/// and saves.
+/// end-of-stream pull, has read the whole output.
 #[test]
 fn a_reader_released_after_the_last_batch_leaves_the_run_its_result() {
     let token = CancellationToken::new();
@@ -533,8 +514,7 @@ fn a_reader_released_after_the_last_batch_leaves_the_run_its_result() {
 }
 
 /// A panic while a C stream pulls, here in the token's probe before the
-/// second batch, ends the stream with the `stream_panic` code instead of
-/// unwinding into the C caller, and leaves the run with no result.
+/// second batch, ends the stream instead of unwinding into the C caller.
 #[test]
 fn a_panic_while_a_c_stream_pulls_ends_the_stream() {
     let armed = Arc::new(AtomicBool::new(false));

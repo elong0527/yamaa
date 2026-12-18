@@ -2,10 +2,8 @@
 //! (D28, D37, D39, P-PRINT-1). Every expected line here was written from
 //! `docs/design/interface-1.0/api.md` at tag `yamaa-v0.6.2` ("Printed text"
 //! and "The command line") and the message templates of
-//! `yaml/conditions.yaml` before the engine ran. Each issue line starts with
-//! its location (P-ISSUE-1), counted by hand in the study's files below: the
-//! studies sit outside the current directory, so a location names its file by
-//! its absolute path.
+//! `yaml/conditions.yaml`. Each issue line starts with its location
+//! (P-ISSUE-1).
 #![cfg(feature = "yaml")]
 
 use std::path::Path;
@@ -49,7 +47,6 @@ const ADTTE: &str = "yamaa: \"1.0\"\ntype: spec\ndomain: ADTTE\nkeys: [USUBJID]\
 const PROJECT: &str =
     "yamaa: \"1.0\"\ntype: project\nadam:\n  specs: [adam/adsl.yaml, adam/adae.yaml, adam/adtte.yaml]\n";
 
-/// ADSL builds; ADAE fails its own check; ADTTE reads ADAE.
 fn study() -> Study {
     let study = Study::new();
     study.write("raw/dm.csv", "USUBJID,AGE\nS1,30\nS2,41\n");
@@ -241,7 +238,6 @@ fn a_project_run_lists_its_members_between_the_two_lines() {
         )
     );
     assert_eq!(summary.lines().count(), 5);
-    // A member prints as a run, under its name.
     let member = runs.member("ADTTE").unwrap();
     assert_eq!(member.status(), Status::Skipped);
     assert_eq!(
@@ -255,7 +251,6 @@ fn a_project_run_lists_its_members_between_the_two_lines() {
         runs.member("ADSL").unwrap().summary().to_string(),
         "yamaa run of ADSL: succeeded, 2 rows x 2 columns, 0 issues"
     );
-    // The command line prints every issue after the member lines.
     let lines = runs
         .diagnostics()
         .iter()
@@ -265,8 +260,8 @@ fn a_project_run_lists_its_members_between_the_two_lines() {
 }
 
 /// A listing that could not be read has no name, so the run names its member
-/// by the path the project file lists, as written (D130): in its member line,
-/// in `members()` and in its own summary. Only a listed name selects it.
+/// by the path the project file lists, as written (D130). Only a listed name
+/// selects it.
 #[test]
 fn a_member_whose_listing_was_not_read_is_named_by_the_path_listed() {
     let study = study();
@@ -333,8 +328,7 @@ fn a_project_run_without_a_section_names_only_the_path() {
     )));
 }
 
-/// D39: the call that refused, the first issue's line and the count of the
-/// others; the `api.md` example, with this study's location.
+/// D39: the `api.md` example, with this study's location.
 #[test]
 fn error_text_carries_the_first_issue_and_the_count_of_the_others() {
     let study = study();
@@ -372,14 +366,11 @@ fn every_refusal_names_its_call() {
     let project = study.path("project.yaml");
     let unknown =
         "the project has no specification named ADXX [unknown_specification_name, PROJECT-6]";
-    // An unknown name, of the project and of a project run.
     let failure = engine.project(&project).spec("ADXX").unwrap_err();
     assert_eq!(failure.message, format!("cannot select ADXX: {unknown}"));
     let runs = engine.project(&project).cancel_with(&token).run().unwrap();
     let failure = runs.member("ADXX").err().unwrap();
     assert_eq!(failure.message, format!("cannot select ADXX: {unknown}"));
-    // A save with nothing to write: the subject names the section, which
-    // lists no specification.
     study.write("project.yaml", format!("{PROJECT}send:\n  specs: []\n"));
     let mut send = engine
         .project(&project)
@@ -412,7 +403,6 @@ fn every_refusal_names_its_call() {
         failure.message,
         format!("cannot save {project}: the project submission has nothing to save [nothing_to_save, PROJECT-13]")
     );
-    // An unknown section refuses the call; a host names the section.
     let Err(failure) = engine
         .project(&project)
         .section("sdtn")
@@ -426,8 +416,7 @@ fn every_refusal_names_its_call() {
         failure.message,
         "cannot select sdtn: the project declares no section sdtn [unknown_section, PROJECT-14]"
     );
-    // A refusal with no issue names what failed after the prefix: a check
-    // the token already cancelled reads nothing.
+    // A check the token already cancelled reads nothing.
     let cancelled = CancellationToken::new();
     cancelled.cancel();
     let Err(failure) = engine.spec("edc/odm.xml").cancel_with(&cancelled).check() else {
@@ -439,7 +428,6 @@ fn every_refusal_names_its_call() {
         "cannot read edc/odm.xml: operation cancelled"
     );
     assert_eq!(failure.issues.rows(), 0);
-    // A resolve names the path as given.
     let given = study.path("adam/missing.yaml");
     let failure = engine.spec(&given).resolve().unwrap_err();
     assert!(
@@ -512,10 +500,8 @@ fn lazy_objects_print_without_reading() {
 }
 
 // A table's printed preview (D43, P-PRINT-1, #3030 D167). Each preview below
-// was written from `api.md`'s `yamaa.Table` form and D167's layout before the
-// renderer ran.
+// was written from `api.md`'s `yamaa.Table` form and D167's layout.
 
-/// The output of the specification at `name` in `study`, which builds.
 fn output(study: &Study, name: &str) -> yamaa::Table {
     let run = engine().spec(&study.path(name)).run().unwrap();
     assert_eq!(run.status(), Status::Succeeded, "{:?}", run.diagnostics());
@@ -551,7 +537,6 @@ STUDY01  DM      STUDY01-03  03      null  null"
     );
 }
 
-/// Twelve subjects of ten columns, every column type among them.
 const ADSL_WIDE: &str = "yamaa: \"1.0\"\ntype: spec\ndomain: ADSL\nkeys: [USUBJID]\ninput:\n  DM: {path: ../raw/adsl.csv, types: {AGE: int, HEIGHTCM: float, BRTHDT: date, RFSTDTM: datetime}}\noutput: {path: ../out/adsl.csv, columns: [USUBJID, AGE, HEIGHTCM, BRTHDT, RFSTDTM, DCSREAS, SEX, SAFFL, COUNTRY, SITEID]}\ncolumns:\n  - {name: USUBJID, type: str, label: Unique Subject Identifier, derivation: DM.USUBJID}\n  - {name: AGE, type: int, label: Age, derivation: DM.AGE}\n  - {name: HEIGHTCM, type: float, label: Height in cm, derivation: DM.HEIGHTCM}\n  - {name: BRTHDT, type: date, label: Date of Birth, derivation: DM.BRTHDT}\n  - {name: RFSTDTM, type: datetime, label: Reference Start Datetime, derivation: DM.RFSTDTM}\n  - {name: DCSREAS, type: str, label: Reason for Discontinuation, derivation: DM.DCSREAS}\n  - {name: SEX, type: str, label: Sex, derivation: DM.SEX}\n  - {name: SAFFL, type: str, label: Safety Population Flag, derivation: DM.SAFFL}\n  - {name: COUNTRY, type: str, label: Country, derivation: DM.COUNTRY}\n  - {name: SITEID, type: str, label: Study Site Identifier, derivation: DM.SITEID}\n";
 
 /// More than 10 rows print the first 5, `...` and the last 5; more than 8
@@ -598,9 +583,8 @@ str          int  float     date        datetime             str                
     );
 }
 
-/// The issues table types its list columns `list<str>` and `list<int>`, and a
-/// list prints its items in brackets. `file` holds the issue's absolute path,
-/// which the preview cuts at 20 characters: the 17 it keeps, then `...`.
+/// `file` holds the issue's absolute path, which the preview cuts at 20
+/// characters: the 17 it keeps, then `...`.
 #[test]
 fn an_issues_table_prints_its_list_columns() {
     let study = study();
@@ -628,7 +612,6 @@ error     validation  forward_reference  COLUMN-5  [columns.ASTDY.de...  {file:<
             "file", "str"
         )
     );
-    // A table without rows prints its names and types.
     let run = engine()
         .spec(&study.path("adam/adsl.yaml"))
         .cancel_with(&token)
@@ -643,8 +626,7 @@ str       str    str        str   list<str>   str   int   int     ..."
     );
 }
 
-/// One row of one column takes the singular nouns, and a character outside
-/// printable ASCII prints as D103's escape.
+/// A character outside printable ASCII prints as D103's escape.
 #[test]
 fn a_table_of_one_row_and_column_takes_the_singular() {
     let study = Study::new();

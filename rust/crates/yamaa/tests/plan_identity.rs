@@ -2,11 +2,8 @@
 //! A kept plan is reused only while the object's paths still name the files
 //! it was compiled from (#3069).
 //!
-//! Compilation resolves a relative path against the current working
-//! directory. After the working directory changes, the same spelling names
-//! another study, so the run compiles that study instead of reusing the plan
-//! of the old one. This file holds one test because the working directory is
-//! shared by every thread of the process.
+//! This file holds one test because the working directory is shared by every
+//! thread of the process.
 #[allow(dead_code)]
 mod support;
 
@@ -20,7 +17,6 @@ const PROJECT: &str = "yamaa: \"1.0\"\ntype: project\nsdtm:\n  specs: [dm.yaml]\
 
 use support::NoFunctions;
 
-/// How the run got its plan, from its private measurements.
 fn plan_of(run: &Run) -> &'static str {
     let observed = yamaa::host_internal::observations(run, true).unwrap();
     ["compiled", "refused", "reused"]
@@ -29,7 +25,6 @@ fn plan_of(run: &Run) -> &'static str {
         .unwrap()
 }
 
-/// Two studies with the same file names; B's input has one more row.
 struct Studies {
     root: support::Scratch,
     previous: PathBuf,
@@ -76,7 +71,6 @@ fn relative_paths_after_a_working_directory_change_compile_the_study_they_now_na
     );
     let token = CancellationToken::new();
 
-    // A spec object with a relative path.
     let plans = Plans::new();
     let spec = |plans: &Plans| {
         let run = engine
@@ -94,7 +88,7 @@ fn relative_paths_after_a_working_directory_change_compile_the_study_they_now_na
     assert_eq!(spec(&plans), ("compiled", 3));
     assert_eq!(spec(&plans), ("reused", 3));
     // The holder keeps a plan for each identity, so the way back reuses
-    // study A's (#5080); once cleared, it compiles study A again.
+    // study A's (#5080).
     studies.enter("a");
     assert_eq!(spec(&plans), ("reused", 2));
     assert_eq!(plans.len(), 2, "the plans of studies A and B");
@@ -102,7 +96,6 @@ fn relative_paths_after_a_working_directory_change_compile_the_study_they_now_na
     assert!(plans.is_empty(), "a cleared holder");
     assert_eq!(spec(&plans), ("compiled", 2));
 
-    // A project object with a relative project path.
     let plans = Plans::new();
     let project = |plans: &Plans| {
         let runs = engine

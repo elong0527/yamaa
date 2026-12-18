@@ -1,18 +1,12 @@
 //! The compact-flow controls of the vendored parser
 //! (`rust/vendor/saphyr-parser/tests/compact_flow_pairs.rs`), run through the
-//! facade's use cases in an outside graph. Each control writes a
-//! specification's `verifications` in compact flow style and again in block
-//! style; the two must resolve to the same verifications, and a flow list
-//! with a mismatched or missing closer must be refused as YAML, without a
-//! panic. A published saphyr-parser through 0.2.2 fails the compact pairs
-//! (#2583).
+//! facade's use cases in an outside graph. A published saphyr-parser through
+//! 0.2.2 fails the compact pairs (#2583).
 
 use std::sync::Arc;
 
 use yamaa::{ContextValue, Engine, EngineOptions, HostLanguage, MemoryResolver};
 
-/// A specification with one column, its `output` written as `output`, and
-/// its `verifications` as `verifications`.
 fn specification(output: &str, verifications: &str) -> String {
     format!(
         "yamaa: \"1.0\"\ntype: spec\ndomain: TEST\nkeys: [ID]\ninput: {{SRC: {{path: input.csv, key: [ID]}}}}\n{output}\ncolumns:\n  - {{name: ID, type: str, label: Identifier, derivation: SRC.ID}}\n  - {{name: NAME, type: str, label: Name, derivation: SRC.NAME}}\nverifications:{verifications}\n"
@@ -21,7 +15,6 @@ fn specification(output: &str, verifications: &str) -> String {
 
 const OUTPUT: &str = "output:\n  path: out.csv\n  columns: [ID, NAME]";
 
-/// An engine that serves `specification` from memory as `spec.yaml`.
 fn engine(specification: &str) -> Engine {
     let resolver = Arc::new(MemoryResolver::new());
     resolver.insert(
@@ -36,7 +29,6 @@ fn engine(specification: &str) -> Engine {
     )
 }
 
-/// The verifications the specification resolves to.
 fn verifications(specification: &str) -> ContextValue {
     let resolved = engine(specification)
         .spec("spec.yaml")
@@ -57,7 +49,6 @@ fn verifications(specification: &str) -> ContextValue {
     composed["verifications"].clone()
 }
 
-/// Every flow spelling resolves to the verifications the block one does.
 fn assert_same(flows: &[&str], block: &str) {
     let expected = verifications(&specification(OUTPUT, block));
     for flow in flows {
@@ -133,8 +124,7 @@ fn mismatched_or_missing_closers_are_refused_without_panicking() {
 }
 
 /// The #2196 specification: block style throughout, with one compact flow
-/// verification. An embedder built without the fix reported it as invalid
-/// YAML at the flow pair, while the Python and R packages admitted it.
+/// verification.
 #[test]
 fn check_admits_a_compact_flow_verification_in_a_block_specification() {
     let specification = "yamaa: \"1.0\"\ntype: spec\ndomain: ADSL\nkeys: [USUBJID]\ninput:\n  DM: input/dm.csv\noutput:\n  path: adsl.csv\n  columns: [USUBJID]\ncolumns:\n  - name: USUBJID\n    type: str\n    derivation: DM.USUBJID\nverifications: [row_count: {min: 3, max: 3}]\n";

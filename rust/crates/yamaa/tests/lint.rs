@@ -30,7 +30,6 @@ impl Directory {
     }
 }
 
-/// Each row as (file, line, column, finding, spec path, message).
 fn rows(table: &Table) -> Vec<(String, i64, i64, String, String, String)> {
     let mut rows = Vec::new();
     for batch in table.batches() {
@@ -205,8 +204,6 @@ fn fix_rewrites_the_file_and_lists_what_remains() {
             "columns.USUBJID.label".to_owned()
         )]
     );
-    // Two files linted, one holds the finding that remains, and the fix
-    // rewrote the first, whose path the result names.
     assert_eq!(linted.files(), 2);
     assert_eq!(linted.rewritten(), [directory.absolute("dm.yaml")]);
     assert_eq!(
@@ -216,8 +213,7 @@ fn fix_rewrites_the_file_and_lists_what_remains() {
 }
 
 /// The command line's text, authored from `api.md` ("lint()") and
-/// `bindings.yaml`'s `cli.commands`: one `file:line:column: finding message`
-/// line per finding, then `N lint findings in M of K files`.
+/// `bindings.yaml`'s `cli.commands`.
 #[test]
 fn findings_print_as_the_style_line_and_the_summary_line() {
     let directory = Directory::new("print");
@@ -317,9 +313,7 @@ fn a_file_that_cannot_be_read_or_parsed_refuses_with_its_issue() {
     assert_eq!(conditions.value(0), "resource_path_missing");
 }
 
-/// A 1.0 file's canonical spellings through the facade: each finding in the
-/// table, then `fix` writes the canonical spelling and names the file
-/// (P-HND-3, P-KIND-1, P-LONG-1).
+/// A 1.0 file's canonical spellings through the facade (P-HND-3, P-KIND-1, P-LONG-1).
 #[test]
 fn a_1_0_file_is_fixed_to_its_canonical_spellings() {
     const SPELLED: &str = "yamaa: \"1.0\"\ntype: spec\ndomain: DM\nkeys: [USUBJID]\ninput:\n  DM: input/dm.csv\n\noutput:\n  path: dm.csv\n  columns: [USUBJID, AGE]\n\ncolumns:\n  - name: USUBJID\n    type: str\n    label: Unique Subject Identifier\n    derivation: DM.USUBJID\n\n  - name: AGE\n    type: int\n    label: Age\n    derivation: 0\n";

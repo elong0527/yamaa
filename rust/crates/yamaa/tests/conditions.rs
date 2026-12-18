@@ -1,13 +1,8 @@
-//! `yamaa::conditions` gives the condition catalogue (#3700): every condition
-//! the registry holds and every condition a release retired, in name order,
-//! with the seven columns of the catalogue.
+//! `yamaa::conditions` gives the condition catalogue (#3700).
 //!
-//! The `conditions` family of the shared truth, which the Python and R
-//! suites and the command line read too, names every row and authors one row
-//! of each shape, written by hand from `yaml/conditions.yaml` and the core
-//! registry's causes: rules in card order across prefixes and numbers, a
-//! condition whose issues cite no rule, the four renames and the seven
-//! retirements of 0.6.0.
+//! The `conditions` family of the shared truth names every row and authors one
+//! row of each shape, written by hand from `yaml/conditions.yaml` and the core
+//! registry's causes.
 
 use std::sync::LazyLock;
 
@@ -16,7 +11,6 @@ use yamaa::{Condition, CONDITION_COLUMNS};
 use yamaa::{DataType, Field};
 use yamaa_core::json::Value;
 
-/// The shared truth's `conditions` family, read once for every test here.
 static TRUTH: LazyLock<Value> = LazyLock::new(|| {
     let truth =
         yamaa_adapters::json_wire::decode(include_str!("../../../tests/host-fixtures/cases.json"))
@@ -33,7 +27,6 @@ fn texts(value: &Value) -> Vec<&str> {
         .collect()
 }
 
-/// One row as its seven cells, in column order.
 type Cells<'a> = (
     &'a str,
     &'a str,

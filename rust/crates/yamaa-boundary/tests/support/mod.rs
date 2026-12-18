@@ -11,14 +11,12 @@ static TRUTH: LazyLock<Value> = LazyLock::new(|| {
     truth
 });
 
-/// One family of the shared truth.
 pub fn family(name: &str) -> &'static Value {
     let family = &TRUTH["families"][name];
     assert!(family.is_object(), "cases.json has no family {name}");
     family
 }
 
-/// The text items of a family's list under `key`, in order.
 pub fn texts(family: &Value, key: &str) -> Vec<String> {
     family[key]
         .as_array()

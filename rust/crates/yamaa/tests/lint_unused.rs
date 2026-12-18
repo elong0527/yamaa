@@ -3,18 +3,16 @@
 //! resolved specification prunes (LAYER-11), and a function file a project
 //! lists that no specification of the project calls once resolved (FUNC-1,
 //! FUNC-12). The seam is the variety the shared `lint` host fixture's one
-//! case of each leaves out: readers, layers, fragments, copy entries,
-//! refused intermediates, suppression and project parents. Each expected row
-//! is written by hand: its position is the key of the declaration as the
-//! linted file writes it, the first character of a list member it writes,
-//! or the name a list holds, and its message is the style guide's.
+//! case of each leaves out. Each expected row is written by hand: its
+//! position is the key of the declaration as the linted file writes it, the
+//! first character of a list member it writes, or the name a list holds, and
+//! its message is the style guide's.
 #![cfg(feature = "yaml")]
 
 use crate::support::scratch::Scratch;
 
 use yamaa::lint;
 
-/// One row of the lint table: (line, column, finding, spec path, message).
 type Row = (usize, usize, String, String, String);
 
 /// One table case: its label, the files it writes with their contents, the
@@ -37,15 +35,11 @@ fn row(line: usize, column: usize, finding: &str, spec_path: &str, message: &str
     )
 }
 
-/// The `unused_declaration` row of `spec_path` whose message, after the
-/// path, is `rest`.
 fn unused(line: usize, column: usize, spec_path: &str, rest: &str) -> Row {
     let message = format!("`{spec_path}` {rest}");
     row(line, column, "unused_declaration", spec_path, &message)
 }
 
-/// The `uncalled_function` row of the listing `functions[index]` that holds
-/// `written`, the file of `function`.
 fn uncalled(line: usize, column: usize, index: usize, function: &str, written: &str) -> Row {
     let path = format!("functions[{index}]");
     let message = format!(
@@ -54,8 +48,6 @@ fn uncalled(line: usize, column: usize, index: usize, function: &str, written: &
     row(line, column, "uncalled_function", &path, &message)
 }
 
-/// The rows of the two findings `lint` gives the file `name` of `directory`
-/// when the call names `names`, each of them in that file.
 fn rows(directory: &Scratch, names: &[&str], name: &str) -> Vec<Row> {
     let files = names
         .iter()
@@ -84,9 +76,8 @@ fn rows(directory: &Scratch, names: &[&str], name: &str) -> Vec<Row> {
         .collect()
 }
 
-/// The issue's subject-level specification: `FIRSTEX` is read by nothing,
-/// `WEIGHT` only by `WEIGHTBL`, and `WEIGHTBL`, left out of
-/// `output.columns`, by nothing.
+/// `FIRSTEX` is read by nothing, `WEIGHT` only by `WEIGHTBL`, and `WEIGHTBL`,
+/// left out of `output.columns`, by nothing.
 const ADSL: &str = r#"yamaa: "1.0"
 type: spec
 model: ADaM
@@ -140,7 +131,6 @@ rows:
       WEIGHTBL: WEIGHT.VSSTRESN
 "#;
 
-/// A template whose own `output.columns` lists all five of its columns.
 const TEMPLATE: &str = r#"yamaa: "1.0"
 type: spec
 model: ADaM
@@ -179,9 +169,6 @@ rows:
     dataset: DM
 "#;
 
-/// A study layer that keeps four of the template's columns and declares a
-/// handedness column it leaves out, with the input and intermediate only
-/// that column reads, and relabels the template's `WEIGHTBL`.
 const STUDY: &str = r#"yamaa: "1.0"
 type: spec
 parent: adsl-template.yaml
@@ -207,7 +194,6 @@ columns:
     derivation: HANDED.SCSTRESC
 "#;
 
-/// Two intermediates read one input, and one pruned column reads another.
 const READERS: &str = r#"yamaa: "1.0"
 type: spec
 domain: ADTOY
@@ -264,7 +250,6 @@ columns:
   - {name: USUBJID, type: str, label: Subject, derivation: DM.USUBJID}
 "#;
 
-/// A column the study layers list, suppressed with a reason.
 const SUPPRESSED: &str = r#"yamaa: "1.0"
 type: spec
 domain: ADTOY
@@ -282,7 +267,6 @@ columns:
   - {name: AGE, type: int, label: Age, derivation: DM.AGE}
 "#;
 
-/// A pruned column that reads itself, beside one nothing reads.
 const SELF_READ: &str = r#"yamaa: "1.0"
 type: spec
 domain: ADTOY
@@ -299,8 +283,6 @@ columns:
   - {name: COUNT, type: int, label: Count, derivation: "COUNT + 1"}
 "#;
 
-/// A template whose column reads a named window the study layer below
-/// redefines.
 const WINDOWED: &str = r#"yamaa: "1.0"
 type: spec
 domain: ADTOY
@@ -328,8 +310,6 @@ columns:
         window: BYSUBJ
 "#;
 
-/// The study layer: it keeps two columns, redefines the window only the
-/// pruned `VISITNUM` reads, and relabels `VISITNUM`.
 const WINDOW_STUDY: &str = r#"yamaa: "1.0"
 type: spec
 parent: template.yaml
@@ -362,7 +342,6 @@ columns:
   - {name: SEX, type: str, label: Sex, derivation: DM.SEX}
 "#;
 
-/// A consumer that copies two producer columns and outputs one.
 const CONSUMER: &str = r#"yamaa: "1.0"
 type: spec
 domain: ADAE
@@ -380,8 +359,6 @@ columns:
   - copy: {dataset: ADSL, columns: [AGE, SEX]}
 "#;
 
-/// A specification that includes a fragment declaring a column it leaves
-/// out of `output.columns`.
 const INCLUDING: &str = r#"yamaa: "1.0"
 type: spec
 include: [extra.yaml]
@@ -593,7 +570,6 @@ fn a_pruned_declaration_is_reported_where_the_file_writes_it() {
     }
 }
 
-/// A function file that declares `name`.
 fn function(name: &str) -> String {
     format!(
         "yamaa: \"1.0\"\ntype: function\nname: {name}\ndescription: The value itself.\n\
@@ -604,8 +580,6 @@ fn function(name: &str) -> String {
     )
 }
 
-/// A specification whose `output.columns` are `output` and whose column
-/// `ECHOED` calls `echo`.
 fn calling(output: &str) -> String {
     format!(
         "yamaa: \"1.0\"\ntype: spec\ndomain: ADTOY\nkeys: [USUBJID]\ninput:\n  DM: dm.csv\n\n\

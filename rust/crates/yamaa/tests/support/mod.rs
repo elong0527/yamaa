@@ -1,5 +1,3 @@
-//! Factories and observers owned by the yamaa integration suite.
-
 pub mod peak;
 pub mod scratch;
 
@@ -58,8 +56,6 @@ pub fn beyond_the_row_limit() -> std::sync::MutexGuard<'static, ()> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Project functions for specifications that call none: a call is a bug in
-/// the test.
 pub struct NoFunctions;
 impl yamaa::ProjectFunctions for NoFunctions {
     fn verify_lock(
@@ -85,10 +81,8 @@ impl yamaa::ProjectFunctions for NoFunctions {
     }
 }
 
-/// A Parquet file's field names and rows as the engine's Parquet reader
-/// reads them back, each cell its type and value, a float by its bits: two
-/// files that read back alike have equal values (PARQUET-4), whatever their
-/// bytes (D305). `None` when the reader refuses the file.
+/// Two files that read back alike have equal values (PARQUET-4), whatever their
+/// bytes (D305).
 #[cfg(feature = "parquet")]
 pub fn parquet_values(bytes: &[u8]) -> Option<(Vec<String>, Vec<Vec<String>>)> {
     use yamaa_core::table::{TableAccess, ValueRef};

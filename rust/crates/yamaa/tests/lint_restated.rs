@@ -1,24 +1,17 @@
 //! `restated_inherited_value` through the public [`yamaa::lint`] facade: a
-//! value a layer writes exactly as it inherits it, a root field, a member, a
-//! member's field, a mapping's entry or a window's setting, which composes
-//! the same specification as the layer without it (LAYER-5, LAYER-6,
-//! LAYER-9). The seam is the variety the shared `lint` host fixture's one
-//! layered case leaves out: chains, fragments, cleared values, paths
-//! respelled from another directory and a copy whose producer cannot be
-//! read. Each expected row is written by hand: its position is the key of
-//! the restated value in the child as written, or the first character of a
-//! list member it writes whole, and its message is the style guide's,
-//! naming each layer the inherited value was written in as the child's
-//! directory spells it.
+//! value a layer writes exactly as it inherits it (LAYER-5, LAYER-6, LAYER-9).
+//! The seam is the variety the shared `lint` host fixture's one layered case
+//! leaves out. Each expected row is written by hand: its position is the key
+//! of the restated value in the child as written, or the first character of a
+//! list member it writes whole, and its message is the style guide's, naming
+//! each layer the inherited value was written in as the child's directory
+//! spells it.
 #![cfg(feature = "yaml")]
 
 use crate::support::scratch::Scratch;
 
 use yamaa::lint;
 
-/// The parent every table case inherits: an input with field types, an
-/// output, a named window, columns, one with metadata, a row template and
-/// root metadata.
 const PARENT: &str = r#"yamaa: "1.0"
 type: spec
 domain: ADTOY
@@ -55,20 +48,16 @@ rows:
 metadata: {owner: biostatistics, status: draft}
 "#;
 
-/// A child of `parent` whose sections are `body`.
 fn layer(parent: &str, body: &str) -> String {
     format!("yamaa: \"1.0\"\ntype: spec\nparent: {parent}\n{body}")
 }
 
-/// A child of `parent.yaml` whose sections are `body`.
 fn child(body: &str) -> String {
     layer("parent.yaml", body)
 }
 
-/// One row of the lint table: (line, column, finding, spec path, message).
 type Row = (usize, usize, String, String, String);
 
-/// The row of a value at `spec_path` that restates what `from` wrote.
 fn restated(line: usize, column: usize, spec_path: &str, from: &str) -> Row {
     (
         line,
@@ -81,8 +70,6 @@ fn restated(line: usize, column: usize, spec_path: &str, from: &str) -> Row {
     )
 }
 
-/// The rows `lint` gives the file `name` of `directory`, each of them in that
-/// file.
 fn rows(directory: &Scratch, name: &str) -> Vec<Row> {
     let file = directory.join(name).to_string_lossy().into_owned();
     let linted = lint(std::slice::from_ref(&file), false).unwrap();
@@ -269,8 +256,7 @@ fn a_path_restates_only_the_location_it_inherits() {
 }
 
 /// A copy entry composes only once its producer is read (SPEC-9): a chain
-/// whose producer cannot be read is not read for the finding, and validation
-/// reports why.
+/// whose producer cannot be read is not read for the finding.
 #[test]
 fn a_chain_whose_producer_cannot_be_read_gives_no_finding() {
     let directory = Scratch::new("lint-restated-producer");
@@ -293,8 +279,7 @@ fn a_chain_whose_producer_cannot_be_read_gives_no_finding() {
     assert_eq!(rows(&directory, "child.yaml"), []);
 }
 
-/// Either meaning may be the author's, so `fix` leaves the file as written
-/// and the finding remains; a suppression with a reason covers it.
+/// Either meaning may be the author's, so `fix` leaves the file as written.
 #[test]
 fn fix_leaves_a_restated_value_and_a_suppression_covers_it() {
     let directory = Scratch::new("lint-restated-fix");

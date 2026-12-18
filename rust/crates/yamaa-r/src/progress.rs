@@ -4,12 +4,9 @@
 //! envelope, `list(status, payload)`, and no R error longjmps across Rust:
 //! status 0 when the function returned, 1 when it signalled an error, whose
 //! condition and raw UTF-8 class and message form the payload, and 3 for
-//! an interrupt, which cancels the call
-//! as a project function's interrupt does. Each event reaches the function
-//! as one named list in the order of `records.progress_event`: `name`,
-//! `phase`, `kind`, `outcome`, `number` and `rows`, the last three `NULL`
-//! where the event has none. An event on another thread, such as a batch a
-//! library pulls there, is not reported.
+//! an interrupt, which cancels the call. Each event reaches the function as
+//! one named list in the order of `records.progress_event`. An event on
+//! another thread, such as a batch a library pulls there, is not reported.
 use extendr_api::prelude::*;
 use std::sync::Arc;
 use yamaa::host::functions::{FunctionError, HostPayload};
@@ -23,7 +20,6 @@ pub(crate) struct Progress {
 }
 
 impl Progress {
-    /// The wrapped callback `value`, or none for `NULL`.
     pub(crate) fn of(value: &Robj) -> std::result::Result<Option<Self>, &'static str> {
         if value.is_null() {
             return Ok(None);
@@ -36,7 +32,6 @@ impl Progress {
         }))
     }
 
-    /// Report `event` to the function.
     pub(crate) fn call(&self, event: &ProgressEvent) -> std::result::Result<(), FunctionError> {
         let Some(function) = self.function.get() else {
             return Ok(());

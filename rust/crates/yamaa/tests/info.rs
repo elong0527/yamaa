@@ -69,7 +69,6 @@ fn the_host_names_itself_and_its_own_version() {
         [Host::Python, Host::R, Host::Cli].map(Host::as_str),
         ["python", "r", "cli"]
     );
-    // Only the host's own facts differ between hosts.
     let mut same = python;
     same.host = Host::Cli;
     same.host_version = None;

@@ -1,17 +1,10 @@
 //! Native half of the R host API: specification operations, their results and
-//! one error shape. The R facade keeps paths in lazy objects and calls these
-//! functions, which call the `yamaa` facade; behavior, validation and
-//! messages stay in Rust.
+//! one error shape; behavior, validation and messages stay in Rust.
 //!
 //! Every function replies `list(value, error)`. `error` is `NULL` on success,
 //! otherwise `list(message, issues, paths, state)`, where `issues` is the issues data
 //! frame (empty when the refusal carries none) and `paths` the files a refused
-//! save wrote before it stopped. Every function replies behind the interface
-//! gate, so it refuses until the handshake succeeds (`crate::interface`).
-//!
-//! The facade engine of every call is built in one place, [`engine`], from
-//! the R host, R's version and, for a call that may run project functions,
-//! the installed functions' port.
+//! save wrote before it stopped.
 use crate::handle::address;
 use crate::progress::Progress;
 use crate::project_activation::Functions;
@@ -29,7 +22,6 @@ use yamaa::{
 };
 use yamaa_boundary::{HandleKind, Live};
 
-/// Why a call could not return its value.
 pub(crate) enum Refusal {
     /// The engine refused: D39's text, the issues that explain it and the
     /// files a refused save wrote.
@@ -52,8 +44,7 @@ impl From<&str> for Refusal {
     }
 }
 
-/// A facade failure: a cancelled call's interrupt is signalled in preference
-/// to its refusal, and any other failure keeps its issues and paths.
+/// A cancelled call's interrupt is signalled in preference to its refusal.
 impl From<Failure> for Refusal {
     fn from(failure: Failure) -> Self {
         match failure.kind {
@@ -63,22 +54,18 @@ impl From<Failure> for Refusal {
     }
 }
 
-/// A cancelled call's refusal: a state refusal, `yamaa_state_error`, as in
-/// Python, whichever way the cancellation was seen.
+/// A state refusal, `yamaa_state_error`, as in Python, whichever way the
+/// cancellation was seen.
 fn cancelled() -> Refusal {
     Refusal::State("the call was cancelled".to_owned())
 }
 
-/// A streamed run's refusal of a reader or of its result (#3697): the
-/// failure's text, `cannot read <subject>: ...`, with no issues, as the
-/// binding's other refusals.
 fn streamed(failure: Failure) -> Refusal {
     Refusal::Failure(failure)
 }
 
-/// The refusal `error` as the reply's error. A refusal of this binding itself
-/// wrote nothing and carries an empty issues frame even before negotiation
-/// and after a conversion failure (#4077, reversing D258).
+/// A refusal of this binding itself wrote nothing and carries an empty issues
+/// frame even before negotiation and after a conversion failure (#4077).
 fn refused(error: Refusal) -> List {
     let (message, issues, paths, state, parent) = match error {
         Refusal::Failure(failure) => {
@@ -137,7 +124,6 @@ fn refused(error: Refusal) -> List {
     )
 }
 
-/// Reply with a value or a refusal, including issues even before negotiation.
 pub(crate) fn reply(run: impl FnOnce() -> std::result::Result<Robj, Refusal>) -> List {
     answer(|| {
         crate::interface::gate()?;
@@ -145,7 +131,6 @@ pub(crate) fn reply(run: impl FnOnce() -> std::result::Result<Robj, Refusal>) ->
     })
 }
 
-/// Contain panics and retain interrupts; every ordinary refusal carries a frame.
 pub(crate) fn answer(run: impl FnOnce() -> std::result::Result<Robj, Refusal>) -> List {
     let scope = crate::interrupt::Scope::new();
     let result = catch_unwind(AssertUnwindSafe(run));
@@ -175,8 +160,6 @@ fn optional_text(value: &Robj) -> std::result::Result<Option<String>, Refusal> {
     text(&raw).map(Some)
 }
 
-/// The three installed R capabilities project functions need: lock
-/// verification, binding resolution and condition rendering.
 fn parse_capabilities(parsed: List) -> std::result::Result<Functions, Refusal> {
     if parsed.len() != 3 {
         return Err("invalid project host capabilities".into());
@@ -203,10 +186,6 @@ fn parse_capabilities(parsed: List) -> std::result::Result<Functions, Refusal> {
     ))
 }
 
-/// The partitions every client builds over ([`Partitions::client_default`]),
-/// up to `threads` of one run deriving at once unless it is `NULL`
-/// (#4193); `NA`, or anything but one positive whole number, refuses
-/// the call.
 fn partitions(threads: &Robj) -> std::result::Result<Partitions, Refusal> {
     let partitions = Partitions::client_default();
     if threads.is_null() {
@@ -220,10 +199,7 @@ fn partitions(threads: &Robj) -> std::result::Result<Partitions, Refusal> {
         .ok_or_else(|| Refusal::from("`threads` must be one positive whole number or NULL"))
 }
 
-/// The facade engine of one call: the R host on R's `version`, over
-/// `partitions`, with the installed project functions when `functions` are
-/// given, reporting to `progress` when one is given (#3762). Every call
-/// builds its engine here.
+/// Every call builds its engine here.
 fn engine(
     version: &str,
     functions: Option<Functions>,
@@ -242,16 +218,14 @@ fn engine(
     })
 }
 
-/// The progress callback the R layer wrapped, or none for `NULL`.
 fn progress(value: &Robj) -> std::result::Result<Option<Progress>, Refusal> {
     Progress::of(value).map_err(Refusal::from)
 }
 
 /// The facade engine that a call's `settings` configure (#4214): the one
-/// list the generated layer passes for what configures the engine rather
-/// than the request, holding R's version, the project host capabilities,
-/// the progress callback (#3762) and `threads` (#4193), in that order. The
-/// engine installs the project functions only when `functions`.
+/// list the generated layer passes, holding R's version, the project host
+/// capabilities, the progress callback (#3762) and `threads` (#4193), in that
+/// order.
 fn configured(settings: &List, functions: bool) -> std::result::Result<yamaa::Engine, Refusal> {
     if settings.len() != 4 {
         return Err("invalid engine settings".into());
@@ -278,10 +252,8 @@ fn configured(settings: &List, functions: bool) -> std::result::Result<yamaa::En
     Ok(engine(&version, functions, progress, partitions))
 }
 
-/// Run a cancellable call of the engine its `settings` configure, with the
-/// R interrupt probe behind its token and, when `functions`, the installed
-/// project functions. Once the call returns the token is polled once more,
-/// so an interrupt that arrived as it returned still cancels it (D186).
+/// Once the call returns the token is polled once more, so an interrupt that
+/// arrived as it returned still cancels it (D186).
 fn called<T>(
     settings: &List,
     functions: bool,
@@ -296,7 +268,6 @@ fn called<T>(
     answer.map_err(Refusal::from)
 }
 
-/// What an R external pointer holds: a result or a plans holder.
 enum Value {
     Check(Mutex<yamaa::Check>),
     Run(Mutex<yamaa::Run>),
@@ -323,8 +294,7 @@ impl Value {
 }
 
 /// One owner per R external pointer: dropping the pointer drops the owner,
-/// and lookups go through the registry, never the pointee. Each owner counts
-/// in the census while it lives.
+/// and lookups go through the registry, never the pointee.
 struct Holder {
     value: Rc<Value>,
     identity: Cell<usize>,
@@ -343,7 +313,6 @@ impl Drop for Holder {
     }
 }
 
-/// Hold `value` in a new R external pointer.
 fn store(value: Value) -> std::result::Result<Robj, Refusal> {
     let kind = value.kind();
     let holder = ExternalPtr::new(Holder {
@@ -361,8 +330,6 @@ fn store(value: Value) -> std::result::Result<Robj, Refusal> {
     Ok(holder.into_robj())
 }
 
-/// The value of `kind` an R external pointer holds; `what` names the kind in
-/// a refusal.
 fn held(robj: &Robj, kind: HandleKind, what: &str) -> std::result::Result<Rc<Value>, Refusal> {
     let identity = address(robj).map_err(Refusal::State)?;
     HANDLES
@@ -371,8 +338,7 @@ fn held(robj: &Robj, kind: HandleKind, what: &str) -> std::result::Result<Rc<Val
         .ok_or_else(|| Refusal::State(format!("unknown {what} handle")))
 }
 
-/// A result, unless another call holds it (D258): `noun` names its kind in
-/// words.
+/// A result, unless another call holds it (D258).
 fn locked<'a, T>(
     value: &'a Mutex<T>,
     noun: &str,
@@ -382,9 +348,8 @@ fn locked<'a, T>(
         .map_err(|_| Refusal::State(format!("{noun} handle is in use or poisoned")))
 }
 
-/// Read the run an R external pointer holds with `read`. A streamed run
-/// nobody started to read runs whole first; one whose stream has not ended,
-/// or that was cancelled, refuses.
+/// A streamed run nobody started to read runs whole first; one whose stream
+/// has not ended, or that was cancelled, refuses.
 fn read_run<T>(
     handle: &Robj,
     read: impl FnOnce(&yamaa::Run) -> std::result::Result<T, Refusal>,
@@ -397,7 +362,6 @@ fn read_run<T>(
     }
 }
 
-/// Read the check an R external pointer holds with `read`.
 fn read_check<T>(
     handle: &Robj,
     read: impl FnOnce(&yamaa::Check) -> T,
@@ -408,7 +372,6 @@ fn read_check<T>(
     }
 }
 
-/// Read the project run an R external pointer holds with `read`.
 fn read_project_run<T>(
     handle: &Robj,
     read: impl FnOnce(&yamaa::ProjectRun) -> std::result::Result<T, Refusal>,
@@ -419,7 +382,6 @@ fn read_project_run<T>(
     }
 }
 
-/// Read the member `name` of the project run an R external pointer holds.
 fn read_member<T>(
     handle: &Robj,
     name: &Raw,
@@ -428,7 +390,6 @@ fn read_member<T>(
     read_project_run(handle, |runs| read(runs.member(&text(name)?)?))
 }
 
-/// Read the submission an R external pointer holds with `read`.
 fn read_submission<T>(
     handle: &Robj,
     read: impl FnOnce(&yamaa::Submission) -> T,
@@ -439,7 +400,6 @@ fn read_submission<T>(
     }
 }
 
-/// Read the selftest an R external pointer holds with `read`.
 fn read_selftest<T>(
     handle: &Robj,
     read: impl FnOnce(&yamaa::SelfTest) -> std::result::Result<T, Refusal>,
@@ -450,7 +410,6 @@ fn read_selftest<T>(
     }
 }
 
-/// A table as a data frame, or `NULL` for none.
 fn table(table: Option<&yamaa::Table>) -> std::result::Result<Robj, Refusal> {
     match table {
         Some(table) => Ok(crate::public_table::frame(table)?),
@@ -463,8 +422,6 @@ fn lines(summary: &yamaa::Summary) -> Robj {
     Strings::from_values(summary.lines().collect::<Vec<_>>()).into_robj()
 }
 
-/// Save a result with `save`, with the R interrupt probe behind the call's
-/// token.
 fn save(
     save: impl FnOnce(&CancellationToken) -> std::result::Result<Vec<String>, Refusal>,
 ) -> std::result::Result<Robj, Refusal> {
@@ -518,8 +475,6 @@ fn check_summary(handle: Robj) -> List {
     reply(|| read_check(&handle, |check| lines(&check.summary())))
 }
 
-/// The printed line of a lazy specification object, which has read nothing
-/// (D37): `yamaa spec <path>`, with the path as given.
 #[extendr]
 fn spec_summary(specification: Raw) -> List {
     reply(|| {
@@ -529,7 +484,6 @@ fn spec_summary(specification: Raw) -> List {
     })
 }
 
-/// The printed line of a lazy project object: `yamaa project <path>`.
 #[extendr]
 fn project_summary(project: Raw) -> List {
     reply(|| {
@@ -540,10 +494,9 @@ fn project_summary(project: Raw) -> List {
 }
 
 /// The holder for the compiled plans one lazy object keeps between its runs
-/// (#2821): `handle` while it is live, else a new empty one. A lazy object
-/// passes `NULL` before its first run; a handle restored by `readRDS`, an
-/// `.RData` file or another R process has expired, so the restored object
-/// starts afresh (#3069). Creating a holder reads nothing.
+/// (#2821): `handle` while it is live, else a new empty one. A handle restored
+/// by `readRDS`, an `.RData` file or another R process has expired, so the
+/// restored object starts afresh (#3069).
 #[extendr]
 fn plans(handle: Robj) -> List {
     reply(|| {
@@ -554,9 +507,8 @@ fn plans(handle: Robj) -> List {
     })
 }
 
-/// The holder a lazy object passes, or none for a one-shot run. Nothing
-/// borrows a holder mutably, so a run started from a project function shares
-/// it too.
+/// Nothing borrows a holder mutably, so a run started from a project function
+/// shares it too.
 fn held_plans(plans: &Robj) -> std::result::Result<Option<Rc<Value>>, Refusal> {
     if plans.is_null() {
         return Ok(None);
@@ -564,7 +516,6 @@ fn held_plans(plans: &Robj) -> std::result::Result<Option<Rc<Value>>, Refusal> {
     held(plans, HandleKind::Plans, "plans").map(Some)
 }
 
-/// The plans a holder keeps.
 fn plans_of(holder: &Option<Rc<Value>>) -> Option<&yamaa::Plans> {
     match holder.as_deref() {
         Some(Value::Plans(plans)) => Some(plans),
@@ -678,14 +629,12 @@ fn odm_limit_value(value: &Robj) -> yamaa::ContextValue {
     } else if let Some(value) = value.as_real() {
         V::Float(value)
     } else if let Ok(value) = crate::function_callback::text_at(value, 0) {
-        // Checked text: one that is not readable is no number either.
         V::Text(value)
     } else {
         V::Text("non-numeric value".into())
     }
 }
 
-/// Each element of a list of raw UTF-8 vectors as text.
 fn texts(value: &Robj) -> std::result::Result<Vec<String>, Refusal> {
     let list = value
         .as_list()
@@ -700,8 +649,6 @@ fn texts(value: &Robj) -> std::result::Result<Vec<String>, Refusal> {
         .collect()
 }
 
-/// The lint result of every file `paths` names, fixing them first when `fix`
-/// is true; a file that cannot be read or admitted refuses with its issues.
 #[extendr]
 fn lint(paths: Robj, fix: bool) -> List {
     reply(|| store(Value::Lint(yamaa::lint(&texts(&paths)?, fix)?)))
@@ -742,15 +689,14 @@ fn lint_summary(handle: Robj) -> List {
 }
 
 /// The JSON Schema of a file type as canonical JSON text, one character
-/// string (#3030 D149); a type the facade does not know refuses with its
-/// issue.
+/// string (#3030 D149).
 #[extendr]
 fn schema(file_type: Raw) -> List {
     reply(|| Ok(r!(yamaa::schema(&text(&file_type)?)?)))
 }
 
-/// The condition catalogue (#3700) as a data frame: every condition the
-/// engine may report, and every condition a release retired.
+/// The condition catalogue (#3700): every condition the engine may report,
+/// and every condition a release retired.
 #[extendr]
 fn conditions() -> List {
     reply(|| table(Some(&yamaa::conditions().table())))
@@ -761,17 +707,12 @@ fn run_status(handle: Robj) -> List {
     reply(|| read_run(&handle, |run| Ok(r!(run.status().as_str()))))
 }
 
-/// What a streamed run's output reads as: its stream, the table it kept once
-/// it ran whole, or none for a failed run.
 enum StreamedOutput {
     Stream,
     Kept(yamaa::Table),
     Failed,
 }
 
-/// A run's output: a data frame, or for a streamed run its Arrow C stream
-/// (#3697), which produces the output as it is read; `NULL` for a failed
-/// run.
 #[extendr]
 fn run_output(handle: Robj) -> List {
     reply(|| {
@@ -812,7 +753,6 @@ fn run_report(handle: Robj) -> List {
     reply(|| read_run(&handle, |run| table(run.report())))
 }
 
-/// The time each phase of the run took (#3762).
 #[extendr]
 fn run_timings(handle: Robj) -> List {
     reply(|| read_run(&handle, |run| table(Some(&run.timings().table()))))
@@ -891,7 +831,6 @@ fn project_run(project: Raw, section: Robj, plans: Robj, settings: List) -> List
                 .project(&project)
                 .set_section(section.as_deref())
                 .cancel_with(token);
-            // Only an unknown section refuses the call with issues.
             match plans {
                 Some(plans) => request.reusing(plans),
                 None => request,
@@ -941,7 +880,6 @@ fn project_run_member_timings(handle: Robj, name: Raw) -> List {
     reply(|| read_member(&handle, &name, |run| table(Some(&run.timings().table()))))
 }
 
-/// One member's printed lines, its run's under its name (D37).
 #[extendr]
 fn project_run_member_summary(handle: Robj, name: Raw) -> List {
     reply(|| read_member(&handle, &name, |run| Ok(lines(&run.summary()))))
@@ -973,7 +911,6 @@ fn project_run_save(handle: Robj) -> List {
     })
 }
 
-/// The printed lines, with one line per member (D37).
 #[extendr]
 fn project_run_summary(handle: Robj) -> List {
     reply(|| read_project_run(&handle, |runs| Ok(lines(&runs.summary()))))
@@ -1046,8 +983,7 @@ fn submission_summary(handle: Robj) -> List {
     reply(|| read_submission(&handle, |submission| lines(&submission.summary())))
 }
 
-/// Run every selftest case through this engine as the R host, with R's
-/// `version`, such as `4.6.1` (#3030 D28, D119).
+/// Run every selftest case through this engine as the R host (#3030 D28, D119).
 #[extendr]
 fn selftest(version: Raw) -> List {
     reply(|| {
@@ -1069,15 +1005,13 @@ fn selftest_cases(handle: Robj) -> List {
     reply(|| read_selftest(&handle, |selftest| table(Some(&selftest.table()))))
 }
 
-/// The engine information that ran the cases, as `yamaa_info()` gives it.
 #[extendr]
 fn selftest_info(handle: Robj) -> List {
     reply(|| read_selftest(&handle, |selftest| Ok(info_list(selftest.info()))))
 }
 
-/// The engine information as a named list in the facade's field order, with
-/// `host_version` `NULL` when the facade has none: the one construction that
-/// `yamaa_info()` and a selftest's `info` share (D41).
+/// The engine information as a named list in the facade's field order: the
+/// one construction that `yamaa_info()` and a selftest's `info` share (D41).
 fn info_list(info: &yamaa::Info) -> Robj {
     let host_version = info
         .host_version
@@ -1094,8 +1028,7 @@ fn info_list(info: &yamaa::Info) -> Robj {
     .into_robj()
 }
 
-/// What this engine is and where it runs, as the R host with R's `version`,
-/// such as `4.6.1` (D41, P-INFO-1).
+/// What this engine is and where it runs, as the R host (D41, P-INFO-1).
 #[extendr]
 fn info(version: Raw) -> List {
     reply(|| {
@@ -1104,16 +1037,13 @@ fn info(version: Raw) -> List {
     })
 }
 
-/// The printed report's lines (D37, D119), which `format()` returns.
 #[extendr]
 fn selftest_summary(handle: Robj) -> List {
     reply(|| read_selftest(&handle, |selftest| Ok(lines(&selftest.summary()))))
 }
 
 /// The command line run as the R host (`cli.entries`): the runtime of
-/// `yamaa_cli()`, which names this host and R's version, and whose engines
-/// are the ones every other call builds, with the installed project
-/// functions.
+/// `yamaa_cli()`.
 struct CommandLine {
     version: String,
     functions: Arc<Functions>,
@@ -1124,8 +1054,7 @@ impl yamaa::cli::Runtime for CommandLine {
         (yamaa::Host::R, Some(self.version.clone()))
     }
 
-    /// The engine every call builds, with the installed project functions;
-    /// a run never settles functions here, so none are asked for.
+    /// A run never settles functions here, so none are asked for.
     fn options(&self, _: Option<&yamaa::cli::Functions<'_>>) -> Result<EngineOptions, String> {
         let functions: Arc<dyn yamaa::ProjectFunctions> = self.functions.clone();
         Ok(
@@ -1143,11 +1072,11 @@ impl yamaa::cli::Runtime for CommandLine {
     }
 }
 
-/// R's standard output diverted to standard error for as long as it lives,
-/// as `sink(stderr())` diverts it: what a project function prints while a
-/// command runs reaches standard error, and the command's own output stays
-/// whole. Its end also ends every diversion begun meanwhile, so a command
-/// called by a project function writes where that function prints.
+/// R's standard output diverted to standard error for as long as it lives:
+/// what a project function prints while a command runs reaches standard
+/// error, and the command's own output stays whole. Its end also ends every
+/// diversion begun meanwhile, so a command called by a project function
+/// writes where that function prints.
 struct DivertedStdout {
     depth: i32,
 }
@@ -1173,14 +1102,7 @@ impl Drop for DivertedStdout {
 
 /// One command of the command line, run as the R host (`cli.entries`):
 /// `arguments` are the words after the program name, as the `yamaa` binary
-/// takes them. The command runs over this R's engine, with the project
-/// functions installed here, and prints what the binary prints on R's
-/// standard output and standard error once it ran, except `--verbose`
-/// progress lines, which reach standard error as they happen. While it
-/// runs, R's standard output is diverted to standard error, as in the
-/// standalone binary's worker. It answers
-/// the binary's exit status, 0, 1 or 2. A cancelled command prints nothing
-/// and signals the interrupt, as every call does.
+/// takes them. It answers the binary's exit status, 0, 1 or 2.
 #[extendr]
 fn cli(arguments: Robj, version: Raw, capabilities: Robj) -> List {
     reply(|| {

@@ -1,9 +1,6 @@
 //! An input whose path ends in `.xml` is read by the ODM source profile
-//! (INPUT-1, ODM-1, #3030 D26): a 1.0 specification reads an ODM 1.3 or 2.0
-//! snapshot into the clinical-item table that `read_odm` gives, with no host
-//! script converting it first. An `odm` read binds the table's eleven fields
-//! (NAME-8), an input that no `odm` read names reads every column, and the
-//! profile's refusals name the input at `input.<dataset>.path`.
+//! (INPUT-1, ODM-1, #3030 D26) into the clinical-item table that `read_odm`
+//! gives. An `odm` read binds the table's eleven fields (NAME-8).
 #![cfg(all(feature = "yaml", feature = "odm"))]
 
 use arrow_array::{Array, ListArray, StringArray};
@@ -38,7 +35,6 @@ fn engine() -> Engine {
     ))
 }
 
-/// One issue row: condition, rule, spec paths, message and context.
 #[derive(Debug)]
 struct Issue {
     condition: String,
@@ -94,9 +90,6 @@ fn context(json: &str) -> Value {
     yamaa_adapters::json_wire::decode(json).unwrap()
 }
 
-/// An EDC snapshot of two subjects. The first subject's sex carries the audit
-/// record of its correction, and its item group was updated; the second
-/// subject's age is explicitly null.
 const SNAPSHOT: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <ODM xmlns="http://www.cdisc.org/ns/odm/v1.3" ODMVersion="1.3.2"
      FileType="Snapshot" FileOID="EXPORT.1">
@@ -138,7 +131,6 @@ const SNAPSHOT: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 </ODM>
 "#;
 
-/// One record per subject from `odm` reads of an `.xml` input.
 const DEMOGRAPHICS: &str = "yamaa: \"1.0\"\ntype: spec\ndomain: DM\nkeys: [STUDYID, USUBJID]\ninput:\n  ODM: odm.xml\noutput:\n  path: dm.csv\n  columns: [STUDYID, USUBJID, SEX, AGE]\n  report: dm-report.csv\ncolumns:\n  - {name: STUDYID, type: str, label: Study, derivation: ODM.StudyOID}\n  - {name: USUBJID, type: str, label: Subject, derivation: ODM.SubjectKey}\n  - {name: SEX, type: str, label: Sex, derivation: {odm: ODM.IT.SEX}}\n  - {name: AGE, type: int, label: Age, derivation: {odm: ODM.IT.AGE}}\n";
 
 #[test]
@@ -149,7 +141,6 @@ fn odm_reads_bind_the_item_table_of_an_xml_input() {
     let spec = study.path("spec.yaml");
     let engine = engine();
     let token = CancellationToken::new();
-    // Checking reads no input.
     let checked = issues(
         &engine
             .spec(&spec)
@@ -244,7 +235,6 @@ fn an_xml_input_no_odm_read_names_may_declare_an_ordinal() {
     assert_eq!(issue.paths, ["input.ODM.ordinal"]);
 }
 
-/// The one issue of a run of [`DEMOGRAPHICS`] over `odm`.
 fn run_issue(odm: &[u8]) -> Issue {
     let study = Study::new();
     study.write("odm.xml", odm);

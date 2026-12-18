@@ -1,10 +1,10 @@
 //! ODM XML clinical items through the reader both hosts' `read_odm` calls:
 //! format detection, plain and gzip TAR member selection, the XML tokenizer
-//! and the clinical-item table, under the default options. That reader takes a
-//! path, so each input is first written to one scratch file. Its `.xml` name
-//! leaves the format to the reader's content detection. The same bytes then
-//! go through the shared source decode as a specification's `.xml` input,
-//! which reads them as XML alone, as an ordinary and as an ODM input.
+//! and the clinical-item table. That reader takes a path, so each input is
+//! first written to one scratch file. Its `.xml` name leaves the format to the
+//! reader's content detection. The same bytes then go through the shared
+//! source decode as a specification's `.xml` input, which reads them as XML
+//! alone.
 #![no_main]
 
 use std::{path::PathBuf, sync::LazyLock};
@@ -17,7 +17,6 @@ use yamaa_core::{
 };
 use yamaa_fuzz::{decode, source};
 
-/// One scratch file per fuzzing process, rewritten for each input.
 static SCRATCH: LazyLock<PathBuf> = LazyLock::new(|| {
     std::env::temp_dir().join(format!("yamaa-fuzz-odm-{}.xml", std::process::id()))
 });
