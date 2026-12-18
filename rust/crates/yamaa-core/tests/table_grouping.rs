@@ -115,6 +115,8 @@ fn grouping_distinguishes_adjacent_large_integers_and_empty_snapshots() {
     assert!(empty.reads.borrow().is_empty());
 }
 
+/// A row count no memory holds is refused as an allocation before a port
+/// can be read.
 #[test]
 fn grouping_refuses_an_unallocatable_row_count_before_reads() {
     struct Huge(TableSchema);
