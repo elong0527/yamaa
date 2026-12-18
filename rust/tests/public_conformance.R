@@ -48,8 +48,7 @@ move_inputs <- function(source, target) {
   if (!dir.exists(source)) stop("missing fresh R inputs; regenerate the conformance plan: ", source)
   dir.create(dirname(target), recursive=TRUE, showWarnings=FALSE)
   if (file.rename(source, target)) return(invisible(TRUE))
-  # file.rename() cannot move a directory across filesystems, so fall back
-  # to copying the staged tree into place and deleting the original.
+# file.rename() cannot move a directory across filesystems.
   copy_tree(source, target)
   unlink(source, recursive=TRUE, force=TRUE)
   if (dir.exists(source)) stop("could not move staged R inputs to execution work: ", source)
@@ -57,8 +56,7 @@ move_inputs <- function(source, target) {
 }
 # R exchanges int and float as double, so a public table cannot tell them
 # apart by class. Each column's kind is its declared type: the
-# specification's for an output, CHECK-24's for the run report. A column's
-# R class must agree with its kind, and every cell must convert exactly.
+# specification's for an output, CHECK-24's for the run report.
 report_types <- c(ARTIFACT="str", KIND="str", SPEC_PATH="str", NAME="str", ID="str", TARGET="str",
   RULE="str", SEVERITY="str", OUTCOME="str", CONDITION="str", COUNT="int", TOTAL="int", KEYS="str",
   DETAILS="str")
@@ -97,8 +95,6 @@ public_table <- function(frame, types) {
   list(columns=lapply(seq_along(frame), function(index) as.list(c(names(frame)[[index]], types[[index]]))),
     rows=lapply(seq_len(nrow(frame)), function(row) lapply(seq_along(frame), function(column) cell(frame[[column]], row, types[[column]]))))
 }
-# The declared types of the output columns, from the composed specification
-# the engine resolves for the entry: its own declarations and its parents'.
 declared_types <- function(spec, columns) {
   resolved <- spec$resolve()
   entry <- Filter(function(item) identical(item$entry, resolved$entry), resolved$entries)
@@ -111,11 +107,10 @@ declared_types <- function(spec, columns) {
   types[columns]
 }
 # The paths a save returned, relative to the case's root, so a record reads
-# the same on every machine, container and operating system. save() returns
-# absolute paths with forward slashes. A path that has a backslash, or that
-# is not below the case, stays as returned, for the comparator to refuse.
-# On Windows, whose file names ignore letter case, the root compares without
-# it, as Python's paths do there.
+# the same on every machine. A path that has a backslash, or that is not below
+# the case, stays as returned, for the comparator to refuse. On Windows, whose
+# file names ignore letter case, the root compares without it, as Python's
+# paths do there.
 relative_paths <- function(paths, case) {
   root <- paste0(case, "/")
   fold <- if (.Platform$OS.type == "windows") tolower else identity
@@ -126,22 +121,18 @@ relative_paths <- function(paths, case) {
 issue_rows <- function(frame) lapply(seq_len(nrow(frame)), function(index) list(
   phase=frame$phase[[index]], condition=frame$condition[[index]], rule=frame$rule[[index]],
   spec_paths=as.list(frame$spec_paths[[index]]), context=raw_json(frame$context[[index]])))
-# How a run got its plan, from its private observations: compiled, refused or
-# reused, or NULL when they name none. The measurements close the
-# observations, so their plan is the last one named. Match and slice bytes. On
-# Windows, R's default regular expressions count UTF-16 code units, two for a
-# character outside the Basic Multilingual Plane, while a character slice
-# counts it once: each one before the plan (an emoji in an output table or a
-# saved file) would move the slice one character on.
+# The measurements close the observations, so their plan is the last one
+# named. Match and slice bytes: on Windows, R's default regular expressions
+# count UTF-16 code units, two for a character outside the Basic Multilingual
+# Plane, while a character slice counts it once.
 observed_plan <- function(text) {
   found <- regmatches(text, gregexpr('"plan":"[a-z]+"', text, useBytes=TRUE))[[1L]]
   if (!length(found)) return(NULL)
   sub('^"plan":"([a-z]+)"$', "\\1", found[[length(found)]])
 }
-# A planned build runs one specification, with the project the plan names in
-# its environment column. Generated metamorphic variants are not listed in
-# their project, so project builds use the package's spec-with-project
-# constructor, the one project$spec(name) returns for a listed specification.
+# Generated metamorphic variants are not listed in their project, so project
+# builds use the package's spec-with-project constructor, the one
+# project$spec(name) returns for a listed specification.
 open_spec <- function(case, specification, project) {
   path <- file.path(case, specification)
   if (is.null(project)) return(yamaa_spec(path))
@@ -184,21 +175,17 @@ run_conformance <- function(args = commandArgs(trailingOnly = TRUE)) {
     issues <- issue_rows(built$issues)
     output <- built$output
     types <- if (is.null(output)) NULL else declared_types(spec, names(output))
-    # The run report is a compared table like the output, as in the Python
-    # runner. Its check rows follow column declaration order (CHECK-23), so a
-    # key-order variant compares them without their order.
+    # The run report's check rows follow column declaration order (CHECK-23),
+    # so a key-order variant compares them without their order.
     tables <- list(output=public_table(output, types),
       report=public_table(built$report, report_types))
-    # A save returns the paths it wrote, in publication order; a refused save
-    # signals yamaa_error with the paths it wrote first. The record keeps the
-    # run's issues, and the paths relative to the case's root.
+    # A refused save signals yamaa_error with the paths it wrote first.
     paths <- NULL
     saved <- if (length(issues)) FALSE else tryCatch({paths <- built$save(); TRUE},
       yamaa_error=function(error) { paths <<- error$paths; FALSE })
     list(issues=issue_rows(built$issues), tables=tables, saved=saved,
       paths=if (is.null(paths)) NULL else as.list(relative_paths(paths, case)))
   }
-  # The bytes of every regular file in a case; staged links are skipped.
   case_files <- function(case) {
     paths <- sort(list.files(case, recursive=TRUE, all.files=TRUE, no..=TRUE))
     paths <- paths[!nzchar(Sys.readlink(file.path(case, paths)))]

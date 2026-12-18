@@ -1,7 +1,5 @@
 """Run a local evaluation job with task evidence saved before execution.
 
-    python -m evaluations.harbor.run -c <generated-job.json>
-
 The job owns a copy of each task, including its metadata. Later builds cannot
 change its inputs or provenance, even when setup fails before verification.
 Completed model jobs are uploaded privately to yamaa on Harbor Hub. After

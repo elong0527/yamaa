@@ -4,30 +4,19 @@ The command line's public conformance runner (#3060). It reads the plan that
 `python -m tools.conformance.public_conformance plan` writes, stages each
 benchmark without its expected files, runs the binary with `--format json` for
 each call the plan gives the command line, and records the exit status,
-standard error and the JSON document of each run: its `status`, its issues and
-the `paths` its save wrote, in publication order. As the Python and R runners
-do (#3312), the record keeps those paths relative to the case's root, so it
-reads the same on every machine, container and operating system; the document
-stands in for the standard output it was read from, whose paths are absolute.
-Run it with python -I: it needs the standard library alone, and the comparator
-stays the only reader of expected truth.
+standard error and the JSON document of each run. As the Python and R runners
+do (#3312), the record keeps the paths a save wrote relative to the case's
+root. Run it with python -I: it needs the standard library alone, and the
+comparator stays the only reader of expected truth.
 
 The plan excludes, for the command line, each benchmark whose project supplies
-project functions: these runs start no interpreter worker, the binary's way
-to a project function, so a specification that calls one fails before it
-reads data (#3030 section 2.3). Each excluded benchmark still gets a record
-that names the reason.
+project functions: these runs start no interpreter worker, so a specification
+that calls one fails before it reads data (#3030 section 2.3).
 
-Each call is `yamaa run SPEC`, or `yamaa run PROJECT --spec NAME` for a
-benchmark with a project. The binary dispatches on the type a PATH declares
-in its `type:` header and reads only 1.x files (#3030 D122, D125), so until
-the corpus moves to 1.0 the runner runs converted copies, which
-`python -m tools.commands.cli_conformance` writes and plans before it runs
-this runner over them. Each run must exit with status 0 or 1 and print one
-JSON document; any other run, such as one that exits 2 because the command
-line could not run it as asked (D68), makes its record an error. The
-comparator, `python -m tools.conformance.public_conformance compare`, judges
-the records against the expected files.
+The binary reads only 1.x files (#3030 D122, D125), so the runner runs
+converted copies, which `python -m tools.commands.cli_conformance` writes.
+Each run must exit with status 0 or 1 and print one JSON document; any other
+run, such as one that exits 2 (D68), makes its record an error.
 """
 
 from __future__ import annotations
@@ -39,7 +28,6 @@ import subprocess
 from pathlib import Path
 
 PROTOCOL = "public-conformance/1"
-# Seconds one run may take before it is an error.
 TIMEOUT = 600
 
 
@@ -51,7 +39,6 @@ def write_json(path, value):
 
 
 def invoke(binary, arguments, cwd):
-    """Run the binary once: its exit status and both streams as text."""
     result = subprocess.run(
         [binary, *arguments],
         cwd=cwd,
@@ -67,7 +54,6 @@ def invoke(binary, arguments, cwd):
 
 
 def observe(example, fixtures, work, binary):
-    """The record of one planned benchmark."""
     record = {"example": example["name"], "excluded": None, "calls": [], "error": None}
     planned = example["cli"]
     if planned["excluded"]:
@@ -94,9 +80,6 @@ def observe(example, fixtures, work, binary):
 
 
 def document(ran, stdout, case):
-    """The result document a run printed: exactly one JSON object, on one
-    line, with its `status`, `issues` and `paths`, after which it exited with
-    status 0 or 1. Its `paths` are kept relative to `case`."""
     if ran["exit_status"] not in (0, 1):
         raise ValueError(
             f"yamaa exited with status {ran['exit_status']}: {ran['stderr']}"
@@ -120,9 +103,8 @@ def relative(paths, case):
 
     The binary prints absolute paths with forward slashes (D38). A path that
     has a backslash or a `..` part, or that is not below the case, stays as
-    printed, for the comparator to refuse, as the Python and R runners keep
-    it. The comparison is of spellings alone, so `..` would otherwise climb
-    out of the case unnoticed.
+    printed, for the comparator to refuse. The comparison is of spellings
+    alone, so `..` would otherwise climb out of the case unnoticed.
     """
 
     def one(path):
@@ -137,7 +119,6 @@ def relative(paths, case):
 
 
 def state(record):
-    """excluded, observed or error."""
     if record["error"]:
         return "error"
     if record["excluded"]:

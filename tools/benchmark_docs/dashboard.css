@@ -1,21 +1,16 @@
 /* Benchmark dashboard styles.
  *
- * Palette note (the single home for this rule; it is not in AGENTS.md):
- * the palette is the one docs/stylesheets/extra.css gives the Material pages,
- * sampled from the hex logo, and the font stacks are the ones Material falls
- * back to with `font: false`. Both halves of the site therefore render in the
- * same colors and the same typeface, and a page still opens from disk with
- * no network request. The tokens below that mirror extra.css are --brand
- * (#2d5f8a, --yamaa-blue) and --brand-deep (#1f3a5c, --yamaa-navy).
- * Change a value here and change it there.
+ * The palette is the one docs/stylesheets/extra.css gives the Material pages,
+ * and the font stacks are the ones Material falls back to with `font: false`,
+ * so a page still opens from disk with no network request. The tokens below
+ * that mirror extra.css are --brand (#2d5f8a, --yamaa-blue) and --brand-deep
+ * (#1f3a5c, --yamaa-navy). Change a value here and change it there.
  */
 :root {
   color-scheme: light;
   --ink: #1b2a3c;
   --muted: #5a6a7d;
   --brand: #2d5f8a;
-  /* Nothing here paints navy now that the bar is white, but the token stays:
-     it is --yamaa-navy from extra.css. */
   --brand-deep: #1f3a5c;
   --line: #d5dfea;
   --surface: #fff;
@@ -39,9 +34,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, [tabindex]:focus-vi
 .skip-link:focus { top: 10px; }
 .page-header { background: var(--surface); border-bottom: 1px solid var(--line); }
 .brand-row, .title-row, .comparison-bar, .panel-header, .section-header, .file-heading, .page-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-/* The same white bar the Material pages carry, so the benchmark reads as part
-   of the documentation site rather than as a separate one. A white bar on a
-   white page needs the hairline to read as a bar at all. */
+/* A white bar on a white page needs the hairline to read as a bar at all. */
 .brand-row { padding: 10px 28px; background: var(--surface); color: var(--on-bar); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 9px; color: var(--on-bar); font-weight: 700; font-size: 15px; letter-spacing: .03em; text-decoration: none; }
 .brand-mark { width: 26px; height: 26px; border-radius: 6px; object-fit: cover; }
@@ -237,7 +230,6 @@ body.has-js .subject-button { color: var(--brand); text-decoration: underline; t
   .datasets { gap: 16px; }
 }
 
-/* The review ask, and the chips that mark what it covers */
 .review-ask { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; padding: 12px 18px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--brand); border-radius: 8px; font-size: 15px; line-height: 1.5; }
 .review-ask > .review-chip { margin-top: 2px; }
 .review-ask-body { min-width: 0; }
@@ -250,7 +242,6 @@ body.has-js .subject-button { color: var(--brand); text-decoration: underline; t
 .review-chip { flex-shrink: 0; border-radius: 999px; padding: 2px 10px; background: var(--brand); color: #fff; font-size: 12px; font-weight: 650; letter-spacing: .02em; white-space: nowrap; }
 .section-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
 
-/* The review survey: fixed choices and one free-text box */
 .review-form { display: grid; gap: 14px; padding: 4px 0 12px; font-size: 15px; }
 .review-question { margin: 0; padding: 0; border: 0; min-width: 0; }
 .review-question legend { padding: 0; margin-bottom: 8px; line-height: 1.5; }
@@ -278,7 +269,6 @@ body.has-js .subject-button { color: var(--brand); text-decoration: underline; t
 .review-skip { background: white; color: var(--brand-deep); }
 .review-skip:hover { background: #e8f0f8; }
 
-/* Human review and assessment: one tab row, optionally side by side */
 .discussion-panel { margin: 26px 0 22px; }
 .discussion-panel .panel-header { flex-wrap: wrap; }
 .discussion-body { padding: 6px 18px 18px; }

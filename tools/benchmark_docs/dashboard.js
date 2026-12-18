@@ -7,7 +7,6 @@ const specification = document.getElementById("specification");
 const workbench = document.querySelector(".workbench");
 const specResizer = document.getElementById("spec-resizer");
 sidebarToggle.hidden = false;
-// The specification starts collapsed; the toggle reveals it on demand.
 specification.hidden = true;
 workbench.classList.add("without-sidebar");
 sidebarToggle.setAttribute("aria-expanded", "false");

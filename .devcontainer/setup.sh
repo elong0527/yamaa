@@ -7,7 +7,6 @@ export PATH="$repository_root/python/.venv/bin:$HOME/.local/bin:$PATH"
 export R_LIBS_USER="${R_LIBS_USER:-$HOME/R/library}"
 mkdir -p "$HOME/.local/bin" "$R_LIBS_USER"
 
-# Codespaces supplies the complete repository checkout as the workspace.
 # Resolve the latest stable CPython, rather than the base image's system Python.
 uv python install --default --force 3
 uv venv --clear --seed --python "$HOME/.local/bin/python3" python/.venv
@@ -41,12 +40,9 @@ printf '\nInstalling Claude Code and Codex...\n'
 npm install --global --prefix "$HOME/.local" @anthropic-ai/claude-code @openai/codex
 
 printf '\nInstalling Muse Code...\n'
-# Muse Code is Meta's terminal-first multi-agent coding CLI. Its official
-# installer lands the `muse` launcher in ~/.local/bin, which is already on
-# PATH here, so it writes no shell-profile lines; MUSE_NO_MODIFY_PATH keeps
-# it from editing profiles if that ever changes. The installer itself takes
-# no input. Using Muse Code needs each attendee's own sign-in and plan --
-# the image carries no credentials.
+# Muse Code's official installer lands the `muse` launcher in ~/.local/bin,
+# which is already on PATH here; MUSE_NO_MODIFY_PATH keeps it from editing
+# profiles. The image carries no credentials.
 curl -fsSL https://dev.meta.ai/install.sh | MUSE_NO_MODIFY_PATH=1 bash
 
 printf '\nCloning the latest Pilot 7 synthetic data repository beside yamaa...\n'
@@ -82,8 +78,6 @@ cat > "$(dirname "$repository_root")/.vscode/settings.json" <<SETTINGS
 SETTINGS
 
 printf '\nBuilding the Python package and installing repository tools...\n'
-# The owned setup command installs yamaa and Polars along with the locked
-# development tools, using the Rust toolchain declared by the checkout.
 make setup
 RUSTUP_TOOLCHAIN="$(python -c 'from tools.ci.toolchain import channel; print(channel())')"
 export RUSTUP_TOOLCHAIN

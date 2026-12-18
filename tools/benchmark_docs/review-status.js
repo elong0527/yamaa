@@ -1,10 +1,9 @@
 "use strict";
 
-// Filters the status table of the review page, so reviewers find the
-// benchmarks they need to align on, such as every adam benchmark that needs
-// rework. Each control is named after a data attribute of the rows: a choice
-// must equal it, and typed text must occur in it. The address keeps the
-// filters, so a filtered table can be shared as a link.
+// Filters the status table of the review page. Each control is named after a
+// data attribute of the rows: a choice must equal it, and typed text must occur
+// in it. The address keeps the filters, so a filtered table can be shared as a
+// link.
 (() => {
   const form = document.querySelector(".review-filter");
   if (!form) return;

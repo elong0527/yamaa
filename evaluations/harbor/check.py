@@ -4,10 +4,7 @@
 the request the benchmark fixes (`scaffold.py`), the names a prompt never
 says, the README, and what a trace may cite. This file needs only the
 standard library and `brief.py`, so the same checks run in the writer's
-sandbox, in the writing task's verifier, and in the repository tests::
-
-    python3 check.py full full.md --data check.json [--trace trace.json]
-    python3 check.py conventions conventions.md --full full.md
+sandbox, in the writing task's verifier, and in the repository tests.
 
 With `--reward` it writes Harbor's `reward.json` and exits 0 either way: a
 prompt that fails its checks scores 0 rather than erroring the verifier.
@@ -31,11 +28,10 @@ UNSAID = re.compile(
     r"|derivations?)\b|\bR0\d\d\b|\bREQ-\d+",
     re.IGNORECASE,
 )
-# Wording that tells the agent how to compute rather than what a value is:
-# joins, filters, sorting, keeping a record, loops, steps and code. Literal
-# values are set aside first (`_prose`), so a "FILTER" label is not wording,
-# and a join that names both inputs, `Join AE to DM on USUBJID`, reads
-# `Join to on`.
+# Wording that tells the agent how to compute rather than what a value is.
+# Literal values are set aside first (`_prose`), so a "FILTER" label is not
+# wording, and a join that names both inputs, `Join AE to DM on USUBJID`,
+# reads `Join to on`.
 PROCEDURE = re.compile(
     r"\b(?:left|right|inner|outer|full|cross|anti|semi)[ -]join\b"
     r"|\bjoin(?:ed|ing|s)?(?: (?:to|with|and|onto|into))? on\b"
@@ -60,14 +56,11 @@ VERBS = re.compile(
     r"|(?:loop|iterate)s?|coalesce[ds]?|deduplicat(?:e|ed|es|ing)|drop|remove",
     re.IGNORECASE,
 )
-# What a conventions prompt may name: a quoted value, an upper-case code or
-# variable, or a number. Each must come from the full prompt.
+# What a conventions prompt may name. Each must come from the full prompt.
 LITERALS = re.compile(r'"[^"]*"|\b[A-Z][A-Z0-9_]+\b|\b\d+(?:\.\d+)?\b')
-# A skeleton placeholder (`scaffold.py`), possibly wrapped across lines.
 PLACEHOLDER = re.compile(r"<[a-z]+(?:\s+[a-z]+)*>")
 WIDTH = 79
 CONVENTIONS_LINES = 20
-# A trace source: `README: "<quote>"`, or a file and what it holds.
 SOURCE = re.compile(r"(?P<file>[^:]+):\s*(?P<ref>.+)", re.DOTALL)
 
 
@@ -92,7 +85,6 @@ def _prose(text: str) -> str:
 
 
 def procedure_problems(text: str) -> list[str]:
-    """Steps, joins, filters, loops or code, which a prompt never gives."""
     return [
         f"reads as a procedure: {match.group(0)!r}"
         for match in PROCEDURE.finditer(words(_prose(text)))
@@ -100,8 +92,6 @@ def procedure_problems(text: str) -> list[str]:
 
 
 def recipe_problems(text: str) -> list[str]:
-    """What every tier keeps to: no harness names or procedure, and lines
-    within 79 columns."""
     problems = [f"names the harness: {m.group(0)!r}" for m in UNSAID.finditer(text)]
     problems += procedure_problems(text)
     problems += [
@@ -113,7 +103,6 @@ def recipe_problems(text: str) -> list[str]:
 
 
 def unsaid_problems(text: str, unsaid: dict[str, str]) -> list[str]:
-    """Fixture identifiers and dates, and names only the specification uses."""
     return [
         f"says {name!r}, {reason}"
         for name, reason in sorted(unsaid.items())
@@ -122,7 +111,6 @@ def unsaid_problems(text: str, unsaid: dict[str, str]) -> list[str]:
 
 
 def full_problems(text: str, data: dict) -> list[str]:
-    """A full prompt against the parts its benchmark fixes."""
     try:
         opening, columns, _, paths = brief.parts(text)
     except ValueError as exc:

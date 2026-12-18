@@ -1,8 +1,5 @@
 """Build language images and check isolation before and after Harbor setup.
 
-    python -m evaluations.harbor.images build
-    python -m evaluations.harbor.images verify --out /tmp/yamaa-image-checks
-
 Verification uses Harbor's pinned OpenCode installer and runner, without a
 remote model or credential. A local deterministic provider checks permissions.
 """

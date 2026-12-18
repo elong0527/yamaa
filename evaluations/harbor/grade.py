@@ -2,9 +2,7 @@
 
 Runs in Harbor's separate verifier container as `/tests/grade.py` and also
 standalone. CSV grading uses the Python standard library; parquet needs
-pyarrow. It checks the submitted files, required script (`result.R` or
-`result.py`), task contract, golden files, and agent trajectory. With
-`--rerun` it also runs that script on original and changed inputs.
+pyarrow.
 
 The reward is 1 only when all of these hold:
 
@@ -69,10 +67,9 @@ CHALLENGE_SEED = 20261001
 _DECLARED_INPUT_CHANGES: (
     dict[str, tuple[frozenset[str], dict[str, dict[str, list[str]]]]] | None
 ) = None
-# How each track's script is run, and what counts as reaching for the other
-# language: running one of its programs in a shell call, or a bridge in the
-# script. Only a call counts: the program's name in a grep pattern, a quoted
-# string, a comment, or a heredoc body is not one.
+# What counts as reaching for the other language: running one of its programs
+# in a shell call, or a bridge in the script. Only a call counts: the program's
+# name in a grep pattern, a quoted string, a comment, or a heredoc body is not one.
 INTERPRETERS = {"r": "Rscript", "python": "python3", "opensas": "opensas"}
 # Protocol 4 applies the same helper-runtime restriction to all tracks.
 ADDITIONAL_RUNTIMES = (
@@ -114,11 +111,8 @@ OTHER_LANGUAGE_IN_SCRIPT = {
     ),
 }
 SHELL_TOOLS = ("bash", "shell", "exec", "terminal", "command")
-# Programs that run the command after them, and shells that run a `-c` script.
 WRAPPERS = {"sudo", "env", "time", "exec", "nohup", "command", "nice", "timeout"}
 WRAPPERS |= {"xargs", "stdbuf", "builtin"}
-# Wrapper options followed by a value: `sudo -u agent`, `nice -n 5`,
-# `timeout -s KILL 60`, `env -u NAME`.
 WRAPPER_VALUE_OPTIONS = {"-u", "-g", "-n", "-s", "-k", "-C", "-p"}
 SHELLS = {"bash", "sh", "dash", "zsh"}
 HEREDOC = re.compile(r"<<(-?)\s*(['\"]?)([\w.-]+)\2")
@@ -240,7 +234,6 @@ def display(value: object) -> str:
 
 
 def grade_output(spec: dict, expected_dir: Path, output_dir: Path) -> dict:
-    """Compare one requested dataset with its golden file."""
     name, keys, types = spec["file"], spec["keys"], spec["types"]
     columns = spec["columns"]
     result: dict = {"file": name, "passed": False, "problems": [], "diffs": []}
@@ -494,7 +487,6 @@ def _program(command: list[str]) -> tuple[str, list[str]]:
 
 
 def other_language_calls(script: str, language: str | None) -> list[str]:
-    """The commands in a shell script that run the other track's language."""
     pattern = OTHER_LANGUAGE_PROGRAMS.get(language or "")
     if pattern is None:
         return []
@@ -553,7 +545,6 @@ def scan_trajectory(path: Path, language: str | None) -> dict:
 
 
 def grade_script(contract: dict, output_dir: Path) -> dict:
-    """The required `result.R`/`result.py` exists and is not empty."""
     name = contract.get("script")
     result: dict = {"file": name, "passed": False, "problems": []}
     if not name:
@@ -754,7 +745,6 @@ def _belongs(usubjid: str, drop: set[str]) -> bool:
 
 
 def _restricted_golden(contract: dict, expected_dir: Path, drop: set[str]) -> dict:
-    """Each golden's rows without the dropped subjects', by file."""
     restricted = {}
     for spec in contract["outputs"]:
         with (expected_dir / spec["file"]).open(newline="", encoding="utf-8") as h:
@@ -1088,7 +1078,7 @@ def _perturb_values(
 
     A benchmark may declare extra measurement columns and exact text
     substitutions in measurements.json. These changes apply only to that
-    benchmark; text substitutions can change a supplied unit or leave it blank.
+    benchmark.
     """
     date_shift = randomizer.randint(1, 7)
     age_shift = randomizer.choice((1, 2, 3))
@@ -1519,7 +1509,6 @@ def main() -> None:
         sandbox.prepare(args.output.parent, args.contract.parent, args.out)
         run = sandbox.run
     contract = json.loads(args.contract.read_text(encoding="utf-8"))
-    # The task's reference solution, beside this file in the verifier image.
     reference = Path(__file__).resolve().parent / "reference" / contract["script"]
     result = grade(
         contract,

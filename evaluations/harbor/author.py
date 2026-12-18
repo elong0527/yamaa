@@ -5,34 +5,14 @@ benchmark's sources (`packet.py`) and nothing it is graded on, with the
 recipe (`prompts/recipe.md`) as its instruction. Solvers that see only a
 candidate prompt and the inputs, as an evaluated agent does, then try it.
 Nothing flows back to a writer: `report` tells the person reviewing the
-candidates which columns the solvers failed. From the repository root::
-
-    python -m evaluations.harbor.author write --model <provider/model>
-    python -m evaluations.harbor.author run -c <out>/write-full/configs/<job>.json
-    python -m evaluations.harbor.author collect <out>/jobs/<job> --into <dir>
-    python -m evaluations.harbor.author solve --prompts <dir> --model <provider/model>
-    python -m evaluations.harbor.author report <out>/jobs/<job>
+candidates which columns the solvers failed.
 
 Without Docker, `prepare` builds the same writer folders, and with
 `--solvers` the candidate solver folders, for agents without a sandbox, and
 `grade` grades the solver folders, rerunning each saved script in a clean
-copy of its folder::
-
-    python -m evaluations.harbor.author prepare --benchmarks <name> --out <dir>
-    python -m evaluations.harbor.author prepare --solvers --prompts <dir> --out <dir>
-    python -m evaluations.harbor.author grade <dir>
-
-`--tier conventions --prompts <dir>` narrows the full prompts in `<dir>`, or
-the committed ones, with the tier contract (`prompts/README.md`) as the
-instruction. These jobs run locally and are never uploaded to Harbor Hub.
-The output directory defaults to `~/.cache/yamaa-harbor/authoring`.
-
-A session that hands the folders to subagents follows the session rules in
-section 7 of the recipe: it proves its base provides `prepare` and `grade`
-before a round, records outside-folder reads without rejecting a candidate
-for the agent guides a runtime requires, checks that its Python provides
-the system prompt's packages before the solvers run, and counts two fresh
-sessions as its two solver attempts where its tool allows no model choice.
+copy of its folder. `--tier conventions` narrows the full prompts with the
+tier contract (`prompts/README.md`) as the instruction. These jobs run
+locally and are never uploaded to Harbor Hub.
 """
 
 from __future__ import annotations
@@ -53,20 +33,13 @@ from evaluations.harbor import grade as grader
 
 HERE = Path(__file__).resolve().parent
 OUT = build.OUT / "authoring"
-# A writer's instruction is the document that defines its prompt tier.
 INSTRUCTIONS = {
     "full": HERE / "prompts" / "recipe.md",
     "conventions": HERE / "prompts" / "README.md",
 }
-# What a passing writing task leaves, required files first; `collect` copies
-# the optional ones when they exist.
 WRITTEN = {"full": ("full.md", "trace.json"), "conventions": ("conventions.md",)}
 OPTIONAL = {"full": ("questions.md",), "conventions": ()}
 VERIFIED = "--reward /logs/verifier/reward.json"
-# What a solver folder's instruction says before the evaluated agent's, which
-# names `/app` paths: the folder stands for `/app`, and the script names its
-# paths relative to the folder and runs from it, as `grade_folders` reruns it
-# in a clean copy of the folder and Harbor's verifier reruns it from `/app`.
 LOCAL_PATHS = (
     "This folder stands for `/app`: below, `/app/input` means `input/`\n"
     "here and `/app/output` means `output/`. Read and write only inside\n"
@@ -130,10 +103,8 @@ def _sources(
     """Write a writer's `sources/`, and `input/` for the full prompt, in
     `folder`; return the full prompt a conventions writer narrows.
 
-    The full prompt is written from the benchmark's sources alone
-    (`packet.py`): no earlier candidate or solver result joins them. The
-    conventions prompt is written from the full prompt alone, the candidate
-    in `prompts/<benchmark>/full.md` or else the committed one.
+    The full prompt is written from the benchmark's sources alone: no
+    earlier candidate or solver result joins them.
     """
     _request(tier, prompts)
     if tier == "full":
@@ -160,11 +131,7 @@ def writing_task(
     *,
     prompts: Path | None = None,
 ) -> Path:
-    """One Harbor task in which an agent writes a benchmark's prompt of
-    `tier` from its sources (`_sources`). The writer's instruction is the
-    document that defines its tier, and the verifier runs `check.py`, which
-    needs no expected data.
-    """
+    """The verifier runs `check.py`, which needs no expected data."""
     _request(tier, prompts)
     task = tasks / f"{benchmark.name}-write-{tier}"
     if task.exists():
@@ -211,9 +178,7 @@ def writing_task(
 def writer_folder(
     benchmark: Path, out: Path, tier: str = "full", *, prompts: Path | None = None
 ) -> Path:
-    """A writer's folder for an agent without a sandbox,
-    `out/<benchmark>-write-<tier>/`: what a writing task's container holds
-    (`_sources`), the instruction, and an empty `output/`."""
+    """A writer's folder for an agent without a sandbox."""
     _request(tier, prompts)
     folder = out / f"{benchmark.name}-write-{tier}"
     if folder.exists():
@@ -237,11 +202,8 @@ def _inputs(benchmark: Path, folder: Path) -> None:
 
 
 def solver_folder(benchmark: Path, candidate: str, language: str, out: Path) -> Path:
-    """A candidate solver's folder for an agent without a sandbox,
-    `out/<benchmark>-candidate-<language>/`, standing for `/app`: the
-    inputs, an empty `output/`, and an instruction that maps the `/app`
-    paths to the folder (`LOCAL_PATHS`), then gives the evaluated agent's
-    instruction verbatim. No grading file or task page is in it."""
+    """A candidate solver's folder for an agent without a sandbox, standing
+    for `/app`. No grading file or task page is in it."""
     build.contract_for(benchmark, language)
     folder = out / build.task_name(benchmark.name, language, candidate=True)
     if folder.exists():
@@ -258,8 +220,6 @@ def solver_folder(benchmark: Path, candidate: str, language: str, out: Path) -> 
 def solver_tasks(
     prompts: Path, tasks: Path, commit: str, languages: list[str]
 ) -> tuple[list[Path], list[str]]:
-    """One task per candidate full prompt in `prompts/<benchmark>/full.md`
-    and language, graded like an evaluation task (`build.build_task`)."""
     built, skipped = [], []
     for folder in sorted(p for p in prompts.iterdir() if (p / "full.md").is_file()):
         candidate = (folder / "full.md").read_text(encoding="utf-8")
@@ -312,9 +272,8 @@ def _task_name(result: dict) -> str:
 
 
 def collect(job: Path, into: Path) -> list[Path]:
-    """Copy what passing trials wrote into `into/<benchmark>/`: prompts from
-    writing jobs, programs from candidate solver jobs. The first passing
-    attempt of each benchmark wins."""
+    """Copy what passing trials wrote into `into/<benchmark>/`. The first
+    passing attempt of each benchmark wins."""
     copied = []
     for path in sorted(job.glob("*/result.json")):
         result = json.loads(path.read_text(encoding="utf-8"))
@@ -384,8 +343,6 @@ def _failures(grade: dict) -> set[str]:
 
 
 def _summary(grades: Iterable[tuple[str, dict | None]]) -> dict[str, str]:
-    """Per benchmark, how many solver attempts passed and what failed, by
-    output file and column only (`_failures`)."""
     attempts: dict[str, int] = defaultdict(int)
     passed: dict[str, int] = defaultdict(int)
     failed: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
@@ -439,10 +396,8 @@ def report(jobs: list[Path]) -> dict[str, str]:
 
 def _rerun(case: Path, contract: dict, output: Path, run: grader.RunScript) -> dict:
     """Rerun a solver's saved script as Harbor's verifier does
-    (`grade.rerun_script`): from a clean copy of its folder, which holds the
-    benchmark's inputs and an output folder with only the script, by the
-    track's interpreter, within the verifier's timeout. Nothing runs where
-    that interpreter is not on PATH: the grade is then a file-only check."""
+    (`grade.rerun_script`). Nothing runs where the track's interpreter is not
+    on PATH: the grade is then a file-only check."""
     script = contract["script"]
     interpreter = grader.INTERPRETERS[contract["language"]]
     if shutil.which(interpreter) is None:
@@ -463,11 +418,8 @@ def _rerun(case: Path, contract: dict, output: Path, run: grader.RunScript) -> d
 def grade_folders(
     root: Path, run: grader.RunScript = grader.run_script
 ) -> dict[str, str]:
-    """Grade each solver folder (`solver_folder`) as `report` grades a
-    Harbor job: the datasets it saved against the golden files, then its
-    script rerun from a clean copy of the folder (`_rerun`), whose datasets
-    must match the golden files too. A saved dataset alone is never a pass.
-    The session that runs the solvers reads it; no writer receives it."""
+    """Grade each solver folder as `report` grades a Harbor job. A saved
+    dataset alone is never a pass. No writer receives it."""
 
     def grades():
         for folder in sorted(p for p in root.iterdir() if "-candidate-" in p.name):
@@ -501,7 +453,6 @@ def grade_folders(
 
 
 def _jobs(args, tasks: list[Path], stem: str, permissions: dict | None) -> list[Path]:
-    """Write one job configuration per model (and language, for solvers)."""
     configs = args.out / stem / "configs"
     configs.mkdir(parents=True, exist_ok=True)
     groups = {"": tasks} if permissions else defaultdict(list)

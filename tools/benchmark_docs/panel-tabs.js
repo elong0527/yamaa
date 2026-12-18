@@ -1,10 +1,8 @@
 "use strict";
 
-// The panel under the datasets: Your review, then the assessment materials. A
-// tab shows its pane alone; with "Side by side" on, tabs toggle and up to
-// three panes share the row, in tab order. A pane holding several documents
-// shows the one its picker names. Without this script the tabs and the switch
-// stay hidden and every pane and document is shown, stacked.
+// The panel under the datasets: Your review, then the assessment materials.
+// Without this script the tabs and the switch stay hidden and every pane and
+// document is shown, stacked.
 (function () {
   const panel = document.getElementById("discussion");
   if (!panel) return;
@@ -29,7 +27,6 @@
   tablist.hidden = false;
   toggle.closest("label").hidden = false;
 
-  // Mirror `open` onto the tabs, the panes, and the side-by-side layout.
   function render() {
     const split = toggle.checked;
     tablist.setAttribute("aria-multiselectable", String(split));
@@ -43,8 +40,6 @@
     });
   }
 
-  // One pane at a time: show this one. Side by side: toggle it, keeping at
-  // least one open and dropping the oldest past the limit.
   function choose(tab) {
     if (!toggle.checked) open = [tab];
     else if (open.includes(tab)) {

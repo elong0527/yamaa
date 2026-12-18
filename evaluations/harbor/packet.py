@@ -5,13 +5,7 @@ the benchmark's data contract (README), its specifications without their
 checks, the project functions they call, the language rules, the inputs the
 evaluated agent also gets, and the prompt's skeleton (`scaffold.py`). The
 writer never gets `expected/`, anything computed from it, an earlier prompt
-or solution, or what a solver did with one. Nothing here reads `expected/`::
-
-    python -m evaluations.harbor.packet benchmarks/<case> --out <dir>
-
-writes `<dir>/sources/` (mounted at `/app/sources` in a writing task) and
-`<dir>/input/` (mounted at `/app/input`), replacing earlier ones and leaving
-anything else in `<dir>` alone.
+or solution, or what a solver did with one. Nothing here reads `expected/`.
 """
 
 from __future__ import annotations
@@ -43,7 +37,6 @@ NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]*")
 
 
 def trimmed(node: object) -> object:
-    """The specification tree without its checks."""
     if isinstance(node, dict):
         return {k: trimmed(v) for k, v in node.items() if k not in CHECK_KEYS}
     if isinstance(node, list):
@@ -86,9 +79,7 @@ def functions(benchmark: Path) -> dict[str, str]:
     """Project function declarations without their tests, by file name, and
     the Python source that implements them.
 
-    A project lists its function files under `functions` (#3030 D8); each is
-    written as `<name>.yaml`, and its `implementations.python` names the
-    module.
+    A project lists its function files under `functions` (#3030 D8).
     """
     project = benchmark / "project.yaml"
     document = (
@@ -109,8 +100,6 @@ def functions(benchmark: Path) -> dict[str, str]:
 
 
 def _function_files(project: Path, document: dict) -> tuple[dict[str, str], set]:
-    """A project's function files without their tests, and the Python modules
-    their implementations name."""
     found, modules = {}, set()
     for listed in document.get("functions") or []:
         function = yaml.safe_load((project.parent / listed).read_text(encoding="utf-8"))

@@ -1,12 +1,8 @@
 """Render the brief tier from an authored full prompt.
 
 The brief keeps the opening, column list and paths verbatim, dropping the
-rules. Builders and documentation call ``brief`` directly; the CLI prints
-one derived prompt without creating source files::
-
-    python -m evaluations.harbor.brief evaluations/harbor/prompts/<case>/full.md
-
-The tier contract is in ``prompts/README.md``.
+rules. The CLI prints one derived prompt without creating source files. The
+tier contract is in ``prompts/README.md``.
 """
 
 from __future__ import annotations

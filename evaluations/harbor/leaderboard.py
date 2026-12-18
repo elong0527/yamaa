@@ -1,8 +1,5 @@
 """Turn Harbor jobs into Harbor Hub leaderboard rows.
 
-    python -m evaluations.harbor.leaderboard export <leaderboard> \\
-        <job-dir> [<job-dir> ...]
-
 The leaderboards follow Harbor Hub's curated-leaderboard model. Each
 `leaderboards/task-populations.json` fixes each version's benchmark set;
 `leaderboards/config.yaml` owns attempts and the shared Hub definition: the
@@ -341,8 +338,6 @@ def collect(job_dir: Path) -> dict:
         "agent": agent,
         "agent_version": version,
         "model": model,
-        # The agent's model variant (OpenCode's reasoning effort), or
-        # "default" when the job set none.
         "variant": variant or "default",
         "attempts": attempts,
         "complete": complete,
@@ -368,7 +363,6 @@ def _declared(schema: dict, key: str) -> bool:
 
 
 def board_problems(board: dict) -> list[str]:
-    """What keeps a leaderboard definition from exporting."""
     harbor = board["harbor"]
     schemas = {
         "metadata": harbor["metadata_schema"],
@@ -451,7 +445,6 @@ def load_leaderboards() -> list[dict]:
 
 
 def run_problems(run: dict, board: dict) -> list[str]:
-    """Why a run cannot be a row of a leaderboard; empty when it can."""
     counts = Counter(t["benchmark"] for t in run["trials"])
     found = [
         f"{task} has {counts[task]} of {board['attempts']} attempts"
@@ -750,7 +743,6 @@ def definition_for(board: dict, rows: list[dict], package: str) -> dict:
 
 
 def export(board: dict, runs: list[dict], package: str, out: Path) -> list[Path]:
-    """Write the Hub create configs for one leaderboard and its rows."""
     name = board["harbor"]["name"]
     out.mkdir(parents=True, exist_ok=True)
     definition = out / f"{name}.leaderboard.yaml"

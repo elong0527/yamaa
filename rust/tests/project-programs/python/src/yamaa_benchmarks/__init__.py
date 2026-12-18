@@ -2,16 +2,10 @@
 
 
 def bmi(weight_kg, height_cm, cm_per_m=100):
-    """Return body mass index in kg/m2 from kilograms and centimetres."""
     return weight_kg / (height_cm / cm_per_m) ** 2
 
 
 def project_ratio(numerator, denominator, decimals=2, adjust=0.0, as_percent=False):
-    """Return numerator/denominator, optionally scaled to a percentage.
-
-    The quotient is rounded to `decimals` places and shifted by `adjust`;
-    a missing adjustment (None) counts as zero.
-    """
     value = numerator / denominator
     if as_percent:
         value *= 100.0
@@ -31,7 +25,6 @@ _CONSTANTS = {
 
 
 def numeric_constant(kind):
-    """Return the numeric constant `kind` names."""
     return _CONSTANTS[kind]
 
 
@@ -48,7 +41,6 @@ _TINY = 1e-300
 
 
 def _exp(x):
-    """Return e ** x."""
     doubling = int(x / _LN2 + (0.5 if x >= 0.0 else -0.5))
     remainder = x - doubling * _LN2
     term = 1.0
@@ -64,7 +56,6 @@ def _exp(x):
 
 
 def _erf_series(z):
-    """Return erf(z) from its Maclaurin series, for a small argument."""
     square = z * z
     power = z
     total = z
@@ -80,7 +71,6 @@ def _erf_series(z):
 
 
 def _erfc_tail(z):
-    """Return erfc(z) for a positive argument, by its continued fraction."""
     fraction = _TINY
     numerator = fraction
     denominator = 0.0
@@ -103,7 +93,6 @@ def _erfc_tail(z):
 
 
 def _erfc(z):
-    """Return erfc(z) for any argument."""
     if z < -_SERIES_LIMIT:
         return 2.0 - _erfc_tail(-z)
     if z > _SERIES_LIMIT:
@@ -112,18 +101,14 @@ def _erfc(z):
 
 
 def normal_cdf(q):
-    """Return the probability a standard normal deviate is at most `q`."""
     return 0.5 * _erfc(-q / _SQRT_2)
 
 
 def project_value(x):
-    """Return the supplied numeric value."""
     return x
 
 
 def dose_per_kg(dose_mg, weight_kg):
-    """Return a dose in mg per kg of body weight; refuse a weight that is not
-    positive."""
     if weight_kg <= 0:
         raise ValueError("weight_kg must be positive")
     return dose_mg / weight_kg

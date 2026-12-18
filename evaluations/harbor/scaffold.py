@@ -5,9 +5,7 @@ lists, the rules, and the paths. All but the rules and the record level
 follow from `benchmark.yaml`, the specifications that write datasets, and
 the input files, so this module renders them without reading `expected/`.
 The writing flow (`author.py`) hands the skeleton to the prompt's writer,
-and the prompt checks (`check.py`) pin every full prompt to these parts::
-
-    python -m evaluations.harbor.scaffold benchmarks/<case>
+and the prompt checks (`check.py`) pin every full prompt to these parts.
 """
 
 from __future__ import annotations
@@ -77,7 +75,6 @@ def input_names(benchmark: Path) -> list[str]:
 
 
 def opening_start(benchmark: Path) -> str:
-    """The words every opening starts with."""
     standard = load_metadata(benchmark)["standard"]
     return f"Following CDISC {standard} standards, use the provided "
 
@@ -100,7 +97,6 @@ def opening(benchmark: Path) -> str:
 
 
 def columns_paragraph(benchmark: Path) -> str:
-    """Every output column in order, one list per dataset."""
     specs = output_specs(benchmark)
     lists = []
     for spec in specs:
@@ -113,7 +109,6 @@ def columns_paragraph(benchmark: Path) -> str:
 
 
 def paths_paragraph(benchmark: Path) -> str:
-    """Where the inputs are and where each dataset is saved."""
     specs = output_specs(benchmark)
     files = [Path(spec["output"]["path"]).name for spec in specs]
     if len(specs) == 1:
