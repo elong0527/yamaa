@@ -1,23 +1,12 @@
 # The worker the standalone yamaa command line runs its R project functions
 # through: Rscript -e 'yamaa:::.yamaa_worker()'.
-#
-# The binary runs on no interpreter, so a run that calls a project function
-# starts this worker in the R whose library the project's lock names, and
-# talks to it over standard input and output, one request line and one reply
-# line at a time. The worker verifies the lock, resolves each callable and
-# runs each call with the helpers of locked_environment.R, the ones the
-# package's own run() uses, and converts each result with the package's
-# compiled conversion, the one run() uses, so a function behaves as it does
-# there. The protocol is the one rust/crates/yamaa-cli/src/worker.rs
-# describes: tab-separated fields, percent-encoded text, and typed values.
+# It uses the helpers and the compiled conversion the package's own run()
+# uses, so a function behaves as it does there. The protocol is the one
+# rust/crates/yamaa-cli/src/worker.rs describes.
 #
 # Standard output carries the protocol, so while the worker answers a request
-# R's standard output is diverted to standard error, which is the
-# terminal's: what a project function prints reaches it, as its messages and
-# warnings do, and corrupts nothing.
+# R's standard output is diverted to standard error.
 
-# Percent-encode text: a byte of A-Za-z0-9-._~ as itself, any other as % and
-# two uppercase hexadecimal digits.
 .worker_encode <- function(text) {
   if (grepl("^[A-Za-z0-9._~-]*$", text)) return(text)
   bytes <- as.integer(charToRaw(enc2utf8(text)))
@@ -33,22 +22,18 @@
   decoded
 }
 
-# The fields of one protocol line, keeping empty ones: strsplit() drops a
-# trailing empty field, so the text is split with one more separator.
+# strsplit() drops a trailing empty field, so the text is split with one more
+# separator.
 .worker_fields <- function(text, separator) strsplit(paste0(text, separator), separator, fixed = TRUE)[[1L]]
 
-# The name and the value of a `name=value` field, split at its first `=`.
 .worker_pair <- function(pair) {
   split <- regexpr("=", pair, fixed = TRUE)
   if (split < 1L) stop(sprintf("the protocol field %s names no value", pair), call. = FALSE)
   list(name = .worker_decode(substr(pair, 1L, split - 1L)), value = substr(pair, split + 1L, nchar(pair)))
 }
 
-# The plain R value of one argument, as the in-process port gives it: NA for
-# missing, doubles for numbers, a Date, a POSIXct in UTC, and an hms of
-# seconds since midnight. A value R cannot hold exactly, such as an int
-# beyond 2^53 in magnitude, never arrives: the binary refuses the call
-# first, by the facade's judgement the in-process port applies too.
+# The plain R value of one argument, as the in-process port gives it. An int
+# beyond 2^53 in magnitude never arrives: the binary refuses the call first.
 .worker_decode_value <- function(field) {
   if (identical(field, "-")) return(NA)
   kind <- substr(field, 1L, 1L)
@@ -71,18 +56,15 @@
   structure(class = c("yamaa_worker_rejected", "condition"), list(message = reason, call = NULL))
 }
 
-# One result as the protocol spells it, converted by the declared column type
-# with the compiled package's conversion, the one the in-process port uses
-# (worker_result in function_callback.rs of the R binding, #5100): NULL, a
-# length-one NA and a non-finite double are missing; anything else must be
-# one value of the declared type, or the result is rejected with the reason.
+# One result, converted with the compiled package's conversion, the one the
+# in-process port uses (worker_result in function_callback.rs of the R binding,
+# #5100).
 .worker_result <- function(value, returns) {
   converted <- .reply(.native_worker_result(value, charToRaw(returns)))
   if (!is.null(converted$rejected)) stop(.worker_rejected(converted$rejected))
   converted$value
 }
 
-# The fields of the ok reply to one request, or a condition.
 .worker_handle <- function(fields, handles) {
   request <- fields[[1L]]
   arguments <- fields[-1L]
@@ -124,9 +106,7 @@
     stop(sprintf("the protocol has no request %s", request), call. = FALSE))
 }
 
-# Evaluate `code` with R's standard output diverted to standard error, and
-# end every diversion begun meanwhile, a project function's own included,
-# however it ends.
+# End every diversion begun meanwhile, a project function's own included.
 .worker_diverted <- function(code) {
   depth <- sink.number()
   sink(stderr())

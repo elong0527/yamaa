@@ -291,7 +291,6 @@ columns:
             (root / "input.csv").unlink()
             run.save()
             self.assertEqual(run.issues.num_rows, 0)
-            # The ASCII canonical details remain stable independently of host JSON.
             with (root / "checks.csv").open(newline="", encoding="utf-8") as stream:
                 row = next(
                     row for row in csv.DictReader(stream) if row["KIND"] == "check"

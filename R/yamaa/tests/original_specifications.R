@@ -1,9 +1,7 @@
 # Installed original specifications: the public domain cases' complete reports,
 # typed outputs, issues and exact saved bytes, a check without study data,
 # full-range integers, retained save retries and project refusals, and saves
-# through linked parents. The shared helpers' own controls run here too. The
-# other families are original_specifications_<family>.R; Python reads the same
-# truth.
+# through linked parents. The shared helpers' own controls run here too.
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped before it changes anything.
 if (!requireNamespace("jsonlite", quietly = TRUE)) {

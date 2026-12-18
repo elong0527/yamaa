@@ -1,7 +1,7 @@
 # Installed original specifications, flag and key family: declarative flags,
 # common input record rows, scalar intermediate keys and retained filter
 # types, against complete findings, CSV and reached handler ledgers on two
-# attempts. Python reads the same truth.
+# attempts.
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped before it changes anything.
 if (!requireNamespace("jsonlite", quietly = TRUE)) {
@@ -15,8 +15,6 @@ restore_path <- without_python()
 library(yamaa)
 source(file.path(host_fixture_root,"original.R"),local=TRUE)
 
-# A run's complete authored handler ledger, or none where the run has no
-# observations and the truth authors none.
 check_observed_ledger <- function(observed, ledger, label) {
   if(is.null(observed)) expect_identical(ledger,"[]",paste(label,"authors no ledger without observations"))
   else expect_ledger_twice(observed,ledger,label)

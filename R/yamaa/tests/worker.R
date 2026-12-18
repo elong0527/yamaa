@@ -1,11 +1,7 @@
 # Installed .yamaa_worker(): the worker the standalone yamaa command line
 # runs its R project functions through (cli.worker of
-# rust/interface/bindings.yaml). The Rust tests cover the protocol's codec,
-# rust/crates/yamaa/src/host_internal/worker.rs, and the binary's side; this
-# drives the worker as the binary does, over its standard input and output,
-# and checks what it answers: the installed engine's version, the renv lock
-# findings, a bound callable's results, and the failures it reports in the
-# engine's own terms. Python reads the same seam.
+# rust/interface/bindings.yaml). This drives the worker as the binary does,
+# over its standard input and output.
 library(yamaa)
 host_fixture_root <- normalizePath("host-fixtures", winslash = "/", mustWork = TRUE)
 source(file.path(host_fixture_root, "assert.R"), local = TRUE)
@@ -13,8 +9,6 @@ source(file.path(host_fixture_root, "assert.R"), local = TRUE)
 enc <- yamaa:::.worker_encode
 dec <- yamaa:::.worker_decode
 
-# The replies to `lines`, then `exit`, from a worker run as Rscript runs it;
-# its standard error goes to the file `errors`, or nowhere.
 worker <- function(lines, errors = FALSE) {
   input <- tempfile("yamaa-worker-in-")
   on.exit(unlink(input))
@@ -32,10 +26,9 @@ expect_identical(yamaa:::.worker_fields("verify\t1\t\t", "\t"), c("verify", "1",
   "a protocol line keeps its trailing empty fields")
 cat("the codec spells text as the protocol says\n")
 
-# The worker converts a result with the compiled package's conversion, the
-# in-process port's, and spells it as the protocol spells a value, by the
-# protocol's codec, rust/crates/yamaa/src/host_internal/worker.rs, whose
-# floats are the shortest decimals that read back as themselves.
+# The worker spells a result by the protocol's codec,
+# rust/crates/yamaa/src/host_internal/worker.rs, whose floats are the shortest
+# decimals that read back as themselves.
 convert <- yamaa:::.worker_result
 for (case in list(
   list(NULL, "float", "-", "NULL is missing"),
@@ -59,10 +52,8 @@ for (case in list(
   expect_identical(convert(case[[1L]], case[[2L]]), case[[3L]], case[[4L]])
 }
 # The reason of each rejected result, read from
-# rust/tests/host-fixtures/r-function-results.json, the truth that
-# function_values.R checks the in-process port against: both routes give it.
-# jsonlite, a suggested package, reads it; where it is not installed, those
-# cases are skipped.
+# rust/tests/host-fixtures/r-function-results.json. jsonlite, a suggested
+# package, reads it; where it is not installed, those cases are skipped.
 reject_reason <- function(value, returns) tryCatch(convert(value, returns), yamaa_worker_rejected = conditionMessage)
 if (requireNamespace("jsonlite", quietly = TRUE)) {
   source(file.path(host_fixture_root, "reader.R"), local = TRUE)

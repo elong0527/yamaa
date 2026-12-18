@@ -1,11 +1,7 @@
 """Installed Parquet refusal: an invalid file is one finding, and silent.
 
-Two files of this family are invalid. In one, an INT96 column statistic holds
-13 bytes where the type's statistics hold 12. In the other, two row groups
-name one page whose header holds fields that parquet 55 could not skip, which
-its path refused and the native reader still refuses. The engine refuses each
-as `source_parquet_invalid` (PARQUET-5), prints nothing, and later reads in
-the same process still work. R reads the same truth.
+The engine refuses each invalid file as `source_parquet_invalid` (PARQUET-5),
+prints nothing, and later reads in the same process still work.
 """
 
 import json
@@ -22,8 +18,7 @@ import yamaa
 TRUTH = load_truth(__file__, "parquet-containment")
 INVALID = ("long_int96_statistic_parquet", "shared_presented_page_parquet")
 # Runs each specification in a fresh interpreter, whose stderr is the one a
-# panic hook or a warning would write to, saves a run that has output, and
-# prints each run's conditions.
+# panic hook or a warning would write to.
 CHILD = """
 import json, sys
 import yamaa

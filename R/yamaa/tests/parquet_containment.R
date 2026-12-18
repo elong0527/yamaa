@@ -1,10 +1,8 @@
 # Installed Parquet refusal: two files of this family are invalid. In one, an
 # INT96 column statistic holds 13 bytes where the type's statistics hold 12.
 # In the other, two row groups name one page whose header holds fields that
-# parquet 55 could not skip, which its path refused and the native reader
-# still refuses. The engine refuses each as source_parquet_invalid
-# (PARQUET-5), prints nothing, and later reads in the same process still
-# work. Python reads the same truth.
+# parquet 55 could not skip. The engine refuses each as source_parquet_invalid
+# (PARQUET-5), prints nothing, and later reads in the same process still work.
 library(yamaa)
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped.
@@ -31,8 +29,7 @@ saved <- file.path(dirname(readable), "output.csv")
 readable_csv <- charToRaw(enc2utf8(truth[["readable_csv"]]))
 saved_csv <- function() readBin(saved, "raw", file.size(saved))
 
-# Field for field, as public_contract.R compares the shared parity truth. A
-# truth row names its file relative to the specification's directory; a
+# A truth row names its file relative to the specification's directory; a
 # location names it by its absolute path (P-ISSUE-1).
 for (case in names(invalid)) for (attempt in 1:2) {
   result <- yamaa_spec(invalid[[case]])$run()
@@ -49,8 +46,7 @@ for (case in names(invalid)) for (attempt in 1:2) {
 cat("each invalid file is source_parquet_invalid, and later reads in the process still work\n")
 
 # A fresh R process runs both specifications; its stderr is the one a panic
-# hook or a warning would write to. It saves the run that has output and prints each run's
-# conditions.
+# hook or a warning would write to.
 unlink(saved)
 child <- file.path(work, "child.R")
 writeLines(c(

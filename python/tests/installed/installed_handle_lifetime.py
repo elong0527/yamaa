@@ -1,11 +1,9 @@
 """Installed native handle lifetime, counted by the binding's census.
 
 `yamaa._native._live_handles()` counts the live native handles by kind, in
-the order of the shared truth's `interface.census_kinds`, which R reads too.
-Dropping a result releases its handle, an exported table outlives the result
-that made it, and a cancelled run or save leaves no handle behind. Each count
-is derived from what a step makes: a lazy object holds one plans handle, a
-result one handle of its kind, and each table read from a result one table.
+the order of the shared truth's `interface.census_kinds`. Each count is derived
+from what a step makes: a lazy object holds one plans handle, a result one
+handle of its kind, and each table read from a result one table.
 """
 
 import _thread
@@ -29,7 +27,6 @@ LIFETIME = TRUTH["lifetime"]
 
 
 def live():
-    """The live native handles once every unreachable object is collected."""
     gc.collect()
     return _native._live_handles()
 

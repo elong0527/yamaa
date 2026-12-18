@@ -2,23 +2,14 @@
 produces its output as a reader pulls its Arrow stream, one batch per pull,
 and its other members give its result once that stream has ended.
 
-The truth is the shared `streaming` family, authored from the rules: the rows
-and saved CSV of a study of every column type, the batches of a 70,000-record
-study under the engine's 65,536-record batches, and the error texts of a
-cancelled streamed run and of its refusals. A streamed output also equals the
-whole-table output of the same specification. The end states are #3697's
-mid-stream row: a reader released after its first batch, an interrupt before
-the first pull or between batches, and a project function's interrupt each
-cancel the run, which then has no result and publishes nothing. Through
-another library's reader, the interrupt ends the stream with that reader's
-error, prefixed as the Arrow crate's C stream export prefixes it.
+A streamed output equals the whole-table output of the same specification. A
+reader released after its first batch, an interrupt before the first pull or
+between batches, and a project function's interrupt each cancel the run, which
+then has no result and publishes nothing.
 
-A streamed run's progress callback is let go once the run is over, as a
-built run's is when its call returns (#5108): when its stream is read to the
-end, when a released reader cancels it, when its callback fails it, and when
-it runs whole for its result, while the run itself is still held (#5121): by
-the pull that ends the stream, though its reader is kept, and by a reader
-read or released on another thread than the one that opened it.
+A streamed run's progress callback is let go once the run is over, as a built
+run's is when its call returns (#5108), while the run itself is still held
+(#5121).
 """
 
 import _thread
@@ -51,9 +42,6 @@ EXPORTED = "External error: "
 
 
 def expected_rows():
-    """The truth's rows as Python values: dates, datetimes and times as
-    `datetime` values, numbers as floats in the float column."""
-
     def value(column, cell):
         if cell is None or column in ("ID", "NAME"):
             return cell
@@ -72,8 +60,6 @@ def expected_rows():
 
 
 def interrupting(resolve):
-    """A resolver whose functions raise the host's interrupt when called."""
-
     def resolved(*arguments):
         resolve(*arguments)
 
@@ -107,7 +93,6 @@ class Streaming(unittest.TestCase):
         self.root = Path(work.name)
 
     def study(self):
-        """A new directory holding the study of every column type."""
         root = self.root / "study"
         root.mkdir()
         (root / "spec.yaml").write_text(TRUTH["specification_yaml"], encoding="utf-8")
@@ -115,7 +100,6 @@ class Streaming(unittest.TestCase):
         return root
 
     def large(self):
-        """A new directory holding the 70,000-record study."""
         root = self.root / "large"
         root.mkdir()
         (root / "spec.yaml").write_text(LARGE["specification_yaml"], encoding="utf-8")

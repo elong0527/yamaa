@@ -1,11 +1,7 @@
-"""Installed yamaa.lint: the P-LINT-2 table, fixes, a partial restatement of
-an inherited mapping and values restated as they are inherited, which read
-the parent layer, a layer's pruned declarations and a project's uncalled
-function, which resolve what a file names, the value findings with the
-quotes `fix` writes, and refusals.
+"""Installed yamaa.lint: the P-LINT-2 table, fixes and refusals.
 
 The lint's complete suite is native (the adapters' lint tests); this checks
-what the installed host returns for the shared truth, which R reads too.
+what the installed host returns for the shared truth.
 """
 
 import os

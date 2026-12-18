@@ -21,9 +21,7 @@ TRUTH = load_truth(__file__, "original-specifications")
 
 ROOT = Path(__file__).with_name("specification-original")
 CASES = tuple(TRUTH["original_case_names"])
-# The public issues table (D28): the five fields the authored findings state
-# sit among the severity, the location, the message and the expression
-# geometry, which no finding here authors.
+# The public issues table (D28): the five fields the authored findings state.
 FIELDS = ("phase", "condition", "rule", "spec_paths", "context")
 GEOMETRY = ("source_span", "operand_route")
 ISSUE_COLUMNS = [
@@ -42,7 +40,6 @@ ISSUE_COLUMNS = [
 
 
 def issue_schema():
-    """The issues table's Polars schema, in column order."""
     import polars as pl
 
     return {
@@ -170,9 +167,7 @@ class PublicDomains(unittest.TestCase):
                 if variant == "unused":
                     # Every specification is pruned after composition (LAYER-11,
                     # LAYER-12): no column reads LOOK, so pruning discards the
-                    # intermediate together with its ill-typed filter and the
-                    # specification builds with no issues instead of refusing
-                    # the dead declaration.
+                    # intermediate together with its ill-typed filter.
                     self.assertEqual(findings(result), [])
                     self.assertIsNotNone(result.output)
                     result.save()
@@ -297,7 +292,6 @@ class PublicDomains(unittest.TestCase):
         import yamaa
 
         def rows(frame):
-            """The issue rows as the shared truth writes them."""
             found = frame.to_polars().select(FIELDS).to_dicts()
             for row in found:
                 row["context"] = json.loads(row["context"])
@@ -976,8 +970,6 @@ columns:
                             result = yamaa.spec(entry).run()
                             found = issues(result)
                             if schema_failure:
-                                # A schema finding names the files this run
-                                # loaded.
                                 for finding in found:
                                     finding["context"].pop("source", None)
                                     finding["context"].pop("entry", None)
@@ -1106,7 +1098,6 @@ columns:
                         (current / "findings.json").read_text(encoding="ascii")
                     )
                     if name == "different-row-drivers":
-                        # Stored drivers now use the complete historical success witness.
                         self.assertEqual(expected, case["findings"])
                         self.assertEqual(
                             (current / "expected.csv").read_bytes(),
@@ -1455,7 +1446,6 @@ columns:
                         (located,) * 3,
                     )
                     self.assertTrue(row["message"])
-                # The run report records the same outcome as the complete truth.
                 self.assertEqual(
                     result.report.to_polars().row(0, named=True)["OUTCOME"],
                     "succeeded" if expected["outcome"] == "success" else "failed",
@@ -1632,7 +1622,6 @@ columns:
             }
         ]
         result = project.run()
-        # Nothing ran: no specification and no report rows.
         self.assertEqual(result.names, [])
         self.assertEqual(result.report.num_rows, 0)
         self.assertEqual(result.issues.to_polars().select(FIELDS).to_dicts(), expected)

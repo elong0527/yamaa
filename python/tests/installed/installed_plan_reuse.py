@@ -1,11 +1,9 @@
 """Installed lazy objects reuse what their first run compiled (#2821).
 
-A spec or project object's first `run()` compiles and keeps its plans. A later
-`run()` reuses them while the object's paths still name the files they were
-compiled from and every one is unchanged, and compiles again otherwise, so no
-run is stale and none runs a study the paths no longer name (#3069). Inputs are
-read afresh by every run. A run's private measurements say how it got its
-plan: `compiled`, `refused` or `reused`.
+A later `run()` reuses the kept plans while the object's paths still name the
+files they were compiled from and every one is unchanged, and compiles again
+otherwise, so no run is stale and none runs a study the paths no longer name
+(#3069). Inputs are read afresh by every run.
 """
 
 import copy
@@ -27,12 +25,10 @@ STUDIES = Path(__file__).parent / "project-original"
 
 
 def plan_of(run):
-    """How the run got its plan, from its private measurements."""
     return json.loads(run._native.observations(True))["measurements"]["plan"]
 
 
 def compiled(run):
-    """Whether the run compiled rather than reused a kept plan."""
     return plan_of(run) != "reused"
 
 
@@ -48,7 +44,6 @@ class PlanReuse(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix="yamaa-plan-reuse-")
         self.addCleanup(temporary.cleanup)
-        # One resolved spelling of the temp directory for every call.
         self.root = Path(temporary.name).resolve()
 
     def write(self, name, text):
@@ -90,7 +85,6 @@ class PlanReuse(unittest.TestCase):
                 )
 
     def run_study(self, spec, study):
-        """Run `spec` on one study's input; check its saved output or issues."""
         self.write("input.csv", study["input_csv"])
         output = self.root / "output.csv"
         output.unlink(missing_ok=True)
@@ -174,7 +168,6 @@ class PlanReuse(unittest.TestCase):
         restored = spec.run()
         self.assertTrue(compiled(restored))
         self.assertEqual(saved(restored), expected)
-        # The project file changes: every plan it holds compiles again.
         project = case / "project.yaml"
         project.write_text(
             project.read_text(encoding="utf-8") + "# reviewed\n", encoding="utf-8"
@@ -220,22 +213,17 @@ class PlanReuse(unittest.TestCase):
 
         self.assertEqual(saved(), "USUBJID,AGE\nS1,30\nS2,41\n")
         self.assertEqual(saved(), "USUBJID,AGE\nS1,30\nS2,41\n")
-        # Each run reads the inputs afresh.
         self.write("raw/dm.csv", "USUBJID,AGE\nS1,31\nS2,41\n")
         self.assertEqual(saved(), "USUBJID,AGE\nS1,31\nS2,41\n")
-        # A changed specification runs as changed.
         self.write("adam/adsl.yaml", adsl.replace("[USUBJID, AGE]}", "[AGE, USUBJID]}"))
         self.assertEqual(saved(), "AGE,USUBJID\n31,S1\n41,S2\n")
         self.assertEqual(saved(), "AGE,USUBJID\n31,S1\n41,S2\n")
-        # A spec object of the project keeps its own plan.
         spec = project.spec("DM")
         self.assertEqual([compiled(spec.run()) for _ in range(2)], [True, False])
 
     def studies(self):
-        """Studies A and B with the same file names; B has one more row."""
         for name, rows in (("a", "1\n2\n"), ("b", "1\n2\n3\n")):
             self.write(f"{name}/spec.yaml", PLAIN)
-            # A section lists only specifications of its model (SUB-3).
             self.write(
                 f"{name}/dm.yaml",
                 PLAIN.replace("domain: TEST", "model: SDTM\ndomain: DM").replace(

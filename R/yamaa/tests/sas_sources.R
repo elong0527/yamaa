@@ -14,7 +14,6 @@ expect_identical(truth$version, "1", "the SAS truth's version")
 check <- function(path) yamaa_spec(path)$check()
 run <- function(path) yamaa_spec(path)$run()
 
-# The bytes that authored hexadecimal text spells.
 hex_bytes <- function(value) fixture_bytes(list(hex = value))
 stage_case <- function(root, case) {
   directory <- file.path(root, case$id)
@@ -75,12 +74,10 @@ table_rows <- function(output, fields) {
     lapply(columns, function(value) if (is.na(value[[i]])) NULL else unname(value[[i]]))
   })
 }
-# Decimal integer text beyond 2^53 in magnitude, compared as exact digits.
 beyond_double <- function(text) {
   digits <- sub("^-", "", text)
   nchar(digits) > 16L || (nchar(digits) == 16L && digits > "9007199254740992")
 }
-# The first authored int cell an R double cannot hold, column by column.
 unheld_integer <- function(case) {
   if (is.null(case$rows)) return(NULL)
   for (index in seq_along(case$fields)) if (case$fields[[index]]$type == "int") {
@@ -139,7 +136,6 @@ assert_failed <- function(result, case, root) {
       "the issue is at the source path" = identical(before$spec_paths[[1L]], "input.SRC.path"))
   }
   for (i in seq_len(2L)) {
-    # A failed run saves nothing and signals the run's unchanged issues.
     failure <- tryCatch(result$save(), error = identity)
     stopifnot_case(sprintf("%s, save %d", label, i),
       "the save signals yamaa_error with D39's text" = inherits(failure, "yamaa_error") && save_refusal_text(failure, before),

@@ -87,8 +87,7 @@ class SasSources(unittest.TestCase):
         self.assert_types(result.output, case["fields"])
         rows = self.rows(result.output, case["fields"])
         if "rows" in case:
-            # The rows are compared as a summary of their first difference
-            # (#3882).
+            # The rows are compared as a summary of their first difference (#3882).
             self.assertIsNone(first_difference(rows, case["rows"]))
         else:
             self.assertEqual(rows[0], case["first_row"])

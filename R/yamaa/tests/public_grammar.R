@@ -31,8 +31,8 @@ if (requireNamespace("jsonlite", quietly = TRUE)) {
   message("Skipped the shared grammar checks of public_grammar.R: their truth is JSON, and jsonlite, a suggested package, is not installed")
 }
 
-# Preserve the two CSV assertions that belonged to the legacy R evaluator:
-# typeless leading-zero text and missing bare/quoted empty fields.
+# Two CSV assertions: typeless leading-zero text and missing bare/quoted empty
+# fields.
 csv_preservation <- function() {
   root <- tempfile("yamaa-csv-preservation-"); dir.create(root)
   on.exit(unlink(root, recursive = TRUE))

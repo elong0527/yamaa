@@ -1,12 +1,9 @@
 """Installed yamaa.Table: the native table of every Python result (#3030 D11,
 D43).
 
-Every table the package returns is one. Each member: the counts and names, the
-printed preview the facade renders (D167), the Arrow PyCapsule stream,
-`to_pylist()`, which builds Python values in Rust and imports nothing, and
-`to_arrow()`, `to_polars()` and `to_pandas()`, which import their library only
-when called. Each column type reaches Python as the interface's
-`public.value_types` project it, and the package needs no table library.
+`to_pylist()` builds Python values in Rust and imports nothing, and
+`to_arrow()`, `to_polars()` and `to_pandas()` import their library only when
+called, so the package needs no table library.
 """
 
 import datetime
@@ -113,7 +110,6 @@ ISSUE_COLUMNS = [
     "source_span",
     "operand_route",
 ]
-# The issues table's types: text, list<str>, optional int and list<int>.
 ISSUE_TYPES = [pa.string()] * 4 + [
     pa.list_(pa.string()),
     pa.string(),
@@ -142,8 +138,6 @@ LIBRARIES = ("polars", "pyarrow", "pandas")
 
 
 def odm(items):
-    """An ODM 1.3 snapshot of one subject whose one item group holds `items`
-    items, I1 to I<items>, each with its number as its value."""
     data = "".join(
         f'<ItemData ItemOID="I{number}" Value="{number}"/>'
         for number in range(1, items + 1)
@@ -173,11 +167,9 @@ class Table(unittest.TestCase):
         return run
 
     def output(self):
-        """The output of ROWS."""
         return self.run_spec().output
 
     def division(self, expression):
-        """The issues table of a run whose RATIO divides by zero."""
         path = self.root / "division.yaml"
         path.write_text(DIVISION.replace("EXPRESSION", expression), encoding="utf-8")
         (self.root / "input.csv").write_bytes(b"ID,VALUE,ZERO\na,2.5,0\n")
@@ -360,8 +352,6 @@ class Table(unittest.TestCase):
         # A -0.0 field is held as positive zero (VALUE-4).
         self.assertEqual(math.copysign(1.0, first["F"]), 1.0)
         self.assertTrue(all(missing[name] is None for name in COLUMNS[1:]))
-        # Lists hold their items' values; a missing list is None and an
-        # empty one an empty list.
         for expression, span, route in (
             ("1 + VALUE / ZERO", [4, 16], ["right"]),
             ("VALUE / ZERO", [0, 12], []),
@@ -375,7 +365,6 @@ class Table(unittest.TestCase):
                 self.assertEqual(row["operand_route"], route)
                 self.assertIs(type(row["operand_route"]), list)
                 self.assertTrue(all(type(item) is int for item in row["source_span"]))
-                # The issue is located where the specification wrote RATIO.
                 self.assertEqual(
                     row["file"], (self.root / "division.yaml").resolve().as_posix()
                 )
@@ -390,8 +379,7 @@ class Table(unittest.TestCase):
         self.assertEqual((table.num_rows, len(table)), (65_537, 65_537))
         self.assertEqual(len(pa.table(table).to_batches()), 2)
         rows = table.to_pylist()
-        # The 65,537 rows are compared as a summary of their first
-        # difference (#3882).
+        # The 65,537 rows are compared as a summary of their first difference (#3882).
         self.assertIsNone(first_difference(rows, pa.table(table).to_pylist()))
         self.assertEqual(
             [(row["ItemOID"], row["SourceOrdinal"]) for row in rows[65_535:]],

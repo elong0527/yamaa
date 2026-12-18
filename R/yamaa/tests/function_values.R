@@ -1,8 +1,7 @@
 # Project functions exchange plain R values with the engine: missing is NA,
 # str is character, int and float are double, bool is logical, date is Date
 # and datetime is POSIXct in UTC. A value R cannot hold exactly is refused,
-# never changed, and a result converts by its declared type. Inputs and truth
-# are authored here, independently of the engine.
+# never changed, and a result converts by its declared type.
 library(yamaa)
 host_fixture_root <- normalizePath("host-fixtures", winslash = "/", mustWork = TRUE)
 source(file.path(host_fixture_root, "assert.R"), local = TRUE)
@@ -28,7 +27,6 @@ wrapped <- function(record = function(arguments) NULL, when = function(x) FALSE,
 }
 reasons <- function(issues) vapply(issues$context, function(context)
   jsonlite::fromJSON(context, simplifyVector = FALSE)$reason, "", USE.NAMES = FALSE)
-# The run of one refused call, named by its `reason`.
 refused <- function(result, condition, rule, reason) {
   stopifnot_case(reason, "a refused call leaves no output" = is.null(result$output))
   expect_identical(as.list(result$issues[c("phase", "condition", "rule")]),
@@ -45,7 +43,6 @@ refused <- function(result, condition, rule, reason) {
     paste(reason, "gives D39's text"))
   expect_identical(failure$issues, result$issues, paste(reason, "carries the run's issues"))
 }
-# The project's one specification, run with the project's functions.
 run <- function() yamaa_project("project.yaml")$spec("TEST")$run()
 
 # Read before the runs move into their own directory.
@@ -134,8 +131,6 @@ for (attempt in 1:2) {
     S = c("\u00e9t\u00e9", "x", NA), D = as.Date(c("2024-02-29", "0001-01-01", NA)),
     T = as.POSIXct(c("2024-02-29 12:30:45", "9999-12-31 23:59:59", NA), tz = "UTC"),
     M = c(5, NA, -2^53), P = c(2.5, -0.5, NA)), paste(label, "converts every result by its type"))
-  # Each argument arrives as its one plain R value: int as double, accepted
-  # missing as logical NA and an omitted default by value.
   for (arguments in list(list(x = 7), list(x = 2^53), list(x = -2^53), list(x = 2.5), list(x = "\u00e9t\u00e9"),
     list(x = ""), list(x = as.Date("2024-02-29")), list(x = as.Date("0001-01-01")),
     list(x = as.POSIXct("2024-02-29 12:30:45", tz = "UTC")), list(x = as.POSIXct("9999-12-31 23:59:59", tz = "UTC")),
@@ -157,7 +152,6 @@ for (attempt in 1:2) {
 }
 cat("plain R function arguments and results round trip every type and repeat\n")
 
-# One function column over authored cells, each cell raw bytes or text.
 column <- function(type, name, cells, resolve = capabilities$resolve,
                    parameter = "x", argument = "SRC.X") {
   writeLines(c("yamaa: '1.0'", "type: spec", "model: ADaM", "domain: TEST", "keys: [ID]",
@@ -215,8 +209,7 @@ trigger <- function(type, cell) switch(type,
   datetime = function(x) identical(x, as.POSIXct(cell, format = "%Y-%m-%dT%H:%M:%S", tz = "UTC")))
 # A result converts by the declared type; anything else is an invalid result,
 # refused for the reason that rust/tests/host-fixtures/r-function-results.json
-# gives, which the command line's R worker (worker.R) gives too. Each type's
-# function and the cell that triggers the reply.
+# gives.
 called <- list(int = c("int_value", "42"), float = c("float_value", "4.5"), str = c("text_value", "trigger"),
   date = c("date_value", "2000-01-01"), datetime = c("datetime_value", "2000-01-01T00:00:00"))
 if (has_jsonlite) {

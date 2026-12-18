@@ -1,7 +1,6 @@
 # Installed compact flow verification parity and refusal controls (#2196), and
-# the raw NUL refusal (#3125). The cases and their expected results are the
-# `compact-yaml` family of the shared host truth, which the Python
-# `installed_compact_yaml` suite reads too.
+# the raw NUL refusal (#3125), from the `compact-yaml` family of the shared
+# host truth.
 library(yamaa)
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped.
@@ -55,8 +54,7 @@ run_compact_yaml <- function() {
         fixture_strings(case$conditions), paste(operation, "of", case$name))
     }
   }
-  # A raw NUL used to end the specification silently, dropping the verification
-  # after it. R strings cannot hold NUL, so the bytes are written directly.
+  # R strings cannot hold NUL, so the bytes are written directly.
   for (case in truth$raw_nul) {
     writeBin(c(fixture_bytes(case$before_nul), as.raw(0L), fixture_bytes(case$after_nul)), spec)
     for (operation in c("check", "run")) {

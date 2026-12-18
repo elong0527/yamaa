@@ -1,10 +1,7 @@
 """yamaa.schema(): the JSON Schema of a file type (#3030 section 2.12, D149).
 
-The engine embeds the JSON Schema that the repository commits for each file
-type in yaml/json/ and returns it as canonical JSON text: the committed
-document on one line, members in key order. These controls compare the
-installed host with the committed files, so they need the compiled native
-extension and the checkout.
+These controls compare the installed host with the committed files in
+yaml/json/, so they need the compiled native extension and the checkout.
 """
 
 import inspect
@@ -24,7 +21,6 @@ FILE_TYPES = ["spec", "project", "codelists", "analysis_results", "function"]
 
 
 def canonical(file_type):
-    """The committed JSON Schema of `file_type` as canonical JSON text."""
     document = json.loads((COMMITTED / f"{file_type}.schema.json").read_bytes())
     return json.dumps(document, sort_keys=True, separators=(",", ":"))
 

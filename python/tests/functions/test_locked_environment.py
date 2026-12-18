@@ -1,8 +1,7 @@
 """Installed metadata, normal binding and editable-provider boundary contracts.
 
 The engine reads a function's uv lock and compares versions; its cases are in
-rust/crates/yamaa-adapters/tests/uv_lock.rs. This host reports only the
-installation, and a project run proves the two together.
+rust/crates/yamaa-adapters/tests/uv_lock.rs.
 """
 
 import json
@@ -47,7 +46,6 @@ def test_marker_environment_is_the_one_packaging_evaluated_markers_in():
 
 @pytest.fixture
 def integer_limit():
-    """Set the interpreter's integer-string limit for a test, then restore it."""
     original = sys.get_int_max_str_digits()
     yield sys.set_int_max_str_digits
     sys.set_int_max_str_digits(original)
@@ -85,8 +83,6 @@ output: {path: output.csv, columns: [ID, TEXT]}
 
 @pytest.fixture
 def study(tmp_path):
-    """A project whose specification calls `textwrap.dedent`, with its uv lock
-    declared as the project's Python environment."""
     (tmp_path / "functions").mkdir()
     (tmp_path / "functions/dedent.yaml").write_text(
         'yamaa: "1.0"\ntype: function\nname: dedent\n'
@@ -103,8 +99,6 @@ def study(tmp_path):
 
 
 def lock(study, *records):
-    """Write the study's uv lock of `(version, resolution-markers)` records
-    for yamaa."""
     text = "version = 1\n"
     for version, markers in records:
         text += f'\n[[package]]\nname = "yamaa"\nversion = "{version}"\n'
@@ -118,8 +112,6 @@ def run(study):
 
 
 def problems(result):
-    """Each issue's condition and the facts of its context that a lock
-    verification decides."""
     facts = ("package", "reason", "expected", "actual", "step", "code")
     return [
         (

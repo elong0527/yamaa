@@ -1,9 +1,6 @@
 """Installed yamaa.selftest(): the bundled cases through the installed engine.
 
-The facade's own tests run every case and each way a case can fail (the
-selftest module of the yamaa crate); this checks what the installed host
-returns and prints for the shared truth, which R reads too. A shipped build
-compiles every feature, so every case runs and passes.
+A shipped build compiles every feature, so every case runs and passes.
 """
 
 import inspect
@@ -31,7 +28,6 @@ ARCHITECTURES = {
 
 
 def expected_info():
-    """The engine information the facade reports for this interpreter."""
     system = OPERATING_SYSTEMS[sys.platform]
     architecture = ARCHITECTURES[platform.machine().lower()]
     return {

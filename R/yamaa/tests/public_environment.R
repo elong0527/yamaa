@@ -1,6 +1,5 @@
 # Public installed projects and their environments against independent truth.
-# A project file lists its function files and holds each host's lock; each
-# host reads only its own lock, and project functions, codelists and locks
+# Each host reads only its own lock, and project functions, codelists and locks
 # reach a specification only through yamaa_project(path)$spec(name) or $run().
 library(yamaa)
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
@@ -29,9 +28,8 @@ root <- normalizePath("project-base", winslash = "/", mustWork = TRUE)
 readtext <- function(path) readLines(path, warn = FALSE)
 observations <- function(run) yamaa:::.run_observations(run)
 here <- function(name) file.path(normalizePath(getwd(), winslash = "/"), name)
-# One issue row as a list of plain R values, for exact comparison. Each is an
-# error with a message, located in a file the case wrote (P-ISSUE-1); the
-# cases author the other columns, and issue_locations.R pins the locations.
+# Each issue is an error with a message, located in a file the case wrote
+# (P-ISSUE-1); issue_locations.R pins the locations.
 row_of <- function(frame, index = 1L) {
   stopifnot_case(sprintf("issue %d", index), "the issue is an error" = identical(frame$severity[[index]], "error"),
     "the issue has a message" = nzchar(frame$message[[index]]),
@@ -49,7 +47,6 @@ same_issues <- function(frame, expected, label = "the issue rows") {
 }
 refuse <- function(...) stop("unexpected activation")
 refuse_activation <- function(code) with_capabilities(refuse, refuse, code)
-# Project problems: issues of $check() and of a run that built nothing.
 refused_project <- function(project, expected, label = "a refused project") {
   same_issues(project$check()$issues, expected, paste(label, "check:"))
   runs <- project$run()
@@ -67,7 +64,6 @@ function_spec <- c('yamaa: "1.0"', "type: spec", "domain: TEST", "keys: [ID]",
   "  - {name: ID, type: str, derivation: SRC.ID}",
   "  - {name: VALUE, type: float, derivation: {function: {name: project_value, args: {x: SRC.VALUE}}}}",
   "output: {path: output.csv, columns: [ID, VALUE]}")
-# The function file defining project_value, which function_spec calls.
 function_file <- c('yamaa: "1.0"', "type: function", "name: project_value",
   "description: Return the supplied numeric value.", "params: [{name: x, type: float}]", "returns: float",
   "implementations: {python: yamaa_benchmarks.project_value, r: 'yamaabenchmarks::project_value'}", "tests:",
@@ -630,8 +626,6 @@ qualify_submission_versions <- function() {
 }
 qualify_submission_versions()
 
-# A fresh directory with the negative-function-contract function file and R
-# lock, and a project that lists one spec.
 callback_study <- function(prefix) {
   work <- tempfile(prefix); dir.create(work); setwd(work); dir.create("r"); dir.create("functions")
   case <- file.path(root, "negative-function-contract")

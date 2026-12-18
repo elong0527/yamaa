@@ -1,17 +1,6 @@
-# Specification fragments (LAYER-1 to LAYER-4) through the public R API. The
-# shared include-fragments truth writes one study: two layers that a parent
-# chain and an include list compose, and the files of four refusals. Each
-# check case checks one entry and compares every issue row it returns with the
-# authored rows, all twelve columns of D28 (#3030); {root} stands for the
-# directory the study is written in, normalized with forward slashes. Each
-# parent case checks a fragment with $check(parent = ) and the child that
-# names that parent and includes it, and each refused parent raises its text
-# and rows (#3694). The resolve case compares the layers the entry composes, in
-# contribution order, the parent and include resources, the resolved columns,
-# the origin of each named value, its layer and the line and column it was
-# written at, and the fields the resolved specification never holds
-# (LAYER-14). Python's installed_include_fragments.py
-# checks the same truth.
+# Specification fragments (LAYER-1 to LAYER-4) through the public R API: each
+# check case compares all twelve columns of D28 (#3030), and the resolve case
+# the fields the resolved specification never holds (LAYER-14).
 library(yamaa)
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped.

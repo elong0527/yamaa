@@ -1,20 +1,11 @@
 """Specification fragments (LAYER-1 to LAYER-4) through the installed API.
 
-The shared `include-fragments` truth writes one study: two layers that a
-parent chain and an `include` list compose, and the files of four refusals.
-Each check case checks one entry and compares every issue row it returns
-with the authored rows, all twelve columns of D28 (#3030); `{root}` stands
-for the directory the study is written in, resolved, with forward slashes.
-Each parent case checks a fragment with `check(parent=)` and the child that
-names that parent and includes the fragment, and requires both to return its
-rows (#3694); each refused parent raises its error text and its rows, where
-`{path}` stands for the path the test gave and `{parent}` for the parent it
-gave.
-The resolve case compares the layers the entry composes, in contribution
-order, the `parent` and `include` resources, the resolved columns, the origin
-of each named value, its layer and the line and column it was written at, and
-the fields the resolved specification never holds (LAYER-14). R's
-include_fragments.R checks the same truth.
+Each check case checks one entry and compares every issue row it returns with
+the authored rows, all twelve columns of D28 (#3030). Each parent case checks a
+fragment with `check(parent=)` and the child that names that parent and
+includes the fragment, and requires both to return its rows (#3694). The
+resolve case compares the layers the entry composes and the fields the resolved
+specification never holds (LAYER-14).
 """
 
 from __future__ import annotations
@@ -33,7 +24,6 @@ TRUTH = load_truth(__file__, "include-fragments")
 
 
 def write_study(root):
-    """Write the family's files into `root`."""
     for name, text in TRUTH["files"].items():
         (root / name).write_bytes(text.encode("utf-8"))
 

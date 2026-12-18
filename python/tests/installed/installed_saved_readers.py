@@ -98,7 +98,6 @@ class SavedReaders(unittest.TestCase):
         self.assertEqual(saved, expected.encode("utf-8"))
         # CSV carries text, with types supplied by a consuming specification.
         # Its ingestion contract treats both bare and quoted empties as missing.
-        # Exact independently authored bytes above also pin their different forms.
         rows = list(csv.reader(io.StringIO(expected)))
         values = {
             name: [row[i] or None for row in rows[1:]]
@@ -184,8 +183,6 @@ class SavedReaders(unittest.TestCase):
                 )
         else:
             self.assert_values(values, empty=empty)
-        # The independent XML reader sees the same public Save artifact and its
-        # references agree with the JSON metadata, including the declared types.
         xml = etree.fromstring((root / "define.xml").read_bytes())
         ns = {
             "o": "http://www.cdisc.org/ns/odm/v1.3",

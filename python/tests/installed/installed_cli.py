@@ -1,12 +1,10 @@
 """Installed `yamaa.cli()` and `python -m yamaa`: the command line run as the
 Python host (`cli.entries` of rust/interface/bindings.yaml).
 
-The commands, what they print and their exit statuses are the facade's `cli`
-module, which the `yamaa` binary's own tests cover line by line; this checks
-the seam the binary cannot reach: the command runs over this interpreter's
-engine, so it names this host, reaches `sys.stdout` and `sys.stderr` as the
-interpreter holds them, and calls the project functions installed here,
-which the binary refuses.
+This checks the seam the binary cannot reach: the command runs over this
+interpreter's engine, so it names this host, reaches `sys.stdout` and
+`sys.stderr` as the interpreter holds them, and calls the project functions
+installed here, which the binary refuses.
 """
 
 import contextlib
@@ -29,8 +27,6 @@ STUDIES = Path(__file__).parent / "project-original"
 
 
 def run(arguments):
-    """`yamaa.cli(arguments)`: its exit status and what it wrote to each
-    stream of the interpreter."""
     stdout, stderr = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
         status = yamaa.cli(arguments)
@@ -38,7 +34,6 @@ def run(arguments):
 
 
 def module(arguments, cwd=None):
-    """`python -m yamaa` with `arguments`, in a fresh interpreter."""
     completed = subprocess.run(
         [sys.executable, "-m", "yamaa", *arguments],
         cwd=cwd,
@@ -50,8 +45,6 @@ def module(arguments, cwd=None):
 
 
 def module_bytes(arguments, encoding, cwd=None):
-    """`python -m yamaa` with `arguments`, in a fresh interpreter whose
-    standard streams have `encoding`: its status and the bytes of each."""
     completed = subprocess.run(
         [sys.executable, "-m", "yamaa", *arguments],
         cwd=cwd,
@@ -375,8 +368,6 @@ class CommandLine(unittest.TestCase):
             )
             self.assertEqual((case / "test.csv").read_bytes(), expected)
             (case / "test.csv").unlink()
-            # The whole project through `python -m yamaa`, with the text
-            # output: the summary line, the member line and the path written.
             status, stdout, stderr = module(["run", "project.yaml"], cwd=case)
             self.assertEqual((status, stderr), (0, ""), stdout)
             rows = len(expected.decode().splitlines()) - 1

@@ -1,10 +1,7 @@
-# Installed Parquet reading: the types pyarrow writes by default read.
-# pyarrow 26 wrote this family's file from a table with a timestamp in
-# nanoseconds, one in milliseconds and a single-precision float, the types
-# pandas and pyarrow write by default. Each reads as its column type
-# (PARQUET-7): the timestamps as the whole seconds they count (PARQUET-9) and
-# the float as the binary64 value it names, so the saved CSV holds that
-# value's text. Python reads the same truth.
+# Installed Parquet reading: the types pyarrow writes by default read. Each
+# reads as its column type (PARQUET-7): the timestamps as the whole seconds
+# they count (PARQUET-9) and the float as the binary64 value it names, so the
+# saved CSV holds that value's text.
 library(yamaa)
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped.

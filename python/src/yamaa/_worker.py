@@ -1,21 +1,13 @@
 """The worker the standalone `yamaa` command line runs its Python project
 functions through: `python -m yamaa._worker`.
 
-The binary runs on no interpreter, so a run that calls a project function
-starts this worker in the interpreter whose packages the project's lock
-names, and talks to it over standard input and output, one request line and
-one reply line at a time. The worker resolves each callable, runs each call
-and reports what is installed with the helpers of `_locked_functions`, the
-ones the package's own `run()` uses, so a function behaves as it does there.
-The protocol is the one `rust/crates/yamaa-cli/src/worker.rs` describes:
-tab-separated fields, percent-encoded text, and typed values.
+The protocol is the one `rust/crates/yamaa-cli/src/worker.rs` describes: one
+request line and one reply line at a time over standard input and output.
 
 Standard output carries the protocol, so `sys.stdout` and the descriptor 1
-beneath it are moved to standard error before any project code runs: a
-function that prints, or writes to the descriptor, reaches the terminal, as
-its warnings do, and corrupts nothing. As in the in-process port, an
-exception is the function's error, and any other `BaseException`, such as
-`KeyboardInterrupt` or `SystemExit`, its interrupt.
+beneath it are moved to standard error before any project code runs. As in the
+in-process port, an exception is the function's error, and any other
+`BaseException`, such as `KeyboardInterrupt` or `SystemExit`, its interrupt.
 """
 
 from __future__ import annotations
@@ -29,7 +21,6 @@ from urllib.parse import quote, unquote
 from yamaa import _locked_functions as locked
 from yamaa import _native
 
-# A byte of these, or a letter or digit, spells as itself.
 _UNRESERVED = "-._~"
 
 

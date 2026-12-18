@@ -2,25 +2,13 @@
 with one dict per progress event, in order, and every result's `timings` is a
 table of the phases it ran.
 
-The truth is the shared `progress` family: a study, the events a run of it
-reports, the timings table's columns and the phases a run and a check list,
-and the issue rows of a run whose callback raised. A raising callback fails
-the run, which saves nothing; an interrupt it raises cancels the call, as a
-project function's does; and a callback may run the same specification again
-through the same object. `threads=` (#4193) changes no event, and a value
-that is no positive integer is refused.
+A raising callback fails the run, which saves nothing; an interrupt it raises
+cancels the call, as a project function's does. `threads=` (#4193) changes no
+event, and a value that is no positive integer is refused.
 
-A run lets other threads run while the engine works (#4072): a second
-thread finds the study's run over a large input in the engine, between its
-first and its last event, while that thread holds the interpreter lock; it
-then runs the study itself, which finds the large run still there, or sends
-an interrupt, which cancels the large run. The large run's events are the
-truth's, with its one partition holding every record, since the engine
-partitions at 624,640 records.
-
-A frame's import lets other threads run too (#5108): the frame is the
-streamed output of the large run, which the import's pulls build, and the
-second thread finds that run in the engine while the import reads it.
+A run lets other threads run while the engine works (#4072), and so does a
+frame's import (#5108). The large run's events are the truth's, with its one
+partition holding every record, since the engine partitions at 624,640 records.
 """
 
 import _thread
@@ -61,9 +49,7 @@ def in_the_engine(heard, total, ended, then):
     thread. This thread reads the count while it holds the lock, which a
     callback needs; a count between the first event and the last therefore
     means the run is in the engine, neither in a callback nor returned, and
-    a run that held the lock in the engine is never found there. The thread
-    gives up once `ended` is set. Its record says whether it found the run,
-    and what `then` returned or raised.
+    a run that held the lock in the engine is never found there.
     """
     record = []
 
@@ -201,8 +187,6 @@ class Progress(unittest.TestCase):
         self.assertEqual(inner, ["succeeded"])
 
     def large(self):
-        """The truth's specification over LARGE_ROWS records, in a directory of
-        its own, and the events its run reports."""
         root = self.root / "large"
         root.mkdir()
         spec = root / "spec.yaml"

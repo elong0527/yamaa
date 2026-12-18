@@ -1,7 +1,6 @@
 # Installed original specifications, handler family: missing-value handlers
 # and inherited clears, typed intermediate conversions and temporal
-# arithmetic, each with its reached handler count, shared with the Rust
-# adapter controls and Python.
+# arithmetic, each with its reached handler count.
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped before it changes anything.
 if (!requireNamespace("jsonlite", quietly = TRUE)) {
@@ -15,10 +14,6 @@ restore_path <- without_python()
 library(yamaa)
 source(file.path(host_fixture_root,"original.R"),local=TRUE)
 
-# How each family states the finding a check or a run reaches, or none:
-# inheritance nulls name the first issue's condition, typed intermediates a
-# condition among the issues, and temporal arithmetic one issue's phase,
-# condition, rule and spec path. `stage` is "check" or "run".
 reaches <- list(
   inheritance_nulls = function(issues, truth, stage) {
     condition <- truth[[paste0(stage, "_condition")]]
@@ -44,9 +39,7 @@ local({
     expect_identical(reaches$inheritance_nulls(issues,truth,"check"),case$expected,case$label)
   }
 })
-# Each family's handler, whose count a case names as `<handler>_count`,
-# whether a case builds, and the line that reports the family passed. An
-# intermediate's absence counts under `absent` (D202).
+# An intermediate's absence counts under `absent` (D202).
 families <- list(
   inheritance_nulls = list(handler = "absent",
     builds = function(truth) is.null(truth$run_condition),

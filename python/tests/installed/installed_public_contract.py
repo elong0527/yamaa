@@ -70,7 +70,6 @@ def refuse_in_worker(path):
 
 
 def paths_of(*paths):
-    """The paths save() returns: absolute, with forward slashes, in order."""
     return [Path(path).resolve().as_posix() for path in paths]
 
 
@@ -204,8 +203,6 @@ class PublicContract(unittest.TestCase):
         (self.root / "input.csv").write_bytes(INPUT)
 
     def issues(self, result):
-        """The one findings view, a yamaa.Table of twelve typed columns with
-        the context as JSON text, as a Polars DataFrame."""
         self.assertIsInstance(result.issues, yamaa.Table)
         self.assertEqual(result.issues.column_names, TRUTH["issue_columns"])
         frame = result.issues.to_polars()
@@ -223,7 +220,6 @@ class PublicContract(unittest.TestCase):
         return frame
 
     def refusal(self, call):
-        """Run `call`, require a yamaa.Error, and return it."""
         with self.assertRaises(yamaa.Error) as caught:
             call()
         error = caught.exception
@@ -413,7 +409,6 @@ class PublicContract(unittest.TestCase):
         self.assertTrue(self.issues(run).equals(checked))
         for _ in range(2):
             error = self.refusal(run.save)
-            # A run whose file was not read names the path as given.
             self.assertEqual(str(error), error_text("missing_run_save", absent))
             self.assertEqual(error.paths, [])
             self.assertTrue(error.issues.to_polars().equals(checked))
@@ -801,24 +796,20 @@ class PublicContract(unittest.TestCase):
         self.assertTrue(self.issues(member).is_empty())
         self.assertTrue(member.output.to_polars().equals(single.output.to_polars()))
         self.assertTrue(member.report.to_polars().equals(single.report.to_polars()))
-        # The project report stacks its members' reports in run order.
         self.assertTrue(runs.report.to_polars().equals(member.report.to_polars()))
         error = self.refusal(lambda: runs["ADSL"])
         self.assertEqual(str(error), error_text("unknown_member"))
         self.assertEqual(error.issues.to_pylist(), [unknown_member('["TEST"]')])
-        # Membership, iteration and length go by name, like indexing.
         self.assertIn("TEST", runs)
         self.assertNotIn("ADSL", runs)
         self.assertEqual(list(runs), ["TEST"])
         self.assertEqual(len(runs), len(runs.names))
         self.assertEqual(project.run("adam").names, ["TEST"])
-        # A section the project does not declare refuses the run (PROJECT-14);
-        # R compares the same issue row.
+        # A section the project does not declare refuses the run (PROJECT-14).
         error = self.refusal(lambda: project.run("sdtm"))
         self.assertEqual(
             error.issues.to_pylist(), [TRUTH["unknown_section_issues"]["sdtm"]]
         )
-        # A declared section that lists no specification builds nothing.
         with (case / "project.yaml").open("a", encoding="utf-8") as listing:
             listing.write("sdtm:\n  specs: []\n")
         self.assertEqual(project.run("sdtm").names, [])
@@ -829,8 +820,6 @@ class PublicContract(unittest.TestCase):
         self.assertRegex(
             project.submission().created, r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$"
         )
-        # A run or a submission that built nothing has nothing to save; R
-        # compares the same issue rows.
         for result, key in (
             (project.run("sdtm"), "empty_project_run_save"),
             (project.submission(), "empty_submission_save"),
@@ -849,8 +838,7 @@ class PublicContract(unittest.TestCase):
         # A value-level entry that selects no row (SUB-13), text order
         # between date texts (CHECK-27), a selection that chose nothing
         # (LOOKUP-10) and a number wider than its declared length (SUB-29)
-        # each warn in a row of the run's report, named as the case's rows
-        # name it; R compares the same rows.
+        # each warn in a row of the run's report.
         for key in (
             "value_level_report",
             "text_date_order_report",
@@ -904,7 +892,6 @@ class PublicContract(unittest.TestCase):
         (self.root / "input.csv").unlink()
         held = restored(self.root, ["report.csv", "output.csv"], run.save)
         self.assertEqual(held["output.csv"], INPUT)
-        # A project run: each member's output.
         project, case = self.function_study()
         runs = project.run()
         self.assertTrue(self.issues(runs).is_empty())
@@ -912,7 +899,6 @@ class PublicContract(unittest.TestCase):
         (case / "spec.yaml").unlink()
         held = restored(case, ["test.csv"], runs.save)
         self.assertEqual(held["test.csv"], b"ID,RESULT\n01,1.5\n")
-        # A submission: its define.xml and Dataset-JSON.
         fixture = Path(__file__).with_name("define-fixtures") / "sdtm-dm-metadata"
         directory = self.root / "submission"
         shutil.copytree(fixture, directory)
@@ -1004,7 +990,6 @@ class PublicContract(unittest.TestCase):
         self.assertEqual(error.issues.to_pylist(), [unknown_member("[]")])
         submission = project.submission("sdtm", created="2026-09-11T00:00:00")
         self.assertEqual(public_names(submission), TRUTH["members"]["submission"])
-        # The creation time given is kept, though nothing composed (D129).
         self.assertEqual(submission.created, "2026-09-11T00:00:00")
         self.assertEqual(self.issues(submission).to_dicts(), unread)
         for _ in range(2):
@@ -1025,7 +1010,6 @@ class PublicContract(unittest.TestCase):
         # own findings, and no section is checked.
         self.assertEqual(self.issues(project.run("bogus")).to_dicts(), unread)
         self.assertEqual(self.issues(project.submission("bogus")).to_dicts(), unread)
-        # A name that is no section of the project raises (PROJECT-14).
         listing = self.root / "project.yaml"
         listing.write_text(
             'yamaa: "1.0"\ntype: project\nadam:\n  specs: []\n', encoding="utf-8"
@@ -1082,7 +1066,6 @@ class PublicContract(unittest.TestCase):
         self.assertTrue(
             all(type(context[key]) is int for key in ("minimum", "maximum", "actual"))
         )
-        # A definition finding records no geometry: None, not an empty list.
         self.assertIsNone(row["source_span"])
         self.assertIsNone(row["operand_route"])
 

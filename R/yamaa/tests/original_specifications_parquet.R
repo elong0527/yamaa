@@ -1,7 +1,6 @@
 # Installed original specifications, Parquet family: the ordered-sum case
 # through Parquet input and output, the closed types and their complete
 # refusal reports, the empty-string policy and dictionary (factor) columns.
-# Python reads the same truth.
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped before it changes anything.
 if (!requireNamespace("jsonlite", quietly = TRUE)) {
@@ -15,8 +14,6 @@ restore_path <- without_python()
 library(yamaa)
 source(file.path(host_fixture_root,"original.R"),local=TRUE)
 
-# A complete independently authored original report, decoded and relabelled
-# as this R run's, naming `entry` as each record's specification.
 public_expected <- function(expected, entry) {
   if (is.character(expected)) expected <- jsonlite::fromJSON(expected, simplifyVector=FALSE)
   expected$runtime <- "r"
@@ -31,7 +28,6 @@ public_expected <- function(expected, entry) {
 public_observed <- function(result) {
   jsonlite::fromJSON(domain_observations(result),simplifyVector=FALSE)
 }
-# A decoded report before its save: no artifacts yet.
 unsaved_report <- function(expected) {
   expected$artifacts <- list()
   expected
@@ -129,9 +125,8 @@ local({
     stopifnot_case(label,"its save is refused"=save_refused(result),
       "nothing is written"=!file.exists(file.path(directory,"output.csv")))
   }
-  # 0.4.0 refused this pyarrow int32 field. An unannotated INT32 is a signed
-  # 32-bit integer, so it reads as int (PARQUET-7, #2940); R exchanges int as
-  # double.
+  # An unannotated INT32 is a signed 32-bit integer, so it reads as int
+  # (PARQUET-7, #2940); R exchanges int as double.
   stopifnot("the int32 input is copied"=
     file.copy(file.path(root,"pq","unsupported-int32.parquet"),file.path(directory,"input.parquet"),overwrite=TRUE))
   int32 <- file.path(directory,"int32.yaml")

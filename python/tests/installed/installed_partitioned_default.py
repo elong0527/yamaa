@@ -1,19 +1,10 @@
 """Installed runs beyond the former row limit under the default partitions
 (#3794, #4773).
 
-The Python host runs every build over key-bounded partitions by default, so
-a CSV input of more records than the former 10,000,000-row limit runs one
-partition at a time when its steps are safe under those partitions. The
-truth is the shared `partitioned-default` family: a study of 10,000,001
-records, whose window numbers each subject's records, and the line count and
-first and last lines of its saved CSV, written by hand from its value rule.
-The R `partitioned_default` suite reads it too.
-
-The input and the run take minutes and gigabytes, so the suite runs only in
-native qualification, whose supplemental inventory sets
-`YAMAA_SUPPLEMENTAL_EVIDENCE`; pull request CI keeps the smaller control,
-`installed_longitudinal_capacity`, which reads the default partitions from
-its run's observations.
+The truth is the shared `partitioned-default` family, a study of 10,000,001
+records. The input and the run take minutes and gigabytes, so the suite runs
+only in native qualification, whose supplemental inventory sets
+`YAMAA_SUPPLEMENTAL_EVIDENCE`.
 """
 
 import collections

@@ -112,7 +112,6 @@ qualify_memory_inputs <- function() {
   frame_types <- truth$frame_types
   frame_types_path <- file.path(root, "frame-types.yaml")
   for (case in frame_types$cases) {
-    # A case that declares its own specification runs it.
     write_text(frame_types_path, if (is.null(case$specification)) frame_types$specification else case$specification)
     columns <- lapply(case$columns, function(column) {
       values <- lapply(column$values, function(value) if (is.null(value)) NA else value)

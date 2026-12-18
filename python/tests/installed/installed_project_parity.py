@@ -1,16 +1,7 @@
 """Project-run and project-function issue parity through the installed API.
 
-Each case of the shared `project-parity` truth writes its files, makes one
-call and compares every issue row it returns with the authored rows, all
-twelve columns of D28 (#3030): the issues of a project check, a listed
-specification's issues in a project run, the run of a specification the
-project names, or a submission. A case that makes several calls on its
-files lists each with its rows under `calls`. A case
-whose files or rows depend on the host language names them under
-`host_files` and under `issues` by language. `{root}` stands for the
-directory the case is written in, resolved, with forward slashes, and
-`{version}` for the installed yamaa version. R's project_parity.R checks the
-same truth.
+Each case of the shared `project-parity` truth compares every issue row its
+calls return with the authored rows, all twelve columns of D28 (#3030).
 """
 
 from __future__ import annotations
@@ -29,7 +20,6 @@ HOST = "python"
 
 
 def issues(call, root):
-    """The issues table the case's call returns."""
     path = root / call["path"]
     operation = call["operation"]
     if operation == "project_check":
@@ -48,8 +38,6 @@ def issues(call, root):
 
 
 def calls(case):
-    """The case's calls, each with its rows: those it lists under `calls`, or
-    its one `call` and `issues`."""
     return case.get("calls") or [{"call": case["call"], "issues": case["issues"]}]
 
 

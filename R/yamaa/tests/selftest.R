@@ -1,7 +1,5 @@
 # Installed yamaa_selftest(): the bundled cases through the installed engine.
-# The facade's own tests run every case and each way a case can fail; Python
-# reads the same truth. A shipped build compiles every feature, so every case
-# runs and passes.
+# A shipped build compiles every feature, so every case runs and passes.
 library(yamaa)
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped.

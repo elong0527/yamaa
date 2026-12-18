@@ -62,10 +62,8 @@ def test_installed_package_exports_exactly_the_public_api() -> None:
 
 
 def test_vendored_package_without_distribution_metadata_uses_core_version() -> None:
-    # A vendored copy has the compiled extension but no dist-info, so the
-    # metadata lookup raises PackageNotFoundError; importing the package
-    # must fall back to the core version, in its Python spelling, instead
-    # of raising.
+    # A vendored copy has no dist-info; importing the package must fall back to
+    # the core version, in its Python spelling, instead of raising.
     code = textwrap.dedent(
         """
         import importlib.metadata as metadata

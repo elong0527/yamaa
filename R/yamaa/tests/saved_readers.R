@@ -14,7 +14,6 @@ truth <- jsonlite::fromJSON(file.path(host_fixture_root, "saved-readers.json"), 
 expect_identical(truth$version, "1", "the saved-readers truth's version")
 columns <- unlist(truth$columns, use.names = FALSE)
 kinds <- unlist(truth$types, use.names = FALSE)
-# A source the case names: nonempty, or its header alone.
 source_label <- function(empty) if (empty) "a header-only source" else "a nonempty source"
 strings <- function(values) vapply(values, function(value) if (is.null(value)) NA_character_ else
   as.character(value), character(1))
@@ -151,7 +150,6 @@ run_saved_readers <- function() {
     spec$output$path <- paste0("output.", profile)
     entry <- file.path(directory, "spec.yaml")
     writeLines(jsonlite::toJSON(spec, auto_unbox = TRUE, null = "null"), entry, useBytes = TRUE)
-    # The fixture's study, codelists and sdtm section form the project file.
     writeLines(jsonlite::toJSON(truth$environment, auto_unbox = TRUE), file.path(directory, "project.yaml"), useBytes = TRUE)
     input <- if (empty) paste0(strsplit(truth$input, "\n", fixed = TRUE)[[1L]][[1L]], "\n") else truth$input
     writeBin(charToRaw(enc2utf8(input)), file.path(directory, "input.csv"))

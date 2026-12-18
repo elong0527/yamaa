@@ -1,12 +1,7 @@
 # Installed progress and timings (#3762): `progress =` on a run is called with
 # one named list per progress event, in order, and every result's `$timings`
-# is a data frame of the phases it ran. The truth is the shared progress
-# family: a study, the events a run of it reports, the timings table's
-# columns and the phases a run and a check list, and the issue rows of a run
-# whose callback signalled an error. Such a run fails and saves nothing, and a
-# callback may run the same specification again through the same object.
-# `threads =` (#4193) changes no event, and a value that is no positive whole
-# number is refused.
+# is a data frame of the phases it ran. `threads =` (#4193) changes no event,
+# and a value that is no positive whole number is refused.
 library(yamaa)
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped.
@@ -19,7 +14,6 @@ source(file.path(host_fixture_root, "reader.R"), local = TRUE)
 source(file.path(host_fixture_root, "assert.R"), local = TRUE)
 truth <- read_host_fixture(host_fixture_root, "progress")
 
-# A new directory holding the study.
 study <- function() {
   root <- tempfile("yamaa-progress-")
   dir.create(root)

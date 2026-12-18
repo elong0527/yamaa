@@ -1,7 +1,6 @@
 # Installed original specifications, scalar family: declarative rounding,
 # date operations and temporal imputation against the independent original
-# outputs, and their complete static and run failures. Python reads the same
-# truth.
+# outputs, and their complete static and run failures.
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped before it changes anything.
 if (!requireNamespace("jsonlite", quietly = TRUE)) {
@@ -15,9 +14,6 @@ restore_path <- without_python()
 library(yamaa)
 source(file.path(host_fixture_root,"original.R"),local=TRUE)
 
-# A static refusal: the check finds the one issue the run reports before it
-# reads any study data, so the run has no output, no observations and a
-# refused save.
 expect_static_refusal <- function(checked, rejected, label) {
   expect_identical(rejected$issues, checked, paste(label, "is refused by the run as by the check"))
   stopifnot_case(label, "a refused run has no output" = is.null(rejected$output),
@@ -69,9 +65,6 @@ local({
   cat("public original declarative rounding matches 16 committed rows and rejects original nonnumeric input before study capture without Python passed\n")
 })
 
-# Copy an original case, check it without its input, run it and compare its
-# typed output, which `expected_output` reads from the case's expected file,
-# and its saved bytes with that file.
 expect_original_output <- function(directory, case_name, output, expected_output) {
   stopifnot_case(case_name,"the case is copied"=file.copy(file.path(root,"cases",case_name),directory,recursive=TRUE))
   case <- file.path(directory,case_name);entry <- file.path(case,"spec.yaml")

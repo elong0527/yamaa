@@ -1,8 +1,6 @@
-# Installed yamaa_info(): what the engine is and where it runs (D41). The
-# facade's own tests cover each field; Python reads the same truth.
+# Installed yamaa_info(): what the engine is and where it runs (D41).
 # yamaa_info() and a selftest's info are one construction in the binding, so
-# they are identical; selftest.R compares that record with the facts it
-# derives from this R.
+# they are identical.
 library(yamaa)
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped.

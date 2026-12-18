@@ -1,13 +1,9 @@
 """Installed width routes for compiler, file and linked-artifact admission
 (#2185, #2288 item 2, #2299, #4773).
 
-A table has no fixed column limit (LIMIT-2): declared columns, output columns,
-typed source fields, CSV and Parquet source fields, a linked producer's
-columns and a linked stored artifact's columns each build at 1,025, past the
-former 1,024-column limit. The routes and their output widths, the
-parent-occurrence issue row and the wide inherited cases are the
-`column-ceilings` family of the shared host truth, which the R
-`column_ceilings` suite reads too.
+A table has no fixed column limit (LIMIT-2): each route builds at 1,025, past
+the former 1,024-column limit. The routes are the `column-ceilings` family of
+the shared host truth.
 """
 
 import json
@@ -28,7 +24,6 @@ ISSUE_FIELDS = ("phase", "condition", "rule", "spec_paths", "context")
 
 
 def issue_rows(rows):
-    """The rows' authored fields, with each context decoded."""
     return [
         {
             **{field: row[field] for field in ISSUE_FIELDS},
@@ -70,7 +65,6 @@ class ColumnCeilings(unittest.TestCase):
                 + "\n",
                 encoding="ascii",
             )
-        # A dataset is written as its bare path unless it also types fields.
         source = path
         if typed:
             source = {"path": path, "types": {field: "str" for field in header}}
@@ -117,7 +111,6 @@ class ColumnCeilings(unittest.TestCase):
 
     @staticmethod
     def routes(spec, project=None):
-        """Check and run one specification, alone or as a project names it."""
         specification = (
             yamaa.spec(spec) if project is None else yamaa.project(project).spec("TEST")
         )
@@ -175,7 +168,6 @@ class ColumnCeilings(unittest.TestCase):
                 result.save()
 
     def linked_consumer(self, producer):
-        """A consumer that types the producer's stored artifact through its link."""
         document = json.loads(producer.read_text(encoding="ascii"))
         document["input"]["SRC"] = {"path": "out.csv", "schema": "spec.yaml"}
         document["columns"] = document["columns"][:1]
@@ -185,7 +177,6 @@ class ColumnCeilings(unittest.TestCase):
         return consumer
 
     def boundary(self, kind):
-        """The specification of one width route at the family's width."""
         name = f"{kind}-{WIDTH}"
         if kind == "declared_columns":
             # 1,025 declarations behind a one-column output, which prunes all

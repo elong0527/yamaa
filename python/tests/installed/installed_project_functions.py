@@ -159,7 +159,6 @@ class InstalledLockedHostCapabilities(unittest.TestCase):
             self.assertNotIn(module, sys.modules)
             try:
                 bad = raw.replace(b'"1.2"', b'"9.0"')
-                # The host observes the installed wheel without importing it.
                 for _ in range(2):
                     self.assertEqual(
                         host._installed_providers((module,)),
@@ -220,7 +219,6 @@ class InstalledLockedHostCapabilities(unittest.TestCase):
                     return yamaa.project(project).spec("TEST")
 
                 def mismatch(result):
-                    """The one issue a mismatched witness version reports."""
                     self.assertIsNone(result.output)
                     (issue,) = result.issues.to_pylist()
                     context = json.loads(issue["context"])
@@ -232,7 +230,6 @@ class InstalledLockedHostCapabilities(unittest.TestCase):
                         context["actual"],
                     )
 
-                # The engine verifies the lock before it imports called code.
                 (root / "uv.lock").write_bytes(bad)
                 for _ in range(2):
                     self.assertEqual(
@@ -253,7 +250,6 @@ class InstalledLockedHostCapabilities(unittest.TestCase):
                 self.assertNotIn(module, sys.modules)
                 self.assertFalse(marker.exists())
                 first = listed().run()
-                # No project failure: the run has no issues at all.
                 self.assertEqual(first.issues.num_rows, 0, first.issues)
                 self.assertEqual(
                     first.output.to_polars().to_dict(as_series=False),
@@ -336,8 +332,6 @@ class InstalledLockedHostCapabilities(unittest.TestCase):
                                 ["passed"] * 4,
                             )
                             self.assertEqual(len(report["source_reads"]), 1)
-                        # The original host exception's class and message
-                        # survive as the failure's facts.
                         self.assertEqual(context["host_error"], "ValueError")
                         self.assertEqual(context["host_message"], str(original))
                         gc.collect()

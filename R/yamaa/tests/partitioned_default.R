@@ -1,11 +1,8 @@
-# Installed runs beyond the former row limit under the default partitions
-# (#3794, #4773). The R host runs every build over key-bounded partitions by
-# default, so a CSV input of more records than the former 10,000,000-row limit
-# runs one partition at a time when its steps are safe under those partitions.
-# The truth is the shared `partitioned-default` family: a study of 10,000,001
-# records, whose window numbers each subject's records, and the line count and
-# first and last lines of its saved CSV, written by hand from its value rule.
-# The Python `installed_partitioned_default` suite reads it too.
+# Installed runs under the default partitions (#3794, #4773). The R host runs
+# every build over key-bounded partitions by default, so a CSV input of
+# 10,000,001 records runs one partition at a time when its steps are safe under
+# those partitions. The truth's saved lines are written by hand from its value
+# rule.
 library(yamaa)
 # The input and the run take minutes and gigabytes, so the suite runs only in
 # native qualification, whose supplemental inventory sets
@@ -34,8 +31,7 @@ run_partitioned_default <- function() {
   entry <- file.path(root, "spec.yaml")
   writeBin(charToRaw(truth$specification), entry)
   # Record `i`, counted from 0, is study S1, its subject `i` divided by the
-  # records each subject has, and SEQ the remainder plus 1; a million records
-  # are written at a time.
+  # records each subject has, and SEQ the remainder plus 1.
   input <- file(file.path(root, "input.csv"), "wb")
   writeLines(truth$header, input, sep = "\n", useBytes = TRUE)
   each <- truth$subject_records
@@ -49,8 +45,6 @@ run_partitioned_default <- function() {
   stopifnot_case("the window beyond the former row limit", "the run has no issues" = nrow(built$issues) == 0L)
   stopifnot_case("the window beyond the former row limit", "the run saves" = returns_paths(built$save()))
   rm(built)
-  # The saved file, read a million lines at a time: its line count, its first
-  # three lines and its last two.
   saved <- file(file.path(root, "out.csv"), "rb")
   on.exit(close(saved), add = TRUE, after = FALSE)
   count <- 0

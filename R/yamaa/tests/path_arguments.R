@@ -17,9 +17,8 @@ if (identical(home, "~") || !dir.exists(home) || file.access(home, 2L) != 0L) {
   quit(save = "no")
 }
 
-# A study of one specification, its project, a fragment that the
-# specification can parent and an ODM document, each valid and each yamaa
-# file in the style guide's canonical form as written.
+# A study whose yamaa files are each valid and in the style guide's canonical
+# form as written.
 files <- list(
   "input.csv" = "USUBJID,AGE\n01,35\n",
   "dm.yaml" = 'yamaa: "1.0"
@@ -80,11 +79,9 @@ check_path_arguments <- function() {
       "a `~` path" = file.path("~", name, named))
   }
   fragment <- yamaa_spec(file.path(scratch, "age.yaml"))
-  # Each path argument: the files it names, its call, and what the call
-  # gives once it reads those files: a specification and a project print
-  # their path (D37), a valid file checks as succeeded, a project lists its
-  # domain, the ODM document's items are its subject's two, and the study,
-  # canonical as written, has no lint finding.
+  # Each path argument and what its call gives: a specification and a project
+  # print their path (D37), and the study, canonical as written, has no lint
+  # finding.
   cases <- list(
     list(label = "yamaa_spec(path)", files = "dm.yaml", call = function(path) {
       spec <- yamaa_spec(path)

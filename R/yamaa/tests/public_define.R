@@ -29,7 +29,6 @@ fixture <- function(name, published = FALSE) {
   root
 }
 edit_lines <- function(path, edit) writeLines(edit(readLines(path)), path)
-# Compose Define-XML alone: the section no longer asks for Dataset-JSON.
 metadata_only <- function(root) edit_lines(file.path(root, "project.yaml"),
   function(lines) lines[lines != "  transport: dataset_json"])
 submission <- function(root, created = host_truth[["created"]], section = "sdtm") {
@@ -51,7 +50,6 @@ check_issues <- function(result, empty = TRUE) {
 refused <- function(result) tryCatch({ result$save(); FALSE }, yamaa_error = function(e) {
   expect_identical(e$issues, result$issues, "a refused save carries the submission's issues"); TRUE
 })
-# Save, require exactly `names` to appear, and return their bytes.
 saved <- function(result, root, names) {
   before <- list.files(root, all.files = TRUE, no.. = TRUE)
   stopifnot("the submission saves" = returns_paths(result$save()))
@@ -72,7 +70,6 @@ writeLines("changed after preparation", file.path(root, "dm.csv"))
 held <- saved(result, root, c("dm.json", "define.xml"))
 for (name in names(held)) expect_identical(held[[name]], rawfile(file.path(fixtures, "sdtm-dm-metadata/expected", name)),
   paste("the held submission saves the authored", name))
-# Every save rewrites the held bytes: deleted files come back unchanged.
 unlink(file.path(root, names(held)))
 expect_identical(saved(result, root, c("dm.json", "define.xml")), held, "a second save rewrites the same bytes")
 unlink(root, recursive = TRUE)
@@ -215,8 +212,6 @@ for (case in list(
     "the source system and version" = grepl('SourceSystem="yamaa" SourceSystemVersion="1.0"', xml, fixed = TRUE),
     "the declared context" = grepl(paste0('def:Context="', case$context, '"'), xml, fixed = TRUE),
     "the dataset's ItemGroupDef" = grepl(paste0('OID="IG.', case$id, '" Name="', case$id, '"'), xml, fixed = TRUE),
-    # Each project declares the annotated case report form its collected
-    # values reference.
     "the annotated CRF" = grepl("<def:AnnotatedCRF>", xml, fixed = TRUE),
     "the declared codelist" = grepl(paste0('OID="CL.', case$codelist, '"'), xml, fixed = TRUE))
   lines <- strsplit(xml, "\n", fixed = TRUE)[[1L]]
@@ -228,7 +223,6 @@ for (case in list(
     "AEDECOD's method" = grepl('OID="MT.AE.AEDECOD"', xml, fixed = TRUE),
     "AEDECOD's ItemRef" = grepl('ItemOID="IT.AE.AEDECOD" OrderNumber="6" Mandatory="Yes" Role="Synonym Qualifier"', xml, fixed = TRUE))
   else {
-    # A column's ItemDef, its lines trimmed and joined.
     item <- function(column) {
       begin <- grep(paste0('<ItemDef OID="IT.VS.', column, '"'), lines, fixed = TRUE)
       end <- begin - 1L + match("</ItemDef>", trimws(lines[begin:length(lines)]))
@@ -426,9 +420,8 @@ define_sentinel <- file.path(root, "define.xml")
 writeBin(charToRaw("original Define sentinel"), define_sentinel)
 previous_names <- sort(list.files(root, all.files = TRUE, no.. = TRUE))
 result <- submission(root)
-# The shared truth's row, which Python compares too. Its context names the two
-# files by their absolute paths, so it is compared by the file name both
-# writers would write.
+# The shared truth's row. Its context names the two files by their absolute
+# paths, so it is compared by the file name both writers would write.
 truth <- host_truth[["transport_name_collision_issue"]]
 columns <- issue_columns_of(result$issues)
 located <- setdiff(names(columns), "context")
@@ -487,8 +480,6 @@ stopifnot("the manifest lists the transport and metadata cases" =
 for (case in manifest$cases) {
   source <- file.path(fixtures, "benchmarks", case$name)
   root <- tempfile(paste0(case$name, "-")); dir.create(root)
-  # The staged case, codelist files in their directories included, without
-  # its expected truth.
   files <- setdiff(list.files(source), "expected")
   stopifnot_case(case$name, "the benchmark's files are copied" =
     all(file.copy(file.path(source, files), root, recursive = TRUE)))
@@ -504,7 +495,7 @@ for (case in manifest$cases) {
       paste(case$name, "fails with the expected first issue"))
     context <- jsonlite::fromJSON(result$issues$context[[1L]], simplifyVector = FALSE)
     # A partial error.yaml may leave the context out; it states only the keys
-    # it compares, as Python's suite reads it too.
+    # it compares.
     if (!is.null(want$context))
       expect_identical(context[names(want$context)], want$context, paste(case$name, "states the expected context"))
     stopifnot_case(case$name, "its save is refused" = refused(result),

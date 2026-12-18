@@ -15,7 +15,6 @@ if (is.null(truth)) message("Skipped the paired outcomes of run_report.R: jsonli
 # The report counts input bytes, so inputs end lines with LF on every
 # platform: writeLines would write CRLF on Windows.
 write_lf <- function(lines,path) writeBin(charToRaw(paste0(lines,"\n",collapse="")),path)
-# Private installed-run evidence: the run's complete observations as JSON text.
 observations <- function(result) yamaa:::.run_observations(result)
 # One run report replaces the verification and warning logs: fourteen
 # columns, with COUNT and TOTAL int and every other column str (CHECK-24).

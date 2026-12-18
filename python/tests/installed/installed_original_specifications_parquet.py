@@ -1,8 +1,7 @@
 """Installed original specifications, Parquet family: the ordered-sum case
 through Parquet input and output, the closed types and their complete refusal
 reports, the empty-string policy and dictionary columns, with reference
-semantic imports forbidden. R reads the same truth in
-original_specifications_parquet.R."""
+semantic imports forbidden."""
 
 import gc
 import json
@@ -324,7 +323,6 @@ class ParquetOriginalOutput(unittest.TestCase):
                     self.assertEqual(
                         result.output.to_polars()[name].to_list(), values, name
                     )
-        # The staged pyarrow int32 fixture, which 0.4.0 refused, holds 1.
         source = {
             "yamaa": "1.0",
             "type": "spec",

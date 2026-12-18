@@ -1,8 +1,6 @@
 """Installed public capacity acceptance for the approved longitudinal profile.
 
-The profile's size, its value rule, its source and output formats and how a
-run of it divides its input are the `longitudinal-capacity` family of the
-shared host truth, which the R `longitudinal_capacity` suite reads too.
+The profile is the `longitudinal-capacity` family of the shared host truth.
 """
 
 import json
@@ -73,8 +71,6 @@ class LongitudinalCapacity(unittest.TestCase):
                     "type": "spec",
                     "domain": "WIDE",
                     "keys": [TRUTH["id_column"]],
-                    # A typed csv source is a mapping; an untyped parquet
-                    # source is written as its bare path.
                     "input": {
                         "SRC": (
                             {

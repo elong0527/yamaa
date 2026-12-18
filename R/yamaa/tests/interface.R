@@ -1,10 +1,7 @@
 # Installed interface handshake and native gate (rust/interface/README.md).
 # The generated .onLoad negotiates before any other native routine, and every
-# other routine refuses until a negotiation is accepted. The generated
-# request, each crafted request's outcome, the message template of each
-# reason and the gate's refusal are the shared truth's interface family,
-# which Python reads too; each outcome was written by hand from the
-# handshake's check order.
+# other routine refuses until a negotiation is accepted. Each outcome was
+# written by hand from the handshake's check order.
 library(yamaa)
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped.
@@ -19,8 +16,6 @@ truth <- read_host_fixture(host_fixture_root, "interface")
 fields <- c("accepted", "requested_version", "supported_version", "reason", "missing_features")
 
 handshake <- function(request) yamaa:::.reply(yamaa:::.native_interface_handshake(request))
-# The native module's boundary version, which a refusal names; the generated
-# request must ask for exactly it.
 version <- handshake(list())$supported_version
 
 # The truth with its placeholders filled: {version} is the boundary version,
@@ -33,16 +28,12 @@ resolved <- function(value) {
   if (identical(value, "{core_version}")) return(yamaa:::.core_version())
   value
 }
-# An authored outcome as the handshake returns it, its lists of text as
-# character vectors.
 outcome_of <- function(outcome) {
   for (field in c("enabled", "supported", "language_versions", "missing_features")) {
     if (field %in% names(outcome)) outcome[[field]] <- as.character(unlist(outcome[[field]]))
   }
   outcome
 }
-# The truth's message for a refusal: the template of its reason, with each
-# field it names filled from the envelope.
 message_of <- function(outcome) {
   text <- truth$messages[[outcome$reason]]
   for (field in c("requested_version", "supported_version")) {
@@ -132,8 +123,6 @@ check_interface <- function() {
     "a library without the handshake routine refuses the load as missing_interface")
   cat("a library without the handshake routine refuses the load as missing_interface\n")
 
-  # A library of the next boundary version, whose lookup records each routine
-  # the load asks for.
   asked <- character()
   next_version <- function(request) {
     list(value = refusal(request$version, request$version + 1L, "version_mismatch"), error = NULL)
@@ -158,10 +147,9 @@ check_interface()
 
 # A fresh R process loads the library with dyn.load, without the package, and
 # calls each registered routine but the handshake and the core version before
-# negotiation, after a refused request and after an accepted one. A routine
-# that takes a handle gets NULL, which no negotiation makes a handle. extendr's
-# own routines, which describe each module and write its R wrappers, are
-# framework machinery that reaches no engine code (rust/interface/README.md).
+# negotiation, after a refused request and after an accepted one. extendr's
+# own routines are framework machinery that reaches no engine code
+# (rust/interface/README.md).
 check_gate <- function() {
   work <- tempfile("yamaa-gate-")
   dir.create(work)

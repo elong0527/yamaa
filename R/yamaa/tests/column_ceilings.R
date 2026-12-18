@@ -1,9 +1,5 @@
 # Installed controls for every width route (#2299, #4773). A table has no
-# fixed column limit (LIMIT-2), so each route builds at 1,025 columns, past the
-# former 1,024-column limit. The routes and their output widths, the
-# parent-occurrence issue row and the wide inherited cases are the
-# `column-ceilings` family of the shared host truth, which the Python
-# `installed_column_ceilings` suite reads too.
+# fixed column limit (LIMIT-2), so each route builds at 1,025 columns.
 library(yamaa)
 # The truth is JSON, and jsonlite, which reads it and decodes the project
 # route's issues, is a suggested package: where it is not installed, the file
@@ -22,10 +18,8 @@ route_width <- truth$width
 has_arrow <- requireNamespace("arrow", quietly = TRUE)
 if (!has_arrow) message("Skipped the Parquet sources of column_ceilings.R: arrow, a suggested package, is not installed")
 
-# Two routes reach one specification: alone, through yamaa_spec(), or as the
-# one specification a project lists, through the project's own check() and
-# run(). A listed specification that cannot be prepared has no domain name, so
-# the project route uses the whole-project operations, whose issues name the
+# A listed specification that cannot be prepared has no domain name, so the
+# project route uses the whole-project operations, whose issues name the
 # listed specification as their entry and source.
 project_of <- function(spec) {
   # The project calls no project function, so it names no environment (D110).
@@ -41,7 +35,7 @@ operations <- function(project) {
 route_name <- function(project) if (project) "project route" else "specification route"
 # The issues without the project route's identification: `entry` names the
 # listed specification, and so does `source` unless the finding already names
-# its own source operand. The specification alone adds neither.
+# its own source operand.
 route_issues <- function(issues, spec, project) {
   issues$context <- vapply(issues$context, function(text) {
     context <- jsonlite::fromJSON(text, simplifyVector = FALSE)
@@ -56,7 +50,6 @@ route_issues <- function(issues, spec, project) {
   }, character(1L), USE.NAMES = FALSE)
   issues
 }
-# The authored fields of issue rows, as an issues table holds them.
 issue_fields <- function(issues) as.list(issues[c("phase", "condition", "rule", "spec_paths", "context")])
 truth_fields <- function(expected) list(
   phase = vapply(expected, function(issue) issue$phase, ""),
@@ -102,8 +95,6 @@ write_case <- function(root, columns = 1L, fields = 1L, typed = FALSE,
   path
 }
 
-# Checks and builds one specification, and returns what saves it: the run, or
-# on the project route the project's run.
 assert_build <- function(spec, width = 1L, project = FALSE) {
   label <- sprintf("%s (width %d, %s)", spec, width, route_name(project))
   if (project) {
@@ -127,7 +118,6 @@ assert_refusal <- function(result, label) {
   issues <- result$issues
   if (!(nrow(issues) > 0L && any(issues$condition == "engine_rejected")))
     fail_expectation(paste(label, "is refused as engine_rejected"), issues, "engine_rejected")
-  # A refused run has no output; its save signals the run's own issues.
   if (inherits(result, "yamaa_run")) {
     failure <- tryCatch(result$save(), error = identity)
     stopifnot("a refused run has no output" = is.null(result$output),
@@ -199,7 +189,6 @@ linked_consumer <- function(producer) {
   consumer
 }
 
-# The specification of one width route at the family's width.
 boundary <- function(root, kind) {
   if (kind == "declared_columns") {
     # 1,025 declarations behind a one-column output, which prunes all but ID;
@@ -287,7 +276,7 @@ run_column_ceilings <- function() {
       paste(layers, "layers on the", route_name(project), "save the base's output"))
   }
 
-  # Each width route builds 1,025 columns, past the former 1,024-column limit.
+  # Each width route builds 1,025 columns.
   for (case in truth$boundaries) {
     if (case$kind == "parquet_fields" && !has_arrow) next
     spec <- boundary(path(paste0("width-", case$kind)), case$kind)
