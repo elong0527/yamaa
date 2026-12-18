@@ -345,6 +345,7 @@ fn a_1_0_specification_follows_the_1_0_field_order() {
                 .collect::<Vec<_>>(),
             [("field_order", spec_path, message)]
         );
+        // The fix moves the fields back, the 1.0 header together.
         assert_eq!(fix(&text), (VERSIONED.to_owned(), vec![]));
     }
 }

@@ -231,6 +231,7 @@ mod tests {
             "codec codes",
             profile.codec.iter().map(|r| r.code).collect(),
         );
+        // Every encoding a table names is one the format codes.
         let coded: Vec<_> = profile.encoding.iter().map(|row| row.name).collect();
         let named = profile
             .physical

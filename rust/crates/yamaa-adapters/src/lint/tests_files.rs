@@ -203,6 +203,7 @@ fn directories_expand_to_every_1_0_file_type_by_its_header() {
 fn a_named_file_is_always_linted_and_files_keep_argument_order() {
     let directory = Directory::new("named");
     let clean = directory.write("clean.yaml", CANONICAL);
+    // A named file without the 1.x header is still read.
     let notes = directory.write("notes.yaml", "domain: TEST\nstudy: {id: S1}\n");
     let linted = lint(&[text(&notes), text(&clean)], false).unwrap();
     assert_eq!(linted.len(), 2);

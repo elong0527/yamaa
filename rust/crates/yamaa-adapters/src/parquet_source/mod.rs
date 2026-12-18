@@ -315,6 +315,8 @@ mod tests {
         bytes
     }
 
+    /// The signature tells apart what the reader reads alike: an INT32 from
+    /// an INT64 column, and a required column from an optional one.
     #[test]
     fn the_signature_holds_what_the_reader_reads_alike() {
         let wide = written(
