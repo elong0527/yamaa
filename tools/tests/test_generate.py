@@ -25,15 +25,10 @@ SOLUTIONS = generate.HARBOR / "solutions" / BENCHMARK.name
 
 @functools.cache
 def benchmark_page():
-    """The dashboard of BENCHMARK as the checkout renders it, rendered once for
-    the tests that read it."""
+    """Rendered once for the tests that read it."""
     return generate.render_benchmark(BENCHMARK)
 
 
-# The resolution of the schema-inheritance entry chain. The committed file
-# (benchmarks/schema-inheritance/expected/spec_resolved.yaml) was removed at
-# the qualified cutover, so the dashboard test stages this content itself in
-# a copied benchmark folder.
 SCHEMA_INHERITANCE_RESOLVED_SPEC = """\
 yamaa: "1.0"
 type: spec
@@ -456,8 +451,8 @@ class DashboardTests(unittest.TestCase):
 
     def test_metadata_taxonomy_moves_above_title_and_short_summary_is_one_column(self):
         # adam-advs-bmi's README grew past the short-summary line cap
-        # (PR #1097 rewrote it to the data-contract format); the corpus'
-        # remaining short-summary benchmark is negative-str-pad-width.
+        # (PR #1097); the corpus' remaining short-summary benchmark is
+        # negative-str-pad-width.
         benchmark = generate.BENCHMARKS / "negative-str-pad-width"
         page = generate.render_benchmark(benchmark).decode("ascii")
         header, _, summary = page.partition('<section id="readme"')
@@ -1711,8 +1706,8 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(re.findall(r'data-filename="(solutions/[^"]+)"', page), [])
 
     def test_multi_level_spec_renders_panes_with_resolved_default(self):
-        # The committed benchmark no longer carries its resolved history
-        # file, so stage it in a copied folder and render the copy.
+        # The committed benchmark carries no resolved history file, so stage
+        # it in a copied folder and render the copy.
         source = generate.BENCHMARKS / "schema-inheritance"
         with tempfile.TemporaryDirectory() as directory:
             benchmark = (Path(directory) / source.name).resolve()
@@ -1814,9 +1809,7 @@ class DashboardTests(unittest.TestCase):
 
     def test_linked_specs_ignores_a_parent_that_is_not_a_path(self):
         # A malformed spec whose parent is a number, null, a list, a
-        # mapping or empty names no parent. Iterating it raised TypeError,
-        # which escapes main's per-benchmark (OSError, ValueError,
-        # YAMLError) handler and aborts the whole dashboard build.
+        # mapping or empty names no parent.
         for parent in (42, None, 1.5, "", ["a.yaml"], {"spec.yaml": True}):
             with self.subTest(parent=parent):
                 self.assertEqual(generate.linked_specs({"parent": parent}), [])

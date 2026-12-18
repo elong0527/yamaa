@@ -1,9 +1,4 @@
-"""The four required lanes carry qualification without duplicate host jobs.
-
-Real-history path decisions live in test_pr_changes; host installation reuse
-and failure propagation live in test_host_checks. These cases check that
-the workflow connects that selection to its required checks.
-"""
+"""The four required lanes carry qualification without duplicate host jobs."""
 
 import unittest
 

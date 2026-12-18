@@ -32,17 +32,12 @@ MAKE = shutil.which("make")
 AR = shutil.which("ar")
 SYSTEM_PATH = "/usr/bin:/bin"
 SH = shutil.which("sh", path=SYSTEM_PATH)
-# The component inventory that the source package carries and R installs.
 INVENTORY = "inst/COMPONENTS.tsv"
 
 
 def rust_toolchain():
     """The cargo and rustc of the Rust toolchain that the workspace selects,
-    rather than rustup's proxies, and its host target; or None without one.
-
-    Under rustup this is the pinned toolchain unless RUSTUP_TOOLCHAIN names
-    another.
-    """
+    rather than rustup's proxies, and its host target; or None without one."""
     proxy = shutil.which("rustc")
     if proxy is None:
         return None
@@ -72,9 +67,7 @@ def tool(directory, name, line, status=0, sysroot=None, record=os.devnull):
     """Write a fake command that prints `line` for --version.
 
     Like a rustup proxy that may install a toolchain, it fails unless
-    RUSTUP_AUTO_INSTALL=0. `--print sysroot` prints `sysroot`, and `build`
-    writes the directory it runs in, CARGO_TARGET_DIR and CARGO_HOME to
-    `record`.
+    RUSTUP_AUTO_INSTALL=0.
     """
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / name
@@ -120,7 +113,6 @@ class ConfigureTests(unittest.TestCase):
         self.home = self.root / "home"
         self.home.mkdir()
         self.record = self.root / "cargo-build.txt"
-        # A goal that makes only the engine library.
         self.goal = self.root / "engine.mk"
         self.goal.write_text("engine: $(RUST_LIB)\n", encoding="utf-8")
 
@@ -133,7 +125,6 @@ class ConfigureTests(unittest.TestCase):
         )
 
     def configure(self, expression=None, **environment):
-        """Run configure.R in the package, or an expression after sourcing it."""
         arguments = (
             ["tools/configure.R"]
             if expression is None
@@ -156,11 +147,9 @@ class ConfigureTests(unittest.TestCase):
         return (self.package / "src" / name).read_text(encoding="utf-8")
 
     def inventory_text(self):
-        """The package's inventory, as R would install it."""
         return (self.package / INVENTORY).read_bytes().decode("utf-8")
 
     def files(self):
-        """The bytes of every file below the temporary root, by path."""
         return {
             path: path.read_bytes() for path in self.root.rglob("*") if path.is_file()
         }
@@ -172,9 +161,6 @@ class ConfigureTests(unittest.TestCase):
         self.assertFalse((self.package / "src/Makevars").exists())
 
     def configured(self, windows, **environment):
-        """Configure the package for Unix or Windows with fake tools whose
-        cargo records what `build` is given, beside a one-crate bundle.
-        Returns the Makevars name."""
         suffix = ".exe" if windows else ""
         sysroot = self.root / "sysroot"
         library = sysroot / "lib/rustlib/x86_64-pc-windows-gnu/lib"
@@ -200,9 +186,7 @@ class ConfigureTests(unittest.TestCase):
         return "Makevars.win" if windows else "Makevars"
 
     def make(self, makevars, *arguments, **environment):
-        """Run make for the engine library with the Makevars that configure
-        wrote, in src/ as R CMD INSTALL does, with `arguments` before the
-        goal."""
+        """Run make in src/ as R CMD INSTALL does."""
         if MAKE is None:
             self.skipTest("make is not installed")
         home = subprocess.run(
@@ -226,11 +210,6 @@ class ConfigureTests(unittest.TestCase):
         )
 
     def build(self, makevars, **environment):
-        """Make the engine library with the Makevars that configure wrote.
-
-        Returns the target directory and the Cargo home that cargo was given,
-        resolved against the directory that it ran in.
-        """
         self.record.unlink(missing_ok=True)
         result = self.make(makevars, **environment)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -240,8 +219,6 @@ class ConfigureTests(unittest.TestCase):
         return Path(directory, target).resolve(), Path(directory, cargo_home).resolve()
 
     def cargo_command(self, makevars, *arguments):
-        """The words of the engine recipe's cargo command, as make prints it
-        without running anything, with `arguments` on make's command line."""
         result = self.make(makevars, "-n", *arguments)
         self.assertEqual(result.returncode, 0, result.stderr)
         # The shell joins a line that ends in a backslash to the next.
@@ -250,9 +227,6 @@ class ConfigureTests(unittest.TestCase):
         return shlex.split(command)
 
     def bundle(self):
-        """Replace the bundle's workspace with one that Cargo can build: a
-        yamaa-r crate with no dependencies whose static library stands for
-        the engine."""
         rust = self.package / "src/rust"
         crate = rust / "yamaa-r"
         (crate / "src").mkdir(parents=True, exist_ok=True)
@@ -275,15 +249,9 @@ class ConfigureTests(unittest.TestCase):
         )
 
     def configured_for_cargo(self, windows, rust):
-        """Configure the package for Unix or Windows beside a bundle that
-        Cargo can build, for the cargo, rustc and host target that
-        rust_toolchain() found as `rust`.
-
-        The toolchain's own tools stand in for configure's fake ones.
+        """The toolchain's own tools stand in for configure's fake ones.
         Makevars.win builds for the host, whose standard library the
-        toolchain has, with GNU make as on Rtools. Returns the Makevars name,
-        the variables for make's command line and the engine library that
-        the recipe builds.
+        toolchain has, with GNU make as on Rtools.
         """
         cargo, rustc, host = rust
         makevars = self.configured(windows)
@@ -296,7 +264,6 @@ class ConfigureTests(unittest.TestCase):
         return makevars, variables, release / "release/libyamaa_r.a"
 
     def outside_package(self):
-        """Every path below the temporary root that is not in the package."""
         return {
             path
             for path in self.root.rglob("*")
@@ -772,7 +739,6 @@ class ConfigureTests(unittest.TestCase):
         outside = self.root / "build-dir"
         parent = self.root / ".cargo/config.toml"
         parent.parent.mkdir()
-        # Each setting in the environment, or in the parent's configuration.
         settings = [
             ({"CARGO_BUILD_BUILD_DIR": str(outside)}, ""),
             *(

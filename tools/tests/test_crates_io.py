@@ -530,13 +530,6 @@ class PublishTests(unittest.TestCase):
     MANIFEST = "rust/vendor/parser/Cargo.toml"
 
     def publish(self, prepare, dry_run=False, verify=True, exclude=()):
-        """Publish from a scratch checkout that `prepare` arranges; what it
-        returns is kept as `self.prepared`. The stage copies the checkout's
-        MANIFEST and the files of `self.also`. Cargo's calls, each as
-        (arguments, keywords), are kept as `self.cargo`, what was staged, as
-        (directory, workspace), as `self.staged`, and the directories asked
-        to lie outside every checkout as `self.outside`. Returns the
-        checkout."""
         real = subprocess.run
         self.cargo, self.staged, self.outside = [], [], []
 
@@ -578,8 +571,6 @@ class PublishTests(unittest.TestCase):
             return root
 
     def repository(self, root):
-        """A scratch repository that pins a toolchain, holds the file the
-        stage copies and ignores `site/`."""
         repository = Repository(root)
         repository.write(
             "rust/rust-toolchain.toml", '[toolchain]\nchannel = "1.90.0"\n'
@@ -589,7 +580,6 @@ class PublishTests(unittest.TestCase):
         return repository
 
     def release(self, root):
-        """The checkout of the final release 1.0.0, at its tag."""
         self.repository(root).tag(self.TAG)
 
     def test_a_release_is_uploaded_from_its_tag_with_the_pinned_toolchain(self):

@@ -20,7 +20,6 @@ CHECKSUMS = {"$comment": "x", "files": {}, "package": "p"}
 
 
 def crate(directory, name, version, files):
-    """Write a vendored crate with its manifest and checksum record."""
     root = directory / f"{name}-{version}"
     root.mkdir(parents=True)
     (root / "Cargo.toml").write_text(
@@ -417,7 +416,6 @@ class FeatureFilesTests(unittest.TestCase):
 
 
 def files_of(root):
-    """The files below a directory, with their bytes, by relative path."""
     return {
         path.relative_to(root).as_posix(): path.read_bytes()
         for path in root.rglob("*")
@@ -503,7 +501,6 @@ def resolved(name, version, dependencies=(), macro=False, features=()):
 
 
 def metadata(*entries):
-    """The `cargo metadata` output of resolved() packages."""
     return {
         "packages": [package for package, _ in entries],
         "resolve": {"nodes": [node for _, node in entries]},

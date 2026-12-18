@@ -27,7 +27,6 @@ def workflow_files():
 
 
 def strings(node):
-    """Yield every string under a parsed YAML node."""
     if isinstance(node, str):
         yield node
     elif isinstance(node, dict):

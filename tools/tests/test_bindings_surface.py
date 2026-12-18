@@ -276,7 +276,6 @@ class GrammarTests(unittest.TestCase):
                 "lists a value twice",
                 lambda c: c["values"]["output_format"].append("text"),
             ),
-            # A refusal prints the command's own document, whose keys are named.
             (
                 "resolve.refusal_keys must be a nonempty list",
                 lambda c: c["commands"][3].update(refusal_keys="the issues"),

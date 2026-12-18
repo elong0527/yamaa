@@ -1,14 +1,10 @@
 """The lanes that build with a toolchain other than the pinned one, and the
 weekly lanes that Main health reports.
 
-Cargo's guide to continuous integration asks a project that declares a
-rust-version to verify it in CI, to test with the toolchains beside stable,
-and to keep testing the latest dependencies. The workspace rust-version is
-the floor that the source packages, CRAN and embedders build with, and every
-other job builds with the pinned toolchain, so CI's minimum-toolchain lint is
-the check that fails when a change needs a newer Rust. The Next toolchain
-workflow tests beta, and Dependency graphs resolves the newest graphs, weekly
-on main, where Main health reports a failing run.
+The workspace rust-version is the floor that the source packages, CRAN and
+embedders build with, and every other job builds with the pinned toolchain, so
+CI's minimum-toolchain lint is the check that fails when a change needs a
+newer Rust.
 """
 
 import unittest
@@ -46,7 +42,6 @@ def triggers(parsed):
 
 
 def commands(job):
-    """The command lines of a job's run steps, in order."""
     return [
         line.strip()
         for step in job["steps"]

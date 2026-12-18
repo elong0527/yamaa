@@ -90,7 +90,6 @@ FILES = {
 
 
 def write_repository(root):
-    """Write the fixture repository under ``root``."""
     for relative, text in FILES.items():
         write(root, relative, text)
     return Path(root)

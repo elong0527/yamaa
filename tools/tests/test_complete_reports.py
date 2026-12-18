@@ -14,7 +14,6 @@ from tools.paths import ROOT
 
 
 def write_report(report, report_dir):
-    """Write one report as a runner collects it."""
     report_dir.mkdir(parents=True, exist_ok=True)
     path = report_dir / f"{report.example}.{report.runtime}.{report.backend}.json"
     payload = json.dumps(report.model_dump(mode="json"), indent=2)
@@ -498,7 +497,6 @@ class CommandLineCohort(unittest.TestCase):
                 "gate": {"mode": "all-active-must-pass", "failing": []},
             },
         )
-        # Each run saved what the authored truth publishes, in its order.
         for name in cohort.COHORT:
             truth = cohort.read(ROOT / cohort.TRUTH_PATHS[name])
             paths = []

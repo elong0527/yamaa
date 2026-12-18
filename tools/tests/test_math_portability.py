@@ -69,8 +69,6 @@ class PortabilityTests(unittest.TestCase):
 
 
 class MatrixTests(unittest.TestCase):
-    """Missing interpreter evidence must fail even when all supplied bits agree."""
-
     HOSTS = (
         ("Darwin", "arm64", "3.12"),
         ("Darwin", "arm64", "3.13"),
@@ -109,8 +107,6 @@ class MatrixTests(unittest.TestCase):
 
 
 class CorpusTests(unittest.TestCase):
-    """Bind a complete agreeing sample to independent identities and inputs."""
-
     def test_rejects_common_case_replacement_with_unchanged_counts(self):
         """All hosts omitting the same case must fail despite equal per-function counts."""
         from tools.numeric.math_corpus import expected_inputs, validate_corpus

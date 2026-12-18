@@ -12,7 +12,6 @@ from tools.paths import ROOT
 from tools.tests import support
 from tools.validation import check_site_examples as site
 
-# A file type's JSON Schema, small enough to read beside the blocks below.
 SCHEMA = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -53,7 +52,6 @@ class Blocks(unittest.TestCase):
         )
 
     def verdicts(self, cases, **options):
-        """Check each case's page and compare the check's whole result."""
         for case, text, expected in cases:
             with self.subTest(case=case):
                 support.write(self.root, PAGE, text)

@@ -6,8 +6,6 @@ from tools.numeric import assess_math as assessment
 
 
 class MathAssessmentTests(unittest.TestCase):
-    """Exercise mismatches, missingness and invalid probe records independently."""
-
     def test_exact_sample_still_does_not_qualify_function(self):
         """A matching limited sample cannot establish complete accuracy."""
         report = assessment.assess(

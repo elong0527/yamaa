@@ -2,9 +2,8 @@
 
 tools/migrate/renames.yaml records each condition that the 1.0 language
 renamed or retired, which 0.6.0 ships (#3673 D289). yaml/conditions.yaml
-carries them, as `renamed_from` on the condition that took the name and as
-a `retired` entry with `retired_in: "0.6.0"`, so the catalogue that `conditions()` returns names
-every condition a program written for 0.5.0 matched, and no package ships the
+carries them, so the catalogue that `conditions()` returns names every
+condition a program written for 0.5.0 matched, and no package ships the
 rename table.
 """
 

@@ -78,7 +78,6 @@ class BenchmarkMetadata(unittest.TestCase):
             (ROOT / "python/uv.lock").read_bytes(),
         )
         self.assertFalse((staged / "r").exists())
-        # A host that declares no lock has no entry, and nothing is staged.
         for environments in ("{r: {lock: r/renv.lock}}", "{}"):
             with self.subTest(environments=environments):
                 project.write_text(
@@ -320,7 +319,6 @@ class BenchmarkMetadata(unittest.TestCase):
                 else:
                     with self.assertRaisesRegex(ValueError, "standard ADaM"):
                         benchmark.check_standard_model(self.case)
-        # A parent layer may declare the model; the nearest layer wins.
         (self.case / "base.yaml").write_text(header + "model: SDTM\ndomain: TEST\n")
         (self.case / "spec.yaml").write_text(header + "parent: base.yaml\n")
         with self.assertRaisesRegex(ValueError, "model SDTM"):

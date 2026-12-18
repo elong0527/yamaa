@@ -14,7 +14,6 @@ from tools.paths import ROOT
 
 
 def locked(path):
-    """The names of the packages that a uv lock selects."""
     document = tomllib.loads((ROOT / path).read_text())
     return {package["name"] for package in document["package"]}
 

@@ -47,7 +47,6 @@ class DiagnosticGuardTests(unittest.TestCase):
         return guard.violations(self.root)
 
     def assertReported(self, fragment):
-        """Some violation names `fragment`; a failure shows every violation."""
         self.assertIn(fragment, "\n".join(self.errors()))
 
     def test_registered_core_mapping_passes(self):
@@ -70,7 +69,7 @@ class DiagnosticGuardTests(unittest.TestCase):
         path.write_text(
             path.read_text() + "  resource_path_content_changed: {phases: [ingest]}\n"
         )
-        # Registration alone now suffices: a condition with no core cause is
+        # Registration alone suffices: a condition with no core cause is
         # derived from the registry difference, with no disposition file.
         self.assertEqual(self.errors(), [])
 
@@ -1489,7 +1488,6 @@ let text: &'static str = "ordinary text \u00e9\U0001f642";
                 {rows: hook('with = "super::wire"')},
                 [f"{rows}:3"],
             ),
-            # A rename of a rename, and a rename inside an inline module.
             (
                 "pub use json_wire as wire;\nmod helpers;\n",
                 {
@@ -1503,7 +1501,6 @@ let text: &'static str = "ordinary text \u00e9\U0001f642";
                 {rows: "fn read(t: &str) { crate::helpers::codec::decode(t); }\n"},
                 [f"{rows}:1"],
             ),
-            # Another crate names a public rename through the crate.
             (
                 "pub use json_wire as wire;\n",
                 {
@@ -1764,7 +1761,6 @@ let text: &'static str = "ordinary text \u00e9\U0001f642";
         relative = guard.PRIVATE_TEST_MODULE.as_posix()
         for alias in (
             '#[path = "file_define/publication_failure_tests.rs"]\nmod exposed;\n',
-            # An alias that never spells the file's name.
             '#[path = "file_define"]\nmod live {\n    mod publication_failure_tests;\n}\n',
         ):
             with self.subTest(alias=alias):

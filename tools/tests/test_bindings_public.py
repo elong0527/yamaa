@@ -234,7 +234,6 @@ class RenderingTests(unittest.TestCase):
             '"issues", "timings", "save")\n',
             r,
         )
-        # A container names its keys, as its names member gives them.
         self.assertIn(
             "names.yamaa_project_run <- function(x) {\n"
             '  native <- get(".handle", envir = x, inherits = FALSE)\n'
@@ -451,9 +450,7 @@ class RenderingTests(unittest.TestCase):
 
     def test_a_native_settings_argument_holds_each_hosts_declared_members(self):
         # #4214: `settings` is the one native argument of what configures a
-        # call's engine. bindings.yaml lists Python's members as progress and
-        # threads, a tuple, and R's as the host's version and capabilities and
-        # the same two, a list; each public argument keeps its conversion.
+        # call's engine; each public argument keeps its conversion.
         python = self.public.render_python([])
         r = self.public.render_r([])
         settings = (
@@ -743,7 +740,6 @@ class ValidationTests(unittest.TestCase):
                 "needs host_only entries: Table.to_pylist",
                 lambda d: d["host_only"]["python"].remove("Table.to_pylist"),
             ),
-            # A Python-only token or class stays out of both hosts' surface.
             (
                 "uses the Python-only type token 'rows'",
                 lambda d: member(d, "Run", "issues").update(returns="rows"),
@@ -772,7 +768,6 @@ class ValidationTests(unittest.TestCase):
                 "tables.lint.line has a type",
                 lambda d: d["tables"]["lint"]["columns"][1].update(type="decimal"),
             ),
-            # The table token annotates the class every table is.
             (
                 "public.classes.Table, the class every table is, is missing",
                 lambda d: d["public"]["classes"].pop("Table"),
@@ -817,14 +812,12 @@ class ValidationTests(unittest.TestCase):
                 "fill no Python argument",
                 lambda d: member(d, "Run", "save").update(args={"path": "path"}),
             ),
-            # A lazy object that stops holding a path its natives take.
             (
                 "nothing fills the Python argument project",
                 lambda d: d["public"]["classes"]["Spec"].update(
                     holds={"path": "specification"}
                 ),
             ),
-            # A handle class calling a module function, and the reverse.
             (
                 "holds a handle but calls _spec_check",
                 lambda d: member(d, "Run", "issues").update(calls="spec_check"),
@@ -833,7 +826,6 @@ class ValidationTests(unittest.TestCase):
                 "without holding a handle",
                 lambda d: member(d, "Spec", "resolve").update(calls="run_report"),
             ),
-            # A result made from the wrong native type.
             (
                 "returns _Check, not Run",
                 lambda d: member(d, "Spec", "run").update(
@@ -846,7 +838,6 @@ class ValidationTests(unittest.TestCase):
                     keyword_only=[],
                 ),
             ),
-            # Members of one handle class call one native class.
             (
                 "one native class",
                 lambda d: member(d, "MemberRun", "output").update(calls="run_output"),

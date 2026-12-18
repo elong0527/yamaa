@@ -2,13 +2,7 @@
 
 `cli` in rust/interface/bindings.yaml declares what the `yamaa` binary takes
 (#3060). These tests read the same facts from the command line's own
-sources, the facade's `cli` module, which the binary and the host packages'
-entries run: the parser table `COMMANDS` and its flag constants in
-rust/crates/yamaa/src/cli/arguments.rs, and the usage text and exit statuses
-in the module file, cli.rs. Neither side can then change alone. The JSON objects the commands
-print are the facade's issue, lint finding, selftest case, catalogue
-condition and engine information records, so their keys are the columns and
-fields the hosts return.
+sources. Neither side can then change alone.
 """
 
 import re
@@ -19,7 +13,6 @@ from tools.paths import WORKSPACE
 from tools.rust_source import strip_comments
 
 SOURCES = WORKSPACE / "crates" / "yamaa" / "src" / "cli"
-# A flag constant, such as `const SPEC: Flag = flag("--spec", Takes::Text);`.
 FLAG = re.compile(r'const (\w+): Flag = flag\("([^"]+)", Takes::(\w+)\);')
 TABLE = re.compile(r"static COMMANDS: \[Command; (\d+)\] = \[(.*?)\n\];", re.S)
 ENTRY = re.compile(r"Command \{(.*?)\}", re.S)
@@ -27,7 +20,6 @@ STRING = r'"((?:[^"\\]|\\.)*)"'
 
 
 def source(name):
-    """A source file of the binary, without its comments."""
     return strip_comments((SOURCES / name).read_text(encoding="utf-8"))
 
 
@@ -41,7 +33,6 @@ def text(literal):
 
 
 def field(entry, name, pattern):
-    """The value of one field of a `COMMANDS` entry."""
     found = re.search(rf"\b{name}:\s*{pattern}", entry, re.S)
     if found is None:
         raise AssertionError(f"no {name} in the COMMANDS entry {entry.strip()[:40]!r}")
@@ -49,9 +40,6 @@ def field(entry, name, pattern):
 
 
 def parsed_commands():
-    """Each command of the parser table, in order: its synopsis, its
-    positional arguments with whether each repeats, and its flags with
-    whether each takes a value."""
     rust = source("arguments.rs")
     flags = {constant: (name, takes) for constant, name, takes in FLAG.findall(rust)}
     size, body = TABLE.search(rust).groups()
@@ -77,7 +65,6 @@ def parsed_commands():
 
 
 def declared_commands(cli):
-    """Each command `cli` declares, in the form of `parsed_commands`."""
     return {
         command["name"]: {
             "synopsis": command["synopsis"],

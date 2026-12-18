@@ -130,7 +130,6 @@ ICONS = (
 
 
 def commits_section(shape, base, head):
-    """The app's Commits section of a formal review, in each published shape."""
     reviewing = (
         "Reviewing files that changed from the base of the PR and between "
         f"{base} and {head}."

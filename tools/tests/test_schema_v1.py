@@ -7,10 +7,8 @@ converter copies or renames by key is compared mechanically: its 1.0 field
 keeps the type and requirement, its default renamed with its values, and has
 the table's kind. An entry the converter transforms (``reshape``, ``new``, or a
 ``rename`` by transform) has a reviewed reading in ``EXPECTED``; a removed
-entry is absent. Every field, keyword and value ``yaml/`` holds is accounted
-for by an entry, and no reserved spelling is admitted. The table's
-``conditions``, ``paths`` and ``issues_columns`` describe diagnostics, which no
-schema holds. Its summary states the counts the table holds.
+entry is absent. The table's ``conditions``, ``paths`` and ``issues_columns``
+describe diagnostics, which no schema holds.
 """
 
 import collections
@@ -94,13 +92,11 @@ def reachable(bundle, root):
 # them, not when the module is imported; no test changes them.
 @functools.cache
 def rename_table():
-    """The converter's rename table."""
     return support.load_yaml(ROOT / "tools/migrate/renames.yaml")
 
 
 @functools.cache
 def v1_bundle():
-    """The 1.0 schema bundle."""
     return Bundle(SCHEMAS)
 
 
@@ -179,11 +175,9 @@ def copied(name):
 
 
 def vocabulary(name):
-    """The values one vocabulary of the CDISC vocabulary file lists."""
     return tuple(entry["value"] for entry in VOCABULARIES[name]["values"])
 
 
-# The reviewed 1.0 reading of every entry the converter transforms.
 EXPECTED = {
     "new.project.define_version": [
         Field(
@@ -948,7 +942,6 @@ class RenameTableTests(unittest.TestCase):
         self.value_renames = value_renames()
 
     def descriptor_failures(self, label, owner, name, expected):
-        """Compare one 1.0 field with what an entry expects of it."""
         field = v1_fields().get((owner, name))
         if field is None:
             return [f"{label}: {owner}.{name} is missing"]

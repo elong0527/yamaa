@@ -85,8 +85,7 @@ class ToolchainTest(unittest.TestCase):
         # caller's toolchain, whose Cargo and rustc must each meet the
         # rust-version; the field uses the wording of CRAN's guidance for
         # packages using Rust, with both versions, since the two can be
-        # packaged separately. configure reads the rust-version itself
-        # (tools/tests/test_r_configure.py).
+        # packaged separately.
         description = (ROOT / "R/yamaa/DESCRIPTION").read_text(encoding="utf-8")
         field = re.search(
             r"^SystemRequirements:(.*(?:\n[ \t].*)*)", description, re.MULTILINE

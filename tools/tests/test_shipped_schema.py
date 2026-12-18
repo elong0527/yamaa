@@ -11,7 +11,6 @@ from tools.packaging import generate_shipped_schema as generator
 from tools.paths import ROOT
 from tools.tests import support
 
-# One line of the table: an embedded file's name and the copy it reads.
 ENTRY = re.compile(r'    \("([^"]+)", include_str!\("\.\./\.\./schema/([^"]+)"\)\),')
 
 

@@ -124,8 +124,6 @@ class HandshakeTests(unittest.TestCase):
         read_text = Path.read_text
         python = generator.RUST_TARGET.parent / "api_entry.rs"
         r = generator.R_SOURCE / "api_entry.rs"
-        # Each binding's helper that passes the gate, swapped for a name that
-        # none of the binding's functions has.
         cases = [
             (
                 python,
@@ -144,8 +142,6 @@ class HandshakeTests(unittest.TestCase):
         ]
 
         def skipping(path, old, new):
-            """Path.read_text, with `old` replaced by `new` in `path`."""
-
             def read(source, *arguments, **keywords):
                 text = read_text(source, *arguments, **keywords)
                 if source != path:

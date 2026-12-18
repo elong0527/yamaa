@@ -187,7 +187,6 @@ class FindingsTests(unittest.TestCase):
             ),
             [],
         )
-        # A bashism that the script reports is never tolerated.
         found = BASHISMS.replace(
             "A complete check needs the 'checkbashisms' script.",
             "Found the following shell scripts with possible bashisms:",
@@ -232,7 +231,6 @@ class FindingsTests(unittest.TestCase):
                     html,
                 ],
             ),
-            # Without --manual, a check need not report the manuals.
             ("manuals not asked for", log(HEAD, status="1 NOTE"), False, []),
         ):
             with self.subTest(case=label):
@@ -320,7 +318,6 @@ class EnvironmentTests(unittest.TestCase):
                 {"PATH": "/usr/bin", "_R_CHECK_CRAN_INCOMING_REMOTE_": "true"}
             )
             self.assertEqual(environment["_R_CHECK_CRAN_INCOMING_REMOTE_"], "true")
-            # DESCRIPTION is spell checked where aspell is installed.
             with tempfile.TemporaryDirectory() as directory:
                 self.assertNotIn(
                     "_R_CHECK_CRAN_INCOMING_USE_ASPELL_",
@@ -363,13 +360,6 @@ class FakeCheckTests(unittest.TestCase):
         environment=None,
         control=None,
     ):
-        """Run check() against a fake R CMD check that writes `outputs`, by
-        path below yamaa.Rcheck, and `check_log` or a log with the explained
-        note as its 00check.log, and exits with `returncode`. The check's
-        environment starts from `environment`, and the one that R CMD check
-        received is kept as self.environment. The memcheck control's commands
-        are kept in self.control, its valgrind printing `control` or
-        MEMCHECK_CONTROL_COUNTED."""
         commands = []
         self.control = []
         # Each check needs a work directory of its own.

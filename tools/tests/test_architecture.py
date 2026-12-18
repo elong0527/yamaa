@@ -43,7 +43,6 @@ class ArchitectureTests(unittest.TestCase):
         )
         for name, dependencies in MEMBERS.items():
             self.write(f"rust/crates/{name}/Cargo.toml", manifest(name, dependencies))
-        # A vendored crate outside the workspace, as the YAML parser is.
         self.write("rust/vendor/parser/Cargo.toml", manifest("yamaa-parser", ()))
         self.write(f"{CORE}/src/lib.rs", "pub mod value;\n")
         self.write(
@@ -65,8 +64,6 @@ class ArchitectureTests(unittest.TestCase):
 
     def test_a_workspace_that_keeps_section_2_10_passes(self):
         self.assertEqual(self.errors(), [])
-
-    # -- crate edges ----------------------------------------------------------
 
     def test_core_depends_on_nothing_else_in_the_workspace(self):
         self.append(
@@ -260,8 +257,6 @@ class ArchitectureTests(unittest.TestCase):
             errors,
         )
 
-    # -- core sources ---------------------------------------------------------
-
     def test_file_code_is_found_through_imports_aliases_and_full_paths(self):
         cases = {
             "use std::fs;\n": [(1, "file", "std::fs")],
@@ -364,8 +359,6 @@ class ArchitectureTests(unittest.TestCase):
         for path in (self.root / CORE / "src").iterdir():
             path.unlink()
         self.assertEqual(self.errors(), [f"{CORE}/src: no core sources found"])
-
-    # -- the command line -----------------------------------------------------
 
     def test_the_command_line_passes_and_fails_with_a_hint(self):
         output = io.StringIO()

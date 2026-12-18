@@ -37,7 +37,6 @@ STR = "yaml/schema_expression_str.yaml"
 
 
 def roles(verb):
-    """Each argument of a verb with its role, and an operand's form."""
     return [(item.name, item.role, item.form) for item in verb.arguments]
 
 
@@ -340,7 +339,6 @@ class ExpressionTableTests(unittest.TestCase):
 
 
 def copy(source, target, relative):
-    """Copy a file or a directory tree from one root to the same path in another."""
     if (source / relative).is_dir():
         shutil.copytree(source / relative, target / relative)
     else:

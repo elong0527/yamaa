@@ -31,7 +31,6 @@ MATRIX = release.native
 PROJECT = tomllib.loads((ROOT / "python/pyproject.toml").read_text(encoding="utf-8"))[
     "project"
 ]
-# The release the tree prepares, and its Python and R spellings.
 IDENTITY = release_identity.read(ROOT)
 VERSION = IDENTITY.python
 R_VERSION = IDENTITY.r
@@ -102,7 +101,6 @@ def native_jobs(carried_over=()):
 
 
 def native_artifacts(attempt=2):
-    """List the release artifacts one attempt's producing jobs uploaded."""
     producers = release_assets.artifacts(ASSETS)
     return [
         {
@@ -123,10 +121,6 @@ def native_artifacts(attempt=2):
 
 
 def tagged_repository(root, messages):
-    """Commit once on main and tag that commit under each name.
-
-    A message makes an annotated tag; None makes a lightweight one.
-    """
     support.init(root)
     support.git(root, "commit", "--allow-empty", "-m", "qualified")
     support.git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
@@ -146,7 +140,6 @@ def tar(path, members):
 
 
 def example_name(asset, identity):
-    """A file name the asset can have, with an example platform version."""
     return (
         asset.file.replace("<Python version>", identity.python)
         .replace("<R version>", identity.r)
@@ -171,7 +164,7 @@ def r_binary_description(asset, version):
 
 
 def r_binary(path, members):
-    """Write an R binary package: a ZIP on Windows, a gzipped tar on macOS."""
+    """A ZIP on Windows, a gzipped tar on macOS."""
     if path.suffix == ".zip":
         with zipfile.ZipFile(path, "w") as archive:
             for name, payload in members.items():
@@ -198,14 +191,12 @@ def executable(target, marker=b""):
 
 
 def cli_zip(path, members):
-    """Write a command-line archive whose members map to (payload, mode)."""
     with zipfile.ZipFile(path, "w") as archive:
         for name, (payload, mode) in members.items():
             cli_archive.add(archive, name, payload, mode, (2026, 1, 1, 0, 0, 0))
 
 
 def cli_members(identity, target, notices, marker=b""):
-    """The members of a target's command-line archive, with their modes."""
     program, members = cli_archive.layout(identity, target)
     return {
         program: (executable(target, marker), cli_archive.EXECUTABLE_MODE),
@@ -217,7 +208,6 @@ def cli_members(identity, target, notices, marker=b""):
 
 
 def downloads(root, identity=IDENTITY):
-    """Write each release artifact as the native run uploads it."""
     licenses = {name: (ROOT / "python" / name).read_bytes() for name in NOTICES}
     # The Python source archive's inventory leaves out the standard library
     # that the wheels link.
@@ -917,7 +907,6 @@ class DownloadedPackages(unittest.TestCase):
         self.assertEqual(len(self.select()), len(ASSETS))
 
     def read(self, path):
-        """Read every regular member of a package archive."""
         if path.suffix == ".zip":
             with zipfile.ZipFile(path) as archive:
                 return {name: archive.read(name) for name in archive.namelist()}
@@ -939,7 +928,6 @@ class QualifiedRunTrailer(unittest.TestCase):
     """The annotated release tag names the one native run it publishes."""
 
     def runs(self, messages):
-        """Read the run each tag names, or the refusal, from one repository."""
         with tempfile.TemporaryDirectory() as directory:
             names = {f"tag-{index}": message for index, message in enumerate(messages)}
             tagged_repository(Path(directory), names)
@@ -1743,10 +1731,7 @@ class ImmutableArtifactDownload(unittest.TestCase):
 
 
 def candidate_tree(root, identity, tags=(), notes=True):
-    """Commit a tree that prepares `identity` on main, after commits tagged `tags`.
-
-    Each earlier tag gets its own commit, so it is an ancestor of the tree.
-    """
+    """Each earlier tag gets its own commit, so it is an ancestor of the tree."""
 
     git = functools.partial(support.git, support.init(root))
     for name in tags:

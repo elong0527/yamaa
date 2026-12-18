@@ -19,7 +19,6 @@ class PackageNotices(unittest.TestCase):
         (self.root / "python").mkdir()
         (self.root / "tools/packaging").mkdir(parents=True)
         (self.root / "tools/packaging/release.toml").write_text('version = "0.4.0"\n')
-        # The toolchain that builds the release binaries.
         (self.root / "rust").mkdir()
         (self.root / "rust/rust-toolchain.toml").write_text(
             '[toolchain]\nchannel = "1.99.1"\n'
@@ -93,7 +92,6 @@ class PackageNotices(unittest.TestCase):
                 (self.root / directory / name).write_bytes(payload)
 
     def installed_inventory(self, release):
-        """The R inventory that an installation with rustc `release` carries."""
         committed = self.r_notices["COMPONENTS.tsv"].decode("utf-8")
         return inventory.installed_inventory(committed, release).encode("utf-8")
 
@@ -114,7 +112,7 @@ class PackageNotices(unittest.TestCase):
         return path
 
     def r_binary(self, name, members):
-        """Write an R binary package: a ZIP for Windows, a gzipped tar for macOS."""
+        """A ZIP for Windows, a gzipped tar for macOS."""
         if not name.endswith(".zip"):
             return self.tar(name, members)
         path = self.root / name
@@ -124,7 +122,6 @@ class PackageNotices(unittest.TestCase):
         return path
 
     def cli(self, notices, version="0.4.0", target="x86_64-unknown-linux-musl"):
-        """Write a command-line archive: one directory with the notices."""
         path = self.root / f"yamaa-{version}-{target}.zip"
         with zipfile.ZipFile(path, "w") as archive:
             for name, payload in notices.items():
@@ -366,7 +363,6 @@ class PackageNotices(unittest.TestCase):
             packages.check_archive(other, self.root)
 
     def vendor_archive(self, members):
-        """The xz-compressed tar archive of vendored crates in an R package."""
         data = io.BytesIO()
         with tarfile.open(fileobj=data, mode="w:xz") as archive:
             for member, payload in members.items():
