@@ -4,7 +4,7 @@
 //! FILE-7's or FILE-8's condition, decided while publishing so under
 //! `output`, at the field that declares the file and naming it as written; a
 //! table saved to a path its caller names is refused at no field, naming the
-//! path as given (D134). Nothing is written, and a later save retries.
+//! path as given (D134).
 #![cfg(feature = "yaml")]
 
 use std::path::Path;
@@ -37,8 +37,6 @@ impl Study {
         let path = path.replace('\\', "/");
         path
     }
-    /// A specification whose output is `output`, and whose report file is
-    /// `report` when given, written as `spec.yaml`.
     fn specification(&self, output: &str, report: Option<&str>) -> String {
         let report = report.map_or_else(String::new, |report| format!(", report: {report}"));
         self.write(
@@ -59,8 +57,6 @@ fn engine() -> Engine {
     ))
 }
 
-/// An issue as these tests compare it: phase, condition, rule, spec paths
-/// and context as canonical JSON.
 type Row = (String, String, Option<String>, Vec<String>, String);
 
 fn rows(diagnostics: &[Diagnostic]) -> Vec<Row> {
@@ -299,7 +295,6 @@ fn a_table_saved_to_a_path_its_caller_names_is_refused_at_no_field() {
     assert!(!study.0.join("absent").exists());
 }
 
-/// A memory resolver whose target replies report `kind` for `written`.
 struct Refusing {
     inner: MemoryResolver,
     written: &'static str,

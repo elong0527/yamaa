@@ -1,14 +1,12 @@
 //! `yamaa::schema` gives the JSON Schema of a file type as canonical JSON
 //! text: the document committed in `yaml/json/`, which the engine embeds
 //! when it is built (#3030 section 2.12, D149). Any other text is refused as
-//! `unexpected_file_type` (SCHEMA-2), as `cannot give the schema of <type>`
-//! (D39). No build feature is needed: the schema is text the engine holds.
+//! `unexpected_file_type` (SCHEMA-2), as `cannot give the schema of <type>` (D39).
 
 use std::path::Path;
 
 use yamaa::{ContextValue, Severity, FILE_TYPES};
 
-/// The committed JSON Schema of `file_type`, as canonical JSON text.
 fn committed(file_type: &str) -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../yaml/json")

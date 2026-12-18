@@ -1,20 +1,13 @@
 //! A project run's members built at once (#4193): the seams between the
 //! threads a project run builds its members on and the calling thread, which
 //! the benchmark readers cannot reach, since they compare saved files and
-//! run each entry alone. A run on four threads gives the outcome, printed
-//! text, issues, reports, saved files and progress events of the same run on
-//! one thread; the progress callback, the project functions and the
-//! cancellation probe run on the calling thread alone; and a callback that
-//! fails, or that cancels the run, hears of no later member, as on one
-//! thread.
+//! run each entry alone.
 //!
-//! The study is a project of nine specifications on local files, so the
-//! engine reads through no caller resolver, each run in a scratch directory.
-//! Its run order and statuses are derived from the project file (PROJECT-11):
-//! the producer-first order of the listings, which list every producer
-//! first; `BAD` fails, its input missing; `AFTER` reads `BAD`'s artifact, so
-//! it is skipped; every other member succeeds, `CALLS` through the project
-//! function `double`, and `ADCALL` from `CALLS`'s artifact.
+//! The study's run order and statuses are derived from the project file
+//! (PROJECT-11): the producer-first order of the listings, which list every
+//! producer first; `BAD` fails, its input missing; `AFTER` reads `BAD`'s
+//! artifact, so it is skipped; every other member succeeds, `CALLS` through
+//! the project function `double`, and `ADCALL` from `CALLS`'s artifact.
 #![cfg(feature = "yaml")]
 
 use std::collections::BTreeMap;
@@ -71,7 +64,6 @@ fn the_study_root_is_replaced_without_changing_suffixes_or_unrelated_text() {
     }
 }
 
-/// The members of the study in run order, with the status each run gives.
 const STATUSES: [(&str, Status); 9] = [
     ("DM", Status::Succeeded),
     ("AE", Status::Succeeded),
@@ -84,8 +76,6 @@ const STATUSES: [(&str, Status); 9] = [
     ("ADTWO", Status::Succeeded),
 ];
 
-/// A specification with the keys `keys`, reading `input`, deriving
-/// `columns` and writing them, with its report, under `out/`.
 fn spec(domain: &str, keys: &str, input: &str, columns: &[(&str, &str, &str)]) -> String {
     let lower = domain.to_lowercase();
     let names = columns
@@ -104,7 +94,6 @@ fn spec(domain: &str, keys: &str, input: &str, columns: &[(&str, &str, &str)]) -
     )
 }
 
-/// The study's files in a new scratch directory.
 fn study() -> Scratch {
     let study = Scratch::new("project-members");
     study.write("raw/dm.csv", "USUBJID,AGE\n01,40\n02,40\n03,52\n");
@@ -221,7 +210,6 @@ fn study() -> Scratch {
     study
 }
 
-/// `double`, recording the thread of every call the engine makes to it.
 #[derive(Default)]
 struct Doubling {
     threads: Mutex<Vec<ThreadId>>,
@@ -258,16 +246,10 @@ impl ProjectFunctions for Doubling {
     }
 }
 
-/// One event as the tests compare it, with the thread it was reported on.
 type Heard = (String, String, Option<usize>, Option<usize>, ThreadId);
 
-/// What the callback does with each event, given the run's token: `Ok` to
-/// go on, an error to fail.
 type React = fn(&ProgressEvent, &CancellationToken) -> Result<(), FunctionError>;
 
-/// What one run of the study gives: its outcome, or the kind of failure of
-/// a call that gave none; the events its callback heard; and the threads of
-/// its project function calls.
 #[derive(Debug, PartialEq)]
 struct Observed {
     outcome: Result<Outcome, FailureKind>,
@@ -275,8 +257,6 @@ struct Observed {
     calls: Vec<ThreadId>,
 }
 
-/// What a run gives: its printed text, its issues, its members' statuses,
-/// outputs and timed phases, its report and the files its save wrote.
 #[derive(Debug, PartialEq)]
 struct Outcome {
     summary: String,
@@ -286,9 +266,6 @@ struct Outcome {
     saved: BTreeMap<String, String>,
 }
 
-/// An engine on `threads` threads with the clients' partitions, `double`,
-/// and a callback that keeps every event in `heard` and then does what
-/// `react` says with `token`.
 fn engine(
     threads: usize,
     functions: &Arc<Doubling>,
@@ -314,7 +291,6 @@ fn engine(
     )
 }
 
-/// The outcome of `run`, saved, with the study's path written `<study>`.
 fn outcome(study: &Scratch, mut run: ProjectRun) -> Outcome {
     let unstudied = |text: String| replace_scratch_root(text, study.to_str().unwrap(), "<study>");
     let members = run
@@ -359,8 +335,6 @@ fn outcome(study: &Scratch, mut run: ProjectRun) -> Outcome {
     }
 }
 
-/// Run the study on `threads` threads, with a callback that does what
-/// `react` says, and save it, in a scratch directory of its own.
 fn observe(threads: usize, react: React) -> Observed {
     let study = study();
     let functions = Arc::new(Doubling::default());
@@ -384,7 +358,6 @@ fn observe(threads: usize, react: React) -> Observed {
     }
 }
 
-/// The distinct threads of `threads`, in the order they first appear.
 fn distinct(threads: impl IntoIterator<Item = ThreadId>) -> Vec<ThreadId> {
     let mut distinct = Vec::new();
     for thread in threads {
@@ -395,7 +368,6 @@ fn distinct(threads: impl IntoIterator<Item = ThreadId>) -> Vec<ThreadId> {
     distinct
 }
 
-/// The names the events of `events` give, each once, in order.
 fn names(events: &[Heard]) -> Vec<&str> {
     let mut names: Vec<&str> = Vec::new();
     for (name, ..) in events {
@@ -492,8 +464,6 @@ fn a_failed_callback_publishes_no_later_member_on_four_threads_either() {
     }
 }
 
-/// Cancel the run with `token` on the end of the output phase of the member
-/// `name`, its last event.
 fn cancels(event: &ProgressEvent, name: &str, token: &CancellationToken) {
     if event.name == name && event.phase.as_str() == "output" && event.kind.as_str() == "end" {
         token.cancel();

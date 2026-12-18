@@ -1,27 +1,16 @@
-//! A diagnostic's phase and condition are the registry's vocabulary (#3765):
-//! a [`Phase`] is one of the phases `yaml/conditions.yaml` names, and a
-//! [`ConditionCode`] a condition it holds, registered or retired. Both are
-//! derived here from the registry file itself, and both refuse what the
-//! registry lacks, a condition's former name included.
+//! A diagnostic's phase and condition are the registry's vocabulary (#3765).
 
 use std::collections::BTreeSet;
 
 use yamaa::{ConditionCode, Phase, PHASES};
 
-/// The registry as `yaml/conditions.yaml` writes it.
 #[derive(Default)]
 struct Registry {
-    /// Each registered condition with its phases, in file order.
     registered: Vec<(&'static str, Vec<&'static str>)>,
-    /// Each name a release renamed a registered condition from.
     former: Vec<&'static str>,
-    /// Each condition a release retired.
     retired: Vec<&'static str>,
 }
 
-/// The registry's two sections, read line by line: a condition is a key two
-/// spaces deep, its phases a one-line list and its former name a value four
-/// spaces deep.
 fn registry() -> Registry {
     let mut registry = Registry::default();
     let mut section = "";

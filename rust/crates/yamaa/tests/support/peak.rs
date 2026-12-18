@@ -72,7 +72,6 @@ unsafe impl GlobalAlloc for Counting {
     }
 }
 
-/// The bytes this thread holds now.
 pub fn live() -> isize {
     LIVE.with(Cell::get)
 }

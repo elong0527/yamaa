@@ -1,23 +1,17 @@
 //! `partial_restatement` through the public [`yamaa::lint`] facade: a layer
-//! that restates a mapping it inherits, an input's `types`, an
-//! intermediate's `key` or `derivations`, a row template's `derivations`, a
-//! named window or a block, `output` or `submission`, and leaves out entries
-//! that come back from its parent (LAYER-5, LAYER-6, LAYER-8, LAYER-9). Each
-//! expected row is written by hand: its
-//! position is the restated mapping's key in the child as written, its
-//! entries are those the parent supplies and the child neither writes nor
-//! clears, and its message is the style guide's.
+//! that restates a mapping it inherits and leaves out entries that come back
+//! from its parent (LAYER-5, LAYER-6, LAYER-8, LAYER-9). Each expected row is
+//! written by hand: its position is the restated mapping's key in the child as
+//! written, its entries are those the parent supplies and the child neither
+//! writes nor clears, and its message is the style guide's.
 #![cfg(feature = "yaml")]
 
 use crate::support::scratch::Scratch;
 
 use yamaa::lint;
 
-/// The parent every case inherits: an input with field types, an output
-/// with a report, a named window, a named intermediate whose `key` is a
-/// mapping, a row template, a `copy` entry, which composes only once its
-/// producer is read (SPEC-9) and so never keeps the other collections from
-/// composing here, and submission metadata with a comment.
+/// The parent's `copy` entry composes only once its producer is read (SPEC-9)
+/// and so never keeps the other collections from composing here.
 const PARENT: &str = r#"yamaa: "1.0"
 type: spec
 domain: ADTOY
@@ -72,7 +66,6 @@ submission:
   comment: Scores the site entered
 "#;
 
-/// A child of `parent.yaml` whose sections are `body`.
 fn child(body: &str) -> String {
     format!("yamaa: \"1.0\"\ntype: spec\nparent: parent.yaml\n{body}")
 }
@@ -85,7 +78,6 @@ fn restated_rows() -> String {
     )
 }
 
-/// One row of the lint table: (line, column, finding, spec path, message).
 type Row = (usize, usize, String, String, String);
 
 fn row(line: usize, column: usize, spec_path: &str, message: &str) -> Row {
@@ -98,8 +90,6 @@ fn row(line: usize, column: usize, spec_path: &str, message: &str) -> Row {
     )
 }
 
-/// The rows `lint` gives the file `name` of `directory`, each of them in that
-/// file.
 fn rows(directory: &Scratch, name: &str, fix: bool) -> Vec<Row> {
     let file = directory.join(name).to_string_lossy().into_owned();
     let linted = lint(std::slice::from_ref(&file), fix).unwrap();
@@ -351,9 +341,8 @@ fn an_entry_from_a_grandparent_comes_back_through_the_parent() {
     );
 }
 
-/// A fragment a layer includes composes before the layer's own fields, so an
-/// entry the fragment supplies comes back too, and the message names what the
-/// layer composes on (LAYER-3).
+/// A fragment a layer includes composes before the layer's own fields, and the
+/// message names what the layer composes on (LAYER-3).
 #[test]
 fn an_entry_from_an_included_fragment_comes_back_through_the_include() {
     let restated = "\nrows:\n  - id: scores\n    derivations:\n      USUBJID: SC.USUBJID\n      \
@@ -397,8 +386,7 @@ fn an_entry_from_an_included_fragment_comes_back_through_the_include() {
     }
 }
 
-/// Either meaning may be the author's, so `fix` leaves the file as written
-/// and the finding remains; a suppression with a reason covers it.
+/// Either meaning may be the author's, so `fix` leaves the file as written.
 #[test]
 fn fix_leaves_a_partial_restatement_and_a_suppression_covers_it() {
     let directory = Scratch::new("lint-restatement-fix");
@@ -423,8 +411,7 @@ fn fix_leaves_a_partial_restatement_and_a_suppression_covers_it() {
     assert_eq!(rows(&directory, "child.yaml", false), []);
 }
 
-/// A chain the lint cannot follow gives no finding and no refusal: the
-/// parent's own refusal belongs to validation (LAYER-2).
+/// The parent's own refusal belongs to validation (LAYER-2).
 #[test]
 fn a_parent_that_cannot_be_read_gives_no_finding() {
     let directory = Scratch::new("lint-restatement-missing");

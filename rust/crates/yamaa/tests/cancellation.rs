@@ -3,12 +3,7 @@
 //!
 //! An operation polls its token when it starts, before each member of a
 //! project run and after each member it builds, at every checkpoint of a
-//! dataset's schedule and before each batch of project-function calls, and
-//! a save polls it once, after every file is staged and before the first
-//! commit. Whichever poll finds the token cancelled, the call fails as
-//! `FailureKind::Cancelled` with no result and no issue, and a cancelled save
-//! writes nothing. A project function that raises the host's interrupt
-//! cancels the call the same way.
+//! dataset's schedule and before each batch of project-function calls.
 use std::sync::{
     atomic::{AtomicBool, AtomicUsize, Ordering},
     Arc, Mutex,
@@ -29,7 +24,6 @@ const INPUT: &[u8] = b"ID,NAME\n1,alpha\n2,beta\n";
 const SAVED: &str = "memory:/out.csv";
 const PROJECT: &str = "yamaa: \"1.0\"\ntype: project\nadam: {specs: [spec.yaml, other.yaml]}\n";
 
-/// A second specification like `spec`, with its own input and output.
 fn other(spec: &str) -> String {
     spec.replace("domain: TEST", "domain: OTHER")
         .replace("out.csv", "other_out.csv")
@@ -44,7 +38,6 @@ struct Recording {
     requests: Mutex<Vec<(String, String, usize)>>,
 }
 impl Recording {
-    /// The two specifications, their inputs and the project listing them.
     fn new(polls: &Arc<AtomicUsize>, spec: &str, project: &str) -> Arc<Self> {
         let resolver = Arc::new(Self {
             inner: MemoryResolver::new(),
@@ -67,7 +60,6 @@ impl Recording {
                 .insert(declaring, name, &format!("{written}:1"), Arc::from(bytes));
         }
     }
-    /// The input `written` of the specification `spec`.
     fn input(&self, spec: &str, written: &str) {
         self.inner.insert(
             &format!("/{spec}"),
@@ -188,9 +180,7 @@ fn a_listed_specifications_request_polls_its_project_requests_token() {
 }
 
 /// Whichever poll of a run finds its token cancelled, the run fails as
-/// cancelled and its probe is asked no more. An uncancelled run
-/// polls before its member, at each checkpoint of its dataset and once its
-/// member is built.
+/// cancelled and its probe is asked no more.
 #[test]
 fn a_run_cancelled_at_any_poll_returns_no_result() {
     let polls = Arc::new(AtomicUsize::new(0));
@@ -220,16 +210,12 @@ fn a_run_cancelled_at_any_poll_returns_no_result() {
 /// The seam a cancelled-before-the-call token cannot reach: a token that
 /// answers false at the stream's first poll, as the call starts, and true
 /// from its second, so it is cancelled while the specification compiles.
-/// The call then fails as cancelled, as a run does, whether the compilation
-/// was accepted or refused (here a specification that cannot be read), and
-/// asks its probe nothing more.
 #[test]
 fn a_stream_cancelled_while_its_specification_compiles_returns_no_run() {
     for path in ["spec.yaml", "missing.yaml"] {
         let polls = Arc::new(AtomicUsize::new(0));
         let resolver = Recording::new(&polls, SPEC, PROJECT);
         let token = counting(&polls, Some(2));
-        // A cancelled call keeps no plan it compiled (#5080).
         let plans = yamaa::Plans::new();
         let streamed = engine(resolver.clone())
             .spec(path)
@@ -280,12 +266,8 @@ fn a_project_run_cancelled_between_members_never_reads_the_next() {
     assert!(token.is_cancelled());
 }
 
-/// A cancelled run keeps nothing new (#5080): the plans it compiled are
-/// kept only once it ends uncancelled. The seam is the holder's census,
-/// [`yamaa::Plans::len`], which no result reaches. Whichever poll cancels a
-/// run reusing an empty holder, including a project run cancelled after
-/// its first member built, the holder stays empty; the uncancelled runs
-/// keep one plan for each specification.
+/// A cancelled run keeps nothing new (#5080). The seam is the holder's census,
+/// [`yamaa::Plans::len`], which no result reaches.
 #[test]
 fn a_cancelled_run_keeps_no_plan_it_compiled() {
     let polls = Arc::new(AtomicUsize::new(0));
@@ -350,8 +332,7 @@ fn a_cancelled_run_keeps_no_plan_it_compiled() {
 }
 
 /// A save polls its token once, after every file is staged and before the
-/// first commit (D74): a cancelled save removes what it staged, writes
-/// nothing and keeps the result, which a later save writes whole.
+/// first commit (D74).
 #[test]
 fn a_save_cancelled_after_staging_writes_nothing_and_the_result_saves_later() {
     let polls = Arc::new(AtomicUsize::new(0));
@@ -364,13 +345,11 @@ fn a_save_cancelled_after_staging_writes_nothing_and_the_result_saves_later() {
     assert_eq!(failure.message, "cannot save TEST: operation cancelled");
     assert_eq!(failure.issues.rows(), 0);
     assert!(failure.diagnostics.is_empty() && failure.paths.is_empty());
-    // The one file was staged, then removed; nothing was committed.
     assert_eq!(resolver.operations("stage"), 1);
     assert_eq!(resolver.operations("commit"), 0);
     assert_eq!(resolver.inner.staged_count(), 0);
     assert!(resolver.inner.published(SAVED).is_none());
     assert!(run.diagnostics().is_empty());
-    // An uncancelled save is polled once and writes the file.
     polls.store(0, Ordering::SeqCst);
     assert_eq!(run.save(&counting(&polls, None)).unwrap(), [SAVED]);
     assert_eq!(polls.load(Ordering::SeqCst), 1);
@@ -404,9 +383,9 @@ const FUNCTION_SPEC: &str = "yamaa: \"1.0\"\ntype: spec\ndomain: TEST\nkeys: [ID
 const FUNCTION: &[u8] = b"yamaa: \"1.0\"\ntype: function\nname: echo\ndescription: The value itself.\nparams: [{name: x, type: str}]\nreturns: str\nimplementations: {python: pkg.echo}\ntests:\n  - {id: normal, covers: [normal], args: {x: a}, result: a}\n  - {id: empty, covers: [boundary], args: {x: ''}, result: ''}\n  - {id: missing, covers: ['short-circuit-missing:x'], args: {x: null}, result: null}\n";
 const FUNCTION_PROJECT: &str = "yamaa: \"1.0\"\ntype: project\nfunctions: [functions/echo.yaml]\nadam: {specs: [spec.yaml, other.yaml]}\n";
 
-/// Installed functions: `echo` answers its argument. The dataset's rows pass
-/// `alpha` and `beta`, which no function test passes; such a call either
-/// raises the host's interrupt or cancels the flag the probe reads.
+/// The dataset's rows pass `alpha` and `beta`, which no function test passes;
+/// such a call either raises the host's interrupt or cancels the flag the
+/// probe reads.
 struct Echo {
     interrupt: bool,
     cancel: Arc<AtomicBool>,
@@ -455,7 +434,6 @@ impl ProjectFunctions for Echo {
     }
 }
 
-/// A project whose two specifications each call `echo`, with `functions`.
 fn function_study(functions: Arc<Echo>) -> (Engine, Arc<Recording>) {
     let polls = Arc::new(AtomicUsize::new(0));
     let resolver = Recording::new(&polls, FUNCTION_SPEC, FUNCTION_PROJECT);
@@ -474,8 +452,8 @@ fn function_study(functions: Arc<Echo>) -> (Engine, Arc<Recording>) {
 }
 
 /// A project function that raises the host's interrupt cancels the call
-/// (D46): the run fails as cancelled, and a project run builds no
-/// later member, so no later member binds or calls project code.
+/// (D46): a project run builds no later member, so no later member binds or
+/// calls project code.
 #[test]
 fn a_project_function_interrupt_cancels_the_call() {
     let functions = Echo::new(true);
@@ -518,7 +496,6 @@ fn a_token_a_call_cancels_stops_the_run_before_the_next_call() {
             .run()
     ));
     assert_eq!(functions.rows(), ["alpha"]);
-    // Uncancelled, both rows call it.
     let functions = Echo::new(false);
     let (engine, _) = function_study(functions.clone());
     let run = engine

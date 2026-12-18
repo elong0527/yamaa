@@ -2,9 +2,7 @@
 //! `copy: {dataset: D, columns: [...]}` declares one ordinary column per
 //! listed name, reading the same-named column of input `D` and taking the
 //! type, label and content metadata of the producer `D` links through
-//! `schema`. The entry expands before the layers compose, so `resolve()`
-//! shows ordinary columns and a later layer overrides or clears a copied
-//! column as it would one written out (P8).
+//! `schema`.
 #![cfg(feature = "yaml")]
 
 use arrow_array::{Array, ListArray, StringArray};
@@ -39,7 +37,6 @@ fn engine() -> Engine {
     ))
 }
 
-/// Condition, rule, spec paths and context of every issue row.
 fn rows(table: &Table) -> Vec<(String, Option<String>, Vec<String>, Value)> {
     let mut rows = Vec::new();
     for batch in table.batches() {
@@ -76,7 +73,6 @@ fn rows(table: &Table) -> Vec<(String, Option<String>, Vec<String>, Value)> {
     rows
 }
 
-/// The condition, rule and spec paths of each issue a check of `spec` finds.
 fn checked(study: &Study, spec: &str) -> Vec<(String, Option<String>, Vec<String>)> {
     rows(&engine().spec(&study.path(spec)).check().unwrap().issues())
         .into_iter()
@@ -88,7 +84,6 @@ fn issue(condition: &str, rule: &str, path: &str) -> (String, Option<String>, Ve
     (condition.into(), Some(rule.into()), vec![path.into()])
 }
 
-/// The value at `key` of a resolved tree's map.
 fn field<'a>(value: &'a ContextValue, key: &str) -> &'a ContextValue {
     let ContextValue::Map(map) = value else {
         panic!("a map: {value:?}")
@@ -97,7 +92,6 @@ fn field<'a>(value: &'a ContextValue, key: &str) -> &'a ContextValue {
         .unwrap_or_else(|| panic!("no {key} in {value:?}"))
 }
 
-/// The resolved specification of `spec`.
 fn resolved(study: &Study, spec: &str) -> ContextValue {
     let artifact = engine().spec(&study.path(spec)).resolve().unwrap();
     let ContextValue::List(entries) = field(&artifact, "entries") else {
@@ -106,7 +100,6 @@ fn resolved(study: &Study, spec: &str) -> ContextValue {
     field(&entries[0], "specification").clone()
 }
 
-/// The resolved column `name` of `specification`.
 fn column<'a>(specification: &'a ContextValue, name: &str) -> &'a ContextValue {
     let ContextValue::List(columns) = field(specification, "columns") else {
         panic!("columns")
@@ -121,9 +114,6 @@ fn text(value: &str) -> ContextValue {
     ContextValue::Text(value.into())
 }
 
-/// A subject-level producer: `AGE` declares its length, `SEX` its length
-/// through a `max_length` verification, and `TRTSDT` an ADaM date's data
-/// type and display format.
 const ADSL: &str = "yamaa: \"1.0\"
 type: spec
 model: ADaM
@@ -159,7 +149,6 @@ columns:
       origins: [{type: Predecessor, description: DM.RFXSTDTC}]
 ";
 
-/// An event-level consumer that copies from the subject-level producer.
 fn adae(copy: &str) -> String {
     format!(
         "yamaa: \"1.0\"
@@ -256,9 +245,7 @@ fn a_copy_entry_declares_each_listed_producer_column() {
 }
 
 /// The copy entry and the columns it declares written out give one resolved
-/// specification, under a later layer that overrides one copied column,
-/// clears a field of another and writes only `output.path`, whether or not
-/// the entry writes `submission` (P8, LAYER-5, LAYER-9).
+/// specification (P8, LAYER-5, LAYER-9).
 #[test]
 fn a_later_layer_overrides_and_clears_a_copied_column_as_one_written_out() {
     let written = |core: &str| {
@@ -332,9 +319,7 @@ columns:
 }
 
 /// A copied column merges field by field with a column of its name that an
-/// earlier layer declares, as the columns written out do: the fields the
-/// copy does not write, here `verifications` and the submission `comment`
-/// and `method`, are kept (SPEC-9, LAYER-6).
+/// earlier layer declares, as the columns written out do (SPEC-9, LAYER-6).
 #[test]
 fn a_copied_column_keeps_the_fields_of_an_earlier_layers_column_it_does_not_write() {
     let study = study();
@@ -397,9 +382,8 @@ fn a_copied_column_keeps_the_fields_of_an_earlier_layers_column_it_does_not_writ
     );
 }
 
-/// A copied column `output.columns` does not list is internal: it carries
-/// no submission metadata (SUB-1), and another column may read it; without
-/// a model, a published one carries none either.
+/// A copied column `output.columns` does not list carries no submission
+/// metadata (SUB-1); without a model, a published one carries none either.
 #[test]
 fn an_unpublished_copied_column_is_internal() {
     let study = study();
@@ -508,8 +492,6 @@ columns:
     );
 }
 
-/// A subject-level dataset that copies `TRTSDT` from the exposure summary
-/// its input `EXSUM` links.
 const CYCLE_ADSL: &str = "yamaa: \"1.0\"
 type: spec
 domain: ADSL
@@ -526,8 +508,6 @@ columns:
   - copy: {dataset: EXSUM, columns: [TRTSDT]}
 ";
 
-/// An exposure summary that copies `AGE` from the specification `adsl`,
-/// which its input `ADSL` links.
 fn cycle_exsum(adsl: &str) -> String {
     format!(
         "yamaa: \"1.0\"
@@ -670,10 +650,9 @@ fn each_copy_refusal_names_what_it_refuses() {
         checked(&study, "case.yaml")
     };
     let keep = |spec: String| spec;
-    // An entry declares its columns by the names it lists, and expands
-    // before the layers compose, so nothing completes it later: it holds its
-    // `dataset` and `columns` in the layer that writes it (SCHEMA-13,
-    // LAYER-4).
+    // An entry expands before the layers compose, so nothing completes it
+    // later: it holds its `dataset` and `columns` in the layer that writes it
+    // (SCHEMA-13, LAYER-4).
     assert_eq!(
         refused("  - copy: {columns: [AGE]}\n", &keep),
         [issue(
@@ -690,7 +669,6 @@ fn each_copy_refusal_names_what_it_refuses() {
             "columns[3].copy.columns"
         )]
     );
-    // A name the producer does not output (SPEC-9).
     assert_eq!(
         refused("  - copy: {dataset: ADSL, columns: [AGE, BMI]}\n", &keep),
         [issue(

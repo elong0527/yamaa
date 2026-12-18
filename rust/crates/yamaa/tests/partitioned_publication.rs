@@ -5,15 +5,6 @@
 //! files and run report are the whole-table run's. A run over a SAS or ODM
 //! driver input admits its output whole.
 //!
-//! Every single-specification benchmark already saves its files over
-//! one-record partitions in `partitioned_corpus.rs`, so each output of a CSV
-//! or Parquet driver is written one record at a time there. Here a Parquet
-//! output of two row groups is saved in partitions that divide no row group
-//! of the writer's 131,072 rows, a run whose check fires in two
-//! partitions saves the whole-table run report, authored from the run
-//! report's columns, an output beyond the former row limit saves a partition
-//! at a time, and a SAS driver's output beyond it is the whole-table run's.
-//!
 //! The seam is the facade's partitioned engine mode, which neither the
 //! benchmark reader nor the host fixtures run before #3794.
 use std::collections::BTreeMap;
@@ -31,8 +22,6 @@ fn engine(partitions: Option<Partitions>) -> Engine {
     })
 }
 
-/// Run `spec` on an engine over `partitions`, or whole, and save it: the
-/// output's rows, and the bytes of each file the save wrote, by name.
 fn saved(spec: &Path, partitions: Option<Partitions>) -> (usize, BTreeMap<String, Vec<u8>>) {
     let spec = spec.to_str().unwrap();
     let mut run = engine(partitions).spec(spec).run().unwrap();
@@ -53,11 +42,9 @@ fn saved(spec: &Path, partitions: Option<Partitions>) -> (usize, BTreeMap<String
 }
 
 /// A Parquet output of 131,100 rows, one row group of the writer's 131,072
-/// rows and 28 more, saved in partitions of 1,000 records, a size that
-/// divides no row group, reads back as the whole-table run's: the same
-/// fields, rows and values (D264, D305), not the same bytes. The corpus's
-/// Parquet benchmarks have fewer output rows than a row group, and save
-/// their files over one-record partitions in `partitioned_corpus.rs`.
+/// rows and 28 more, reads back as the whole-table run's: the same fields,
+/// rows and values (D264, D305), not the same bytes. The corpus's Parquet
+/// benchmarks have fewer output rows than a row group.
 #[cfg(feature = "parquet")]
 #[test]
 fn a_parquet_output_saved_in_partitions_that_divide_no_row_group_reads_back_as_the_whole_table() {
@@ -88,13 +75,7 @@ fn a_parquet_output_saved_in_partitions_that_divide_no_row_group_reads_back_as_t
 }
 
 /// A range check on AGE fires for ID 1, aged 17, and ID 4, aged 101: in each
-/// of the two partitions of two records. The partitioned run saves the
-/// whole-table run's output and run report byte for byte, the check's row
-/// counting both failures in record order. The report is written from its
-/// columns: one run row counting four output rows; the input, its 28 bytes
-/// read as four records; the base rows, four emitted from four read; a row
-/// for each output column, none missing; and the check, violated by two of
-/// the four rows it evaluated, with their keys and the column it checks.
+/// of the two partitions of two records.
 #[test]
 fn a_check_that_fires_in_two_partitions_saves_the_whole_table_report() {
     const SPEC: &str = "yamaa: \"1.0\"\ntype: spec\ndomain: TEST\nkeys: [ID]\ninput: {SRC: {path: input.csv, types: {ID: int, AGE: int}}}\noutput: {path: out.csv, columns: [ID, AGE], report: report.csv}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n  - name: AGE\n    type: int\n    derivation: SRC.AGE\n    verifications:\n      - range: {min: 18, max: 100, severity: warning}\n";
@@ -128,14 +109,11 @@ fn a_check_that_fires_in_two_partitions_saves_the_whole_table_report() {
     }
 }
 
-/// An output of 10,000,002 rows, beyond the former row limit, saves in partitions of
-/// 1,000,000 records (D264): one keyed column copied from an input of as
-/// many records, read by partition (#3792), each record its own row, so the
-/// saved file has a header and 10,000,002 lines, the last two the last two
-/// records' IDs. The one column keeps the run near 3 GB; the input and the
-/// run take minutes unoptimized, so the test runs in the optimized
-/// `release-test` profile, as the native lane runs every test, and no other
-/// test beyond the former row limit runs beside it (`support::beyond_the_row_limit`).
+/// The input is read by partition (#3792). The one column keeps the run near
+/// 3 GB; the input and the run take minutes unoptimized, so the test runs in
+/// the optimized `release-test` profile, as the native lane runs every test,
+/// and no other test beyond the former row limit runs beside it
+/// (`support::beyond_the_row_limit`).
 #[test]
 #[cfg_attr(
     debug_assertions,
@@ -170,8 +148,7 @@ fn an_output_beyond_the_row_limit_saves_a_partition_at_a_time() {
 /// Two row templates over a SAS driver input of 5,000,001 records make an
 /// output of 10,000,002 rows, past the former 10,000,000-row limit (#4773).
 /// A SAS or ODM input is read whole, so the partitioned run builds the
-/// whole-table run's output: 10,000,002 rows and no issue. The input is a SAS Transport file the engine's transport
-/// writer writes. The input and the two runs take most of a minute
+/// whole-table run's output. The input and the two runs take most of a minute
 /// unoptimized, so the test runs in the optimized `release-test` profile, as
 /// the native lane runs every test, and no other test beyond the former row
 /// limit runs beside it (`support::beyond_the_row_limit`).
@@ -186,7 +163,6 @@ fn the_output_of_a_sas_driver_beyond_the_row_limit_is_the_whole_table_runs() {
     use yamaa_adapters::submission_xpt::{render, XptDocument, XptKind, XptVariable};
     use yamaa_core::table::{CellError, Column, TableAccess, TableSchema, ValueRef};
     const SPEC: &str = "yamaa: \"1.0\"\ntype: spec\ndomain: TEST\nkeys: [ID, COPY]\ninput: {SRC: {path: input.xpt, types: {ID: int}, encoding: ascii}}\noutput: {path: out.csv, columns: [ID, COPY]}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n  - {name: COPY, type: int}\nrows:\n  - {id: first, derivations: {COPY: \"1\"}}\n  - {id: second, derivations: {COPY: \"2\"}}\n";
-    /// `.1` records of the one integer column `ID`, numbered from 1.
     struct Records(TableSchema, usize);
     impl TableAccess for Records {
         type Error = Infallible;

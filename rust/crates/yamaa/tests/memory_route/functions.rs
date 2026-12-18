@@ -1,8 +1,7 @@
 //! The benchmarks' project functions as a Rust port that claims R.
 //!
 //! The function benchmarks call six functions of an installed R package,
-//! `yamaabenchmarks` (`rust/tests/project-programs/r`), which every R
-//! environment file names and every renv.lock pins. [`Benchmarks`] is a
+//! `yamaabenchmarks` (`rust/tests/project-programs/r`). [`Benchmarks`] is a
 //! [`ProjectFunctions`] port that does what the R host does with that
 //! package, in Rust:
 //!
@@ -10,17 +9,10 @@
 //!   the R package's version and the package at the version ported here;
 //! - it binds a `package::function` call as `.yamaa_resolve_locked_function`
 //!   does, refusing a callable whose formals differ from the declared
-//!   parameters;
-//! - it calls each function with the plain R values the R binding passes
-//!   (`int` and `float` as doubles, `bool` as a logical, missing as `NA`) and
-//!   converts the result by the declared type, as the R binding does, so a
-//!   non-finite double is missing.
+//!   parameters.
 //!
 //! Each function follows its R source operation by operation, so it returns
-//! the same binary64 values. The engine runs every contract test an
-//! environment file declares through this port when it activates the
-//! functions, before any study data is read: a port that strays from a
-//! declared result fails the build.
+//! the same binary64 values.
 
 use std::collections::BTreeSet;
 use std::f64::consts::{FRAC_2_SQRT_PI, LN_2, SQRT_2};
@@ -46,8 +38,6 @@ pub fn r_package_version() -> &'static str {
         .map_or(yamaa::VERSION, |(release, _)| release)
 }
 
-/// A plain R value of length one, as a project function receives and
-/// returns it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Plain {
     Na,
@@ -56,11 +46,8 @@ pub enum Plain {
     Character(String),
 }
 
-/// One formal of a function: its name and its R default, if it has one.
 type Formal = (&'static str, Option<fn() -> Plain>);
 
-/// One exported function: its name, its formals in order with their R
-/// defaults, and its body over the values bound to them.
 #[derive(Clone, Copy)]
 pub struct Function {
     pub name: &'static str,
@@ -69,7 +56,6 @@ pub struct Function {
 }
 
 impl Function {
-    /// The formal names, in order.
     pub fn formals(&self) -> impl Iterator<Item = &'static str> {
         self.formals.iter().map(|(name, _)| *name)
     }
@@ -102,7 +88,6 @@ impl Function {
     }
 }
 
-/// The exported functions of the package (its NAMESPACE).
 pub const FUNCTIONS: [Function; 6] = [
     Function {
         name: "bmi",
@@ -204,7 +189,6 @@ pub const FUNCTIONS: [Function; 6] = [
     },
 ];
 
-/// A value R reads as a double: `NA` is `None`, a logical is 0 or 1.
 fn double(value: &Plain) -> Result<Option<f64>, String> {
     match value {
         Plain::Na => Ok(None),
@@ -223,7 +207,6 @@ fn as_integer(value: &Plain) -> Result<Option<i32>, String> {
     }))
 }
 
-/// The value of an `if` condition, as R reads a length-one vector.
 fn condition(value: &Plain) -> Result<bool, String> {
     match double(value)? {
         Some(value) if !value.is_nan() => Ok(value != 0.0),
@@ -375,14 +358,10 @@ fn erfc(z: f64) -> f64 {
     1.0 - erf_series(z)
 }
 
-/// `normal_cdf`: the probability that a standard normal deviate is at most
-/// `q`.
 fn normal_cdf(q: f64) -> f64 {
     0.5 * erfc(-q / SQRT_2)
 }
 
-/// The package's functions behind the engine's host-functions port, claiming
-/// R. A bound handle holds the function and its declared result type.
 pub struct Benchmarks;
 
 /// An R error raised in a call, as the R host classifies it.

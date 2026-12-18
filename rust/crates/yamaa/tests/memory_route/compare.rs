@@ -8,10 +8,9 @@
 //! order.
 //!
 //! Authored CSV is read by this file's own cell parser, never by the engine.
-//! Parquet, which only two benchmarks write, is read by the engine's own
-//! Parquet source reader, which shares no code with the writer that saved
-//! the artifact; the conformance runners compare those files with an
-//! independent reader in both hosts.
+//! Parquet is read by the engine's own Parquet source reader, which shares
+//! no code with the writer that saved the artifact; the conformance runners
+//! compare those files with an independent reader in both hosts.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -135,7 +134,6 @@ pub fn normalize(declaring: &str, written: &str) -> String {
     parts.join("/")
 }
 
-/// The declared output files of one specification.
 pub struct OutputDecl {
     pub path: Option<String>,
     pub report: Option<String>,
@@ -145,10 +143,10 @@ pub struct OutputDecl {
 /// Independent declared types and output declarations of one entry
 /// specification, composed over its `parent` chain and the fragments its
 /// layers include exactly like the conformance runner's `declarations` (types
-/// and output paths, never
-/// derivations). A copy entry declares each column it lists with the type its
-/// producer declares: the specification the input's final `schema` link names,
-/// from the base its final `relative_to` selects (SPEC-9).
+/// and output paths, never derivations). A copy entry declares each column it
+/// lists with the type its producer declares: the specification the input's
+/// final `schema` link names, from the base its final `relative_to` selects
+/// (SPEC-9).
 pub fn declarations_for(
     case: &Path,
     specification: &str,
@@ -158,8 +156,7 @@ pub fn declarations_for(
 
 /// The layers of the composition whose entry is `path`, in contribution
 /// order: at each layer its parent chain, then the fragments it includes, in
-/// order, then the layer itself (LAYER-3). Each layer of the chain is pushed
-/// onto `active`.
+/// order, then the layer itself (LAYER-3).
 fn chain(path: &Path, active: &mut Vec<PathBuf>) -> Result<Vec<(PathBuf, Json)>, String> {
     let canonical = path
         .canonicalize()
@@ -347,7 +344,6 @@ fn datetime_epoch_seconds(text: &str) -> Result<i64, String> {
     Ok(days * 86_400 + hour * 3_600 + minute * 60 + second)
 }
 
-/// Seconds since midnight of an `hh:mm:ss` time, as the runner counts them.
 fn time_seconds(text: &str) -> Result<i64, String> {
     let mut parts = text.trim().split(':');
     let mut part = || {
@@ -379,7 +375,6 @@ fn parse_float_text(text: &str) -> Result<f64, String> {
     }
 }
 
-/// One scalar cell in the runner's encoding (see the module comment).
 fn scalar_text(text: &str, kind: &str) -> Result<String, String> {
     Ok(match kind {
         "str" => text.bytes().map(|byte| format!("{byte:02x}")).collect(),
@@ -396,7 +391,6 @@ fn scalar_text(text: &str, kind: &str) -> Result<String, String> {
     })
 }
 
-/// A minimal big unsigned integer for the exact CSV-9 projection.
 struct BigUint(Vec<u64>);
 
 impl BigUint {
@@ -456,7 +450,6 @@ impl BigUint {
         }
     }
 
-    /// Add 2^index, extending the limbs as needed.
     fn add_power_of_two(&mut self, index: u32) {
         let start = (index / 64) as usize;
         if self.0.len() <= start {
@@ -598,7 +591,6 @@ impl TypedTable {
     }
 }
 
-/// One physical cell, before scalar encoding.
 enum CellValue {
     Missing,
     Text(String),
@@ -609,9 +601,6 @@ enum CellValue {
     Time(u32),
 }
 
-/// The cells of one public table batch: `Utf8` text, `Int64`, `Float64`,
-/// `Date32` days, `TimestampSecond` seconds and `Time32Second` seconds, as
-/// the facade commits them.
 fn batch_cells(batch: &RecordBatch) -> Result<Vec<Vec<CellValue>>, String> {
     use yamaa::{
         Date32Array, Float64Array, Int64Array, StringArray, Time32SecondArray, TimestampSecondArray,
@@ -738,14 +727,10 @@ pub fn typed_from_table(table: &Table, decimals: Option<u32>) -> Result<TypedTab
     typed_from_cells(cells, columns, decimals)
 }
 
-/// A table's columns, each with its kind.
 type Columns = Vec<(String, String)>;
 
-/// A table's cells, row by row.
 type Cells = Vec<Vec<CellValue>>;
 
-/// A Parquet file's columns, with their kinds, and its cells, read by the
-/// engine's Parquet source reader.
 fn parquet_cells(bytes: &[u8]) -> Result<(Columns, Cells), String> {
     use yamaa_core::table::{TableAccess, ValueRef};
     let table = yamaa_adapters::parquet_source::parse(bytes)
@@ -786,14 +771,12 @@ fn parquet_cells(bytes: &[u8]) -> Result<(Columns, Cells), String> {
     Ok((columns, rows))
 }
 
-/// A Parquet artifact's column names and the kinds its file declares.
 pub fn parquet_schema(bytes: &[u8]) -> Result<Vec<(String, String)>, String> {
     parquet_cells(bytes).map(|(columns, _)| columns)
 }
 
 /// A Parquet artifact's typed table under the declared kinds (the runner's
-/// `expected_table` for Parquet), used for both the expected file and the
-/// saved artifact.
+/// `expected_table` for Parquet).
 pub fn typed_from_parquet(
     bytes: &[u8],
     types: &BTreeMap<String, String>,
@@ -926,7 +909,6 @@ pub fn diagnostic_matches(want: &Json, got: &Json) -> bool {
     )
 }
 
-/// One issue record as the runner compares it, in brief.
 pub fn brief_record(record: &Json) -> String {
     let field = |name: &str| {
         record
@@ -943,9 +925,6 @@ pub fn brief_record(record: &Json) -> String {
     )
 }
 
-/// Every row of an issues table as the record the runner compares: its
-/// phase, condition, rule and spec paths, and its `context` JSON text parsed
-/// back into a value. Columns are read by name.
 pub fn issue_records(issues: &Table) -> Vec<Json> {
     use yamaa::{ListArray, StringArray};
     let mut records = Vec::new();

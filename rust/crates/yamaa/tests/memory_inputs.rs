@@ -141,8 +141,7 @@ fn deferred_stream_owns_its_frames_without_retaining_them_in_the_plan() {
 ///
 /// Nothing bounds that count but the memory a run asks for, so each
 /// reservation it makes for those records is refused before one is built
-/// (LIMIT-2): the generated `ordinal` field at its path, and without one the
-/// driver's records, which no path owns.
+/// (LIMIT-2).
 #[test]
 fn a_frame_without_columns_that_claims_records_no_memory_holds_refuses_the_run() {
     // More records than any memory holds: the most one batch claims.
@@ -361,8 +360,7 @@ fn declared_input_types_are_checked_against_the_override_schema() {
         .unwrap();
     assert_issue(&run, expected);
 }
-/// A frame of the `frame_types` columns, each of its kind: `missing` is the
-/// Arrow null type, as a column of None or NA reaches the hosts.
+/// `missing` is the Arrow null type, as a column of None or NA reaches the hosts.
 fn typed_columns(columns: &Value) -> InputFrame {
     let columns = columns.as_array().unwrap();
     let arrays = columns

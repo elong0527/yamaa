@@ -1,9 +1,6 @@
 //! A csv input declares a leading UTF-8 byte-order mark (CSV-10, #3030 D15
 //! and D79): with `byte_order_mark: true` the source must begin with one
-//! mark, which is skipped; without it a mark fails as in 0.5.0. Both faults
-//! are `source_byte_order_mark`, whose context records the declaration, and
-//! the declaration on an input that another profile reads fails before any
-//! input is read.
+//! mark, which is skipped.
 #![cfg(feature = "yaml")]
 
 use arrow_array::{Array, ListArray, StringArray};
@@ -38,7 +35,6 @@ fn engine() -> Engine {
     ))
 }
 
-/// One issue row: condition, rule, spec paths, message and context.
 #[derive(Debug)]
 struct Issue {
     condition: String,
@@ -90,20 +86,17 @@ fn issues(table: &Table) -> Vec<Issue> {
     issues
 }
 
-/// A 1.0 specification reading `RAW` as `input` declares it.
 fn spec(input: &str) -> String {
     format!(
         "yamaa: \"1.0\"\ntype: spec\ndomain: DM\nkeys: [USUBJID]\ninput:\n  RAW: {input}\ncolumns:\n  - {{name: USUBJID, type: str, label: Subject, derivation: RAW.USUBJID}}\n  - {{name: SITE, type: str, label: Site, derivation: RAW.SITE}}\noutput: {{path: dm.csv, columns: [USUBJID, SITE]}}\n"
     )
 }
 
-/// A spreadsheet's UTF-8 export: the mark, then records ending in CR LF.
 const MARKED: &[u8] = b"\xef\xbb\xbfUSUBJID,SITE\r\nP1,H\xc3\xb4pital\r\nP2,Clinic\r\n";
 /// The listing every run writes: UTF-8 without a mark, records ending in LF
 /// (CSV-1).
 const LISTING: &[u8] = b"USUBJID,SITE\nP1,H\xc3\xb4pital\nP2,Clinic\n";
 
-/// The value at `key` of a resolved tree's map.
 fn field<'a>(value: &'a ContextValue, key: &str) -> &'a ContextValue {
     let ContextValue::Map(map) = value else {
         panic!("a map: {value:?}")
@@ -142,7 +135,6 @@ fn a_declared_mark_is_skipped_by_every_specification_call() {
     assert_eq!(field(input, "byte_order_mark"), &ContextValue::Bool(true));
 }
 
-/// The one issue of a run of `spec` over `raw`.
 fn run_issue(raw: &[u8], spec: &str) -> Issue {
     let study = Study::new();
     study.write("raw.csv", raw);
@@ -153,8 +145,6 @@ fn run_issue(raw: &[u8], spec: &str) -> Issue {
     found.remove(0)
 }
 
-/// `source_byte_order_mark` at the header's first field of `raw.csv`, with
-/// the input's declaration.
 fn assert_mark(issue: &Issue, declared: bool) {
     assert_eq!(issue.condition, "source_byte_order_mark");
     assert_eq!(issue.rule.as_deref(), Some("CSV-16"));
@@ -227,7 +217,6 @@ fn a_declared_mark_on_another_profile_fails_before_any_input_is_read() {
         assert_eq!(issue.condition, "value_not_permitted");
         assert_eq!(issue.rule.as_deref(), Some("CSV-10"));
         assert_eq!(issue.paths, ["input.RAW.byte_order_mark"]);
-        // The context names the mark as declared: `true`.
         assert_eq!(
             issue.context,
             yamaa_adapters::json_wire::decode("{\"dataset\":\"RAW\",\"value\":true}").unwrap()

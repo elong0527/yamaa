@@ -1,8 +1,6 @@
 //! Public calls read language version 1.0 (SCHEMA-2, #3030 D76): a file that
 //! declares `yamaa: "1.0"` passes `check`, `run`, `resolve`, `submission` and
-//! `lint`. A newer version fails as `unsupported_language_version`. Every 1.0
-//! form is built, so none is refused as `unsupported_operation` any longer
-//! (D76).
+//! `lint`.
 #![cfg(feature = "yaml")]
 
 use arrow_array::{Array, ListArray, StringArray};
@@ -41,7 +39,6 @@ fn engine() -> Engine {
     ))
 }
 
-/// Condition, rule, spec paths and context of every issue row.
 fn rows(table: &Table) -> Vec<(String, Option<String>, Vec<String>, Value)> {
     let mut rows = Vec::new();
     for batch in table.batches() {
@@ -80,7 +77,6 @@ fn rows(table: &Table) -> Vec<(String, Option<String>, Vec<String>, Value)> {
 
 const SPEC: &str = "yamaa: \"1.0\"\ntype: spec\ndomain: DM\nkeys: [USUBJID]\ninput: {RAW: raw.csv}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: RAW.USUBJID}\n  - {name: SITE, type: str, label: Site, derivation: \"'S01'\"}\noutput: {path: dm.csv, columns: [USUBJID, SITE]}\n";
 
-/// The value at `key` of a resolved tree's map.
 fn field<'a>(value: &'a ContextValue, key: &str) -> &'a ContextValue {
     let ContextValue::Map(map) = value else {
         panic!("a map: {value:?}")
@@ -166,8 +162,7 @@ fn every_project_call_reads_a_1_0_project() {
         study.path("dm.yaml")
     );
     // A project file that declares `schema_version` is written in language
-    // 0.5, which the engine does not read: it is refused at its own
-    // `schema_version`, as a finding of the project file (SCHEMA-2).
+    // 0.5, which the engine does not read.
     study.write(
         "project.yaml",
         "schema_version: '1.0'\nsdtm: {specs: [dm.yaml]}\n",
@@ -224,8 +219,7 @@ fn lint_reads_a_1_0_file() {
 }
 
 /// D67 on a public run (D102): `absent` answers only a lookup that finds no
-/// record, so a column that reads a variable the input does not hold fails
-/// at the read, whatever its `absent` declares (NAME-3).
+/// record (NAME-3).
 #[test]
 fn absent_does_not_answer_a_variable_the_input_does_not_hold() {
     let study = Study::new();
@@ -250,9 +244,6 @@ fn absent_does_not_answer_a_variable_the_input_does_not_hold() {
     assert_eq!(context["identifier"], Value::String("RAW.UNKNOWN".into()));
 }
 
-/// A 1.0 project whose `sdtm` section composes one dataset, published as
-/// `dm.csv`. Every benchmark's Define documents are compared with their
-/// expected bytes by the installed host suites.
 fn define_study() -> Study {
     let study = Study::new();
     study.write(
@@ -293,7 +284,7 @@ fn a_1_0_project_composes_its_submission() {
 }
 
 /// SUB-3 (D25): a specification that declares submission metadata names its
-/// model, before any input is read, whether it is checked alone or listed.
+/// model.
 #[test]
 fn submission_metadata_needs_a_model() {
     let study = define_study();
@@ -317,8 +308,6 @@ fn submission_metadata_needs_a_model() {
     assert_eq!(paths, &["model"]);
     assert_eq!(context["field"], Value::String("model".into()));
     assert_eq!(context["class"], Value::String("root_class".into()));
-    // Listed, the specification reports the same issue when its section
-    // composes it, as it reports any other fault of its own.
     let listed = rows(
         &engine
             .project(&study.path("project.yaml"))
@@ -346,7 +335,7 @@ fn submission_metadata_needs_a_model() {
 
 /// SUB-3 (D25, D58): a section lists only specifications of its model, and
 /// each guide it lists belongs to that model under a name of its own
-/// (DEFINE-6). Each fault fails before any published dataset is read.
+/// (DEFINE-6).
 #[test]
 fn a_section_lists_only_specifications_of_its_model() {
     let study = define_study();
@@ -369,7 +358,6 @@ fn a_section_lists_only_specifications_of_its_model() {
         issue
     };
     let dm = String::from_utf8(study.read("dm.yaml")).unwrap();
-    // A specification of another model, at its `model`.
     study.write("dm.yaml", &dm.replace("model: SDTM", "model: ADaM"));
     let (condition, rule, paths, context) = one(submit());
     assert_eq!(condition, "standard_model_mismatch");
@@ -378,7 +366,6 @@ fn a_section_lists_only_specifications_of_its_model() {
     assert_eq!(context["value"], Value::String("ADaM".into()));
     assert_eq!(context["model"], Value::String("SDTM".into()));
     assert_eq!(context["section"], Value::String("sdtm".into()));
-    // A listed specification without `model` or submission metadata.
     study.write("dm.yaml", SPEC);
     let (condition, rule, paths, context) = one(submit());
     assert_eq!(condition, "missing_required_field");
@@ -387,7 +374,6 @@ fn a_section_lists_only_specifications_of_its_model() {
     assert_eq!(context["field"], Value::String("model".into()));
     assert_eq!(context["model"], Value::String("SDTM".into()));
     assert_eq!(context["section"], Value::String("sdtm".into()));
-    // A guide of another model, at the section's first standard.
     study.write("dm.yaml", &dm);
     let declared = String::from_utf8(study.read("project.yaml")).unwrap();
     study.write(
@@ -420,7 +406,6 @@ fn a_section_lists_only_specifications_of_its_model() {
     assert_eq!(rule.as_deref(), Some("DEFINE-6"));
     assert_eq!(paths, ["sdtm.standards[1].name"]);
     assert_eq!(context["value"], Value::String("SENDIG".into()));
-    // A name an earlier entry takes, at the later entry.
     study.write(
         "project.yaml",
         &second("{name: SDTMIG, version: \"3.3\", status: Final}"),
@@ -480,7 +465,6 @@ fn a_column_declares_several_origins() {
         ),
         "{define}"
     );
-    // A repeated type and source, and an origin beside a Predecessor.
     for (origins, condition_path, origin_type) in [
         (
             "        - {type: Protocol, source: Sponsor}\n        - {type: Protocol, source: Sponsor}\n",
@@ -504,7 +488,6 @@ fn a_column_declares_several_origins() {
         assert_eq!(context["column"], Value::String("STUDYID".into()));
         assert_eq!(context["origin_type"], Value::String(origin_type.into()));
     }
-    // An empty list declares no origin.
     study.write(
         "dm.yaml",
         &several("        []\n").replace(":\n        []", ": []"),
@@ -624,7 +607,6 @@ fn a_value_level_entry_selects_the_rows_that_hold_none_of_its_values() {
                 && rule.as_deref() == Some("SUB-11")),
         "{issues:?}"
     );
-    // The document writes each comparator.
     let mut submission = engine
         .project(&study.path("project.yaml"))
         .section("sdtm")
@@ -755,8 +737,6 @@ fn a_dataset_binds_the_section_standard_it_selects() {
         String::from_utf8(study.read("define.xml")).unwrap()
     };
     let standards = "<def:Standard OID=\"STD.SDTMIG\" Name=\"SDTMIG\" Type=\"IG\" Version=\"3.4\" Status=\"Final\"/>\n        <def:Standard OID=\"STD.SDTMIG-MD\" Name=\"SDTMIG-MD\" Type=\"IG\" Version=\"1.0\" Status=\"Provisional\"/>\n";
-    // Without a selection the dataset binds the first guide, and the second
-    // is still listed.
     let document = define();
     assert!(document.contains(standards), "{document}");
     assert!(
@@ -826,11 +806,9 @@ fn a_dataset_binds_the_section_standard_it_selects() {
     assert!(!study.0.join("define.xml").exists());
 }
 
-/// DEFINE-7: a listed specification without its submission metadata fails at
-/// its listing, and an output column without its `submission` or its `label`
-/// at the column's `submission`, naming in `detail` the domain, the column or
-/// the missing `label`, and in `field` the metadata it lacks. A column
-/// without both fails once, for its `submission`.
+/// DEFINE-7: an output column without its `submission` or its `label` fails at
+/// the column's `submission`; a column without both fails once, for its
+/// `submission`.
 #[test]
 fn missing_submission_metadata_is_reported_at_the_listing_or_the_column_submission() {
     let study = define_study();

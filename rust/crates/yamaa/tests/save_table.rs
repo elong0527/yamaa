@@ -1,9 +1,5 @@
 //! A table saved to a path its caller names (#3330), as the command line's
-//! `yamaa read-odm SOURCE OUT` saves the item table `read_odm` returns: the
-//! extension selects the profile from OUTPUT-5's closed mapping, the file
-//! holds the bytes a run saves for the same table, it is published through
-//! the one save's publisher, and a target that cannot be written is refused
-//! as a run's is.
+//! `yamaa read-odm SOURCE OUT` saves the item table `read_odm` returns.
 #![cfg(all(feature = "yaml", feature = "odm"))]
 
 use std::sync::Arc;
@@ -33,7 +29,6 @@ impl Study {
         let path = path.replace('\\', "/");
         path
     }
-    /// Every entry of the directory, by name in order.
     fn entries(&self) -> Vec<String> {
         let mut names = std::fs::read_dir(&self.0)
             .unwrap()
@@ -53,7 +48,6 @@ fn text(value: &str) -> ContextValue {
     ContextValue::Text(value.into())
 }
 
-/// The one issue of `failure`.
 fn issue(failure: &Failure) -> &Diagnostic {
     let [issue] = failure.diagnostics.as_slice() else {
         panic!("one issue: {:?}", failure.diagnostics)
@@ -62,8 +56,6 @@ fn issue(failure: &Failure) -> &Diagnostic {
     issue
 }
 
-/// Assert `failure` is the engine fault `code` in the output step, at no
-/// spec path, with nothing written.
 #[track_caller]
 fn assert_output_fault(failure: &Failure, code: &str) {
     let issue = issue(failure);
@@ -125,7 +117,6 @@ const ITEMS_CSV: &str = concat!(
     "\"Comments, general\",Insert,I.NULL,Explicit null,,false,true,3\n",
 );
 
-/// [`ODM`] written into `study` and read back as its item table.
 fn items(study: &Study, engine: &Engine) -> Table {
     study.write("odm.xml", ODM);
     engine
@@ -201,9 +192,8 @@ fn a_local_file_name_need_not_be_a_written_path() {
     }
 }
 
-/// A 1.0 specification that copies every column of the item table, served
-/// as the frame `odm.parquet`, to `output`. The input keeps a stored empty
-/// string as the collected empty value the table holds (INPUT-9).
+/// The input keeps a stored empty string as the collected empty value the
+/// table holds (INPUT-9).
 fn copying_spec(output: &str) -> String {
     let mut spec = format!(
         "yamaa: \"1.0\"\ntype: spec\ndomain: ITEMS\nkeys: [SourceOrdinal]\ninput: {{ODM: {{path: odm.parquet, empty_string: present}}}}\noutput:\n  path: {output}\n  columns: [{}]\ncolumns:\n",
@@ -268,7 +258,6 @@ fn a_saved_item_table_holds_the_bytes_a_run_saves_for_it() {
 
 const RAW: &str = "ID,NAME,SCORE,VISITDT,SEENAT\n1,\"Smith, \"\"Jo\"\"\",2.5,2024-01-15,2024-01-15T08:30:00\n2,,0.1,,\n3,plain,-0.0,2023-12-31,2023-12-31T23:59:59\n";
 
-/// A 1.0 specification over [`RAW`] whose output has a column of each type.
 fn typed_spec(output: &str) -> String {
     format!(
         "yamaa: \"1.0\"\ntype: spec\ndomain: TYPED\nkeys: [ID]\ninput:\n  RAW: {{path: raw.csv, types: {{ID: int, SCORE: float, VISITDT: date, SEENAT: datetime}}}}\noutput: {{path: {output}, columns: [ID, NAME, SCORE, RATIO, VISITDT, SEENAT]}}\ncolumns:\n  - {{name: ID, type: int, label: Identifier, derivation: RAW.ID}}\n  - {{name: NAME, type: str, label: Name, derivation: RAW.NAME}}\n  - {{name: SCORE, type: float, label: Score, derivation: RAW.SCORE}}\n  - {{name: RATIO, type: float, label: Ratio, derivation: \"SCORE / 3\"}}\n  - {{name: VISITDT, type: date, label: Visit date, derivation: RAW.VISITDT}}\n  - {{name: SEENAT, type: datetime, label: Seen at, derivation: RAW.SEENAT}}\n"
@@ -339,8 +328,6 @@ fn an_extension_outside_the_closed_mapping_is_refused_before_anything_is_written
     assert_eq!(study.entries(), ["odm.xml"]);
 }
 
-/// The one issue of a refused save of a run of a 1.0 specification over
-/// `ids.csv` whose output is `output`.
 fn run_refusal(study: &Study, engine: &Engine, output: &str) -> Diagnostic {
     study.write("ids.csv", "ID\n1\n");
     study.write(
@@ -353,17 +340,13 @@ fn run_refusal(study: &Study, engine: &Engine, output: &str) -> Diagnostic {
 }
 
 /// A target that cannot be written is refused as a run's save refuses one
-/// (OUTPUT-8, #3030 D99, D189). A missing directory, a directory and a link
-/// are the walk's refusals: FILE-7's or FILE-8's condition under `output`, at
-/// no field, naming the path as given, where a run names its field and the
-/// path as written. A trailing separator names no file the publisher may
-/// replace, an engine refusal.
+/// (OUTPUT-8, #3030 D99, D189). A trailing separator names no file the
+/// publisher may replace, an engine refusal.
 #[test]
 fn a_target_that_cannot_be_written_is_refused_as_a_run_refuses_it() {
     let study = Study::new();
     let engine = engine();
     let table = items(&study, &engine);
-    // A run whose output is in a missing directory records this issue.
     let ran = run_refusal(&study, &engine, "absent/ids.csv");
     assert_eq!(
         (ran.phase.as_str(), ran.code.as_str(), ran.rule.as_deref()),
@@ -446,8 +429,7 @@ fn a_target_that_cannot_be_written_is_refused_as_a_run_refuses_it() {
 }
 
 /// A regular file cannot serve as a directory anywhere in the caller's
-/// target parent (FILE-7, D189). The refusal names the complete target and
-/// leaves both the blocking file and its directory unchanged.
+/// target parent (FILE-7, D189).
 #[test]
 fn a_regular_file_in_a_table_targets_parent_is_not_a_missing_path() {
     let study = Study::new();
@@ -473,9 +455,8 @@ fn a_regular_file_in_a_table_targets_parent_is_not_a_missing_path() {
     }
 }
 
-/// A file that cannot be staged, in a directory that admits no new entry,
-/// stops the save as it stops a run's, naming the path and the attempt, and
-/// leaves nothing behind (OUTPUT-8, #3030 D99).
+/// A file that cannot be staged stops the save as it stops a run's (OUTPUT-8,
+/// #3030 D99).
 #[cfg(unix)]
 #[test]
 fn a_file_that_cannot_be_staged_is_refused_and_leaves_nothing() {
@@ -503,8 +484,6 @@ fn a_file_that_cannot_be_staged_is_refused_and_leaves_nothing() {
     assert_eq!(issue.context.get("path"), Some(&text(&out)));
     assert_eq!(issue.context.get("entered"), Some(&ContextValue::Int(1)));
     assert_eq!(issue.context.get("completed"), Some(&ContextValue::Int(0)));
-    // A run's save stopped there records the same condition, code and
-    // attempt, at its output field and with the path its specification wrote.
     assert_eq!(ran.code, issue.code);
     assert_eq!(ran.spec_paths, ["output.path"]);
     for key in ["step", "code", "entered", "completed"] {
@@ -512,7 +491,6 @@ fn a_file_that_cannot_be_staged_is_refused_and_leaves_nothing() {
     }
     assert_eq!(ran.context.get("path"), Some(&text("locked/ids.csv")));
     assert_eq!(std::fs::read_dir(&locked).unwrap().count(), 0);
-    // Once the directory admits it, the same call saves.
     assert_eq!(engine.save_table(&table, &out).unwrap(), [out.as_str()]);
     assert_eq!(study.read("locked/items.csv"), ITEMS_CSV.as_bytes());
 }

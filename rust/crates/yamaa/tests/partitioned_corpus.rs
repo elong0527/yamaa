@@ -8,49 +8,16 @@
 //! #4092): the whole-table results each benchmark states, independently
 //! authored, in `expected/`.
 //!
-//! Every benchmark runs as its corpus readers run it (`tools/benchmark.py`):
-//! in a copy staged without its truth, each entry its `benchmark.yaml` lists
-//! for Python builds in order, read with the project file the entry names,
-//! and saves before the next one builds, so a later entry reads an earlier
-//! entry's artifact; then the submission it declares composes over the
-//! saved artifacts. A benchmark that lists no entries builds its one
-//! specification, and an entry that names no environment is read with the
-//! benchmark's `project.yaml` when it has one. Only the benchmarks whose
-//! projects supply project functions are left out, each listed in
-//! [`FUNCTIONS`] with the reason.
-//!
+//! Every benchmark runs as its corpus readers run it (`tools/benchmark.py`).
 //! Every build runs on an engine that divides its driver input into
 //! one-record partitions, the division with the most partition boundaries,
-//! four of them deriving at once (#4193).
-//! A plan whose steps are all partition-safe runs divided; a plan with a step
-//! that needs the whole table is refused, and runs again with the
-//! whole-table fallback. Either way, a positive benchmark reports no issue
-//! and saves exactly its expected files, each equal byte for byte. A negative
-//! benchmark's first issue, its entries' or else its submission's, holds
-//! every field its `expected/error.yaml` states, context included, and every
-//! issue equals the whole-table run's, its staged path aside. A Parquet
-//! file has no byte guarantee (PARQUET-4, D305), so it reads back as the
-//! whole-table run's file instead, which the hosts' conformance checks
-//! compare with the expected file's content. Each engine builds in a staged copy of its own,
-//! so a later entry and the submission read the artifacts that engine's
-//! builds saved; a submission composes from them, so partitions reach a
-//! Define or transport file only through the builds.
-//!
-//! Each build is also read as a stream on the same engine (#3697, step
-//! 4), whose batches then hold one record each: a positive build's
-//! batches hold its run's output table, record for record, under the schema
-//! the stream gave before its first pull, and a refused build's stream
-//! ends at its first pull with its run's issues. Either way the streamed
-//! run's issues are its run's.
+//! four of them deriving at once (#4193). A Parquet file has no byte
+//! guarantee (PARQUET-4, D305), so it reads back as the whole-table run's
+//! file instead.
 //!
 //! Each benchmark runs again on an engine with key-bounded partitions over
-//! its two leading declared keys (#3763), one key group per partition, one
-//! partition deriving at a time, and the same holds of that run: so a
-//! partitioned run gives the benchmark's output on one thread and on four. Every benchmark the specifications show to
-//! group its windows and aggregates by those keys is admitted: it runs with
-//! no fallback, divided where its input is grouped by those keys and as one
-//! partition where it is not; so is every benchmark of [`LOOKUPS`], which
-//! reads its other inputs only through lookups (#4191).
+//! its two leading declared keys (#3763), one partition deriving at a time:
+//! so a partitioned run gives the benchmark's output on one thread and on four.
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
@@ -62,10 +29,8 @@ use yamaa::{
 };
 use yamaa_core::schema::{Document, DocumentNode};
 
-/// Benchmarks that must divide, read from their specifications: each
-/// derives only from its input's own records (source reads, mappings, date
-/// arithmetic and a range check), with no window, aggregate, lookup or
-/// project function.
+/// Benchmarks that must divide: each derives only from its input's own
+/// records, with no window, aggregate, lookup or project function.
 const DIVIDED: [&str; 3] = [
     "adam-adsl-analysis-age",
     "schema-adsl-age-quality",
@@ -73,15 +38,10 @@ const DIVIDED: [&str; 3] = [
 ];
 
 /// ADaM benchmarks that key-bounded partitions over their two leading
-/// declared keys must admit, read from their specifications: every window
-/// `group_by`, unqualified aggregate `group_by`, grouped row template and
-/// qualified aggregate key names both keys, which the driver input holds as
-/// fields the specification copies unchanged, every row comes from the
-/// driver input, and nothing else needs the whole table (no named
-/// intermediate, implicit join, structured source or project function).
-/// Each is keyed STUDYID, USUBJID and more, except adam-adlb-lymphocytes,
-/// keyed USUBJID first, and adam-clinsite-site-level, keyed STUDYID and
-/// SITEID. adam-adlb-lymphocytes is admitted but runs as one
+/// declared keys must admit: every window `group_by`, unqualified aggregate
+/// `group_by`, grouped row template and qualified aggregate key names both
+/// keys, every row comes from the driver input, and nothing else needs the
+/// whole table. adam-adlb-lymphocytes is admitted but runs as one
 /// partition: its `lb.csv` returns to LYM-001's CYCLE 1 DAY 1 records after
 /// other subjects, so the input is not grouped by USUBJID and VISIT.
 const KEY_BOUNDED: [&str; 31] = [
@@ -118,23 +78,14 @@ const KEY_BOUNDED: [&str; 31] = [
     "adam-clinsite-site-level",
 ];
 
-/// These programs inspect records outside the driver's subject groups.
 /// Exposure unit validation includes EX records with no DM subject, so
 /// key-bounded execution must refuse it and use the whole-table fallback.
 const WHOLE_REQUIRED: [&str; 1] = ["adam-adex-uncollected"];
 
 /// Benchmarks that read another input beside their driver input, which
 /// key-bounded partitions over their two leading declared keys must admit
-/// too (#4191), read from their specifications: every other input is read
-/// only through lookups, each of the input's records unchanged, so every
-/// partition reads it whole. adam-adlb-bds reads ADSL by its declared key
-/// beside windows and an aggregate grouped by both keys; schema-lookup
-/// reads two intermediates, each over its own input; schema-lookup-source-range
-/// reads an input by its key within a date range, and
-/// schema-lookup-nearest-date an intermediate by the nearest date;
-/// schema-lookup-intermediate-unique verifies its intermediate unique; and
-/// negative-lookup-unmatched-key and negative-source-require-match fail
-/// where a row has no record, with the whole-table run's issue.
+/// too (#4191): every other input is read only through lookups, each of the
+/// input's records unchanged, so every partition reads it whole.
 const LOOKUPS: [&str; 7] = [
     "adam-adlb-bds",
     "negative-lookup-unmatched-key",
@@ -146,13 +97,10 @@ const LOOKUPS: [&str; 7] = [
 ];
 
 /// The benchmarks this test leaves out: exactly those whose project lists
-/// function files, which the test requires. Their functions are Python or R
-/// code run under the project's uv and renv locks. The engine here has no
-/// functions port to call them (see `engine`), and the hosts, which do call
-/// them, run every build over key-bounded partitions of up to 624,640
-/// records (#3794), with no setting for smaller ones, so a benchmark's input
-/// is one partition there. Running these partitioned needs a private
-/// partition override in each host, which is host work outside #4092.
+/// function files. The engine here has no functions port to call them, and
+/// the hosts, which do call them, run every build over key-bounded
+/// partitions of up to 624,640 records (#3794), with no setting for smaller
+/// ones, so a benchmark's input is one partition there.
 const FUNCTIONS: [&str; 12] = [
     "adam-adsl-bmi",
     "adam-advs-percentiles",
@@ -172,8 +120,6 @@ fn benchmarks() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../benchmarks")
 }
 
-/// The YAML file at `path` as the engine's YAML reader decodes it, or none
-/// when it cannot be read.
 fn yaml(path: &Path) -> Option<ContextValue> {
     fn value(document: &Document, node: usize) -> ContextValue {
         match &document.nodes()[node] {
@@ -208,7 +154,6 @@ fn yaml(path: &Path) -> Option<ContextValue> {
     Some(value(&document, document.root()))
 }
 
-/// The field `key` of a mapping, or none.
 fn field<'a>(value: &'a ContextValue, key: &str) -> Option<&'a ContextValue> {
     match value {
         ContextValue::Map(fields) => fields.get(key),
@@ -216,7 +161,6 @@ fn field<'a>(value: &'a ContextValue, key: &str) -> Option<&'a ContextValue> {
     }
 }
 
-/// The text of a field, or none.
 fn text(value: Option<&ContextValue>) -> Option<String> {
     match value {
         Some(ContextValue::Text(text)) => Some(text.clone()),
@@ -224,22 +168,17 @@ fn text(value: Option<&ContextValue>) -> Option<String> {
     }
 }
 
-/// One build a benchmark lists: its specification, and the project file it
-/// is read with, if any, each a path in the benchmark.
 struct Entry {
     specification: String,
     project: Option<String>,
 }
 
-/// The submission a benchmark declares, its `define`: the project file, the
-/// section it composes and the creation time it composes with.
 struct Define {
     project: String,
     section: String,
     created: String,
 }
 
-/// A benchmark as its corpus readers run it.
 struct Case {
     path: PathBuf,
     name: String,
@@ -248,8 +187,6 @@ struct Case {
 }
 
 impl Case {
-    /// The benchmark at `path`: the entries its `benchmark.yaml` lists for
-    /// Python, or else its one `spec*.yaml`, and the submission it declares.
     fn read(path: PathBuf) -> Self {
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
         let metadata = yaml(&path.join("benchmark.yaml"))
@@ -325,8 +262,6 @@ impl Case {
             })
     }
 
-    /// What the benchmark states of its first issue, its
-    /// `expected/error.yaml`, or none for a positive benchmark.
     fn stated_issue(&self) -> Option<ContextValue> {
         let error = self.path.join("expected/error.yaml");
         error
@@ -344,8 +279,6 @@ impl Case {
     }
 }
 
-/// Every benchmark, in name order: each directory of `benchmarks/` that
-/// holds a `benchmark.yaml`.
 fn cases() -> Vec<Case> {
     let mut paths: Vec<PathBuf> = std::fs::read_dir(benchmarks())
         .unwrap()
@@ -384,9 +317,6 @@ fn stage(from: &Path, to: &Path) -> bool {
     true
 }
 
-/// The engine of a Rust embedder that names the Python host: with no
-/// functions port, so a build that calls a project function reports it
-/// unsupported, and with `partitions`, or whole tables.
 fn engine(partitions: Option<Partitions>) -> Engine {
     let options = EngineOptions::new(HostLanguage::Python, "yamaa".into(), "0".into());
     Engine::new(match partitions {
@@ -395,7 +325,6 @@ fn engine(partitions: Option<Partitions>) -> Engine {
     })
 }
 
-/// An entry's specification and project file in a staged copy.
 struct Staged {
     specification: String,
     project: Option<String>,
@@ -411,7 +340,6 @@ impl Staged {
     }
 }
 
-/// The request of `entry` on `engine`, polling `token`.
 fn request<'a>(
     engine: &'a Engine,
     entry: &'a Staged,
@@ -468,8 +396,7 @@ fn stream_problems(run: &yamaa::Run, streamed: yamaa::Streamed) -> Vec<String> {
 
 /// A run of `entry` on an engine with `partitions`, run again with the
 /// whole-table fallback when a step that needs the whole table refuses it:
-/// the run, the partitions it ran on, and whether the partitions admitted
-/// it, so it ran with no fallback.
+/// the run, the partitions it ran on, and whether the partitions admitted it.
 fn partitioned_run(
     entry: &Staged,
     partitions: Partitions,
@@ -497,9 +424,7 @@ fn partitioned_run(
 
 /// One engine's builds of a case, entry by entry, then its submission, in a
 /// staged copy of its own, so each build and the submission read only the
-/// artifacts this chain saved: the issues of each, in that order, the bytes
-/// of each file their saves wrote, by file name, whether the partitions
-/// admitted every build, and what a save or a stream showed wrong.
+/// artifacts this chain saved.
 struct Chain {
     staged: Scratch,
     partitions: Option<Partitions>,
@@ -510,8 +435,6 @@ struct Chain {
 }
 
 impl Chain {
-    /// A chain of `case` on `partitions`, or the whole table, in a fresh
-    /// staged copy; none where this platform cannot stage the case.
     fn new(case: &Case, partitions: Option<Partitions>) -> Option<Self> {
         let staged = Scratch::new("partitioned-corpus");
         stage(&case.path, &staged).then(|| Self {
@@ -524,8 +447,6 @@ impl Chain {
         })
     }
 
-    /// Build `entry` in the chain's staged copy on the chain's engine: the
-    /// run, the entry's staged paths and the partitions it ran on.
     fn build(
         &mut self,
         entry: &Entry,
@@ -582,8 +503,6 @@ impl Chain {
             .collect()
     }
 
-    /// Keep `run`'s issues, and save its output when it built one, as the
-    /// corpus readers do before the next entry builds.
     fn keep(&mut self, mut run: yamaa::Run, token: &CancellationToken) {
         self.issues.push(run.diagnostics());
         if run.output().is_some() {
@@ -591,7 +510,6 @@ impl Chain {
         }
     }
 
-    /// Keep the bytes of each file a save wrote, by file name.
     fn save(&mut self, saved: Result<Vec<String>, Failure>) {
         match saved {
             Ok(paths) => {
@@ -608,8 +526,6 @@ impl Chain {
         }
     }
 
-    /// Compose the submission `define` declares over the artifacts this
-    /// chain saved, keep its issues, and save it when it reports none.
     fn submit(&mut self, define: &Define, token: &CancellationToken) {
         let project = self.staged.join(&define.project);
         let options = SubmissionOptions::new(yamaa::VERSION).with_created(define.created.as_str());
@@ -641,10 +557,8 @@ struct Chains {
     whole: Option<Chain>,
 }
 
-/// Run `case` on each chain, or none where this platform cannot stage it.
 /// In each chain, every entry's run, and its stream, comes before its save
-/// writes its files, and the next entry and the submission read the
-/// artifacts that chain saved.
+/// writes its files.
 fn reproduce(case: &Case, token: &CancellationToken) -> Option<Chains> {
     let one = Partitions::new(NonZeroUsize::MIN).with_threads(NonZeroUsize::new(4).unwrap());
     let keyed = Partitions::by_keys(NonZeroUsize::new(2).unwrap(), NonZeroUsize::MIN)
@@ -678,9 +592,6 @@ fn reproduce(case: &Case, token: &CancellationToken) -> Option<Chains> {
     Some(chains)
 }
 
-/// Whether `reported` holds every field `stated` writes: a mapping states
-/// the fields it writes, recursively, and any other value is compared
-/// whole.
 fn states(stated: &ContextValue, reported: &ContextValue) -> bool {
     match (stated, reported) {
         (ContextValue::Map(stated), ContextValue::Map(reported)) => {
@@ -695,11 +606,6 @@ fn states(stated: &ContextValue, reported: &ContextValue) -> bool {
     }
 }
 
-/// What differs between `chain` and what `case` states: a negative
-/// benchmark's first issue, and every issue, context included, against the
-/// whole-table run's over its own copy of the same files; a positive
-/// benchmark's issues, none; and the files the chain saved, exactly the
-/// expected files.
 /// A negative benchmark without a submission states its issue alone: its
 /// builds save nothing, and, as for its corpus readers, no other expected
 /// file is compared.
@@ -730,7 +636,6 @@ fn problems(case: &Case, chain: &Chain, whole: Option<&Chain>) -> Vec<String> {
         }
         unstated.remove(&name);
         let same = if name.ends_with(".parquet") {
-            // A Parquet file keeps its values, not its bytes (D305).
             let values = |saved: Option<&Vec<u8>>| {
                 saved.and_then(|bytes| crate::support::parquet_values(bytes))
             };
@@ -774,9 +679,6 @@ fn partitioned_and_streamed_runs_reproduce_every_benchmark_without_project_funct
                 "{} requires whole-table validation",
                 case.name
             );
-            // partitioned_run records false only after the partition_global
-            // refusal and a retry with whole-table fallback. The shared
-            // problems check below still compares every saved golden byte.
         }
         // One-record partitions divide every run they admit over more than
         // one record.

@@ -1,9 +1,7 @@
 //! Every use case reads only through the engine's resolver (#3147). A
 //! counting resolver serves one benchmark case from memory under the logical
-//! root `/`, names that exist nowhere on disk, keeps what a save publishes,
-//! and records every request. Each use case succeeds and reproduces the
-//! case's authored files, so it read nothing else; the record shows exactly
-//! what it read and wrote, and which requests asked for input data.
+//! root `/`, names that exist nowhere on disk. Each use case succeeds and
+//! reproduces the case's authored files, so it read nothing else.
 #![cfg(feature = "yaml")]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -20,19 +18,15 @@ use yamaa::{
 
 const CREATED: &str = "2026-09-11T00:00:00";
 
-/// One request as the resolver saw it: its operation and the location it
-/// names, the declaring identity's directory joined with the written path.
 type Access = (&'static str, String);
 
 struct Counting {
     files: BTreeMap<String, Arc<[u8]>>,
     published: MemoryResolver,
     log: Mutex<Vec<Access>>,
-    /// The location of every request for input data, in order.
     inputs: Mutex<Vec<String>>,
 }
 
-/// The lexical location `written` names from `declaring`.
 fn location(declaring: &str, written: &str) -> String {
     let mut parts = if written.starts_with('/') {
         Vec::new()
@@ -93,9 +87,7 @@ struct Case {
 }
 
 impl Case {
-    /// Serve a benchmark case's authored files, and `extra` under their
-    /// own names, from memory. The expected directory is truth and is not
-    /// served.
+    /// The expected directory is truth and is not served.
     fn new(name: &str, extra: &[(&str, &[u8])]) -> Self {
         let directory = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../../benchmarks")
@@ -146,8 +138,6 @@ impl Case {
         )
     }
 
-    /// Every location asked for as input data since the last call, with the
-    /// record cleared.
     fn inputs(&self) -> Vec<String> {
         std::mem::take(&mut *self.resolver.inputs.lock().unwrap())
     }
@@ -164,14 +154,10 @@ impl Case {
             .to_vec()
     }
 
-    /// Every distinct operation and location the resolver was asked for
-    /// since the last call, with the record cleared.
     fn accesses(&self) -> BTreeSet<Access> {
         self.requests().into_iter().collect()
     }
 
-    /// Every request since the last call, in order and each as often as it
-    /// was made, with the record cleared.
     fn requests(&self) -> Vec<Access> {
         std::mem::take(&mut *self.resolver.log.lock().unwrap())
             .into_iter()
@@ -250,11 +236,7 @@ fn a_check_reads_only_metadata_through_the_resolver() {
 }
 
 /// D45: a project's names come from the project file and its
-/// specifications' metadata alone. On every project benchmark they capture no
-/// input data, and they are the names of a run of every section, which reads
-/// the inputs; a project that the names refuse runs nothing. A run that a
-/// collision refuses names nothing too, while the names stay its listings',
-/// each of which selects (D180).
+/// specifications' metadata alone.
 #[test]
 fn project_names_read_no_input_data_and_name_what_a_run_builds() {
     let benchmarks = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../benchmarks");
@@ -439,7 +421,6 @@ fn read_odm_captures_its_source_once_and_its_table_saves_through_the_resolver() 
         let table = result.unwrap();
         assert_eq!(table.rows(), 1);
         assert_eq!(case.requests(), once("/odm/items.xml"));
-        // The table saves through the same resolver, as a run's output does.
         assert_eq!(
             case.engine().save_table(&table, "odm/items.csv").unwrap(),
             ["memory:/odm/items.csv"]

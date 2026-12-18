@@ -1,9 +1,7 @@
 //! `Engine::file_type` reads the type a file declares, once, through the
-//! engine's resolver (#3030 D122). Only a 1.x file declares a type: a file
-//! that declares `schema_version` is refused as `unsupported_language_version`
-//! at `schema_version` (SCHEMA-2). A 1.x header is refused as a call reading
-//! its type refuses it, and a path that reaches no regular file as any read
-//! refuses it (FILE-7, FILE-8, FILE-11), each as `cannot read <path>` (D39).
+//! engine's resolver (#3030 D122). A path that reaches no regular file is
+//! refused as any read refuses it (FILE-7, FILE-8, FILE-11), as
+//! `cannot read <path>` (D39).
 #![cfg(feature = "yaml")]
 
 use std::sync::{Arc, Mutex};
@@ -40,9 +38,6 @@ fn engine_with(resolver: Arc<dyn ResourceResolver>) -> Engine {
     Engine::new(EngineOptions::neutral("file-type-test".into(), "0".into()).with_resolver(resolver))
 }
 
-/// The one issue of a refusal: its condition, rule, spec paths and context
-/// as canonical JSON, after checking the refusal names the call and that
-/// issue (D39) and its table holds exactly that row.
 fn refused(failure: &Failure, path: &str) -> (String, Option<String>, Vec<String>, String) {
     let [issue] = failure.diagnostics.as_slice() else {
         panic!("one issue: {failure:?}")
@@ -76,7 +71,6 @@ fn issue(
     )
 }
 
-/// A path refusal: its file rule's condition, at no field, naming `path`.
 fn unread(
     condition: &str,
     rule: &str,
@@ -147,7 +141,6 @@ fn a_file_that_declares_schema_version_has_no_type() {
 fn a_1_x_header_is_refused_as_a_call_reading_its_type_refuses_it() {
     let study = Study::new();
     let engine = engine();
-    // A newer version is refused at `yamaa`, as a check of the file is.
     let path = study.write("dm.yaml", "yamaa: \"1.1\"\ntype: spec\ndomain: DM\n");
     let failure = engine.file_type(&path).unwrap_err();
     let newer = issue(
@@ -220,8 +213,6 @@ fn a_1_x_header_is_refused_as_a_call_reading_its_type_refuses_it() {
         let failure = engine.file_type(&path).unwrap_err();
         assert_eq!(refused(&failure, &path), expected, "{text}");
     }
-    // A type naming none of the file types is unexpected where any is
-    // expected.
     let path = study.write("file.yaml", "yamaa: \"1.0\"\ntype: environment\n");
     let failure = engine.file_type(&path).unwrap_err();
     assert_eq!(
@@ -233,7 +224,6 @@ fn a_1_x_header_is_refused_as_a_call_reading_its_type_refuses_it() {
             r#"{"expected":["spec","project","codelists","analysis_results","function"],"type":"environment"}"#,
         )
     );
-    // Text that is not YAML is refused as the entry of a call is.
     let path = study.write("file.yaml", "yamaa: [\n");
     let failure = engine.file_type(&path).unwrap_err();
     let (condition, rule, paths, _) = refused(&failure, &path);
@@ -278,7 +268,6 @@ fn a_path_that_reaches_no_regular_file_is_refused_as_any_read() {
     }
 }
 
-/// A resolver that records every request it serves.
 struct Recording {
     inner: MemoryResolver,
     requests: Mutex<Vec<(ResolverOperation, ResolverKind, String, String)>>,

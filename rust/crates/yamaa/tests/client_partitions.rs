@@ -3,12 +3,10 @@
 //! [`yamaa::Partitions::client_default`], with the threads their own
 //! argument gives.
 
-/// A host's `threads` argument (#4193, D-next on #4184) is a positive whole
-/// number, or missing for the default; a number beyond what the platform
-/// counts saturates. Only R gives a whole number as a double; Python's is an
-/// `int` (`bindings.yaml`, `types.threads`, #5080). The seam is the hosts'
-/// one judgement, the host-internal `threads`, which the Python and R
-/// bindings each reach with their own spelling of the value.
+/// The seam is the hosts' one judgement, the host-internal `threads` (#4193, D-next on #4184),
+/// which the Python and R bindings each reach with their own spelling of the value. A number
+/// beyond what the platform counts saturates. Only R gives a whole number as a double;
+/// Python's is an `int` (`bindings.yaml`, `types.threads`, #5080).
 #[test]
 fn a_host_threads_argument_is_a_positive_whole_number_or_missing() {
     use std::num::NonZeroUsize;
@@ -16,7 +14,6 @@ fn a_host_threads_argument_is_a_positive_whole_number_or_missing() {
     use yamaa::{ContextValue as V, HostLanguage, Partitions};
     let base = Partitions::new(NonZeroUsize::MIN);
     let threads = |count: usize| Some(base.with_threads(NonZeroUsize::new(count).unwrap()));
-    // Each case: its label, the value, and what Python and R admit.
     let cases = [
         ("missing", V::Null, Some(base), Some(base)),
         ("one", V::Int(1), threads(1), threads(1)),

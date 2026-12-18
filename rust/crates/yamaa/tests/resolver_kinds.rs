@@ -1,8 +1,5 @@
 //! The file rules' conditions come from the kind a resolver reports
-//! (FILE-7, FILE-8; #2845 question 5). A memory resolver models a link, a
-//! junction, another reparse point, a directory and any other entry, and the
-//! engine refuses each exactly as it refuses what the local file resolver
-//! reports, without a filesystem call of its own.
+//! (FILE-7, FILE-8; #2845 question 5).
 #![cfg(feature = "yaml")]
 
 use std::sync::Arc;
@@ -13,7 +10,6 @@ use yamaa::{CancellationToken, Engine, EngineOptions, HostLanguage, MemoryResolv
 
 const SPEC: &[u8] = b"yamaa: \"1.0\"\ntype: spec\ndomain: TEST\nkeys: [ID]\ninput: {SRC: {path: input/src.csv, types: {ID: int}}}\noutput: {path: out.csv, columns: [ID]}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n";
 
-/// The condition, specification paths and context of each issue.
 fn issues(table: &Table) -> Vec<(String, Vec<String>, String)> {
     let mut rows = Vec::new();
     for batch in table.batches() {

@@ -6,11 +6,7 @@
 //! The shape is one #3763 admits: a row per subject, whose aggregates the
 //! subject's records reduce, over key-bounded partitions of whole subjects.
 //! Its output is a row per thousand records, so what a run holds besides the
-//! input's bytes is the partition it decodes and runs. The suite's allocator
-//! counts the bytes the run's thread holds (`support::peak`), and the run's
-//! token reads them at every poll: from the admission poll on, once the
-//! input's bytes are held, to the run's end, the most it holds beyond them
-//! is the run's peak.
+//! input's bytes is the partition it decodes and runs.
 //!
 //! A run over ten times the records or more, in partitions of the same
 //! size, peaks below twice the peak of the run over one partition. A run
@@ -18,16 +14,7 @@
 //! ten partitions' tables at once, and the six text fields every record
 //! carries, which the specification never reads, make one partition's
 //! table a large share of what a run over one partition holds: ten of them
-//! are more than that run's peak twice over. The larger input of the second
-//! test is beyond the former 10,000,000-row limit.
-//!
-//! A run with a row per record holds its output once (#3870): the dataset,
-//! a column at a time, the host view built from it and the encoded file,
-//! while its observations defer their copies. The third test states that as
-//! two relations between figures measured on the same input, below. The
-//! fourth states the peak of a run that publishes its partitions (#4219):
-//! the dataset reads each partition's columns as they are, so the run never
-//! holds a merged copy of its output.
+//! are more than that run's peak twice over.
 //!
 //! The seam is the facade's partitioned engine mode with an allocator that
 //! counts, which neither the benchmark reader nor the host fixtures have.
@@ -38,19 +25,14 @@ use std::sync::{Arc, Mutex};
 use crate::support::{peak, Scratch};
 use yamaa::{CancellationToken, Engine, EngineOptions, HostLanguage, Partitions};
 
-/// A row per subject: the records it has and the total of their AVAL.
 const SPEC: &str = "yamaa: \"1.0\"\ntype: spec\ndomain: TEST\nkeys: [STUDYID, USUBJID]\ninput: {LB: {path: input.csv, types: {SEQ: int, AVAL: float}}}\noutput: {path: out.csv, columns: [STUDYID, USUBJID, RECORDS, TOTAL]}\ncolumns:\n  - {name: STUDYID, type: str, derivation: LB.STUDYID}\n  - {name: USUBJID, type: str, derivation: LB.USUBJID}\n  - {name: RECORDS, type: int}\n  - {name: TOTAL, type: float}\nrows:\n  - id: subjects\n    group_by: [LB.STUDYID, LB.USUBJID]\n    derivations:\n      RECORDS: {aggregate: \"COUNT(LB.SEQ)\"}\n      TOTAL: {aggregate: \"SUM(LB.AVAL)\"}\n";
 
-/// The records each subject has.
 const RECORDS: usize = 1_000;
 
 /// Text fields the specification never reads, which every partition's
 /// table holds.
 const NOTES: [&str; 6] = ["NOTE1", "NOTE2", "NOTE3", "NOTE4", "NOTE5", "NOTE6"];
 
-/// Write `records` records, a thousand for each subject, beside the
-/// specification in `scratch`: the specification's path and the input's
-/// bytes.
 fn stage(scratch: &Scratch, records: usize) -> (String, usize) {
     scratch.write("spec.yaml", SPEC);
     let path = scratch.join("input.csv");
@@ -79,7 +61,7 @@ type Polls = Arc<Mutex<Vec<(isize, isize)>>>;
 
 /// An engine over key-bounded partitions of at most `rows` records, one
 /// deriving at a time, since the allocator counts the run's own thread
-/// alone, and a token whose every poll ends a count.
+/// alone.
 fn polled(rows: usize) -> (Engine, CancellationToken, Polls) {
     let partitions = Partitions::by_keys(
         NonZeroUsize::new(2).unwrap(),
@@ -117,9 +99,6 @@ fn beyond_input(polls: &[(isize, isize)], start: isize, bytes: isize, last: isiz
         - bytes
 }
 
-/// Run the specification over `records` records in key-bounded partitions
-/// of at most `rows` records: the most bytes the run held beyond the
-/// input's, from its admission poll to its end.
 fn measured(records: usize, rows: usize) -> isize {
     let scratch = Scratch::new("partitioned-memory");
     let (spec, bytes) = stage(&scratch, records);
@@ -187,8 +166,6 @@ const PER_RECORD: &str = "yamaa: \"1.0\"\ntype: spec\ndomain: TEST\nkeys: [STUDY
 /// partition before the next template's.
 const TWICE: &str = "yamaa: \"1.0\"\ntype: spec\ndomain: TEST\nkeys: [STUDYID, USUBJID, SEQ, P]\ninput: {LB: {path: input.csv, types: {SEQ: int, AVAL: float}}}\noutput: {path: out.csv, columns: [STUDYID, USUBJID, SEQ, P, AVAL]}\ncolumns:\n  - {name: STUDYID, type: str, derivation: LB.STUDYID}\n  - {name: USUBJID, type: str, derivation: LB.USUBJID}\n  - {name: SEQ, type: int, derivation: LB.SEQ}\n  - {name: P, type: str}\n  - {name: AVAL, type: float, derivation: LB.AVAL}\nrows:\n  - {id: a, dataset: LB, derivations: {P: \"'A'\"}}\n  - {id: b, dataset: LB, derivations: {P: \"'B'\"}}\n";
 
-/// What a run of a specification over 100,000 records in partitions of
-/// 10,000 takes beyond the input's bytes, measured by [`footprint`].
 #[cfg(feature = "arrow")]
 struct Footprint {
     /// Its peak from the admission poll on, until its output has been read.
@@ -202,11 +179,9 @@ struct Footprint {
 }
 
 /// What a run of `spec` over 100,000 records in partitions of 10,000 takes
-/// beyond the input's bytes: its peak from the admission poll on, until it
-/// returned and until its output has been read, which builds the host view
-/// (#4201), what it then holds, and the length of the file its save writes.
-/// Read as a stream when `streamed`, it is held once its first batch has
-/// been read and dropped, with its reader still open, and saves nothing.
+/// beyond the input's bytes. Read as a stream when `streamed`, it is held
+/// once its first batch has been read and dropped, with its reader still
+/// open, and saves nothing.
 #[cfg(feature = "arrow")]
 fn footprint(spec: &str, streamed: bool) -> Footprint {
     let scratch = Scratch::new("partitioned-memory-output");
@@ -260,21 +235,18 @@ fn footprint(spec: &str, streamed: bool) -> Footprint {
 ///
 /// - **What the run keeps.** A finished run whose output has been read
 ///   holds the dataset, the host view built from it and the encoded file;
-///   a streamed run holds the
-///   dataset and the encoded file, and no host view, so its figure is the
-///   dataset and the file measured alone. The host view's columns hold the
-///   dataset's values in a layout no wider (8 bytes of offset for each text
-///   value against the dataset's 16, the same 8 bytes for each number, a
-///   validity bit for each slot at most), each grown from empty as the
-///   dataset's columns are, so the host view takes no more than the dataset.
-///   The run therefore keeps at most twice what the streamed run keeps; a
-///   second copy of the dataset, or observations that copied the rows,
-///   would keep more.
+///   a streamed run holds the dataset and the encoded file, and no host
+///   view, so its figure is the dataset and the file measured alone. The
+///   host view's columns hold the dataset's values in a layout no wider (8
+///   bytes of offset for each text value against the dataset's 16, the same
+///   8 bytes for each number, a validity bit for each slot at most), each
+///   grown from empty as the dataset's columns are, so the host view takes
+///   no more than the dataset. The run therefore keeps at most twice what
+///   the streamed run keeps.
 /// - **The peak.** Beyond the input, the run's peak is at most what it
 ///   keeps, one partition's working set (the grouped run's peak) and one
 ///   more copy of the encoded file, which the run makes as it moves the
-///   bytes into the buffer its views share. A copy of the whole output made
-///   during the run, and dropped before it returns, would take more.
+///   bytes into the buffer its views share.
 #[test]
 #[cfg(feature = "arrow")]
 fn a_run_with_a_row_per_record_holds_its_output_once() {
@@ -302,9 +274,7 @@ fn a_run_with_a_row_per_record_holds_its_output_once() {
 /// encoded file and the copy its views share, besides one partition's
 /// working set. So its peak beyond the input, until it returns, is at most
 /// what the streamed run keeps, the grouped run's peak and one more copy of
-/// the file. A run that merged every partition's candidates into one frame
-/// held each template's rows of every partition and the merged frame at
-/// once, which takes more.
+/// the file.
 #[test]
 #[cfg(feature = "arrow")]
 fn a_run_publishes_its_partitions_without_a_merged_copy_of_its_output() {

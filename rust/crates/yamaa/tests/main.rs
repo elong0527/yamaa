@@ -1,9 +1,5 @@
-//! Every integration test of `yamaa`, in one binary.
-//!
-//! Each file under `tests/` holds one family and is a module here, so the
-//! families share one build of the support tree and link into one
-//! executable (#3556). A new family file gets its `mod` line below, which
-//! `every_family_file_is_declared` requires.
+//! Every integration test of `yamaa`, in one binary, so the families share
+//! one build of the support tree (#3556).
 
 #[allow(dead_code)]
 mod support;
