@@ -383,9 +383,8 @@ the patterns and helpers of each language; these are the rules.
 
 ## Pointers
 
-- Subagent definitions for the orchestration of the current plan (an
-  engineer, a release engineer, a writer and a reviewer, each deferring to
-  this guide): `.claude/agents/`
+- Subagent definitions (an engineer, a release engineer, a writer and a
+  reviewer, each deferring to this guide): `.claude/agents/`
 - Language contracts and terminology: `rules/README.md`
 - Schemas, grammars, and conformance fixtures: `yaml/README.md`
 - Benchmark authoring: `benchmarks/AGENTS.md`
