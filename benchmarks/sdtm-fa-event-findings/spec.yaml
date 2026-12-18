@@ -81,8 +81,8 @@ columns:
     type: str
     label: Standard Units
 
-  # The findings form names the adverse event it is about by the event's
-  # sponsor-defined identifier (AESPID), which RELREC relates on.
+  # The event number the findings form records for the adverse event it is
+  # about. RELREC, built separately, holds the link to the event.
   - name: FASPID
     type: str
     label: Sponsor-Defined Identifier
