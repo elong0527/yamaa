@@ -59,10 +59,11 @@ jobs:
   # crates.io serves each published crate alone, without the paths of this
   # workspace (#5522). Cargo packages the crates it receives from the command
   # line's bundle and builds each packaged crate against the others, as a
-  # project that takes them from crates.io builds them. Packaging crates that
-  # require one another needs Cargo 1.90, so this job keeps the pinned
-  # toolchain; the minimum-toolchain job above builds the facade from an
-  # outside workspace. Nothing is uploaded.
+  # project that takes them from crates.io builds them, then builds their
+  # documentation, which docs.rs builds once a version is there. Packaging
+  # crates that require one another needs Cargo 1.90, so this job keeps the
+  # pinned toolchain; the minimum-toolchain job above builds the facade from
+  # an outside workspace. Nothing is uploaded.
   crates:
     name: crates (packaged for crates.io)
     runs-on: ubuntu-24.04
@@ -74,7 +75,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           package: tools
-      - name: Package and build the crates that crates.io receives
+      - name: Package, build and document the crates that crates.io receives
         run: uv run --project python --no-sync python -m tools.staging.crates_io package "${RUNNER_TEMP}/crates-io"
   # CRAN asks to test a package that uses Rust with a cargo at least two
   # years old, and the workspace rust-version is that minimum. The source

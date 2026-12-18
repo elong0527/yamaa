@@ -4,7 +4,7 @@
 //! An embedder configures one [`Engine`] and calls its use cases: check, run
 //! and save, submission and resolve through the request [`Engine::spec`] or
 //! [`Engine::project`] gives, and `read_odm` and `file_type`, beside the free
-//! [`lint`], [`schema()`], [`conditions()`], [`info`] and [`selftest`]. The
+//! [`lint()`], [`schema()`], [`conditions()`], [`info()`] and [`selftest()`]. The
 //! facade wraps the existing prepare, bind, execute and publish workflow;
 //! there is no second admission or evaluation route. All physical access
 //! goes through a resolver; local files are just the default resolver. The

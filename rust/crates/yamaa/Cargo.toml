@@ -8,8 +8,15 @@ authors.workspace = true
 repository.workspace = true
 homepage.workspace = true
 description = "Run yamaa clinical data specifications from Rust: SDTM and ADaM datasets and Define-XML"
+keywords = ["clinical-trials", "cdisc", "sdtm", "adam", "define-xml"]
+categories = ["science"]
 publish = ["crates-io"]
 autotests = false
+
+# docs.rs cross-compiles every target but this one, and this crate's build
+# compiles bundled C sources, so its documentation is built for this target.
+[package.metadata.docs.rs]
+targets = ["x86_64-unknown-linux-gnu"]
 
 [features]
 default = ["yaml", "parquet", "readstat", "odm", "arrow"]

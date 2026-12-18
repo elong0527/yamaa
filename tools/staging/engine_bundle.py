@@ -19,10 +19,11 @@ tools/packaging/generate_shipped_schema.py writes, so a build from the bundle
 reads nothing outside it. It holds no tests or member dev-dependencies, no
 examples, other benchmark fixtures or public-api.txt, and no Rust toolchain
 file anywhere, the vendored crates included. The command line has no source
-archive: its bundle, with the yamaa-cli crate in place of the boundary and a
-binding, is the workspace that its
-binaries build from, whose trimmed lock its component inventory lists
-(tools/packaging/generate_component_inventory.py).
+archive, and its binaries are built in rust/ itself: its bundle, with the
+yamaa-cli crate in place of the boundary and a binding, holds the graph that
+they build, whose trimmed lock its component inventory lists
+(tools/packaging/generate_component_inventory.py), and is the workspace that
+the crates crates.io receives are packaged from (tools/staging/crates_io.py).
 
     python -m tools.staging.engine_bundle sdist <directory>
 

@@ -16,8 +16,9 @@ facade embeds, and no tests, examples or member dev-dependencies, so a
 published crate builds from what it holds. This stage adds what a registry
 package carries and a bundle does not: in each member the project's LICENSE
 and the member's README.md, and in a member licensed under Unicode-3.0 its
-unicode/LICENSE.txt, at that path, where its sources point. The command
-line's crate keeps the notices that its binary archives carry. The vendored
+unicode/LICENSE.txt, at that path, where its sources point, and in the
+facade the example that its documentation names. The command line's crate
+keeps the notices that its binary archives carry. The vendored
 crates join the workspace as members, so that Cargo packages them with the
 crates that require them, and each takes the release's version there. In the
 checkout a vendored crate keeps the version of the upstream release it is a
@@ -30,9 +31,12 @@ release under that release's version, like the crates that require it.
 writes the staged workspace to <new directory>/rust and runs
 `cargo package --workspace --locked` there: Cargo builds each packaged crate
 against the others as crates.io would serve them, and leaves the `.crate`
-files in <new directory>/target/package. It uploads nothing. The directory
-lies outside every git checkout: inside one, Cargo reads that repository's
-status and ignore rules for the staged files.
+files in <new directory>/target/package. It then builds the documentation of
+every staged crate, marked as docs.rs marks its builds, and refuses a link
+in the facade's that rustdoc cannot resolve: docs.rs documents a crate once
+it is uploaded, and a version cannot be uploaded again. It uploads nothing.
+The directory lies outside every git checkout: inside one, Cargo reads that
+repository's status and ignore rules for the staged files.
 
     python -m tools.staging.crates_io check
 
@@ -81,6 +85,15 @@ LICENSE, README = "LICENSE", "README.md"
 # and where the crate keeps it, which is where its package carries it: the
 # generated tables and the manifests name that path.
 UNICODE = ("Unicode-3.0", "unicode/LICENSE.txt")
+# The crate that is the supported Rust interface, whose documentation is the
+# one a user reads.
+FACADE = "yamaa"
+# The examples that a member's documentation names, which its package carries
+# so that the documentation holds there too: the bundle holds none.
+EXAMPLES = {FACADE: ("examples/memory.rs",)}
+# How docs.rs marks a build of documentation: the variable that build scripts
+# see, and the cfg of the crate being documented.
+DOCS_RS = {"DOCS_RS": "1", "RUSTDOCFLAGS": "--cfg docsrs"}
 # After an upload that stopped part way, Cargo resolves the crates still to
 # upload against the ones that arrived, which are minutes old: the dependency
 # cooldown (.cargo/config.toml), wherever Cargo reads it, would refuse them.
@@ -140,7 +153,8 @@ def declaration_errors(workspace=WORKSPACE):
     A published crate names crates.io alone as its registry and declares each
     REQUIRED field; a member has a README.md, and a vendored crate the readme
     file its manifest names; a crate licensed under Unicode-3.0 holds that
-    license. Every other workspace member declares `publish = false`.
+    license, and a member each of its EXAMPLES. Every other workspace member
+    declares `publish = false`.
     """
     crates = manifests(workspace)
     names = published(workspace)
@@ -174,6 +188,9 @@ def declaration_errors(workspace=WORKSPACE):
             errors.append(
                 f"{label}: {name} is licensed under {marker} without {source}"
             )
+        for example in EXAMPLES.get(name, ()):
+            if not (directory / example).is_file():
+                errors.append(f"{label}: {name} is published without its {example}")
     return errors
 
 
@@ -188,6 +205,8 @@ def additions(workspace=WORKSPACE):
         yield f"crates/{member}/{README}", directory / README
         if marker in str(package.get("license")):
             yield f"crates/{member}/{source}", directory / source
+        for example in EXAMPLES.get(member, ()):
+            yield f"crates/{member}/{example}", directory / example
 
 
 def staged_files(workspace=WORKSPACE):
@@ -343,10 +362,38 @@ def crate_files(workspace: Path):
     )
 
 
+def document(staged: Path, target: Path, workspace=WORKSPACE):
+    """Build the documentation of every crate staged at `staged`, marked as
+    docs.rs marks its builds, then the facade's with an unresolved link
+    refused.
+
+    The engine crates behind the facade keep no interface, so a link that
+    does not resolve in theirs stays a warning.
+    """
+    environment = os.environ | {"RUSTUP_TOOLCHAIN": channel(workspace)} | DOCS_RS
+    shared = ["--locked", "--target-dir", str(target)]
+    for command in (
+        ["cargo", "doc", "--workspace", "--no-deps", *shared],
+        [
+            "cargo",
+            "rustdoc",
+            "--package",
+            FACADE,
+            "--lib",
+            *shared,
+            "--",
+            "--deny",
+            "rustdoc::broken_intra_doc_links",
+        ],
+    ):
+        subprocess.run(command, cwd=staged, env=environment, check=True)
+
+
 def package(destination: Path, verify=True, workspace=WORKSPACE):
-    """Stage into `destination`/rust and let Cargo package every crate there,
-    building each against the others unless `verify` is false. Returns the
-    `.crate` files, which must be exactly the published crates'."""
+    """Stage into `destination`/rust and let Cargo package every crate there.
+    Unless `verify` is false, Cargo builds each against the others, and the
+    documentation of each is built too. Returns the `.crate` files, which
+    must be exactly the published crates'."""
     outside_checkouts(destination)
     staged = destination / "rust"
     stage(staged, workspace)
@@ -376,6 +423,8 @@ def package(destination: Path, verify=True, workspace=WORKSPACE):
             + ", not the published crates "
             + ", ".join(crate_files(staged))
         )
+    if verify:
+        document(staged, target, workspace)
     return files
 
 
@@ -486,7 +535,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
     packaging = commands.add_parser(
-        "package", help="stage, package and build the crates"
+        "package", help="stage, package, build and document the crates"
     )
     packaging.add_argument("directory", type=Path)
     commands.add_parser("check", help="stage and package the crates without building")

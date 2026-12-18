@@ -28,18 +28,23 @@ UPSTREAM = "0.2.1"
 # The members whose tables are generated from Unicode data, which their
 # manifests license under Unicode-3.0.
 UNICODE = ("yamaa-core", "yamaa-adapters")
+# The example that the facade's documentation names
+# (rust/crates/yamaa/src/lib.rs), which its package therefore carries.
+EXAMPLE = "examples/memory.rs"
 CRATE_FILES = sorted(f"{name}-{VERSION}.crate" for name in (*MEMBERS, PARSER))
 
 
 def declarations(root):
     """Copy what the declaration check reads to `root`/rust: the manifests,
-    and the readme and Unicode license files that a published crate holds."""
+    and the readme, Unicode license and example files that a published crate
+    holds."""
     workspace = root / "rust"
     for pattern in (
         "Cargo.toml",
         "crates/*/Cargo.toml",
         "crates/*/README.md",
         "crates/*/unicode/LICENSE.txt",
+        f"crates/yamaa/{EXAMPLE}",
         "vendor/*/Cargo.toml",
         "vendor/*/PROVENANCE.md",
     ):
@@ -121,6 +126,12 @@ class DeclarationTests(unittest.TestCase):
                 "crates/yamaa-core/Cargo.toml: yamaa-core is licensed under "
                 "Unicode-3.0 without unicode/LICENSE.txt",
             ),
+            (
+                "the example its documentation names",
+                f"crates/yamaa/{EXAMPLE}",
+                "crates/yamaa/Cargo.toml: yamaa is published without its "
+                "examples/memory.rs",
+            ),
         ):
             with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
                 workspace = declarations(Path(directory))
@@ -129,7 +140,7 @@ class DeclarationTests(unittest.TestCase):
 
 
 class StageTests(unittest.TestCase):
-    def test_each_member_gains_the_license_its_readme_and_its_unicode_license(self):
+    def test_each_member_gains_the_license_its_readme_and_what_its_text_names(self):
         expected = []
         for member in MEMBERS:
             crate = WORKSPACE / "crates" / member
@@ -142,6 +153,8 @@ class StageTests(unittest.TestCase):
                         crate / "unicode/LICENSE.txt",
                     )
                 )
+            if member == "yamaa":
+                expected.append((f"crates/{member}/{EXAMPLE}", crate / EXAMPLE))
         self.assertEqual(list(crates_io.additions()), expected)
 
     def test_the_vendored_crates_join_the_bundles_workspace_as_members(self):
@@ -353,7 +366,8 @@ class PackageTests(unittest.TestCase):
     def package(self, verify, written):
         """Package a staged workspace of one crate, `parser` 1.0.0, with a
         Cargo that writes the `written` crate files. Returns the packaged
-        file names and Cargo's call."""
+        file names, Cargo's call, the scratch root and the calls that asked
+        for the documentation."""
 
         def stage(destination, workspace):
             (destination / "crates/parser").mkdir(parents=True)
@@ -374,17 +388,33 @@ class PackageTests(unittest.TestCase):
             tempfile.TemporaryDirectory() as directory,
             mock.patch.object(crates_io, "stage", side_effect=stage),
             mock.patch.object(crates_io, "outside_checkouts") as outside,
+            mock.patch.object(crates_io, "document") as document,
             mock.patch.object(crates_io.subprocess, "run", side_effect=cargo) as run,
         ):
             files = crates_io.package(Path(directory), verify=verify)
             outside.assert_called_once_with(Path(directory))
-            return [path.name for path in files], run.call_args, Path(directory)
+            [call] = run.call_args_list
+            return (
+                [path.name for path in files],
+                call,
+                Path(directory),
+                document.call_args_list,
+            )
 
     def test_cargo_packages_the_staged_workspace_with_the_pinned_toolchain(self):
         for verify, flags in ((True, []), (False, ["--no-verify"])):
             with self.subTest(verify=verify):
-                files, call, root = self.package(verify, ["parser-1.0.0.crate"])
+                files, call, root, documented = self.package(
+                    verify, ["parser-1.0.0.crate"]
+                )
                 self.assertEqual(files, ["parser-1.0.0.crate"])
+                # The crates are documented when they are built, after them.
+                self.assertEqual(
+                    documented,
+                    [mock.call(root / "rust", root / "target", WORKSPACE)]
+                    if verify
+                    else [],
+                )
                 self.assertEqual(
                     call.args[0],
                     [
@@ -400,6 +430,47 @@ class PackageTests(unittest.TestCase):
                 self.assertEqual(call.kwargs["cwd"], root / "rust")
                 self.assertEqual(call.kwargs["env"]["RUSTUP_TOOLCHAIN"], channel())
                 self.assertIs(call.kwargs["check"], True)
+
+    def test_the_staged_crates_are_documented_as_docs_rs_marks_its_builds(self):
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            mock.patch.object(crates_io.subprocess, "run") as run,
+        ):
+            staged, target = Path(directory) / "rust", Path(directory) / "target"
+            crates_io.document(staged, target)
+        shared = ["--locked", "--target-dir", str(target)]
+        self.assertEqual(
+            [call.args[0] for call in run.call_args_list],
+            [
+                # Every crate's documentation builds.
+                ["cargo", "doc", "--workspace", "--no-deps", *shared],
+                # The facade's has no link that rustdoc cannot resolve.
+                [
+                    "cargo",
+                    "rustdoc",
+                    "--package",
+                    "yamaa",
+                    "--lib",
+                    *shared,
+                    "--",
+                    "--deny",
+                    "rustdoc::broken_intra_doc_links",
+                ],
+            ],
+        )
+        for call in run.call_args_list:
+            with self.subTest(command=call.args[0][1]):
+                environment = call.kwargs["env"]
+                self.assertEqual(
+                    (
+                        call.kwargs["cwd"],
+                        call.kwargs["check"],
+                        environment["RUSTUP_TOOLCHAIN"],
+                        environment["DOCS_RS"],
+                        environment["RUSTDOCFLAGS"],
+                    ),
+                    (staged, True, channel(), "1", "--cfg docsrs"),
+                )
 
     def test_another_set_of_crate_files_is_refused(self):
         for case, written in (
