@@ -1,6 +1,4 @@
-//! The project file a preparation captures, read through the same approved
-//! native roots and snapshots as a specification alone. Project metadata
-//! capture grants no runtime authority.
+//! Project metadata capture grants no runtime authority.
 use crate::{
     document::Closures,
     file_preparation,
@@ -19,11 +17,8 @@ pub enum Error {
 /// Capture the original project file and the metadata it declares through the
 /// same approved reader: the host's lock, every function file it lists and
 /// its codelist files (D8). An engine that claims no host language (`host`
-/// is none) reads no lock. Static workflow preparation reuses this transfer
-/// without introducing a second capture, any activation or any study read.
-///
-/// Public calls pass the shipped `closures`, which read 1.0 files (#3030
-/// D76).
+/// is none) reads no lock. Public calls pass the shipped `closures`, which
+/// read 1.0 files (#3030 D76).
 pub(crate) fn capture_environment(
     resources: &mut Resources,
     written: &str,

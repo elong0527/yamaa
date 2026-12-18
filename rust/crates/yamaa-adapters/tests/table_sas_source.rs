@@ -2,13 +2,10 @@
 //!
 //! Each module names the seam its tests prove. What a build reads from a
 //! typed CSV input is a case of the application suite's
-//! `fixtures/diagnostics/typed_csv_sources.json`
-//! (#3798, #3778 group 3).
+//! `fixtures/diagnostics/typed_csv_sources.json` (#3798, #3778 group 3).
 mod table {
     #[cfg(feature = "readstat")]
     mod sas_source {
-        //! Binary source truth is authored independently of the candidate parser.
-        //!
         //! Seam, for every test here: the SAS7BDAT and Transport codecs over
         //! binary files built, patched or read from `fixtures/sas/` in the test,
         //! and the codec's own error causes, which no case's text files state.
@@ -44,7 +41,6 @@ mod table {
         fn float(value: f64) -> ValueRef<'static> {
             ValueRef::Float(yamaa_core::value::FiniteFloat::new(value).unwrap())
         }
-        /// Every cell of a decoded table, row by row.
         fn cells(table: &yamaa_adapters::column_table::ColumnTable) -> Vec<Vec<ValueRef<'_>>> {
             (0..table.row_count())
                 .map(|row| {
@@ -54,7 +50,6 @@ mod table {
                 })
                 .collect()
         }
-        /// A file built at test time, read as `built.sas7bdat`.
         fn read_built(bytes: &[u8]) -> Result<yamaa_adapters::column_table::ColumnTable, Error> {
             let mut source = declaration("built.sas7bdat");
             source.encoding = None;
@@ -63,7 +58,7 @@ mod table {
         #[test]
         fn stored_encoding_decodes_names_and_values_and_rejects_a_contradictory_declaration() {
             // Seam: the binary codec and its stored metadata, independent of
-            // specification preparation. Fixtures come from the layout builder.
+            // specification preparation.
             use crate::support::sas7bdat::{
                 utf8_concentration, Cell, Dataset, Kind, Layout, Page, MIX,
             };
@@ -205,7 +200,6 @@ mod table {
                 ]
             );
         }
-        /// Where the record after a repeated row-size subheader is stored.
         #[derive(Clone, Copy)]
         enum Follow {
             Nothing,
@@ -259,9 +253,8 @@ mod table {
         fn a_row_size_subheader_cannot_change_the_row_length_once_columns_are_submitted() {
             // The submitted columns fit the row length in force at the first
             // record, and the compressed row buffer holds that many bytes. A
-            // later row-size subheader may repeat the row length. One that
-            // changes it is refused even when no record follows, whether it
-            // shortens the row or lengthens it.
+            // later row-size subheader may repeat the row length; one that
+            // changes it is refused even when no record follows.
             use crate::support::sas7bdat::Layout;
             for layout in [Layout::LE32, Layout::LE64, Layout::BE32, Layout::BE64] {
                 for rdc in [false, true] {
@@ -289,8 +282,7 @@ mod table {
         #[test]
         fn compressed_records_after_a_changed_row_length_are_refused_before_they_are_written() {
             // A record stored for the longer row length would decompress past
-            // a buffer allocated for the first. Each way of storing a
-            // compressed record is refused: RLE and RDC, in place and moved.
+            // a buffer allocated for the first.
             use crate::support::sas7bdat::Layout;
             for layout in [Layout::LE32, Layout::LE64, Layout::BE32, Layout::BE64] {
                 for rdc in [false, true] {
@@ -310,14 +302,10 @@ mod table {
         #[test]
         fn release_field_without_a_terminator_still_parses() {
             // The header's 120-byte release block holds no NUL byte at all.
-            // The reader copies the eight-byte release into a terminated
-            // buffer before scanning it, so the scan ends at the eighth byte.
-            // Scanning the field in place would read on into the next field,
-            // which a sanitizer reports. Without one, the second file shows
-            // it: its release is "9.      ", whose number sits in the next
-            // field, "0401M6". The eight bytes name no minor version, so the
-            // file is malformed. A scan that passes the eighth byte skips the
-            // blanks, reads release 9.0401M6 and accepts it.
+            // The second file's release is "9.      ", whose number sits in
+            // the next field, "0401M6". The eight bytes name no minor version,
+            // so the file is malformed. A scan that passes the eighth byte
+            // skips the blanks, reads release 9.0401M6 and accepts it.
             use crate::support::sas7bdat::{Cell, Dataset, Kind, Layout, Page, MIX};
             let mut dataset = Dataset::new(Layout::LE32, &[("X", Kind::Num, 8)]);
             dataset.total = 1;
@@ -343,9 +331,7 @@ mod table {
             // set passed the upper bound, and the check that the pages fill
             // the file multiplied it by the page size: a signed overflow.
             // 0xff00000000000001 times 4096 wraps to 4096, the one page of
-            // this file, so that check passed on the wrapped value. Fuzzing
-            // found it. Only a sanitizer reports the overflow; its minimal
-            // input is a regression input of the sas7bdat fuzz target.
+            // this file, so that check passed on the wrapped value.
             use crate::support::sas7bdat::{Cell, Dataset, Kind, Layout, Page, MIX};
             let mut dataset = Dataset::new(Layout::LE64, &[("X", Kind::Num, 8)]);
             dataset.total = 1;
@@ -367,8 +353,7 @@ mod table {
             // column text. Only the eight-byte RLE and RDC signatures name a
             // supported compression, and each comparison reads eight bytes.
             // ReadStat copied a shorter literal into an uninitialized buffer
-            // and compared past its end (#5073). Each prefix of the RLE
-            // signature is unsupported compression; the whole one reads.
+            // and compared past its end (#5073).
             use crate::support::sas7bdat::{
                 Cell, Dataset, Kind, Layout, Page, Pointer, TextRef, META,
             };
@@ -401,13 +386,13 @@ mod table {
         }
         #[test]
         fn a_file_of_no_pages_reads_no_page_from_its_header() {
-            // The pages follow the header. ReadStat looked for metadata pages
-            // at the end, backwards from page `page_count - 1`, which wraps in
-            // a file of no pages, so it read the header's own bytes as a page,
-            // from its end (#5073). Here the header's last kilobyte is laid
-            // out as a metadata page whose one subheader pointer reaches past
-            // it, which that read refused as a malformed page. A file of no
-            // pages declares no columns, so its header is refused instead.
+            // ReadStat looked for metadata pages at the end, backwards from
+            // page `page_count - 1`, which wraps in a file of no pages, so it
+            // read the header's own bytes as a page (#5073). Here the header's
+            // last kilobyte is laid out as a metadata page whose one subheader
+            // pointer reaches past it, which that read refused as a malformed
+            // page. A file of no pages declares no columns, so its header is
+            // refused instead.
             use crate::support::sas7bdat::{Dataset, Kind, Layout, Page, Pointer, META};
             let mut dataset = Dataset::new(Layout::LE32, &[("X", Kind::Num, 8)]);
             dataset.header_len = 2048;
@@ -466,12 +451,11 @@ mod table {
         }
         #[test]
         fn columns_without_attributes_or_names_at_their_first_record_fail_as_malformed() {
-            // Two numeric columns, X and Y. A column that no attributes
-            // subheader has described would read as a zero-width character
-            // column, so each case below must fail rather than yield an
-            // empty Y: Y's attributes never arrive, Y's name never arrives,
-            // or Y's attributes arrive, as a numeric column of width zero,
-            // only after the first record.
+            // A column that no attributes subheader has described would read
+            // as a zero-width character column, so each case below must fail
+            // rather than yield an empty Y: Y's attributes never arrive, Y's
+            // name never arrives, or Y's attributes arrive, as a numeric
+            // column of width zero, only after the first record.
             use crate::support::sas7bdat::{
                 Cell, Dataset, Field, Kind, Layout, Page, Pointer, META, MIX,
             };
@@ -584,8 +568,6 @@ mod table {
                 assert_eq!(read(&past), malformed("header"), "{label}: past the bound");
             }
         }
-        /// An entry-less column subheader, `empty`, shortened by `cut` bytes
-        /// with its remainder field set to agree with the shorter length.
         fn shortened(
             layout: crate::support::sas7bdat::Layout,
             empty: &[u8],
@@ -603,8 +585,7 @@ mod table {
             // entries. Below that fixed part the entry count would wrap, so
             // the subheader is malformed even when its remainder field agrees
             // with its length. One of exactly the fixed part holds no entries
-            // and is valid. Each short subheader is stored before the valid
-            // subheader of its kind.
+            // and is valid.
             use crate::support::sas7bdat::{Cell, Dataset, Kind, Layout, Page, Pointer, MIX};
             for layout in [Layout::LE32, Layout::LE64, Layout::BE32, Layout::BE64] {
                 let mut dataset = Dataset::new(layout, &[("X", Kind::Num, 8)]);
@@ -790,7 +771,6 @@ mod table {
             }
             assert_eq!(cells(&table), expected);
         }
-        /// Every cell equals the independent pandas CSV truth for `records`.
         fn assert_compressed_truth(
             table: &yamaa_adapters::column_table::ColumnTable,
             names: &[String],
@@ -831,8 +811,8 @@ mod table {
         }
         #[test]
         fn malformed_compressed_controls_fail_closed() {
-            // Independently identified first compressed-row command offsets from the
-            // upstream pandas SAS corruption controls, retained in the source inventory.
+            // First compressed-row command offsets from the upstream pandas SAS
+            // corruption controls.
             for (file, offset, byte) in [
                 ("rle.sas7bdat", 0x10000 + 55229, 0x10),
                 ("rdc.sas7bdat", 118170, 184),
@@ -1184,7 +1164,6 @@ mod table {
             assert_eq!(&original[1036..1040], &2396u32.to_le_bytes());
             assert_eq!(&original[3764..3772], &[0; 8]);
             assert_eq!(&original[4664..4672], &[4, 0, 0, 0, 0, 0, 0, 0]);
-            // Literal physical binary64 truth of the four stored records.
             let stored = [
                 [1_738_507_332.0, 20_121.0, 20_121.0, 20_121.0, 52_932.0],
                 [1_704_190_463.0, 19_724.0, 19_724.0, 19_724.0, 36_863.0],
@@ -1436,10 +1415,6 @@ mod table {
                 Err(Error::Invalid("malformed"))
             ));
         }
-        /// A compressed dataset whose rows are 4,096 bytes: the field `X`, then
-        /// a gap. It counts `total` live records and stores `rows`, compressed
-        /// with RDC or RLE, in place on its first page, or moved to its second
-        /// page and read through references.
         fn padded_rows(
             layout: crate::support::sas7bdat::Layout,
             rdc: bool,
@@ -1556,8 +1531,6 @@ mod table {
                 other => panic!("{:?}", other.map(|table| table.row_count())),
             }
         }
-        /// A compressed dataset whose third record moved to subheader 1 of
-        /// page 1, the record stored there by `moved`.
         fn moved_file(
             layout: crate::support::sas7bdat::Layout,
             deleted: u64,
@@ -1612,9 +1585,6 @@ mod table {
                 }
             }
         }
-        /// A compressed dataset of four records whose third moved. The moved
-        /// record, stored with `code`, comes before the reference to it: on
-        /// the page before the reference's page, or earlier on the same page.
         fn moved_before_its_reference(
             layout: crate::support::sas7bdat::Layout,
             rdc: bool,
@@ -1661,8 +1631,7 @@ mod table {
             // The second pass meets the moved record first, where it skips
             // it, and reads it when it reaches the reference. The records
             // come out in the order of the references, with the moved one
-            // third. Codes 0x02 and 0x06 are stored uncompressed and
-            // compressed, and the compressed record is RLE or RDC.
+            // third.
             use crate::support::sas7bdat::Layout;
             for layout in [Layout::LE64, Layout::BE32] {
                 for (rdc, code) in [(false, 0x02), (false, 0x06), (true, 0x02), (true, 0x06)] {
@@ -1801,10 +1770,6 @@ mod table {
                 );
             }
         }
-        /// A compressed dataset of `X` and a 1,000-byte text column whose every
-        /// record moved. Page 0 holds one reference for each of `reached`,
-        /// naming a page and a subheader index. Pages 1 to `moved_pages` hold
-        /// `per_page` moved records each, of 1,071 stored bytes.
         fn referenced_records(
             layout: crate::support::sas7bdat::Layout,
             page_len: usize,
@@ -1963,11 +1928,9 @@ mod table {
         }
         #[test]
         fn a_file_of_more_fields_than_the_former_column_limit_keeps_each_name_judgement() {
-            // SAS-7 and INPUT-6 over 5,000 one-byte character fields `C0` to
-            // `C4999`, past the 1,024 columns that once bounded the search
-            // each judgement made among the fields before it (#4782): a
-            // repeated name, a declared type the storage does not admit, and
-            // a declared type no field has, each decided by the last field.
+            // SAS-7 and INPUT-6 over 5,000 fields, past the 1,024 columns that
+            // once bounded the search each judgement made among the fields
+            // before it (#4782), each judgement decided by the last field.
             use crate::support::xport::{records, transport};
             use yamaa_core::csv_source::Field;
             let names: Vec<String> = (0..5_000).map(|index| format!("C{index}")).collect();
@@ -2118,8 +2081,6 @@ mod table {
         }
     }
     mod source_diagnostics {
-        //! Borrowed codec projections compare independently captured complete diagnostics.
-        //!
         //! Seam, for every test here: codec errors built in memory, nested or
         //! wide error trees, the identity of borrowed values and the order of
         //! opaque barriers, which a case reaches only through a whole run.
@@ -2656,11 +2617,6 @@ mod table {
         }
     }
     mod typed_csv {
-        // What a build reads from a typed CSV input, refused or not, is a case
-        // of the application suite's `fixtures/diagnostics/typed_csv_sources.json`.
-        // The tests left here compare what no case states: a float's bits, a
-        // temporal value's collected precision, the typed table's schema, and
-        // inputs generated in the test.
         use yamaa_adapters::typed_csv;
         use yamaa_core::{
             table::{TableAccess, ValueRef},
@@ -2710,8 +2666,8 @@ mod table {
         /// write out in full.
         #[test]
         fn retired_python_integer_ingestion_keeps_every_i64_through_long_zero_prefixes() {
-            // Original test_source.py operands: CSV admission must not inherit a host
-            // integer-string digit ceiling or round the values through binary64.
+            // CSV admission must not inherit a host integer-string digit ceiling
+            // or round the values through binary64.
             let expected = [0_i64, 1, 9_007_199_254_740_993, i64::MAX, i64::MIN];
             let mut input = String::from("VALUE\n");
             for value in expected {
@@ -2729,10 +2685,7 @@ mod table {
 
         /// Seam: the typed table's schema, each stored field's name, order and
         /// kind, which a case's output columns, declared by its specification,
-        /// do not show. The values the same bytes read are the cases
-        /// `typed_csv_sources.json::a_typed_csv_keeps_the_retired_python_missingness_and_civil_time`,
-        /// `a_typed_csv_with_a_header_alone_reads_no_rows` and
-        /// `a_quoted_empty_typed_field_reads_as_missing`.
+        /// do not show.
         #[test]
         fn retired_python_typed_csv_keeps_original_field_order_and_declared_kinds() {
             let declared = [

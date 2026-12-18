@@ -1,5 +1,4 @@
-//! One original environment, entry and linked producing specifications under one
-//! native capture scope. Preparation accepts no activation, data or publication port.
+//! Preparation accepts no activation, data or publication port.
 use crate::{
     document::Closures,
     file_entry::RejectedEntry,
@@ -12,8 +11,7 @@ use yamaa_core::inheritance::CallerParent;
 use yamaa_core::project_function::Language;
 
 pub enum Error {
-    /// A path the caller passed, the specification's or the project file's,
-    /// that cannot be read: `path` as given, and why (FILE-7, FILE-8,
+    /// A path the caller passed that cannot be read, as given (FILE-7, FILE-8,
     /// FILE-11). Nothing was captured before it.
     Caller {
         path: String,
@@ -24,8 +22,7 @@ pub enum Error {
     Entry(Box<RejectedEntry>),
 }
 /// Even an early root decode or metadata transport failure retains the original
-/// raw captures and the closures the project was read with. No diagnostic
-/// refusal consumes it.
+/// raw captures and the closures the project was read with.
 pub struct RejectedEnvironment {
     error: file_project::Error,
     entry: Option<String>,
@@ -52,7 +49,6 @@ impl RejectedEnvironment {
     pub fn captured_sources(&self) -> impl Iterator<Item = (String, &[u8])> {
         self.resources.captured_sources()
     }
-    /// Bounded owned aliases of held bytes; this performs no resource access.
     pub fn retained_sources(&self) -> crate::file_resources::RetainedSources {
         self.resources.retain_sources()
     }
@@ -90,7 +86,6 @@ struct Configured {
     environment: Option<String>,
     closures: Closures,
 }
-/// The refusal of the caller's own path `given`.
 fn caller(given: &str, error: crate::file_resources::Error) -> Error {
     Error::Caller {
         path: given.to_owned(),
@@ -100,8 +95,7 @@ fn caller(given: &str, error: crate::file_resources::Error) -> Error {
 fn configure(specification: &str, environment: Option<&str>) -> Result<Configured, Error> {
     let (mut resources, entry) = crate::file_configuration::resources(specification)
         .map_err(|crate::file_configuration::Error::Path(error)| caller(specification, error))?;
-    // Public caller paths retain the established absolute-path policy. This is
-    // a lexical fact; the project file is opened only after admission.
+    // The project path is a lexical fact; the project file is opened only after admission.
     let closures = Closures::shipped().map_err(Error::Schema)?;
     let environment = environment
         .map(|given| {
@@ -120,23 +114,16 @@ fn configure(specification: &str, environment: Option<&str>) -> Result<Configure
     })
 }
 
-/// One project file captured for project operations: the resources that read
-/// it and its admitted project and environment documents.
 pub struct CapturedProject {
     pub(crate) resources: Resources,
     pub(crate) environment: crate::project_source::OwnedEnvironment,
 }
 
 impl CapturedProject {
-    /// The project file as declared: its environments, function files,
-    /// codelists and sections, whichever host language captured it.
     pub fn project(&self) -> Option<&yamaa_core::ast::Project> {
         self.environment.project()
     }
 
-    /// The admitted function definitions the project lists, in listing
-    /// order, with the implementations each declares for every host
-    /// language; none when the project lists no `functions`.
     pub fn functions(&self) -> Option<&[yamaa_core::project_function::Function]> {
         self.environment
             .environment()
@@ -147,9 +134,7 @@ impl CapturedProject {
 
 /// Capture a project file with the path policy, schemas and environment
 /// admission that a specification build applies to the same project file.
-/// A caller's resolver serves the project file and everything it declares
-/// under the names it is given; without one, the local file resolver reads
-/// the caller path. Without a host language, no `environments` entry is read.
+/// Without a host language, no `environments` entry is read.
 pub fn capture_project(
     project: &str,
     host: Option<Language>,
@@ -180,9 +165,6 @@ pub fn capture_project(
     })
 }
 
-/// The one prepared capability from one original capture, with or without a
-/// project. Preparation takes no activation, study-source or publication
-/// port; the capability keeps the existing build/Save behavior.
 pub type Selected = FileSpecification;
 #[derive(Debug)]
 pub enum SelectionError {
@@ -190,7 +172,6 @@ pub enum SelectionError {
     Compile(Box<Rejected>),
 }
 impl SelectionError {
-    /// Bounded aliases of originally retained bytes; no file access or replay.
     pub fn retained_sources(&self) -> crate::file_resources::RetainedSources {
         match self {
             Self::Preparation(Error::Environment(error)) => error.retained_sources(),
@@ -261,10 +242,8 @@ pub(crate) fn select(
     )
 }
 
-/// Capture the entry and the producing specifications its links name under
-/// the captured environment, then compile. `entry` names the entry to
-/// `resources`, and `given` is the path the caller passed. With a `parent`
-/// the caller names, the entry is a fragment checked on it.
+/// `entry` names the entry to `resources`, and `given` is the path the caller
+/// passed.
 pub(crate) fn compile(
     resources: Resources,
     given: &str,
@@ -277,9 +256,9 @@ pub(crate) fn compile(
     FileSpecification::from_workflow(entry).map_err(SelectionError::Compile)
 }
 
-/// Capture the project file `environment` names, as the path the caller gave
-/// and as `resources` name it, and what it declares. A project file that
-/// cannot be read is the caller's own path (FILE-7, FILE-8, FILE-11).
+/// `environment` names the project file as the path the caller gave and as
+/// `resources` name it. A project file that cannot be read is the caller's own
+/// path (FILE-7, FILE-8, FILE-11).
 fn capture_environment(
     mut resources: Resources,
     entry: &str,
@@ -312,7 +291,6 @@ mod root_read_tests {
     use super::*;
     use crate::host_resources::{Failure, Reply, Request, ResourceKind};
 
-    /// A resolver that serves nothing, reporting every name as `failure`.
     struct Refusing(Failure);
     impl crate::host_resources::Resolver for Refusing {
         fn request(&self, _: Request<'_>) -> Result<Reply, Failure> {

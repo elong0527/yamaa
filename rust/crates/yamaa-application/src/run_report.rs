@@ -1,6 +1,3 @@
-//! Build the run report from retained native observations and render its
-//! declared file. Neither host supplies these facts, no source is reopened,
-//! and no constructor accepts a publisher.
 use crate::json;
 use crate::{
     public_table::PublicTable,
@@ -17,7 +14,6 @@ use yamaa_core::{
     value::{ColumnType, Value as Scalar},
 };
 
-/// The rendered report file a specification declares in `output.report`.
 #[derive(Debug)]
 pub(crate) struct HeldFile {
     path: String,
@@ -25,8 +21,6 @@ pub(crate) struct HeldFile {
     observation: Value,
 }
 
-/// The verified report every run builds, its table and, when the
-/// specification declares `output.report`, its rendered file.
 #[derive(Debug)]
 pub(crate) struct HeldReport {
     file: Option<HeldFile>,
@@ -36,7 +30,6 @@ impl HeldReport {
     pub(crate) fn table(&self) -> &PublicTable {
         &self.table
     }
-    /// The declared file's path, rendered bytes and artifact observation.
     pub(crate) fn file(&self) -> Option<(&str, &[u8], &Value)> {
         self.file
             .as_ref()
@@ -44,8 +37,7 @@ impl HeldReport {
     }
 }
 
-/// What each captured input yielded and each completed row template counted,
-/// read from the attempt; reporting never captures or decodes a source again.
+/// Read from the attempt; reporting never captures or decodes a source again.
 #[derive(Debug, Default)]
 pub(crate) struct RunFacts {
     /// `(name, records, bytes, memory)` for each source the attempt entered.
@@ -77,10 +69,9 @@ impl RunFacts {
     }
 }
 
-/// Governed JSON byte projection for prepared report cells. Core owns fact
-/// admission, row semantics and verification; this writer owns only the
-/// authored ordering, escaping and float/integer byte behavior of KEYS and
-/// DETAILS values.
+/// Core owns fact admission, row semantics and verification; this writer owns
+/// only the authored ordering, escaping and float/integer byte behavior of KEYS
+/// and DETAILS values.
 #[derive(Default)]
 struct GovernedWriter {
     output: String,
@@ -166,8 +157,6 @@ fn governed(
     Ok(writer.output)
 }
 
-/// Encode prepared typed rows into governed text cells and assemble the final
-/// table through the core schema owner.
 pub(crate) fn project(prepared: Vec<Vec<core::PreparedCell>>) -> Result<core::Report, core::Error> {
     let rows = prepared
         .into_iter()
@@ -239,9 +228,9 @@ fn profile(profile: SourceProfile) -> &'static str {
     }
 }
 
-/// The evaluated checks in execution order. A value-level codelist check runs
-/// once per bound codelist; each run is reported at the path that declares
-/// that codelist, so every check row keeps a unique specification path.
+/// A value-level codelist check runs once per bound codelist; each run is
+/// reported at the path that declares that codelist, so every check row keeps
+/// a unique specification path.
 fn checks(run: &PreparedRun, report: &Value) -> Result<Vec<core::Check>, Error> {
     let values = report["verifications"]
         .as_array()
@@ -321,10 +310,9 @@ fn handlers(report: &Value) -> Result<Vec<core::Handler>, Error> {
         .collect()
 }
 
-/// Missing values, output rows and, for `str` columns, the longest value of
-/// each output column in `output.columns` order, combined over the output's
-/// partitions (D264): the counts add up and the longest value is the longest
-/// in any partition, so the facts, and the report, are the whole output's.
+/// Combined over the output's partitions (D264): the counts add up and the
+/// longest value is the longest in any partition, so the facts, and the report,
+/// are the whole output's.
 fn columns(run: &PreparedRun, execution: &Execution) -> Result<Vec<core::Column>, Error> {
     let dataset = &execution.dataset;
     let partitions = execution.output_partitions();
@@ -372,11 +360,8 @@ fn columns(run: &PreparedRun, execution: &Execution) -> Result<Vec<core::Column>
         .collect()
 }
 
-/// The warnings a successful run reports beside its evaluated checks: the
-/// places where text order decided between date texts (CHECK-27) and the
-/// selections over a row's base records that chose nothing (LOOKUP-10),
-/// together in path order. Only a successful run reports them, as only it
-/// reports its columns.
+/// The places where text order decided between date texts (CHECK-27) and the
+/// selections over a row's base records that chose nothing (LOOKUP-10).
 fn warnings(execution: &Execution) -> Vec<core::Check> {
     let mut warnings = execution
         .text_date_orders
@@ -393,8 +378,6 @@ fn warnings(execution: &Execution) -> Vec<core::Check> {
     warnings
 }
 
-/// Gather the report facts. `condition` is the fatal condition of a failed
-/// run; a successful run supplies its execution.
 fn facts(
     run: &PreparedRun,
     report: &Value,
@@ -443,8 +426,7 @@ fn facts(
                         .into()
                 },
                 profile: profile(source.profile),
-                // The producing specification as written, for an input that
-                // declares a producer link; a null schema declares none.
+                // A null schema declares no producer link.
                 schema: run
                     .document()
                     .written_input_origin(&source.name, "schema")
@@ -531,7 +513,6 @@ fn rendered(path: &str, report: &core::Report) -> Result<HeldFile, Error> {
     })
 }
 
-/// Build, verify and render the run report from the retained observations.
 /// A failed run names its fatal condition; a successful run supplies its
 /// execution. A report that cannot be built or verified is an execution
 /// defect: the caller refuses the result rather than recording it.
@@ -556,8 +537,7 @@ pub(crate) fn prepare(
     Ok(HeldReport { file, table })
 }
 
-/// What a saved report file records (PROJECT-15), decoded under the profile
-/// its extension selects, as [`rendered`] wrote it: `None` when the bytes are
+/// What a saved report file records (PROJECT-15): `None` when the bytes are
 /// not a run report.
 pub(crate) fn recorded(bytes: &[u8], path: &str) -> Option<core::Recorded> {
     let (_, suffix) = path.rsplit('/').next()?.rsplit_once('.')?;
@@ -593,20 +573,15 @@ fn details_bytes(details: &str) -> Option<Option<usize>> {
     }
 }
 
-/// The run report's columns without rows, the stacked report of runs of
-/// which none built a report.
 pub(crate) fn empty_table() -> Result<PublicTable, Error> {
     let table = core::assemble(Vec::new());
     let projection = (0..table.schema().columns().len()).collect::<Vec<_>>();
     PublicTable::from_table(&table, &projection).map_err(|_| Error::InvalidObservation)
 }
 
-/// The output locations a run admits before any study read: `output.path`
-/// and `output.report` name two files, neither names an `output.path` or
-/// `output.report` location of a producer an input links, and neither names
-/// a file the specification reads: an input's `path` or `schema`, or a
-/// metadata file it holds (its entry, layers, dictionaries, linked producers,
-/// and the project files, function files and codelist files of its project).
+/// Admitted before any study read: `output.path` and `output.report` name two
+/// files, neither names an `output.path` or `output.report` location of a
+/// producer an input links, and neither names a file the specification reads.
 /// The comparison needs neither file nor parent to exist; operational path
 /// refusal remains at the publication gate.
 pub(crate) fn location_findings(
@@ -645,7 +620,6 @@ pub(crate) fn location_findings(
             }));
         }
     }
-    // A producer that several inputs link is compared once.
     let mut producers: Vec<&str> = Vec::new();
     for link in links {
         let Some(producer) = &link.document else {
@@ -670,7 +644,6 @@ pub(crate) fn location_findings(
             }
         }
     }
-    // An output field already refused above is not compared again.
     let refused = |field: &str| {
         findings.iter().any(|finding| match finding {
             PreflightFinding::Report(ReportFinding::Collision { .. }) => true,
@@ -699,9 +672,6 @@ pub(crate) fn location_findings(
     findings
 }
 
-/// Every location a specification reads, each input's `path` and `schema`
-/// first with its spec path, in declaration order, then each metadata file
-/// its resources hold, which no one field of this document names.
 fn read_locations(
     resources: &crate::file_resources::Resources,
     document: &crate::specification_source::PreparedDocument,
@@ -726,11 +696,8 @@ fn read_locations(
     reads
 }
 
-/// The violated warnings a run report table holds: its `check` rows of
-/// `warning` severity whose outcome is `violated` (CHECK-2, CHECK-27), each as
-/// the record of the row's condition and rule at its `SPEC_PATH`, with its
-/// `DETAILS` and its `COUNT` as `failure_count` for context. A row naming no
-/// registered condition is not one.
+/// The `check` rows of `warning` severity whose outcome is `violated` (CHECK-2,
+/// CHECK-27). A row naming no registered condition is not one.
 pub fn violated_warnings(report: &PublicTable) -> Vec<yamaa_core::diagnostic::Diagnostic> {
     use crate::public_table::PublicColumn;
     let column = |name: &str| {

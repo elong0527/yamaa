@@ -1,47 +1,15 @@
 //! Issue locations (P-ISSUE-1): the YAML file, line and column where an
 //! issue's first spec path is written.
 //!
-//! A [`Locator`] holds the documents one operation read, each a root a path
-//! can start in. A specification is held as the layers that wrote it, each
-//! file as written, with its resolved document; a project file likewise, with
-//! the parents it composes on (PROJECT-16); the codelist, function and
-//! analysis results files a project reads, and the files a refusal held, are
-//! each held as written.
-//!
-//! [`Locator::locate`] takes an issue's first spec path, in either notation,
-//! and walks it through each layer's normalized contribution: a
-//! mapping member by its key, a list item by its index or by the `id` or
-//! `name` it declares. A path into a shorthand expansion or composition
-//! has the position of the deepest written node above:
-//! the shorthand, the named window, the file that holds a dictionary.
-//! Shorthand and long form reach the same contribution depth, so a later
-//! shorthand can override a parent's structured value. Schema defaults have
-//! no written position and stop the walk. Among a document's layers the
-//! deepest contribution wins and, on a tie, the layer the issue's
-//! `declaring_source` or `source` names, and then the latest layer, whose
-//! value took effect (LAYER-3). Surviving composition provenance excludes
-//! earlier layers hidden by whole-value replacement; a removed field locates
-//! at the clear entry that removed it, unless the layer writes its container
-//! again.
-//! An indexed row or intermediate (`rows[1]`) is the item
-//! of the resolved specification at that position, found in each layer by
-//! its `id`. Among roots the deepest node wins too; on a tie, the root the
-//! issue's `declaring_source` names, the layer that writes the `parent` or
-//! `include` entry naming a refused layer, then the root its `source` names,
-//! and then the root held first. A missing field the issue names reaches its
-//! whole path in the root its `source` names when that root writes the
-//! field's owner, so a producer's finding locates in the producer although
-//! its consumer writes the same field (INPUT-10). A project path that
-//! reaches a file the project lists continues in that file's root
-//! (`sdtm.specs[0].columns.SEX.label`), from the layer whose listing the
-//! composed project holds. The location is the key of a mapping
-//! member or the first character of a list item, one-based. A path that names
-//! no written node is located only when it names a missing field of a root
-//! whose class declares the field, at that root.
-//!
-//! A file the YAML reader refused has no nodes: `invalid_yaml`,
-//! `non_ascii_source` and `invalid_source_encoding` keep the position the reader
-//! reported, in that file.
+//! A path into a shorthand expansion or composition has the position of the
+//! deepest written node above: the shorthand, the named window, the file that
+//! holds a dictionary. Among a document's layers the deepest contribution wins
+//! and, on a tie, the layer the issue's `declaring_source` or `source` names,
+//! and then the latest layer, whose value took effect (LAYER-3). Among roots
+//! the deepest node wins too; on a tie, the root the issue's `declaring_source`
+//! names, then the root its `source` names, and then the root held first. A
+//! path that names no written node is located only when it names a missing
+//! field of a root whose class declares the field, at that root.
 //! Positions never point into a data file: data files hold no spec path.
 
 use yamaa_core::diagnostic::{ConditionCode, Diagnostic};
@@ -63,7 +31,6 @@ pub struct Location {
     pub column: usize,
 }
 
-/// A position in one of the locator's files.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Written {
     file: usize,
@@ -71,7 +38,6 @@ struct Written {
     column: usize,
 }
 
-/// One file as written, its positions, and its normalized contribution.
 #[derive(Clone, Debug)]
 struct Layer {
     file: usize,
@@ -155,7 +121,6 @@ impl Layer {
     }
 }
 
-/// One document a path can start in.
 #[derive(Clone, Debug)]
 struct Root {
     /// The identity of the file the document was read from; for a
@@ -164,18 +129,14 @@ struct Root {
     /// The files that wrote the document, the latest in contribution order
     /// first: a specification's layers, or one file.
     layers: Vec<Layer>,
-    /// A specification's resolved document, whose rows and intermediates an
-    /// indexed step selects.
     resolved: Option<Document>,
     /// Composition's surviving paths and their contributing layer. The
     /// nearest surviving ancestor bounds which layers can still contribute
     /// beneath a whole-value replacement, including a list or root field.
     provenance: Vec<(Vec<Step>, usize)>,
-    /// The fields the document's class declares, when its schema is known.
     fields: Vec<String>,
 }
 
-/// A file the YAML reader refused, and where.
 #[derive(Clone, Debug)]
 struct Refused {
     file: usize,
@@ -184,21 +145,17 @@ struct Refused {
     column: usize,
 }
 
-/// The documents one operation read, which locate its issues (P-ISSUE-1).
 #[derive(Clone, Debug, Default)]
 pub struct Locator {
     files: Vec<String>,
     roots: Vec<Root>,
     refused: Vec<Refused>,
-    /// Whether a specification's resolved document is held.
     specified: bool,
-    /// Without one, the root of the file the operation was asked to read,
-    /// held as written: a refused entry or project file, whose class is not
-    /// known here.
+    /// Without a specification, the root of the file the operation was asked
+    /// to read: a refused entry or project file, whose class is not known here.
     entry: Option<usize>,
 }
 
-/// One step of a spec path.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Step {
     Name(String),
@@ -216,7 +173,6 @@ fn steps(path: &str) -> Vec<Step> {
     let bytes = path.as_bytes();
     let mut at = 0;
     loop {
-        // A name runs to the next `.` or `[`.
         let end = bytes[at..]
             .iter()
             .position(|&byte| matches!(byte, b'.' | b'['))
@@ -224,11 +180,9 @@ fn steps(path: &str) -> Vec<Step> {
         if end > at {
             steps.push(Step::Name(path[at..end].to_owned()));
         } else if at == 0 || bytes.get(at.wrapping_sub(1)) == Some(&b'.') {
-            // An empty name.
             return steps;
         }
         at = end;
-        // Bracketed steps.
         while bytes.get(at) == Some(&b'[') {
             if bytes.get(at + 1) == Some(&b'\'') {
                 let mut key = String::new();
@@ -274,15 +228,12 @@ fn steps(path: &str) -> Vec<Step> {
     }
 }
 
-/// How far a path walked, and the deepest written node it reached.
 #[derive(Clone, Copy)]
 struct Walk {
     depth: usize,
     at: Option<Written>,
 }
 
-/// The roots one walk has entered, and the files the issue names, whose
-/// layer wins a tie among a root's layers.
 struct Trail<'a> {
     visited: Vec<usize>,
     declaring: Option<&'a str>,
@@ -295,7 +246,6 @@ impl Trail<'_> {
     }
 }
 
-/// A scalar's text as a path writes it.
 fn label(node: &N) -> Option<String> {
     match node {
         N::Text(text) => Some(text.clone()),
@@ -303,7 +253,6 @@ fn label(node: &N) -> Option<String> {
     }
 }
 
-/// The identity a list item declares: its `id`, or else its `name`.
 fn identity(document: &Document, item: usize) -> Option<String> {
     ["id", "name"].iter().find_map(|field| {
         document
@@ -312,9 +261,8 @@ fn identity(document: &Document, item: usize) -> Option<String> {
     })
 }
 
-/// Whether a list item declares `name` as its identity: its `id` or its
-/// `name`, since a path names an analysis display or a codelist by its
-/// `name` although it declares an `id`, and an analysis result by its `id`.
+/// A path names an analysis display or a codelist by its `name` although it
+/// declares an `id`, and an analysis result by its `id`.
 fn identifies(document: &Document, item: usize, name: &str) -> bool {
     ["id", "name"].iter().any(|field| {
         document
@@ -325,9 +273,8 @@ fn identifies(document: &Document, item: usize, name: &str) -> bool {
     })
 }
 
-/// The node `step` names inside `node` of `document`: the node whose
-/// position it takes, a mapping member's key or the list item, and the node
-/// a later step continues from.
+/// The node whose position `step` takes, a mapping member's key or the list
+/// item, and the node a later step continues from.
 fn child(document: &Document, node: usize, step: &Step) -> Option<(usize, usize)> {
     match (&document.nodes()[node], step) {
         (N::Mapping(entries), Step::Name(name)) => entries
@@ -344,7 +291,6 @@ fn child(document: &Document, node: usize, step: &Step) -> Option<(usize, usize)
 }
 
 impl Locator {
-    /// A locator that holds no document: it locates no issue.
     pub fn none() -> Self {
         Self::default()
     }
@@ -391,7 +337,6 @@ impl Locator {
         self.roots.len() - 1
     }
 
-    /// A file read and admitted as written, such as a project file.
     fn captured(&mut self, document: &CapturedDocument) -> usize {
         let fields = document
             .schema()
@@ -410,8 +355,6 @@ impl Locator {
         self.root(identity, vec![layer], None, fields)
     }
 
-    /// The specification `document` resolves to: each layer as written and
-    /// normalized for composition, the latest first, and its resolved document.
     pub(crate) fn specification(&mut self, document: &PreparedDocument) -> usize {
         let entry = document.source().identity.as_str();
         let specification = document.specification();
@@ -473,9 +416,7 @@ impl Locator {
         root
     }
 
-    /// A project file and the files it reads: each codelist and function
-    /// file, each linked from the field that names it, and the lock, which
-    /// holds no spec path. Returns the project file's root.
+    /// The lock holds no spec path. Returns the project file's root.
     fn environment(&mut self, files: ProjectFiles<'_>) -> Option<usize> {
         use crate::project_source::Origin;
         let project = files.root.map(|root| self.project_file(root, &files));
@@ -498,8 +439,7 @@ impl Locator {
     }
 
     /// The project file `root` and the parents it composes on (PROJECT-16),
-    /// held as a specification's layers are: each file as written, the
-    /// latest first, with the layer whose value each composed path holds.
+    /// held as a specification's layers are.
     fn project_file(&mut self, root: &CapturedDocument, files: &ProjectFiles<'_>) -> usize {
         let project = self.captured(root);
         // Parents are held from the entry up; the root ancestor contributes
@@ -551,9 +491,6 @@ impl Locator {
         }
     }
 
-    /// Every source a refusal held that no root holds: a YAML file kept as
-    /// written, or a file the YAML reader refused, kept with the position it
-    /// reported.
     pub(crate) fn sources(&mut self, sources: &crate::file_resources::RetainedSources) {
         for (identity, bytes) in sources {
             if self.holds(identity) {
@@ -621,8 +558,6 @@ impl Locator {
         written
     }
 
-    /// The earliest layer of `root` that can still contribute beneath
-    /// `written`: the one the nearest surviving path above it holds.
     fn minimum(&self, root: usize, written: &[Step]) -> usize {
         self.roots[root]
             .provenance
@@ -632,9 +567,6 @@ impl Locator {
             .map_or(0, |(_, order)| *order)
     }
 
-    /// Walk `steps` through every layer of `root`, keeping the deepest
-    /// contribution, and on a tie the written position of the layer the
-    /// issue names, or else of the latest layer.
     fn walk(&self, root: usize, steps: &[Step], trail: &mut Trail<'_>) -> Walk {
         let written = self.written_steps(root, steps);
         let minimum = self.minimum(root, &written);
@@ -664,8 +596,6 @@ impl Locator {
         best.map_or(Walk { depth: 0, at: None }, |(walk, _)| walk)
     }
 
-    /// Walk `steps` through one layer, continuing into a listed file's root
-    /// where a project path reaches the text that names it.
     fn walk_layer(&self, layer: &Layer, steps: &[Step], trail: &mut Trail<'_>) -> Walk {
         let document = &layer.document;
         let mut node = document.root();
@@ -697,8 +627,8 @@ impl Locator {
         walk
     }
 
-    /// Where `diagnostic`'s first spec path is written; see the module
-    /// documentation. `None` when no root holds it.
+    /// Where `diagnostic`'s first spec path is written; `None` when no root
+    /// holds it.
     pub fn locate(&self, diagnostic: &Diagnostic) -> Option<Location> {
         if matches!(
             diagnostic.code,
@@ -735,7 +665,7 @@ impl Locator {
             let walk = self.walk(root, &steps, &mut trail);
             // A missing field the issue names is at its owner in the root
             // its `source` names, wherever another root writes the field,
-            // such as a producer's root field its consumer writes too.
+            // such as a producer's root field its consumer writes too (INPUT-10).
             let owner = source == Some(self.roots[root].identity.as_str())
                 && walk.depth + 1 == steps.len()
                 && matches!(steps.last(), Some(Step::Name(field)) if missing == Some(field.as_str()));
@@ -797,8 +727,6 @@ impl Locator {
     }
 }
 
-/// The locator of a prepared specification: its layers, then the project
-/// file and the files it reads, when it has a project.
 pub fn prepared(prepared: &crate::file_preparation::FileSpecification) -> Locator {
     let mut locator = Locator::default();
     let run = prepared.run();
@@ -807,8 +735,6 @@ pub fn prepared(prepared: &crate::file_preparation::FileSpecification) -> Locato
     locator
 }
 
-/// The locator of a refused selection: the specification as far as it
-/// resolved, the project files read, and every other file the refusal held.
 pub fn selection(error: &crate::file_workflow::SelectionError) -> Locator {
     use crate::file_workflow::SelectionError;
     match error {
@@ -824,9 +750,6 @@ pub fn selection(error: &crate::file_workflow::SelectionError) -> Locator {
     }
 }
 
-/// The locator of a refused capture of a project or an entry: the entry as
-/// far as it resolved, the project files read, and every other file the
-/// refusal held.
 pub fn workflow(error: &crate::file_workflow::Error) -> Locator {
     use crate::file_workflow::Error;
     let mut locator = Locator::default();
@@ -851,9 +774,6 @@ pub fn workflow(error: &crate::file_workflow::Error) -> Locator {
     locator
 }
 
-/// A project's locator: the project file and the files it reads, each
-/// listed specification, linked from the listing that names it
-/// (`sdtm.specs[0]`), and every other file it held.
 pub(crate) fn project<'a>(
     files: ProjectFiles<'_>,
     specifications: impl IntoIterator<Item = (&'a str, &'a PreparedDocument)>,
@@ -871,8 +791,6 @@ pub(crate) fn project<'a>(
     locator
 }
 
-/// The files a project reads, as an environment holds them: the project
-/// file, the codelist and function files, and the lock.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct ProjectFiles<'a> {
     pub(crate) root: Option<&'a CapturedDocument>,

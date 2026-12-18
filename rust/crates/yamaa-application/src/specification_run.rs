@@ -1,10 +1,5 @@
 //! Execute prepared YAML specifications over captured schema and typed snapshots.
-//! The resolver port supplies snapshots; publication belongs to the public Save service.
-//!
-//! [`PreparedRun`] is the one prepared specification: alone, it carries an
-//! empty environment, and with a project it carries the project's admitted
-//! environment. Every build of it activates the project functions it calls
-//! through one host-functions port, then captures, decodes, binds and executes.
+//! Publication belongs to the public Save service.
 use crate::{
     dataset_result::{self, DatasetError, DatasetResponse},
     decoder::{Decoder, Snapshot},
@@ -23,17 +18,13 @@ use yamaa_core::project_environment::ExecutionEnvironment;
 use yamaa_core::specification::{PrepareError, PreparedSpecification, SourceDeclaration};
 use yamaa_core::specification_run as application;
 pub use yamaa_core::specification_run::{InspectionFailure, PortError, SourceRead};
-/// One captured source of an attempt: the exact owned snapshot used for
-/// execution; reporting never reopens or reparses data.
+/// The exact owned snapshot used for execution; reporting never reopens or
+/// reparses data.
 pub type CapturedSource<E> = application::CapturedSource<Snapshot<E>>;
-/// The dataset half of one attempt: every source it entered and the
-/// execution or the port failure that ended it.
 pub type CapturedAttempt<C, E> = application::CapturedAttempt<C, Error, Snapshot<E>>;
 
-/// One prepared specification: its document, the environment it was compiled
-/// against (empty without a project) and its compilation. Preparation has no
-/// runtime or study authority; every build retains its own observations and
-/// original host failures, including an unwound host boundary.
+/// Preparation has no runtime or study authority; every build retains its own
+/// observations and original host failures, including an unwound host boundary.
 #[derive(Debug)]
 pub struct PreparedRun {
     document: PreparedDocument,
@@ -63,8 +54,7 @@ impl<E: std::fmt::Debug> std::fmt::Debug for BoundaryFailure<E> {
     }
 }
 
-/// Boundary success alone does not imply dataset success. The engine's dataset
-/// attempt independently owns capture, ingestion, execution and check outcomes.
+/// Boundary success alone does not imply dataset success.
 pub struct Attempt<C, E> {
     pub boundary: Result<(), BoundaryFailure<E>>,
     pub activation: Observations,
@@ -72,9 +62,8 @@ pub struct Attempt<C, E> {
 }
 
 impl PreparedRun {
-    /// Compile a document alone, without a project. Entire vocabulary
-    /// admission precedes obtaining a study-data snapshot. A specification
-    /// without a project never reads its environment's host language.
+    /// Entire vocabulary admission precedes obtaining a study-data snapshot. A
+    /// specification without a project never reads its environment's host language.
     pub fn prepare(document: PreparedDocument) -> Result<Self, Error> {
         let environment = OwnedEnvironment::without_environment(Some(
             yamaa_core::project_function::Language::Python,
@@ -82,16 +71,14 @@ impl PreparedRun {
         Self::prepare_with_environment(document, environment)
             .map_err(|rejected| Error::Prepare(rejected.rejection.error))
     }
-    /// Compile a document against an admitted environment.
     pub fn prepare_with_environment(
         document: PreparedDocument,
         environment: OwnedEnvironment,
     ) -> Result<Self, Box<RejectedRun>> {
         Self::prepare_with_profile_inspection(document, &[], environment, |_, _, _| None)
     }
-    /// Compile against the admitted environment and the producing
-    /// specifications that the document's `schema` links name; each supplies
-    /// only its output contract.
+    /// The producing specifications that the document's `schema` links name
+    /// each supply only their output contract.
     pub(crate) fn prepare_with_profile_inspection(
         document: PreparedDocument,
         links: &[LinkedSpecification],
@@ -147,11 +134,9 @@ impl PreparedRun {
             rejection: self.checked.reject(error),
         })
     }
-    /// The captured project documents, empty without a project.
     pub fn captured_environment(&self) -> &CapturedEnvironment {
         &self.captured
     }
-    /// Whether a project file was supplied for this specification.
     pub fn has_project(&self) -> bool {
         self.captured.root_optional().is_some()
     }
@@ -164,14 +149,12 @@ impl PreparedRun {
     pub fn compiled(&self) -> &PreparedSpecification {
         self.checked.compiled()
     }
-    /// Read static findings from the same engine capability used by build.
     pub fn check_diagnostics(&self) -> Vec<yamaa_core::diagnostic::Diagnostic> {
         self.checked.check_diagnostics()
     }
     pub fn source(&self) -> &SourceDeclaration {
         self.compiled().source()
     }
-    /// The shared application service decodes, binds and executes held bytes.
     pub fn execute_csv(&self, bytes: &[u8]) -> Result<DatasetResponse, Error> {
         let attempt = catch_unwind(AssertUnwindSafe(|| {
             application::execute_bytes(
@@ -187,11 +170,10 @@ impl PreparedRun {
         response(execution)
     }
 
-    /// Own evidence outside the host boundary before granting activation or
-    /// study authority. No prior attempt, binding or successful test is
-    /// reused here. A specification that calls no project function never
-    /// enters `functions`, the build's host-functions port; the empty port
-    /// refuses one that does before it binds anything or reads any input.
+    /// No prior attempt, binding or successful test is reused here. A
+    /// specification that calls no project function never enters `functions`,
+    /// the build's host-functions port; the empty port refuses one that does
+    /// before it binds anything or reads any input.
     pub fn execute_with_ports<A: HostFunctions, P: yamaa_core::resolver::Resolver>(
         &self,
         functions: &mut A,

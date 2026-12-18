@@ -1,4 +1,3 @@
-//! Represent complete core-owned binding and conformance diagnostic facts.
 use crate::project_diagnostic_projection::owned;
 use yamaa_core::diagnostic::Diagnostic;
 use yamaa_core::project_activation::{BindingFailure, TestFailure};

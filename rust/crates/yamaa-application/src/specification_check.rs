@@ -1,9 +1,7 @@
 //! Core-owned static check findings, read without executing or entering a port.
-//! Unsupported vocabulary and policy/resource failures remain typed boundaries.
 use crate::specification_run::{PreparedRun, RejectedRun};
 use yamaa_core::{diagnostic::Diagnostic, specification::PrepareError};
 
-/// The static check findings of a compiled specification, in report order.
 pub fn issues(run: &PreparedRun) -> Vec<Diagnostic> {
     run.check_diagnostics()
 }
@@ -14,7 +12,6 @@ pub enum Error<'a> {
     /// A rejected compilation that names no finding.
     Projection,
 }
-/// The findings of a compilation the compiler refused.
 pub fn rejected(run: &RejectedRun) -> Result<Vec<Diagnostic>, Error<'_>> {
     let PrepareError::Invalid(findings) = &run.rejection.error else {
         return Err(Error::Compile(&run.rejection.error));

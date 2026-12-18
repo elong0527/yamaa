@@ -1,7 +1,3 @@
-//! The project half of one attempt's report: its activation evidence, its
-//! activation failures and its project-function invocations. Only explicit
-//! ordinary host facts are portable; original opaque payloads and interrupts
-//! stay held.
 use crate::{
     project_activation_diagnostics::{self as activation, DefinitionSource},
     project_function_diagnostics::{self as invocation, HostDetails},
@@ -18,9 +14,9 @@ use yamaa_core::{
 };
 
 /// Facts refer to the exact payload in this attempt, never to an error string or
-/// an ordinal supplied by a host. No classifier callback receives authority.
-/// Address-based facts require a non-zero-sized host payload; opaque zero-sized
-/// failures remain held and can be reported only without classification facts.
+/// an ordinal supplied by a host. Address-based facts require a non-zero-sized
+/// host payload; opaque zero-sized failures remain held and can be reported only
+/// without classification facts.
 pub enum Classified<'a, E> {
     Lock {
         failure: &'a E,
@@ -38,14 +34,10 @@ impl<E> Classified<'_, E> {
         }
     }
 }
-/// Classify visited host failures for report formatting. Every host applies
-/// the same rule: a lock failure is reported with its findings; otherwise the
+/// Every host applies the same rule: a lock failure is reported with its
+/// findings, even when a details projection is also present; otherwise the
 /// failure is reported with its projected host details; failures with no
-/// projection are skipped. Hosts supply only the lock findings and the host
-/// details, both of which are host-specific (a host projects its own
-/// exceptions/conditions through [`crate::callback::details`]); `details`
-/// aligns with `failures` by index. A lock failure takes the lock branch even
-/// when a details projection is also present.
+/// projection are skipped. `details` aligns with `failures` by index.
 pub fn classify_host_failures<'a, E>(
     failures: &[&'a E],
     details: &[Option<HostDetails<'a>>],
@@ -262,9 +254,8 @@ pub(crate) fn validate_activation<E>(
 }
 
 /// Place each activation finding in the function file that holds its
-/// definition alone, so a finding's path starts at that file's root. Each
-/// finding names that file as `source`, the project file as `entry` and the
-/// project's `functions[i]` that lists it as `environment_path` (FUNC-2, D8).
+/// definition alone, so a finding's path starts at that file's root (FUNC-2,
+/// D8).
 pub(crate) fn activation_origins(
     run: &PreparedRun,
     paths: &[String],
@@ -328,7 +319,6 @@ pub(crate) fn activation_origins(
         .collect()
 }
 
-/// Each called function's definition beside its declaration in `paths`.
 fn definition_sources<'p>(run: &'p PreparedRun, paths: &'p [String]) -> Vec<DefinitionSource<'p>> {
     run.compiled()
         .called_functions()
@@ -341,8 +331,6 @@ fn definition_sources<'p>(run: &'p PreparedRun, paths: &'p [String]) -> Vec<Defi
         .collect()
 }
 
-/// The report of an activation-boundary failure: its findings, in the
-/// original order, over an attempt that captured no source.
 pub(crate) fn activation_failure<'a, C, E>(
     run: &PreparedRun,
     attempt: &'a Attempt<C, E>,
@@ -353,8 +341,6 @@ pub(crate) fn activation_failure<'a, C, E>(
     let BoundaryFailure::Activation(failure) = boundary else {
         return Err(Refusal::Boundary(boundary));
     };
-    // Each called function's declaration, `functions[i]` in the project
-    // file, which its findings' paths start with.
     let paths = run
         .compiled()
         .called_functions()
@@ -433,9 +419,6 @@ pub(crate) fn activation_failure<'a, C, E>(
     Ok(report)
 }
 
-/// Index the classification facts a host supplied for this attempt's held
-/// failures. Facts refer to the exact payload in this attempt, never to an
-/// error string or an ordinal supplied by a host.
 pub(crate) fn supplied<'a, 'f, C, E>(
     attempt: &'a Attempt<C, E>,
     facts: &'f [Classified<'a, E>],
@@ -466,7 +449,6 @@ pub(crate) fn supplied<'a, 'f, C, E>(
     Ok(supplied)
 }
 
-/// Validate the activation evidence of an attempt and render it.
 pub(crate) fn activation_evidence<'a, C, E>(
     run: &PreparedRun,
     attempt: &'a Attempt<C, E>,

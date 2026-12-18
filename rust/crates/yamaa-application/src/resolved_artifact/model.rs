@@ -12,16 +12,14 @@ pub const MODEL_KIND: &str = "normalized_with_named_dictionary_references";
 #[serde(deny_unknown_fields)]
 pub struct FieldOrigin {
     pub declaring_source: Option<String>,
-    /// The one-based line and column at which the declaring layer wrote the
-    /// value, as its reader located the node: present together, on an
-    /// authored origin only. Version 1 gained them as optional fields, so an
-    /// origin an earlier engine wrote without them still reads.
+    /// One-based, present together, on an authored origin only. Version 1
+    /// gained them as optional fields, so an origin an earlier engine wrote
+    /// without them still reads.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub line: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub column: Option<u32>,
     /// Exclusive end of the authored node, present as a pair when known.
-    /// Older version 1 artifacts may carry the start alone or no location.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub end_line: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -78,15 +76,12 @@ pub struct Resource {
 
 /// A value of a declaration the resolved specification prunes (LAYER-11):
 /// the declaration itself, or a value inside it that a layer other than the
-/// one writing its holder wrote, with that layer and where it wrote it.
+/// one writing its holder wrote.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PrunedValue {
     pub spec_path: String,
     pub declaring_source: Option<String>,
-    /// The one-based line and column, and the exclusive end, at which the
-    /// declaring layer wrote the value, present together, as an authored
-    /// origin's are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub line: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -101,8 +96,8 @@ pub struct PrunedValue {
 #[serde(deny_unknown_fields)]
 pub struct Entry {
     pub entry: String,
-    /// The language version the entry's resolved specification records in
-    /// `yamaa`, the newest any of its layers declares (P-VER-1).
+    /// The version recorded in `yamaa`, the newest any of its layers declares
+    /// (P-VER-1).
     pub language_version: String,
     #[serde(
         serialize_with = "crate::json_wire::serialize_value",
@@ -116,10 +111,9 @@ pub struct Entry {
     /// Composition layers in postorder (one entry for standalone documents).
     pub layers: Vec<String>,
     pub resources: Vec<Resource>,
-    /// Each value of each declaration pruning removed, declaration by
-    /// declaration in the composition's order. Version 1 gained it as an
-    /// optional field, so an entry an earlier engine wrote without it still
-    /// reads.
+    /// Declaration by declaration in the composition's order. Version 1 gained
+    /// it as an optional field, so an entry an earlier engine wrote without it
+    /// still reads.
     #[serde(default)]
     pub pruned: Vec<PrunedValue>,
 }
@@ -201,8 +195,6 @@ impl ResolvedArtifact {
     pub fn to_value(&self) -> Result<Value, Error> {
         Ok(crate::json_wire::decode(&self.to_json()?)?)
     }
-    /// Validate the distinct format without opening sources, resolving locations,
-    /// compiling expressions, invoking callbacks or changing the stored facts.
     pub fn from_json(text: &str) -> Result<Self, Error> {
         let artifact: Self = serde_json::from_str(text)?;
         artifact.validate()?;
@@ -224,8 +216,6 @@ impl ResolvedArtifact {
             ));
         }
         for entry in &self.entries {
-            // The entry names its language version as its specification
-            // records it.
             let version = &entry.language_version;
             if entry.entry.is_empty()
                 || version.is_empty()
@@ -256,8 +246,6 @@ impl ResolvedArtifact {
                     return Err(Error::Facts("empty resource location"));
                 }
             }
-            // A pruned value names its path, and the layer that wrote it is
-            // one of the entry's, as is where it wrote it.
             for value in &entry.pruned {
                 let source = value.declaring_source.as_ref();
                 let location = located(value.line, value.column, value.end_line, value.end_column);
@@ -274,15 +262,10 @@ impl ResolvedArtifact {
     }
 }
 
-/// What a record's location fields hold.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Located {
-    /// No location.
     Nowhere,
-    /// A written one: a line and a column, both one-based, and an optional
-    /// exclusive end at or after them, its two fields present together.
     Written,
-    /// Anything else.
     Invalid,
 }
 
@@ -335,7 +318,6 @@ fn validate_ledgers(entry: &Entry) -> Result<(), Error> {
             }
             _ => {}
         }
-        // A location is a written one, where a layer wrote the value.
         match located(
             origin.line,
             origin.column,
@@ -384,7 +366,6 @@ pub fn pointer_child(parent: &str, key: &str) -> String {
     format!("{parent}/{}", key.replace('~', "~0").replace('/', "~1"))
 }
 
-/// Project the admitted model, retaining exact numbers and mapping iteration order.
 /// This is representation only; schema admission and normalization precede it.
 pub fn specification_value(
     document: &Document,

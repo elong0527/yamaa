@@ -1,10 +1,9 @@
-//! Represent core-owned facts from one retained versionless invocation failure.
 use yamaa_core::diagnostic::Diagnostic;
 use yamaa_core::function_signature::ProjectFunctionIdentity;
 pub use yamaa_core::project_diagnostics::{Error, HostDetails};
 use yamaa_core::{dataset::RowIdentity, function_invocation::InvocationFailure};
 
-/// Preserve the original failure and identity; projection never invokes a port.
+/// Projection never invokes a port.
 pub fn invocation<'a, E>(
     path: &str,
     failure: &'a InvocationFailure<E, ProjectFunctionIdentity>,

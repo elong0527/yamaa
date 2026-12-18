@@ -7,9 +7,7 @@ mod table {
     #[cfg(feature = "readstat")]
     mod sas_allocation {
         //! The SAS readers size their buffers from the columns they validate
-        //! and the bytes the file holds. Files are built at test time from the
-        //! documented layouts, so the expected cells stay independent of the
-        //! reader.
+        //! and the bytes the file holds.
         use crate::support::sas7bdat::{Cell, Dataset, Field, Kind, Layout, Page, Pointer, MIX};
         use yamaa_adapters::sas_source::{self, Error};
         use yamaa_core::{
@@ -19,13 +17,10 @@ mod table {
         };
 
         /// Set in the child process that reads the files under a bounded
-        /// address space. Only Linux starts one.
+        /// address space.
         #[cfg(target_os = "linux")]
         const CHILD: &str = "YAMAA_SAS_ALLOCATION_CHILD";
 
-        /// One record of `X` and `T` on a mix page, whose column-attributes
-        /// subheader holds a third slot beyond the two columns, with the
-        /// widest width a slot can declare. No row reads that slot.
         fn wide_slot_beyond_the_columns(layout: Layout) -> Vec<u8> {
             let mut dataset = Dataset::new(layout, &[("X", Kind::Num, 8), ("T", Kind::Chr, 8)]);
             dataset.total = 1;
@@ -43,7 +38,6 @@ mod table {
             dataset.file(&[Page::new(MIX, pointers, vec![row])])
         }
 
-        /// Every layout's file reads its one record.
         fn read_every_layout() {
             let source = SourceDeclaration {
                 name: "SRC".into(),
@@ -86,8 +80,7 @@ mod table {
 
         /// A version 5 or 8 transport member of 32,768 character fields of
         /// 65,535 bytes each, a row of 2,147,450,880 bytes, followed by no
-        /// observation record. `observations` is the observation header's
-        /// text from byte 48.
+        /// observation record.
         fn transport_wider_than_its_input(version: u8, observations: &str) -> Vec<u8> {
             let names: Vec<String> = (1..=32_768).map(|index| format!("V{index}")).collect();
             let fields: Vec<(&str, u16)> =
@@ -140,8 +133,6 @@ mod table {
             );
         }
 
-        /// Runs `test`, a test of this module, again in a child process whose
-        /// address space is bounded to 2 GiB. The child only reads.
         #[cfg(target_os = "linux")]
         fn read_again_in_a_bounded_child(test: &str) {
             if std::env::var_os(CHILD).is_some() {

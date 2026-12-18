@@ -1,9 +1,4 @@
 //! Every integration test of `yamaa-adapters`, in one binary.
-//!
-//! Each file under `tests/` holds one family and is a module here, so the
-//! families share one build of the support tree and link into one
-//! executable (#3556). A new family file gets its `mod` line below, which
-//! `every_family_file_is_declared` requires.
 
 // A build without every default feature leaves out the families that need
 // one, and with them the support helpers only those families use.
@@ -27,8 +22,7 @@ mod declaration_v1_schema;
 mod odm_xml;
 mod renv_lock;
 mod report_storage;
-// The file wraps its tests in a module of its own name, which kept their
-// paths when each file was its own binary.
+// The file wraps its tests in a module of its own name.
 #[allow(clippy::module_inception)]
 mod submission_encoders;
 mod table_column_storage;

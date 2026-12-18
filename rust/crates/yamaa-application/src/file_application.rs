@@ -15,7 +15,6 @@ use yamaa_core::host_functions::HostFunctions;
 use yamaa_core::json::Value;
 use yamaa_core::project_function::Language;
 
-/// The diagnostics of a refused operation, in authored order.
 pub type Failure = Vec<Diagnostic>;
 
 pub fn unsupported(operation: &str, path: Option<&str>) -> Failure {
@@ -24,7 +23,6 @@ pub fn unsupported(operation: &str, path: Option<&str>) -> Failure {
 pub fn rejected(step: Step, fault: Fault) -> Failure {
     vec![yamaa_core::application_issue::rejected(step, fault)]
 }
-/// The public issues of one result: every finding up to the findings limit.
 /// Raw facts and retained reports remain complete; taking the prefix here
 /// preserves authored stage order across one result.
 pub fn collect(issues: impl IntoIterator<Item = Diagnostic>) -> Failure {
@@ -40,13 +38,10 @@ pub(crate) fn resource_failure(step: Step, error: &crate::file_resources::Error)
     with_source(resource_diagnostic(step, error), None)
 }
 /// Verify a compiled value's held metadata at the start of a run, before
-/// activation or any study read. Every snapshot is captured again through the
-/// compile authority and compared with its held reference and bytes. A file
-/// that changed or disappeared refuses the run with its own condition,
-/// `resource_path_content_changed` or `resource_path_missing`, naming the field
-/// that declared it and the path as written (FILE-10); `declared` finds that
-/// declaration from the held identity. A resolver failure that is neither
-/// stays the opaque resource refusal. Nothing is recompiled.
+/// activation or any study read. A file that changed or disappeared refuses
+/// the run with its own condition, naming the field that declared it and the
+/// path as written (FILE-10); a resolver failure that is neither stays the
+/// opaque resource refusal.
 pub(crate) fn verify_held(
     resources: &crate::file_resources::Resources,
     declared: impl FnOnce(
@@ -65,7 +60,6 @@ pub(crate) fn verify_held(
             )
     })
 }
-/// A failure observed on an already captured file also names that file.
 pub(crate) fn resource_failure_from(
     step: Step,
     error: &crate::file_resources::Error,
@@ -94,7 +88,6 @@ fn resource_diagnostic(step: Step, error: &crate::file_resources::Error) -> Diag
     }
     yamaa_core::application_issue::rejected(step, crate::file_resources::resource_fault(error))
 }
-/// The closed code a refused publication reports, selected from its typed cause.
 pub(crate) fn publication_fault(error: &crate::file_publication::Error) -> Fault {
     use crate::file_publication::Error as E;
     match error {
@@ -106,17 +99,15 @@ pub(crate) fn publication_fault(error: &crate::file_publication::Error) -> Fault
         E::Limit(_) => Fault::PublicationLimit,
         E::StagingCollision => Fault::StagingCollision,
         // A walk refusal reports its file rule's condition where the save
-        // knows the file (see `target_failure`).
+        // knows the file.
         E::InvalidTarget | E::Unreachable(_) => Fault::InvalidTarget,
         E::PathMismatch => Fault::PathMismatch,
         E::Io(_) => Fault::PublicationFailed,
     }
 }
-/// The issues of a save refused at the file `written`, which the field
-/// `field` declares, or no field for a file the caller names: a target the
-/// walk cannot reach fails with its file rule's condition under `output`,
-/// naming the file as written (FILE-7, FILE-8, FILE-11; #3030 D189), and any
-/// other refusal is the engine's.
+/// A target the walk cannot reach fails with its file rule's condition under
+/// `output`, naming the file as written (FILE-7, FILE-8, FILE-11; #3030 D189),
+/// and any other refusal is the engine's.
 pub(crate) fn target_failure(
     error: &crate::file_publication::Error,
     field: Option<&str>,
@@ -129,9 +120,6 @@ pub(crate) fn target_failure(
         error => publication_failure(error),
     }
 }
-/// The issues of a target that could not be resolved when a run was built:
-/// a kind its resolver reports refuses it as the walk does
-/// ([`target_failure`]), and any other failure stays the opaque refusal.
 pub(crate) fn unresolved_target(
     error: &crate::file_resources::Error,
     field: Option<&str>,
@@ -200,9 +188,7 @@ struct PublicationAttempt {
     failure: Option<crate::file_publication::Error>,
     unwind: Option<Box<dyn Any + Send>>,
 }
-/// What a save admitted for one result before it staged anything: the
-/// complete publication observations, with an empty slot for each file it
-/// writes, and each file's output field.
+/// What a save admitted for one result before it staged anything.
 pub struct Admitted {
     report: StoredReport,
     artifacts: std::vec::IntoIter<Value>,
@@ -223,10 +209,6 @@ fn publication_at(
         attempt.completed,
     )
 }
-/// `issues` of a save that stopped at the file `path` names, after it
-/// entered `entered` files and completed `completed`: each names the file as
-/// written and the attempt, at `spec_path` when a specification declares the
-/// file.
 pub(crate) fn publication_stop(
     mut issues: Failure,
     spec_path: Option<String>,
@@ -247,8 +229,6 @@ pub(crate) fn publication_stop(
     issues
 }
 impl Domain {
-    /// Hold one built result with the anchored save gate of its declared
-    /// files. Save targets resolve from the run's scope.
     pub fn new(
         result: BuildResult,
         prepared: &FileSpecification,
@@ -283,7 +263,6 @@ impl Domain {
             publication_attempt: Default::default(),
         }
     }
-    /// The output table, which only an accepted output has.
     pub fn output(&self) -> Option<&crate::public_table::PublicTable> {
         self.result.output()
     }
@@ -292,8 +271,6 @@ impl Domain {
     pub fn output_dimensions(&self) -> Option<(usize, usize)> {
         self.result.output_dimensions()
     }
-    /// Whether the build accepted its primary output: built as a table, or
-    /// deferred to be read as a stream (#3697).
     pub fn accepted(&self) -> bool {
         self.result.accepted()
     }
@@ -302,7 +279,6 @@ impl Domain {
     pub fn projection(&self) -> Option<&[usize]> {
         self.result.projection()
     }
-    /// The run report table; every build holds one.
     pub fn run_report(&self) -> &crate::public_table::PublicTable {
         self.result.run_report()
     }
@@ -315,8 +291,8 @@ impl Domain {
                 .chain(self.publication_issues.iter().cloned()),
         )
     }
-    /// Retain complete run observations without recapture. Artifacts describe
-    /// only a successful latest save; a refused save returns build observations.
+    /// Artifacts describe only a successful latest save; a refused save
+    /// returns build observations.
     pub fn observations(&self) -> Value {
         self.published.as_ref().map_or_else(
             || self.result.observations(),
@@ -329,17 +305,14 @@ impl Domain {
             |report| report.observations_json(false),
         )
     }
-    /// The accepted primary artifact's serialized bytes; a project run hands
-    /// them to the consumers it builds later. Absent when the build failed.
     pub fn artifact(&self) -> Option<std::sync::Arc<[u8]>> {
         self.result.artifact()
     }
     /// The files a save of this result writes, in publication order: its
     /// declared report file, then its primary artifact unless `report_only`
-    /// or the build failed (OUTPUT-10). A failed build that declares no report
-    /// file writes nothing. The complete publication observations are
-    /// admitted first, so a report too large to record refuses the save before
-    /// any file is staged; every prefix of them then fits.
+    /// or the build failed (OUTPUT-10). The complete publication observations
+    /// are admitted first, so a report too large to record refuses the save
+    /// before any file is staged; every prefix of them then fits.
     pub fn plan(
         &self,
         report_only: bool,
@@ -405,16 +378,13 @@ impl Domain {
             },
         )))
     }
-    /// A save of this result refused before it staged anything, for `issues`.
     pub fn refuse(&mut self, issues: Failure) {
         self.published = None;
         self.publication_attempt = Default::default();
         self.publication_issues = issues;
     }
-    /// What the latest save did with this result's files: `committed` of
-    /// them replaced their targets, and, when the save stopped at one of
-    /// them, which one and why. The observations then list the replaced
-    /// files, and a stop joins the issues as the save's own finding.
+    /// The observations list the replaced files, and a stop joins the issues
+    /// as the save's own finding.
     pub fn record(
         &mut self,
         admitted: Admitted,
@@ -490,10 +460,8 @@ impl Domain {
             }
         };
     }
-    /// Save this result alone, as an outcome of one member saves it: the
-    /// declared report file, then the primary artifact. A failed build writes
-    /// only its report file and still reports a failed save. Build itself
-    /// never writes.
+    /// A failed build writes only its report file and still reports a failed
+    /// save. Build itself never writes.
     pub fn save(&mut self) -> Result<bool, FailedBuild> {
         self.save_with(false, |_, _| Ok(()), |_| Ok(()))
     }
@@ -512,8 +480,8 @@ impl Domain {
     }
     /// [`Self::save`], or [`Self::save_report`] with `report_only`, calling
     /// `between` before each partition of a file after its first, with the
-    /// file's and the partition's positions ([`crate::publication::stage_with`]),
-    /// and `before` with each file's position before it is committed.
+    /// file's and the partition's positions, and `before` with each file's
+    /// position before it is committed.
     pub(crate) fn save_with(
         &mut self,
         report_only: bool,
@@ -548,22 +516,14 @@ impl Domain {
 #[derive(Debug)]
 pub struct FailedBuild;
 
-/// How a host classifies one retained failure of its functions port: an
-/// ordinary host failure with its details, lock findings, or an opaque failure
-/// reported without classification facts.
+/// How a host classifies one retained failure of its functions port.
 pub enum Classification {
     Host(crate::callback::CallbackError),
     Lock(Vec<crate::project_lock::Finding>),
     Opaque,
 }
 
-/// Run one prepared specification in `run` and build its result: activate the
-/// project functions it calls through `functions`, the build's host-functions
-/// port, read its inputs from the scope, execute, and report. A specification
-/// alone and a member of a project run take this one route; Save targets
-/// resolve in the scope. `classify` reads the retained failures of
-/// `functions`. The attempt is returned beside the result for the host
-/// failures it holds.
+/// The attempt is returned beside the result for the host failures it holds.
 ///
 /// Through the empty port, which keeps no project functions, a build that
 /// calls one is refused before it reads any input (#3030 D110, D123), as one
@@ -591,9 +551,9 @@ pub fn run<A: HostFunctions>(
     )
 }
 
-/// [`run`] with the host view `view` (#3697). A [`HostView::Deferred`]
-/// result builds no output table; its accepted rows stay in the attempt, from
-/// which [`take_dataset`] moves them to be read as a stream.
+/// A [`HostView::Deferred`] result builds no output table (#3697); its
+/// accepted rows stay in the attempt, from which [`take_dataset`] moves them
+/// to be read as a stream.
 pub fn run_with_view<A: HostFunctions>(
     prepared: &FileSpecification,
     run: &mut crate::file_resources::RunScope,
@@ -640,7 +600,6 @@ pub fn run_with_view<A: HostFunctions>(
     (attempt, converted)
 }
 
-/// Report one attempt, classifying its retained host failures first.
 fn result<E>(
     prepared: &FileSpecification,
     run: &crate::file_resources::RunScope,
@@ -682,10 +641,9 @@ fn result<E>(
     Ok(Domain::new(result, prepared, run))
 }
 
-/// Move the accepted dataset out of `attempt`, for a deferred build whose
-/// output is read as a stream (#3697); none when the attempt accepted no
-/// dataset. The attempt then holds no execution
-/// result, so read whatever else it holds, such as its host failures, first.
+/// Move the accepted dataset out of `attempt`. The attempt then holds no
+/// execution result, so read whatever else it holds, such as its host
+/// failures, first.
 pub fn take_dataset<C, E>(attempt: &mut Attempt<C, E>) -> Option<yamaa_core::dataset::Dataset> {
     let result = std::mem::replace(
         &mut attempt.dataset.result,
@@ -714,10 +672,8 @@ pub fn select(
     crate::file_workflow::select(request, None, host, resolver)
 }
 
-/// The static check of one request: preparation findings, or the compiled
-/// specification's own findings, with what locates its issues (P-ISSUE-1):
-/// the specification as far as it was read and the project files read. No
-/// study input is read.
+/// The static check of one request, with what locates its issues (P-ISSUE-1).
+/// No study input is read.
 pub fn check_located(
     host: Option<Language>,
     request: Request<'_>,
@@ -725,13 +681,11 @@ pub fn check_located(
 ) -> (Failure, crate::issue_location::Locator) {
     located(select(host, request, resolver))
 }
-/// [`check_located`] of a fragment checked on the parent a caller names,
-/// `parent` as given (#3694): the issues of the fragment composed as it would
-/// be in a file that names that parent, includes the fragment and writes
-/// nothing else, with what locates them in the fragment and the parent's
-/// layers. A specification that declares `parent` or `include` is no
-/// fragment: the given parent is refused, as `Err` with the issue that says
-/// so (LAYER-4).
+/// [`check_located`] of a fragment checked on the parent a caller names
+/// (#3694), composed as it would be in a file that names that parent,
+/// includes the fragment and writes nothing else. A specification that
+/// declares `parent` or `include` is no fragment: the given parent is refused,
+/// as `Err` with the issue that says so (LAYER-4).
 pub fn check_fragment_located(
     host: Option<Language>,
     request: Request<'_>,
@@ -749,7 +703,6 @@ pub fn check_fragment_located(
         _ => Ok((issues, locator)),
     }
 }
-/// The issues of a selection, prepared or refused, with what locates them.
 fn located(
     selected: Result<FileSpecification, crate::file_workflow::SelectionError>,
 ) -> (Failure, crate::issue_location::Locator) {
@@ -765,21 +718,17 @@ fn located(
     }
 }
 /// The type the file `written` names declares, read before any call reads
-/// it: what the command line dispatches on (#3030 D122). The file is
-/// captured once, through `resolver` or else through the local file resolver
-/// from its parent directory, so a path that reaches no regular file, or
-/// reaches a link, fails as any read does (FILE-7, FILE-8), naming the path
-/// as given (FILE-11). Its header is read as [`crate::document::file_type`]
-/// reads it; a refused header, or text that is not YAML, reports the issues
-/// a call that reads the file as its entry reports (SCHEMA-2, SCHEMA-3).
+/// it: what the command line dispatches on (#3030 D122). A path that reaches
+/// no regular file, or reaches a link, fails as any read does (FILE-7,
+/// FILE-8), naming the path as given (FILE-11); a refused header, or text that
+/// is not YAML, reports the issues a call that reads the file as its entry
+/// reports (SCHEMA-2, SCHEMA-3).
 pub fn file_type(
     written: &str,
     resolver: Option<std::sync::Arc<dyn crate::host_resources::Resolver>>,
 ) -> Result<yamaa_core::language::FileType, Failure> {
     file_type_located(written, resolver).map_err(|(issues, _)| issues)
 }
-/// [`file_type`], whose refusal keeps what locates its issues: the file as
-/// read (P-ISSUE-1).
 pub fn file_type_located(
     written: &str,
     resolver: Option<std::sync::Arc<dyn crate::host_resources::Resolver>>,
@@ -858,9 +807,6 @@ mod tests {
     };
     use yamaa_core::host_functions::Empty;
     static NEXT: AtomicUsize = AtomicUsize::new(0);
-    /// Prepare and run one request on the route, through the empty port of an
-    /// engine that supplies no project functions, with phases observed in
-    /// `scope`.
     fn domain_observed(
         request: Request<'_>,
         identity: Identity<'_>,
@@ -1355,10 +1301,6 @@ mod tests {
             fs::create_dir_all(&root).unwrap();
             let study = Study(crate::canonical_path::canonicalize(root).unwrap());
             fs::write(study.0.join("input.csv"), "ID\n1\n").unwrap();
-            // This real native output exceeded the former 64 KiB IPC metadata
-            // allowance. The wider allowance admits it without losing public
-            // output or verification ownership. Long names need a fixture-only
-            // regex allowance; the production width and compiler policy apply.
             let names = (0..39)
                 .map(|index| format!("V{index}_{}", "a".repeat(2048)))
                 .collect::<Vec<_>>();
@@ -1439,18 +1381,10 @@ mod tests {
     }
 
     /// A save that stops between two partitions of a run's output (D264) on
-    /// the file publisher publishes nothing, stopped by an I/O failure there,
-    /// as a full disk would give, which no facade input reaches, or by a
-    /// cancellation. The file publisher removes the output's partial staged
-    /// file, through `Writing::fail` for the failure and as the unfinished
-    /// `Writing` is dropped for the cancellation, and the save removes the
-    /// staged report, so the directory holds only what it held. The save's
-    /// one issue is the publication failure, or the cancelled publication,
-    /// at the output, in the output step, after entering both files and
-    /// completing neither. Its three records are three one-record
-    /// partitions: the save asks before the output's second and third, and
-    /// stops at the third, asking nothing after it. The same result then
-    /// saves whole.
+    /// the file publisher, by an I/O failure there, as a full disk would give,
+    /// which no facade input reaches, or by a cancellation. Its three records
+    /// are three one-record partitions: the save asks before the output's
+    /// second and third, and stops at the third.
     #[test]
     fn a_failure_or_a_cancellation_between_two_partitions_of_the_output_publishes_nothing() {
         use crate::publisher::Interruption;
@@ -1523,8 +1457,6 @@ mod tests {
                     )
                 })
                 .collect::<Vec<_>>();
-            // The interruption's publication fault, by the registry's code,
-            // and the operating system's reason for an I/O failure.
             let context = format!(
                 r#"{{{cause}"code":"{}","completed":0,"entered":2,"path":"out.csv","step":"output"}}"#,
                 fault.as_str()

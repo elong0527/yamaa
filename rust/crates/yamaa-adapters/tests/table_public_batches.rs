@@ -26,9 +26,6 @@ use yamaa_adapters::public_table::{PublicBatches, PublicTable};
 use yamaa_core::table::{CellError, Column, TableAccess, TableSchema, ValueRef};
 use yamaa_core::value::{ColumnType, Value};
 
-/// A table of `rows` records: an `ID` equal to the record's position and,
-/// with `text`, a `TEXT` of those bytes in every record. It counts the reads
-/// of each record's ID.
 struct Counted {
     schema: TableSchema,
     ids: Vec<Value>,
@@ -127,7 +124,6 @@ fn rows(count: usize) -> NonZeroUsize {
     NonZeroUsize::new(count).unwrap()
 }
 
-/// The IDs of a batch.
 fn ids(batch: &RecordBatch) -> Vec<i64> {
     let ids = batch
         .column(0)
@@ -169,10 +165,8 @@ fn a_consumer_that_stops_pulling_stops_production() {
     );
 }
 
-/// Streamed batches hold the whole table's values in its order, under its
-/// schema: three-record batches over 65,541 records are 21,845 of three,
-/// then the one record that ends the whole table's first batch, then three
-/// and two.
+/// Three-record batches over 65,541 records are 21,845 of three, then the
+/// one record that ends the whole table's first batch, then three and two.
 #[test]
 fn streamed_batches_hold_the_whole_table_and_never_cross_its_batches() {
     let source = Counted::new(65_541, Some("t".into()));
@@ -221,10 +215,8 @@ fn a_table_with_no_record_is_one_empty_batch() {
     assert_eq!(batches[0].num_rows(), 0);
 }
 
-/// The tables the whole view refuses are refused before any batch: a
-/// projection outside the table, and a batch of the whole table whose text
-/// in one column needs more than Arrow `Utf8`'s 32-bit offsets, 65,536
-/// records of 32,768 bytes, 2^31 bytes in all.
+/// A batch of the whole table whose text in one column needs more than Arrow
+/// `Utf8`'s 32-bit offsets, 65,536 records of 32,768 bytes, 2^31 bytes in all.
 #[test]
 fn a_table_the_whole_view_refuses_is_refused_before_any_batch() {
     let long = Counted::new(65_536, Some("t".repeat(32_768)));

@@ -92,8 +92,7 @@ mod table {
         }
 
         /// CSV-10: a declared mark begins the source and is skipped once; the
-        /// first record starts after it. Every other leading mark fails, and
-        /// a mark after the first character is text.
+        /// first record starts after it.
         #[test]
         fn a_declared_mark_is_skipped_once_and_any_other_mark_fails() {
             use yamaa_adapters::csv_source::parse_declared;
@@ -104,7 +103,6 @@ mod table {
                     field: Field::Index(field),
                 })
             };
-            // A spreadsheet's UTF-8 export: the mark, then CR LF records.
             assert_eq!(
                 parse_declared(b"\xef\xbb\xbfID,NAME\r\n1,H\xc3\xb4pital\r\n", true),
                 Ok(CsvSource {
@@ -112,9 +110,6 @@ mod table {
                     records: vec![vec![Some("1".into()), Some("H\u{f4}pital".into())]],
                 })
             );
-            // The declared mark followed by a source reads as the source
-            // alone, findings and coordinates included, unless the source
-            // starts with a mark of its own.
             for source in [
                 &b"ID\n1\n"[..],
                 b"ID\r\n1\r\n\r\n",
@@ -137,7 +132,6 @@ mod table {
                     .names,
                 ["ID"]
             );
-            // A mark later in the source is a character of its field.
             assert_eq!(
                 parse_declared(b"\xef\xbb\xbfID\nx\xef\xbb\xbfy\n", true)
                     .unwrap()
@@ -148,8 +142,6 @@ mod table {
                 parse(b"ID\nx\xef\xbb\xbfy\n").unwrap().records,
                 [[Some("x\u{feff}y".into())]]
             );
-            // The declaration decides: an absent declared mark, a second mark
-            // and an undeclared mark fail at the first field of the header.
             assert_eq!(parse_declared(b"ID\n1\n", true), mark(true, 1, 1));
             assert_eq!(parse_declared(b"", true), mark(true, 1, 1));
             assert_eq!(
@@ -161,8 +153,7 @@ mod table {
                 mark(false, 1, 1)
             );
             assert_eq!(parse(b"\xef\xbb\xbfID\n"), mark(false, 1, 1));
-            // What follows a declared mark is read as any source: a mark
-            // alone holds no header, and decoding precedes the mark.
+            // A mark alone holds no header, and decoding precedes the mark.
             assert_eq!(
                 parse_declared(b"\xef\xbb\xbf", true),
                 Err(Error::Profile {
@@ -452,8 +443,7 @@ mod table {
                 ("\"\",x\n", 2, 1),
                 ("A\tB", 1, 1),
             ] {
-                // Exercise the actual decoder diagnostic instead of a private prefix
-                // helper: invalid UTF-8 at the standing position owns its coordinate.
+                // Invalid UTF-8 at the standing position owns its coordinate.
                 let input = [prefix.as_bytes(), &[0xff]].concat();
                 assert_eq!(
                     parse(&input),
@@ -495,7 +485,7 @@ mod table {
         }
 
         /// A header and a record past the former 1,024-column limit
-        /// (#4773) keep every name and field, empty fields after CRLF too.
+        /// (#4773) keep every name and field.
         #[test]
         fn a_header_and_record_past_the_former_column_limit_are_read() {
             let names = (0..1_025)

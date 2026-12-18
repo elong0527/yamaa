@@ -1,12 +1,8 @@
 #![cfg(feature = "odm")]
-//! ODM XML clinical-item contracts, from the retained Python reader suite and
-//! refusals that suite did not cover. The reader's reads and refusals of text
+//! ODM XML clinical-item contracts. The reader's reads and refusals of text
 //! files are cases of the application suite's
-//! `tests/fixtures/diagnostics/odm_reads_xml.json` (#3798). The tests left here prove seams the replay cannot reach, each
-//! named in its first comment: archives and gzip streams built in the test,
-//! bytes that are not UTF-8 text, generated bounds and batches, resolver
-//! doubles, links and Unix file names, the upstream tokenizer's messages, the
-//! table's Arrow types and the engine's own table.
+//! `tests/fixtures/diagnostics/odm_reads_xml.json` (#3798); the tests here
+//! prove seams the replay cannot reach.
 use crate::support;
 
 use support::odm_files::{cell, column, gzip, ordinals, Header, Tar};
@@ -33,7 +29,6 @@ fn read_with(path: &std::path::Path, options: &Options) -> Result<PublicTable, o
     }
 }
 
-/// The condition a refusal of the source reports (ODM-1).
 fn condition(error: &odm_items::Error) -> &'static str {
     yamaa_core::diagnostic::OdmReadFinding {
         refusal: error,
@@ -44,7 +39,6 @@ fn condition(error: &odm_items::Error) -> &'static str {
     .condition()
 }
 
-/// The one issue a refusal of `source`, named as given, reports.
 #[track_caller]
 fn issue(result: Result<PublicTable, Error>, source: &str) -> yamaa_core::diagnostic::Diagnostic {
     let error = result.expect_err("the source must be refused");
@@ -71,15 +65,11 @@ fn rows(document: &str) -> PublicTable {
     read_document(document).unwrap()
 }
 
-/// Assert the condition a refusal reports and that its reason contains
-/// `message`.
 #[track_caller]
 fn refused(result: Result<PublicTable, odm_items::Error>, expected: &str, message: &str) {
     refused_case("the input", result, expected, message);
 }
 
-/// `case` must be refused with condition `expected` and a message holding
-/// `message`.
 #[track_caller]
 fn refused_case(
     case: &str,
@@ -338,8 +328,6 @@ mod xml_strictness {
     use super::*;
     use crate::support::Edit as _;
 
-    /// A 1.3 document holding `body`, then an empty `ClinicalData`, so a body
-    /// that is well formed reads as an empty table.
     fn wrap(body: &str) -> String {
         format!(
             r#"<ODM xmlns="http://www.cdisc.org/ns/odm/v1.3">{body}<ClinicalData StudyOID="S" MetaDataVersionOID="M"/></ODM>"#
@@ -393,9 +381,7 @@ mod xml_strictness {
     }
 
     /// Seam: messages the upstream XML tokenizer writes, which the repository
-    /// does not author, so each is checked by a part of its text, where a case
-    /// compares a reason whole. Every other well-formedness refusal is a case
-    /// of `odm_reads_xml.json`.
+    /// does not author, so each is checked by a part of its text.
     #[test]
     fn well_formedness_follows_xml_1_0() {
         for (document, message) in [
@@ -428,8 +414,7 @@ mod xml_strictness {
     }
 
     /// Seam: bytes that are not UTF-8 text (UTF-16, an invalid UTF-8 byte),
-    /// which a case's text files cannot hold, beside the characters around
-    /// them.
+    /// which a case's text files cannot hold.
     #[test]
     fn characters_and_encodings_are_utf8_xml_only() {
         let utf16 = wrap("")
@@ -611,10 +596,7 @@ mod xml_strictness {
 mod inputs {
     use super::*;
 
-    /// Seam: a symbolic link, which a case does not stage.
-    ///
-    /// The file is a caller path read through the local file resolver: a
-    /// link in its place is refused as a symbolic link (FILE-8).
+    /// Seam: a symbolic link, which a case does not stage (FILE-8).
     #[cfg(unix)]
     #[test]
     fn a_linked_source_fails_as_a_symbolic_link() {
@@ -635,10 +617,8 @@ mod inputs {
         assert_eq!(read_with(&target, &Options::default()).unwrap().rows(), 3);
     }
 
-    /// Seam: a caller's resolver double.
-    ///
-    /// A caller's resolver serves the source under its own name; what it
-    /// reports instead of a regular file fails as FILE-7 says.
+    /// Seam: a caller's resolver double; what it reports instead of a regular
+    /// file fails as FILE-7 says.
     #[test]
     fn a_resolver_serves_the_source_once_under_its_name() {
         use std::sync::Arc;
@@ -665,10 +645,6 @@ mod inputs {
 
     /// Seam: a resolver double that counts its requests, and a sparse file over
     /// the source bound.
-    ///
-    /// Options are checked once the source is found and before any of it is
-    /// read: a file whose content would be refused, or a resolver asked for
-    /// nothing, reports the option.
     #[test]
     fn options_are_checked_before_the_source_is_read() {
         use std::sync::{Arc, Mutex};
@@ -718,13 +694,6 @@ mod inputs {
 
     /// Seam: a resolver double that reports an oversized capture, and a sparse
     /// file over the source bound.
-    ///
-    /// A source over the capture's bound is over the read's limit, not an
-    /// I/O failure, whether the local file resolver or a caller's resolver
-    /// refuses it. A caller's resolver holds a source whole under the
-    /// per-file source bound, whose limit names the source, XML or archive,
-    /// and that bound; a local plain XML file is refused at
-    /// `max_expanded_bytes`.
     #[test]
     fn a_capture_over_its_bound_reports_the_limit() {
         use std::sync::Arc;
@@ -780,9 +749,6 @@ mod inputs {
 
     /// Seam: Unix file names holding `:` or `\`, which not every host can
     /// stage.
-    ///
-    /// A caller's own file name is a host name, not a written path: a `:`, or
-    /// a backslash on Unix, reads as any other name.
     #[cfg(unix)]
     #[test]
     fn caller_file_names_with_colons_and_backslashes_are_read() {
@@ -801,8 +767,7 @@ mod inputs {
     /// hold.
     ///
     /// A gzip stream named as no archive is read as XML, whose first byte is
-    /// not an XML character. An archive name that holds no archive is a case
-    /// of `odm_reads_xml.json`.
+    /// not an XML character.
     #[test]
     fn a_gzipped_xml_file_is_read_as_xml() {
         let gzipped_xml = gzip(ODM_13.as_bytes());
@@ -1045,12 +1010,8 @@ mod archives {
 
     /// Seam: sparse plain and gzip TAR files over the source bound.
     ///
-    /// A local archive streams from its file: only the members a pass
-    /// reaches are read, so an archive extended past the ten-gigabyte source
-    /// bound reads its one member. The sparse tail lies after the block that
-    /// ends the archive, which no pass reads past: in a plain archive, more
-    /// zero blocks; after a gzip stream, bytes that are never decoded. A
-    /// reader that holds the file whole refuses both.
+    /// A local archive streams from its file: the sparse tail lies after the
+    /// block that ends the archive, which no pass reads past.
     #[cfg(unix)]
     #[test]
     fn local_archives_stream_without_a_source_bound() {

@@ -1,9 +1,7 @@
 //! SAS Transport files assembled at test time from the documented 80-byte
-//! records and 140-byte NAMESTR layout, as `tools/staging/build_xport_fixtures.py`
-//! writes the committed transport fixtures. Fields here are character fields,
-//! so no IBM numbers are encoded, and nothing reads the result with yamaa.
+//! records and 140-byte NAMESTR layout. Fields here are character fields,
+//! so no IBM numbers are encoded.
 
-/// One 80-byte record, padded with blanks.
 pub fn record(text: &[u8]) -> Vec<u8> {
     assert!(text.len() <= 80);
     let mut bytes = text.to_vec();
@@ -21,11 +19,9 @@ pub fn header(name: &str, tail: &str) -> Vec<u8> {
     record(&text)
 }
 
-/// A one-member transport file of character fields `(name, width)`. Version
-/// 8 names its records `LIBV8`, `MEMBV8`, `DSCPTV8`, `NAMSTV8` and `OBSV8`,
-/// and stores each field name in the 32-byte long name. `observations` is
-/// the observation header's text from byte 48, and `data` the records,
-/// padded with blanks to a whole 80-byte record.
+/// A one-member transport file of character fields `(name, width)`.
+/// `observations` is the observation header's text from byte 48, and `data`
+/// the records, padded with blanks to a whole 80-byte record.
 pub fn transport(version: u8, fields: &[(&str, u16)], observations: &str, data: &[u8]) -> Vec<u8> {
     let names = if version == 5 {
         ["LIBRARY", "MEMBER", "DSCRPTR", "NAMESTR", "OBS"]
@@ -71,7 +67,6 @@ pub fn transport(version: u8, fields: &[(&str, u16)], observations: &str, data: 
     bytes
 }
 
-/// Character records laid out field by field, each value padded with blanks.
 pub fn records(fields: &[(&str, u16)], rows: &[&[&str]]) -> Vec<u8> {
     let mut bytes = Vec::new();
     for row in rows {

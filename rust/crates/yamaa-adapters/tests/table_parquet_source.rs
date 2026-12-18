@@ -1,12 +1,11 @@
 //! Table contracts: parquet source.
 //!
 //! The seam is `parquet_source::parse` over bytes written or authored field by
-//! field in the test, its typed `Error` and the Arrow layouts it admits, which
-//! neither the benchmark reader nor the host fixtures can write.
+//! field in the test, which neither the benchmark reader nor the host fixtures
+//! can write.
 mod table {
     #[cfg(feature = "parquet")]
     mod parquet_source {
-        //! Parquet inputs written at test time exercise the held-byte input codec.
         mod unknown_fields {
             //! Independent Compact wire extensions of the uncompressed V1 input.
             //! No candidate writer supplies either the extension bytes or expected cells.
@@ -482,12 +481,8 @@ mod table {
 
         #[test]
         fn millisecond_and_nanosecond_timestamps_read_as_the_whole_seconds_they_count() {
-            // The seam is a stored count's unit: each calendar bound in
-            // milliseconds, and the whole seconds nearest the ends of a
-            // nanosecond count, read as the datetimes they name, and a count
-            // short of a whole second, or past the calendar, is refused as
-            // stored (PARQUET-7, PARQUET-9). The datetimes were counted from
-            // 1970-01-01T00:00:00 by hand.
+            // The seam is a stored count's unit (PARQUET-7, PARQUET-9). The
+            // datetimes were counted from 1970-01-01T00:00:00 by hand.
             let table = parse(&content("timestamp-units")).unwrap();
             assert_eq!(
                 table
@@ -526,12 +521,8 @@ mod table {
 
         #[test]
         fn times_of_each_unit_read_as_the_whole_seconds_since_midnight_they_count() {
-            // The seam is a stored time's unit: midnight, 08:30:15, 00:00:01
-            // and the last second of the day in milliseconds, microseconds
-            // and nanoseconds read as the times they name, and a count short
-            // of a whole second, or of one day or more, is refused as stored
-            // (PARQUET-7, PARQUET-9). The times were counted from midnight by
-            // hand.
+            // The seam is a stored time's unit (PARQUET-7, PARQUET-9). The
+            // times were counted from midnight by hand.
             let table = parse(&content("time-units")).unwrap();
             assert_eq!(
                 table
@@ -573,9 +564,7 @@ mod table {
 
         #[test]
         fn single_precision_floats_widen_exactly_and_nonfinite_ones_are_missing() {
-            // The seam is a FLOAT value's bits: it widens to the binary64
-            // value it names, whose bits a saved CSV cannot show, from plain
-            // and dictionary-encoded pages, and a non-finite one is missing
+            // The seam is a FLOAT value's bits, which a saved CSV cannot show
             // (PARQUET-7, PARQUET-8). Positive zero for -0.0 (VALUE-4), the
             // single-precision value nearest 0.1, the least subnormal and
             // the greatest finite value were written by hand.
@@ -685,7 +674,6 @@ mod table {
                 bytes
             }
 
-            /// A Compact Protocol struct, written one field at a time.
             #[derive(Default)]
             pub(super) struct Fields {
                 bytes: Vec<u8>,
@@ -725,7 +713,6 @@ mod table {
                     self.raw(id, 12, &value.end())
                 }
 
-                /// A list of encoded elements of wire type `kind`.
                 pub(super) fn list(self, id: i16, kind: u8, items: &[Vec<u8>]) -> Self {
                     let mut bytes = Vec::new();
                     if items.len() < 15 {
@@ -747,25 +734,18 @@ mod table {
 
         mod later_logical_types {
             //! The variant, geometry and geography logical types, which
-            //! parquet 57 read and the pinned parquet 55 does not know, in the
-            //! shapes beyond the one column of each `unsupported-*` input (#3155). No
+            //! parquet 57 read and the pinned parquet 55 does not know (#3155). No
             //! writer the tests can call writes them, so these files are
-            //! authored here one Compact Protocol field at a time. Each field
-            //! is refused as `source_field_type_unsupported` with the stored
-            //! type that parquet 57 and pyarrow 26 give it, and each
-            //! annotation that parquet 57 refused leaves the file invalid.
+            //! authored here one Compact Protocol field at a time.
             use super::authored::{zigzag, Fields};
             use yamaa_adapters::parquet_source::{parse, Error};
 
-            /// One REQUIRED leaf column of an authored file: its path, its
-            /// physical type and the PLAIN bytes of its two values.
             struct Leaf {
                 path: &'static [&'static str],
                 physical: i64,
                 body: Vec<u8>,
             }
 
-            /// An INT64 leaf holding 1 and 2.
             fn int64(path: &'static [&'static str]) -> Leaf {
                 let body = [1i64, 2].iter().flat_map(|v| v.to_le_bytes()).collect();
                 Leaf {
@@ -791,9 +771,6 @@ mod table {
                 }
             }
 
-            /// A file of one row group of two rows of `leaves`, each in one
-            /// uncompressed PLAIN V1 page, under the schema elements
-            /// `schema`, the root first.
             fn container(schema: &[Vec<u8>], leaves: &[Leaf]) -> Vec<u8> {
                 let mut bytes = b"PAR1".to_vec();
                 let mut chunks = Vec::new();
@@ -850,7 +827,7 @@ mod table {
                 leaf.binary(4, name.as_bytes())
             }
 
-            /// A REQUIRED group element of `children` children.
+            /// A REQUIRED group element.
             fn group(name: &str, children: i64) -> Fields {
                 let group = Fields::default().integer(3, 5, 0);
                 group.binary(4, name.as_bytes()).integer(5, 5, children)
@@ -1020,12 +997,10 @@ mod table {
         }
 
         mod row_groups {
-            //! More row groups than an `i16` ordinal numbers (#2940), one
-            //! record per row group, as pyarrow and Polars write them with
-            //! `row_group_size=1`. The parquet crate's writer refuses
-            //! a 32,769th row group, so these files are authored here one
-            //! Compact Protocol field at a time. Expected cells are the values
-            //! the test writes, never read back from a candidate reader.
+            //! More row groups than an `i16` ordinal numbers (#2940), as
+            //! pyarrow and Polars write them with `row_group_size=1`. The
+            //! parquet crate's writer refuses a 32,769th row group, so these
+            //! files are authored here one Compact Protocol field at a time.
             use super::authored::{zigzag, Fields};
             use arrow_array::{ArrayRef, Int64Array, RecordBatch};
             use parquet::arrow::ArrowWriter;
@@ -1045,15 +1020,10 @@ mod table {
                 Polars,
             }
 
-            /// The value of record `row`: its index, missing in every seventh
-            /// record.
             fn value(row: usize) -> Option<i64> {
                 (row % 7 != 6).then_some(row as i64)
             }
 
-            /// `rows` records of one OPTIONAL INT64 field `RID` holding
-            /// `value`, in one-row row groups. Each row group is one
-            /// uncompressed PLAIN V1 page.
             fn file(rows: usize, ordinals: Ordinals) -> Vec<u8> {
                 let mut bytes = b"PAR1".to_vec();
                 let mut groups = Vec::with_capacity(rows);
@@ -1107,8 +1077,6 @@ mod table {
                 bytes
             }
 
-            /// The same records in one row group, written by the parquet
-            /// crate's Arrow writer.
             fn one_row_group(rows: usize) -> Vec<u8> {
                 let values: ArrayRef = Arc::new(Int64Array::from_iter((0..rows).map(value)));
                 let batch = RecordBatch::try_from_iter([("RID", values)]).unwrap();
@@ -1154,13 +1122,8 @@ mod table {
 
         mod integer_annotations {
             //! Integer fields with the physical types and annotations DuckDB,
-            //! pyarrow and Polars write (#2940), written here by the parquet
-            //! crate's writers. A textual schema names a converted type alone,
-            //! or a logical type with its converted type. A signed annotation
-            //! whose width fits the physical type reads as `int`, as does an
-            //! INT32 without an annotation; an unsigned one stays refused.
-            //! Expected cells are the values the test writes, never read back
-            //! from a candidate reader.
+            //! pyarrow and Polars write (#2940). A textual schema names a
+            //! converted type alone, or a logical type with its converted type.
             use super::authored::{zigzag, Fields};
             use arrow_array::{ArrayRef, Int16Array, Int32Array, Int8Array, RecordBatch};
             use parquet::{
@@ -1177,8 +1140,6 @@ mod table {
                 value::ColumnType,
             };
 
-            /// One row group holding `columns[i]` in field `i` of `schema`,
-            /// with a null for each `None`.
             fn write(schema: &str, columns: &[Vec<Option<i64>>]) -> Vec<u8> {
                 let schema = Arc::new(parse_message_type(schema).unwrap());
                 let optional: Vec<_> = schema
@@ -1214,13 +1175,11 @@ mod table {
                 bytes
             }
 
-            /// The least and greatest value of a signed width, a null and zero.
             fn extremes(bits: u32) -> Vec<Option<i64>> {
                 let greatest = i64::MAX >> (64 - bits);
                 vec![Some(-greatest - 1), None, Some(greatest), Some(0)]
             }
 
-            /// Every field reads as `int` and holds the values written.
             fn assert_int_cells(table: &ColumnTable, columns: &[Vec<Option<i64>>]) {
                 let kinds: Vec<_> = table.schema().columns().iter().map(|c| c.kind).collect();
                 assert_eq!(kinds, vec![ColumnType::Int; columns.len()]);
@@ -1338,10 +1297,10 @@ mod table {
                 }
             }
 
-            /// One REQUIRED field `F` of physical type `physical` (1 for INT32,
-            /// 2 for INT64), annotated by the logical type `Int(bits, signed)`
-            /// alone, holding `value` in one PLAIN page. The parquet crate's
-            /// writer refuses an annotation the physical type cannot carry.
+            /// A field of physical type `physical` (1 for INT32, 2 for INT64),
+            /// annotated by the logical type `Int(bits, signed)` alone. The
+            /// parquet crate's writer refuses an annotation the physical type
+            /// cannot carry.
             fn annotated(physical: i64, bits: u8, value: &[u8]) -> Vec<u8> {
                 // num_values; PLAIN; RLE definition and repetition levels.
                 let data = Fields::default().integer(1, 5, 1).integer(2, 5, 0);
@@ -1433,8 +1392,7 @@ mod table {
         mod schema_layouts {
             //! Files written here by the parquet crate's Arrow writer, whose Arrow
             //! schema hint names a view or dictionary layout. The stored Parquet
-            //! type still decides the column type (PARQUET-7). Expected cells are
-            //! authored here, never read back from a candidate reader.
+            //! type still decides the column type (PARQUET-7).
             use arrow_array::{
                 types::{
                     ArrowDictionaryKeyType, Int16Type, Int32Type, Int64Type, Int8Type, UInt16Type,
@@ -1460,8 +1418,6 @@ mod table {
                 value::ColumnType,
             };
 
-            /// Rows of every text column: a repeat, a null, an empty string and
-            /// a non-ASCII value.
             const TEXT: [Option<&str>; 6] = [
                 Some("b"),
                 None,
@@ -1471,16 +1427,12 @@ mod table {
                 Some("\u{3b2}"),
             ];
 
-            /// One column: its name, the array the writer stores and the type
-            /// the file's Arrow schema hint names.
             type Column = (&'static str, ArrayRef, DataType);
 
-            /// Write one batch, optionally dictionary-encoded, in pages of at
-            /// most two rows so a dictionary page serves several data pages.
-            /// The writer embeds its batch schema as the hint, but it cannot
-            /// store a dictionary of views, doubles, dates or timestamps. Where
-            /// a hinted type differs from its stored array, the hinted schema
-            /// replaces the writer's, through the encoder the writer uses itself.
+            /// Pages of at most two rows so a dictionary page serves several
+            /// data pages. The writer cannot store a dictionary of views,
+            /// doubles, dates or timestamps: where a hinted type differs from
+            /// its stored array, the hinted schema replaces the writer's.
             fn write(columns: &[Column], dictionary: bool) -> Vec<u8> {
                 let schema = |kind: fn(&Column) -> DataType| {
                     Schema::new(
@@ -1520,9 +1472,8 @@ mod table {
                 bytes
             }
 
-            /// The Arrow schema the parquet crate derives from the file, with
-            /// its hint applied: proof that each case reaches the reader with
-            /// the layout it names.
+            /// The Arrow schema the parquet crate derives from the file: proof
+            /// that each case reaches the reader with the layout it names.
             fn hinted(bytes: &[u8]) -> SchemaRef {
                 let bytes = bytes::Bytes::copy_from_slice(bytes);
                 ArrowReaderMetadata::load(&bytes, Default::default())
@@ -1531,7 +1482,6 @@ mod table {
                     .clone()
             }
 
-            /// `values` indexed by `keys`; a null key is a null row.
             fn dictionary<K: ArrowDictionaryKeyType>(
                 keys: &[Option<usize>],
                 values: &ArrayRef,
@@ -1543,9 +1493,7 @@ mod table {
                 Arc::new(DictionaryArray::<K>::try_new(keys, values.clone()).unwrap())
             }
 
-            /// Dictionaries under index type `K` of plain, large and view
-            /// strings, as (stored array, hinted type). A dictionary of views
-            /// stores the dictionary of plain strings.
+            /// A dictionary of views stores the dictionary of plain strings.
             fn keyed<K: ArrowDictionaryKeyType>(
                 keys: &[Option<usize>],
                 plain: &ArrayRef,
@@ -1561,10 +1509,8 @@ mod table {
                 ]
             }
 
-            /// Every Arrow layout of `TEXT`: the three string types, and a
-            /// dictionary of each under each index width. The second dictionary
-            /// entry is null, so a null row comes both from a null key and from
-            /// a key that selects the null entry.
+            /// The second dictionary entry is null, so a null row comes both
+            /// from a null key and from a key that selects the null entry.
             fn text_layouts() -> Vec<(ArrayRef, DataType)> {
                 let entries = [Some("b"), None, Some(""), Some("a"), Some("\u{3b2}")];
                 let plain: ArrayRef = Arc::new(StringArray::from(entries.to_vec()));

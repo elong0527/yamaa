@@ -1,5 +1,4 @@
 //! Static diagnostics of a refused project preparation over the approved resources.
-//! Installed bindings supply host capabilities only after this shared admission.
 use crate::{
     file_application::{self, Failure},
     file_project,
@@ -27,8 +26,6 @@ pub(crate) fn environment_path(environment: &str) -> Result<String, crate::file_
 fn refused(step: Step) -> Failure {
     file_application::rejected(step, Fault::IssueProjection)
 }
-/// The issues of a refused inherited preparation; an opaque host failure
-/// reports the projection fault of the preparation stage.
 fn inherited(
     error: &crate::specification_source::InheritanceError<crate::file_resources::Error>,
 ) -> Failure {
@@ -65,8 +62,6 @@ fn project_failure(error: &file_project::Error) -> Failure {
         file_project::Error::Environment(error) => environment_failure(error),
     }
 }
-/// The issues of a compilation the compiler refused: its findings, its
-/// unsupported uses, or the preparation fault that stopped it.
 fn compile_failure(run: &crate::specification_run::RejectedRun) -> Failure {
     match &run.rejection.error {
         PrepareError::Invalid(_) => {
@@ -136,8 +131,8 @@ fn environment_projection_failure(error: crate::project_environment_diagnostics:
         _ => refused(Step::Environment),
     }
 }
-/// The issues of a refused workflow preparation, such as a project file that
-/// cannot be captured, exactly as a check of a specification reports them.
+/// The issues of a refused workflow preparation, exactly as a check of a
+/// specification reports them.
 pub fn workflow_rejection(error: &crate::file_workflow::Error) -> Failure {
     file_application::collect(workflow_issues(error))
 }
@@ -151,8 +146,6 @@ fn workflow_issues(error: &crate::file_workflow::Error) -> Failure {
     })
 }
 
-/// Selected preparation retains the original owner in the caller. Diagnostic
-/// projection is complete and bounded; no feature dispatch depends on failure.
 pub fn selection_failure(error: &crate::file_workflow::SelectionError) -> Failure {
     match error {
         crate::file_workflow::SelectionError::Preparation(error) => workflow_issues(error),
@@ -168,9 +161,6 @@ fn workflow_failure(error: &crate::file_workflow::Error) -> Failure {
         W::Entry(entry) => entry_failure(entry.error()),
     }
 }
-/// Entry failures that the static projection does not own keep their typed
-/// cause: the caller's own path, resource and limit facts, or the named
-/// boundary.
 fn entry_failure(error: &crate::file_entry::Error) -> Failure {
     use crate::{file_entry::Error as E, file_preparation::Error as D};
     match error {
@@ -191,8 +181,7 @@ fn entry_failure(error: &crate::file_entry::Error) -> Failure {
     }
 }
 // Semantic findings have already passed the complete static preflight. These
-// entry failures keep only bounded refusals and fixed boundary codes, without
-// cloning source bytes or an inherited arena. Opaque transport causes remain retained.
+// entry failures keep only bounded refusals and fixed boundary codes.
 fn preparation_boundary(
     error: &crate::specification_source::InheritanceError<crate::file_resources::Error>,
 ) -> Failure {
@@ -220,8 +209,6 @@ fn preparation_boundary(
     inherited(error)
 }
 
-/// A static issue projection refusal retains the exact original preparation
-/// error beside it.
 #[derive(Debug)]
 pub enum IssueError<'a> {
     Original(&'a crate::file_workflow::Error),
@@ -306,8 +293,6 @@ fn inheritance_issues<'a>(
     if !language_findings(cause) {
         return Err(IssueError::Original(owner));
     }
-    // Typed cause selection precedes projection; only language findings are
-    // kept, and any other refusal stays with its original owner.
     match diagnostics::inheritance_failure_ref(cause) {
         Ok(Rejection::Invalid(findings) | Rejection::Unsupported(findings))
             if findings.is_empty() =>
@@ -319,8 +304,6 @@ fn inheritance_issues<'a>(
     }
 }
 
-/// Whether `cause` is refused for language findings, which the static
-/// projection reports; any other refusal stays with its original owner.
 fn language_findings(
     cause: &crate::specification_source::InheritanceError<crate::file_resources::Error>,
 ) -> bool {

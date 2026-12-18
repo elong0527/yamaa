@@ -1,7 +1,7 @@
 //! Capability controls also run when no document or storage reader is selected.
 //!
 //! The seam is the adapters built with a subset of their features, which the
-//! benchmark reader and the host fixtures never run: they build every reader.
+//! benchmark reader and the host fixtures never run.
 //! This file is its own binary, which `tools/ci/format_features.py` runs.
 #[allow(dead_code)]
 #[path = "support/scratch.rs"]
@@ -30,7 +30,6 @@ fn source(profile: SourceProfile) -> SourceDeclaration {
     }
 }
 
-/// An omitted reader is an engine fault naming its step and closed code.
 #[cfg(not(all(feature = "yaml", feature = "parquet", feature = "odm")))]
 fn assert_fault(
     rejection: yamaa_adapters::specification_diagnostics::Rejection,

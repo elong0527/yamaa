@@ -1,13 +1,9 @@
 //! Encoder contracts: the Define-XML document and the transport files the
 //! adapters write over a composed study, and the refusals only an encoder
 //! raises (DEFINE-24, DEFINE-25, XPT-10). Each test calls an encoder over a
-//! study composed in memory, the seam its first comment names; the define
-//! route's cases (the application suite's
-//! `fixtures/diagnostics/shared_define.json`) reach the
-//! encoders only through a project's whole composition from files (#3778).
+//! study composed in memory; the define route's cases reach the encoders
+//! only through a project's whole composition from files (#3778).
 mod submission_encoders {
-    /// Studies composed from independently authored trees, as core's
-    /// composition tests compose them.
     mod fixture {
         pub(crate) use crate::support::document::Tree;
         pub(crate) use crate::support::roots as rt;
@@ -102,7 +98,6 @@ mod submission_encoders {
                 ),
             ])
         }
-        /// Compose the project's first section over `docs`.
         pub(crate) fn compose(
             project: Tree,
             docs: Vec<Tree>,
@@ -141,8 +136,8 @@ mod submission_encoders {
             compose(project, vec![spec], catalogue, "2026-09-30T00:00:00")
         }
 
-        /// Held rows of one typed column; a declared row count may exceed the
-        /// cells when only the file geometry is inspected.
+        /// A declared row count may exceed the cells when only the file
+        /// geometry is inspected.
         pub(crate) struct Rows {
             pub(crate) schema: TableSchema,
             pub(crate) rows: usize,
@@ -193,10 +188,8 @@ mod submission_encoders {
         }
 
         /// Seam: the Define-XML encoder's own finding over a study composed
-        /// in memory; the define route's issue for such a label is the
-        /// `public-define` host fixture's `column-label` case. DEFINE-24: a
-        /// tab in a column label is refused where the label is written,
-        /// naming the label's spec path.
+        /// in memory. DEFINE-24: a tab in a column label is refused where the
+        /// label is written, naming the label's spec path.
         #[test]
         fn a_tab_in_generated_text_is_untransportable_at_the_field_that_holds_it() {
             let mut spec = specification();
@@ -208,13 +201,11 @@ mod submission_encoders {
             };
             assert_eq!(finding.code, ConditionCode::SubmissionXmlWhitespace);
             assert_eq!(finding.definition().rule, Some("DEFINE-24"), "{finding:?}");
-            // The label of the section's first listing's column VALUE.
             assert_eq!(finding.path, "sdtm.specs[0].columns.VALUE.label");
             assert_eq!(
                 detail(finding),
                 &JsonValue::String("forbidden XML whitespace".into())
             );
-            // The label writes a tab, which the finding names.
             assert_eq!(
                 finding.context["whitespace"],
                 JsonValue::String("tab".into())
@@ -223,8 +214,7 @@ mod submission_encoders {
         }
 
         /// Seam: the encoder's schema check over a composed study whose
-        /// creation time the define route refuses before it composes
-        /// (`shared_define.json::a_creation_date_without_its_time_is_refused`),
+        /// creation time the define route refuses before it composes,
         /// so no case reaches it. DEFINE-25: a creation time outside the
         /// schema's whole-second civil datetime is refused before any byte is
         /// written.
@@ -327,11 +317,7 @@ mod submission_encoders {
         }
     }
 
-    /// Value-level metadata as the document writes it (DEFINE-27): one
-    /// value list per column, its ordered item and where-clause references,
-    /// and identifiers that survive reordering. Each test renders a study
-    /// composed in memory from a document tree (`submission_composition`),
-    /// not a project's composition from files, which is the define route's.
+    /// Value-level metadata as the document writes it (DEFINE-27).
     mod value_level {
         use yamaa_core::{
             front_end::v1,
@@ -405,8 +391,6 @@ mod submission_encoders {
             ]);
             a.finish(root)
         }
-        /// One entry of `LBORRESU`, in the order the case lists them: its id,
-        /// its where clause and its origin source.
         struct Written<'a> {
             id: &'a str,
             clause: Vec<(&'a str, Vec<&'a str>)>,
@@ -708,8 +692,7 @@ mod submission_encoders {
         }
     }
 
-    /// XPT-10 over held published rows, after core admitted every value and
-    /// measured the transport lengths.
+    /// XPT-10 over held published rows.
     mod xpt {
         use super::fixture::*;
         use yamaa_adapters::submission_xpt::{admit, document};
@@ -775,8 +758,6 @@ mod submission_encoders {
                 ]
                 .into()
             );
-            // A last row that is not blank is admitted, and so is a file of
-            // exactly 5,000,000,000 bytes.
             let present = rows(
                 ColumnType::Str,
                 vec![Value::Missing, Value::Str("A".into())],

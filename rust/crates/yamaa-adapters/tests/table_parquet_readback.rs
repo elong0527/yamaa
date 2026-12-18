@@ -2,16 +2,6 @@
 //! Saved Parquet values: a saved file promises what it reads back as, not
 //! its bytes (D305 on #4184, PARQUET-4).
 //!
-//! These tests save authored tables through the artifact encoder
-//! (`src/parquet_artifact/encode.rs`) and read them back with parquet
-//! 55.2.0, the test-only oracle: every field name, row, null and value comes
-//! back, each float bit for bit, whole or saved a partition at a time (D264).
-//! The tables cross the definition levels' runs (a group of eight, a
-//! bit-packed run of 63 groups), the row group of 131,072 rows, a data page's
-//! 1 MiB of values and the dictionary's 1 MiB bound, the layout the encoder
-//! documents. Each table lends itself to threads, and is saved on four as on
-//! one, byte for byte (#4220).
-//!
 //! The seam is the encoder's saved file read by an independent reader; the
 //! benchmark reader and the host fixtures read Parquet through the engine's
 //! own reader.
@@ -37,9 +27,8 @@ use yamaa_core::{
     value::{ColumnType, Value},
 };
 
-/// One authored cell as a reader sees it: a date in days and a datetime in
-/// microseconds from 1970-01-01, a time in microseconds from midnight, and a
-/// float as its bits.
+/// A date in days and a datetime in microseconds from 1970-01-01, a time in
+/// microseconds from midnight, and a float as its bits.
 #[derive(Clone, Debug, PartialEq)]
 enum Cell {
     Missing,
@@ -56,7 +45,6 @@ impl Cell {
         Self::Float(value.to_bits())
     }
 
-    /// The engine value the cell holds.
     fn value(&self) -> Value {
         match self {
             Cell::Missing => Value::Missing,
@@ -73,7 +61,6 @@ impl Cell {
         }
     }
 
-    /// The cell row `row` of a read array holds, by the array's type.
     fn read(array: &dyn Array, row: usize) -> Self {
         fn at<T: 'static>(array: &dyn Array) -> &T {
             array
@@ -103,7 +90,6 @@ impl Cell {
     }
 }
 
-/// An authored table: its columns and the cells of each row.
 struct Table {
     schema: TableSchema,
     rows: Vec<Vec<Value>>,
@@ -163,8 +149,6 @@ const COLUMNS: [(&str, ColumnType); 6] = [
     ("time", ColumnType::Time),
 ];
 
-/// The field names and rows that a saved file reads back as, and its
-/// metadata.
 fn read_back(saved: Vec<u8>) -> (Vec<String>, Vec<Vec<Cell>>, ParquetMetaData) {
     let builder = ParquetRecordBatchReaderBuilder::try_new(Bytes::from(saved)).unwrap();
     let metadata = builder.metadata().as_ref().clone();
@@ -191,8 +175,7 @@ fn read_back(saved: Vec<u8>) -> (Vec<String>, Vec<Vec<Cell>>, ParquetMetaData) {
     (names, rows, metadata)
 }
 
-/// Consecutive ranges of `size` rows over `rows`, the last holding the rest;
-/// one empty range for no rows.
+/// Consecutive ranges of `size` rows over `rows`; one empty range for no rows.
 fn partitions(rows: usize, size: usize) -> Vec<Range<usize>> {
     (0..rows.max(1))
         .step_by(size)
@@ -308,8 +291,6 @@ fn missing(pattern: usize, row: usize, state: &mut u64) -> bool {
     }
 }
 
-/// The present cell of column `kind` at `row`: text of a few repeated
-/// values, and numbers and temporals from integer arithmetic.
 fn present(kind: ColumnType, row: usize) -> Cell {
     let n = row as i64 - 700;
     match kind {

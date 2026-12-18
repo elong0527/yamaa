@@ -1,8 +1,6 @@
-//! Project operations over the specifications a project file lists: their
-//! names, the run scope and producer-first order of a project run, and the
-//! project findings. Specifications still check and build through the
-//! ordinary entry one at a time; this module reads only the project file and
-//! specification metadata.
+//! Project operations over the specifications a project file lists.
+//! Specifications still check and build through the ordinary entry one at a
+//! time; this module reads only the project file and specification metadata.
 use crate::{
     file_resources::{same_location, same_spelling, Error as ResourceError, Resources},
     issue_location::Locator,
@@ -17,8 +15,6 @@ use yamaa_core::project_function::Language;
 use yamaa_core::project_scope as scope;
 use yamaa_core::schema::{Document, DocumentNode as N};
 
-/// A file location together with the path its specification wrote and the
-/// layer that wrote it.
 #[derive(Clone, Debug)]
 struct Located {
     location: String,
@@ -33,16 +29,12 @@ struct Input {
     schema: Option<Schema>,
 }
 
-/// An input's `schema` link: the identity of the producer it names and of the
-/// layer that wrote it.
 #[derive(Clone, Debug)]
 struct Schema {
     producer: String,
     source: String,
 }
 
-/// An in-scope producer link: the consuming input, the producer listing and
-/// the layer that wrote the input's `schema`.
 #[derive(Clone, Debug)]
 struct Link {
     dataset: String,
@@ -50,15 +42,13 @@ struct Link {
     source: String,
 }
 
-/// One specification a section lists, with the metadata project operations
-/// read from it. A listing that cannot be read keeps its location and the
-/// findings that explain it, and has no name; one whose specification cannot
-/// be prepared keeps the `domain` its own file writes as its name.
+/// A listing that cannot be read keeps its location and the findings that
+/// explain it, and has no name; one whose specification cannot be prepared
+/// keeps the `domain` its own file writes as its name.
 #[derive(Clone, Debug)]
 pub struct Listed {
     section: Submission,
     index: usize,
-    /// The path as the project file writes it.
     written: String,
     location: String,
     identity: Option<String>,
@@ -66,15 +56,10 @@ pub struct Listed {
     inputs: Vec<Input>,
     output: Option<Located>,
     report: Option<Located>,
-    /// Findings that fail the listing before its specification is read.
     failure: Vec<Diagnostic>,
-    /// The origins its section's Define-XML 2.0 document cannot record
-    /// (DEFINE-29), which a project check reports (PROJECT-7).
     unrepresentable: Vec<Diagnostic>,
 }
 impl Listed {
-    /// The listing at `section.specs[index]`, which writes `written`, before
-    /// its specification is read.
     fn unread(section: Submission, index: usize, written: String) -> Self {
         Self {
             section,
@@ -99,23 +84,18 @@ impl Listed {
     pub fn written(&self) -> &str {
         &self.written
     }
-    /// The canonical identity of the specification, or its location when the
-    /// specification could not be read.
     pub fn identity(&self) -> &str {
         self.identity.as_deref().unwrap_or(&self.location)
     }
-    /// The specification's `domain`, its name in the project.
     pub fn name(&self) -> Option<&str> {
         self.name.as_deref()
     }
     pub fn section(&self) -> Submission {
         self.section
     }
-    /// The project path of the listing, such as `sdtm.specs[0]`.
     pub fn listing(&self) -> String {
         format!("{}.specs[{}]", scope::key(self.section), self.index)
     }
-    /// The location of the primary artifact `output.path` names.
     pub fn artifact_location(&self) -> Option<&str> {
         self.output.as_ref().map(|output| output.location.as_str())
     }
@@ -128,21 +108,16 @@ impl Listed {
     }
 }
 
-/// One project file with every specification its sections list.
 pub struct Project {
     identity: String,
     /// Declared sections in run order, each with whether it names `define`.
     sections: Vec<(Submission, bool)>,
-    /// Every listing, in section run order and then listing order.
     listed: Vec<Listed>,
-    /// The project file, the files it reads and each listed specification
-    /// that was read: what locates the project findings (P-ISSUE-1).
     locator: Arc<Locator>,
 }
 
 /// Name `entry` as the listed specification an issue belongs to, and as the
-/// document it comes from when the issue names none, as multi-specification
-/// checks do.
+/// document it comes from when the issue names none.
 pub fn identify(issues: &mut [Diagnostic], entry: &str) {
     for issue in issues {
         for key in ["source", "entry"] {
@@ -178,12 +153,11 @@ fn text(document: &Document, node: usize) -> Option<&str> {
     }
 }
 
-/// The refusal of the specification a project lists at `listing` as
-/// `written`. A path its written form refuses, or one that reaches no entry,
-/// a directory or another entry that is not a regular file, or a link, fails
-/// with its file rule's condition at the listing, naming the path as written,
-/// as a listed function or codelist file does (FILE-11, #3030 D107); any
-/// other failure stays the opaque resource refusal there.
+/// A path its written form refuses, or one that reaches no entry, a directory
+/// or another entry that is not a regular file, or a link, fails with its file
+/// rule's condition at the listing, naming the path as written, as a listed
+/// function or codelist file does (FILE-11, #3030 D107); any other failure
+/// stays the opaque resource refusal there.
 fn listing_failure(listing: &str, written: &str, error: &ResourceError) -> Vec<Diagnostic> {
     use yamaa_core::resource::ResourceFailure as R;
     if let Some(
@@ -208,11 +182,8 @@ fn listing_failure(listing: &str, written: &str, error: &ResourceError) -> Vec<D
 }
 
 impl Project {
-    /// Capture the project file and read every listed specification's name,
-    /// links and output files, all through `resolver`: the caller's, or the
-    /// local file resolver without one. A project file that cannot be
-    /// captured fails with the findings a check of a specification with it
-    /// reports.
+    /// A project file that cannot be captured fails with the findings a check
+    /// of a specification with it reports.
     pub fn read(
         project: &str,
         host: Option<Language>,
@@ -221,8 +192,6 @@ impl Project {
         Self::read_located(project, host, resolver).map_err(|(issues, _)| issues)
     }
 
-    /// [`Project::read`], whose refusal keeps the locator of its findings:
-    /// the files it read before it stopped (P-ISSUE-1).
     pub fn read_located(
         project: &str,
         host: Option<Language>,
@@ -231,7 +200,6 @@ impl Project {
         Self::read_to(project, host, resolver, Depth::Listing)
     }
 
-    /// Capture the project file and read each listing to `depth`.
     fn read_to(
         project: &str,
         host: Option<Language>,
@@ -280,8 +248,6 @@ impl Project {
                 written.push((section, index, spec.text.clone()));
             }
         }
-        // A project reads the header of each specification it lists at the
-        // listing (SCHEMA-2).
         let (listed, documents): (Vec<_>, Vec<_>) = written
             .into_iter()
             .map(|(section, index, written)| {
@@ -313,13 +279,10 @@ impl Project {
         })
     }
 
-    /// What locates the project findings: the project file, the files it
-    /// reads and each listed specification that was read (P-ISSUE-1).
     pub fn locator(&self) -> &Arc<Locator> {
         &self.locator
     }
 
-    /// The project file's canonical identity.
     pub fn identity(&self) -> &str {
         &self.identity
     }
@@ -331,7 +294,6 @@ impl Project {
     pub fn sections(&self) -> impl Iterator<Item = Submission> + '_ {
         self.sections.iter().map(|(section, _)| *section)
     }
-    /// Declared sections that name `define`, in run order.
     pub fn define_sections(&self) -> impl Iterator<Item = Submission> + '_ {
         self.sections
             .iter()
@@ -339,12 +301,10 @@ impl Project {
             .map(|(section, _)| *section)
     }
 
-    /// One finding for each name that two or more listings share.
     pub fn duplicates(&self) -> Vec<Diagnostic> {
         duplicates(&self.identity, &self.listed)
     }
 
-    /// The listings of one section, or of every declared section in run order.
     pub fn scope(&self, section: Option<Submission>) -> Vec<usize> {
         (0..self.listed.len())
             .filter(|&index| section.is_none_or(|section| self.listed[index].section == section))
@@ -352,10 +312,7 @@ impl Project {
     }
 
     /// The project findings a project check adds to its specifications'
-    /// findings: shared names, inputs that read a listed artifact without a
-    /// link, files that two listed specifications would both write, and the
-    /// links that close a producer cycle, as a run of every section orders
-    /// them ([`Self::plan`]).
+    /// findings.
     pub fn check_findings(&self) -> Vec<Diagnostic> {
         let all = self.scope(None);
         let mut issues = self.duplicates();
@@ -443,9 +400,8 @@ impl Project {
     }
 
     /// Each member's links to its in-scope producers, by position in
-    /// `members`, and the run order of `members` producer first, with the
-    /// cycles that leave part of it unordered: one ordering, which a project
-    /// check and a run plan share.
+    /// `members`, and the run order of `members` producer first: one ordering,
+    /// which a project check and a run plan share.
     fn ordered(&self, members: &[usize]) -> (Vec<Vec<Link>>, scope::Order) {
         let position = |key: &str| {
             members
@@ -485,10 +441,9 @@ impl Project {
         (links, order)
     }
 
-    /// One `producer_workflow_cycle` finding for each member on each cycle
-    /// of `cycles`, with the member's position in `members`, at the link
-    /// that reaches the next member of its cycle (PROJECT-8), naming the
-    /// layer that wrote that link as its source.
+    /// One finding for each member on each cycle, at the link that reaches the
+    /// next member of its cycle (PROJECT-8), naming the layer that wrote that
+    /// link as its source.
     fn cycle_findings(
         &self,
         members: &[usize],
@@ -522,9 +477,6 @@ impl Project {
         findings
     }
 
-    /// The run scope of one section, or of every declared section, ordered
-    /// producer first, with the findings that fail a specification before it
-    /// builds and the project findings that refuse the whole run.
     pub fn plan(&self, section: Option<Submission>) -> Plan {
         let members = self.scope(section);
         let mut refusal = self.duplicates();
@@ -563,14 +515,12 @@ impl Project {
 }
 
 /// A project file with the name of every specification its sections list,
-/// read only as far as selecting one by its name needs (#4213): a listed
-/// specification whose own file writes its `domain` is named without being
-/// prepared. Its names and their refusals are those [`Project::read`] gives,
-/// located in the project file as it locates them.
+/// read only as far as selecting one by its name needs (#4213). Its names and
+/// their refusals are those [`Project::read`] gives, located in the project
+/// file as it locates them.
 pub struct Names(Project);
 
 impl Names {
-    /// [`Project::read_located`], reading each listing for its name alone.
     pub fn read_located(
         project: &str,
         host: Option<Language>,
@@ -578,16 +528,12 @@ impl Names {
     ) -> Result<Self, (Vec<Diagnostic>, Locator)> {
         Project::read_to(project, host, resolver, Depth::Name).map(Self)
     }
-    /// What locates the project findings; see [`Project::locator`].
     pub fn locator(&self) -> &Arc<Locator> {
         &self.0.locator
     }
-    /// See [`Project::duplicates`].
     pub fn duplicates(&self) -> Vec<Diagnostic> {
         self.0.duplicates()
     }
-    /// The listing named `name`, or the finding that lists the names the
-    /// project defines.
     pub fn find(&self, name: &str) -> Result<&Listed, Vec<Diagnostic>> {
         let listed = &self.0.listed;
         listed
@@ -607,8 +553,6 @@ impl Names {
     }
 }
 
-/// One finding for each name that two or more of `listed` share, in the
-/// project file `project`.
 fn duplicates(project: &str, listed: &[Listed]) -> Vec<Diagnostic> {
     let mut names = listed
         .iter()
@@ -634,21 +578,15 @@ fn duplicates(project: &str, listed: &[Listed]) -> Vec<Diagnostic> {
     issues
 }
 
-/// How far a project reads each specification it lists.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Depth {
-    /// Everything project operations read: the name, links and output files,
-    /// from the prepared specification.
     Listing,
-    /// Only the name, which selecting a specification by it needs (#4213).
     Name,
 }
 
-/// Read the specification `listed` names, unread, to `depth`. A 1.0 project
-/// reads its header at the listing first
-/// ([`crate::file_preparation::read_header`], SCHEMA-2): a version the engine
-/// does not read, or another type, is the listing's own finding, as a listed
-/// function or codelist file's is.
+/// A 1.0 project reads the header at the listing first (SCHEMA-2): a version
+/// the engine does not read, or another type, is the listing's own finding,
+/// as a listed function or codelist file's is.
 ///
 /// Its name is the `domain` its own file writes, which no parent or fragment
 /// replaces (LAYER-3, LAYER-5), or else the `domain` of the prepared
@@ -798,21 +736,19 @@ fn unrepresentable(
         .collect()
 }
 
-/// The `domain` the listed file itself writes, read without preparing it: the
-/// name of a listing whose specification cannot be prepared. A `domain` only
-/// a parent layer supplies is not read, so such a listing has no name.
+/// The `domain` the listed file itself writes, read without preparing it. A
+/// `domain` only a parent layer supplies is not read, so such a listing has no
+/// name.
 fn written_name(resources: &mut Resources, project: &str, written: &str) -> Option<String> {
     let (bytes, _) = resources.capture_metadata_from(project, written).ok()?;
     domain(&crate::yaml_decode::decode_yaml(&bytes).ok()?.document)
 }
 
-/// The `domain` text `model` writes at its root.
 fn domain(model: &Document) -> Option<String> {
     let node = model.field(model.root(), "domain")?;
     text(model, node).map(str::to_owned)
 }
 
-/// One specification of a run scope, in run order.
 #[derive(Clone, Debug)]
 pub struct Step {
     listed: usize,
@@ -821,7 +757,6 @@ pub struct Step {
     refused: Vec<Diagnostic>,
 }
 impl Step {
-    /// The listing this step runs.
     pub fn listed(&self) -> usize {
         self.listed
     }
@@ -829,14 +764,11 @@ impl Step {
     pub fn refused(&self) -> &[Diagnostic] {
         &self.refused
     }
-    /// The run-scope producers this specification reads, by listing.
     pub fn producers(&self) -> impl Iterator<Item = usize> + '_ {
         self.producers.iter().map(|link| link.producer)
     }
-    /// Each in-scope producer link: the producer's listing and the
-    /// `producer_not_completed` finding the specification reports when that
-    /// producer did not complete, naming the consumer as its entry and the
-    /// layer that wrote the link as its source.
+    /// Each producer's listing and the `producer_not_completed` finding the
+    /// specification reports when that producer did not complete.
     pub fn links(&self, project: &Project) -> Vec<(usize, Diagnostic)> {
         let consumer = project.listed[self.listed].identity();
         self.producers
@@ -853,8 +785,6 @@ impl Step {
             })
             .collect()
     }
-    /// One `producer_not_completed` finding for each link whose producer
-    /// `failed` reports, naming the consumer as their entry.
     pub fn blocked(&self, project: &Project, failed: impl Fn(usize) -> bool) -> Vec<Diagnostic> {
         self.links(project)
             .into_iter()
@@ -880,8 +810,6 @@ impl Plan {
     }
 }
 
-/// Stack run reports in the given order into one table with the run report's
-/// columns; no report gives the columns without rows.
 pub fn stack_reports(reports: &[&PublicTable]) -> Result<PublicTable, Vec<Diagnostic>> {
     let refused = || crate::file_application::rejected(issue::Step::Report, Fault::ReportStack);
     if reports.is_empty() {

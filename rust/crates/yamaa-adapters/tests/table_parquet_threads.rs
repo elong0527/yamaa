@@ -1,20 +1,17 @@
 #![cfg(feature = "parquet")]
-//! Saved Parquet files under the run's threads (#4220): the writer encodes
-//! up to `threads` row groups at once when the table lends itself to threads
-//! (`TableAccess::shared`) and appends them in row-group order, so a file
-//! saved on several threads is byte for byte the file one thread saves, its
+//! Saved Parquet files under the run's threads (#4220): a file saved on
+//! several threads is byte for byte the file one thread saves, its
 //! partitions end at the same bytes, and its first refusal is the one-thread
 //! write's.
 //!
 //! The seam is the writer's thread count, which no fixture can name: the
 //! benchmarks and the host fixtures save through the run, whose threads the
-//! machine sets. The expected refusals follow the write the encoder documents
-//! (`src/parquet_artifact/encode.rs`): the projection first; then the row
-//! groups in order, each a column at a time in projection order, each column
-//! over its rows in order; each partition admitted when the write reaches
-//! it, after the row groups full before it; and rows held until their row
-//! group is full, so a refused partition ends the write before the row group
-//! it would have filled.
+//! machine sets. The expected refusals follow the write the encoder documents:
+//! the projection first; then the row groups in order, each a column at a
+//! time in projection order, each column over its rows in order; each
+//! partition admitted when the write reaches it, after the row groups full
+//! before it; and rows held until their row group is full, so a refused
+//! partition ends the write before the row group it would have filled.
 use std::{num::NonZeroUsize, ops::Range, rc::Rc};
 use yamaa_adapters::{
     column_table::{Column, ColumnTable},
@@ -44,8 +41,6 @@ fn threads(count: usize) -> NonZeroUsize {
     NonZeroUsize::new(count).unwrap()
 }
 
-/// The cell of column `kind` at `row`: missing at the column's own period,
-/// else text of three values, or a number or temporal from the row.
 fn value(kind: ColumnType, row: usize) -> ValueRef<'static> {
     let n = row as i64;
     let (period, phase) = match kind {
@@ -71,10 +66,10 @@ fn value(kind: ColumnType, row: usize) -> ValueRef<'static> {
     }
 }
 
-/// A table of `rows` rows of [`COLUMNS`] whose cells are computed from their
-/// rows, so that it can pass several row groups without holding them. Each cell `refused` names is refused with its coordinates,
-/// as an error that cannot leave the thread that raised it (`Rc` is not
-/// `Send`). It lends itself to threads.
+/// A table whose cells are computed from their rows, so that it can pass
+/// several row groups without holding them. Each cell `refused` names is
+/// refused with its coordinates, as an error that cannot leave the thread
+/// that raised it (`Rc` is not `Send`).
 struct Computed {
     schema: TableSchema,
     rows: usize,
@@ -90,7 +85,6 @@ impl Computed {
         }
     }
 
-    /// The same values held in columns, which a port lends whole.
     fn lent(&self) -> ColumnTable {
         let columns = COLUMNS
             .iter()
@@ -128,7 +122,6 @@ impl TableAccess for Computed {
     }
 }
 
-/// Consecutive ranges of `size` rows over `rows`, the last holding the rest.
 fn partitions(rows: usize, size: usize) -> Vec<Range<usize>> {
     (0..rows)
         .step_by(size)
@@ -137,10 +130,8 @@ fn partitions(rows: usize, size: usize) -> Vec<Range<usize>> {
 }
 
 /// A table of five full row groups and a sixth of 1,000 rows, more than
-/// four threads take at once, is saved on four threads as on one: the same
-/// bytes, its partitions ending at the same bytes, read through its cells or
-/// through the column views a port lends, saved whole and in partitions that
-/// divide row groups. (The readback tables cross every column type.)
+/// four threads take at once, is saved on four threads as on one. (The
+/// readback tables cross every column type.)
 #[test]
 fn a_file_saved_on_four_threads_is_the_file_one_thread_saves() {
     let rows = 5 * GROUP + 1_000;
@@ -161,8 +152,6 @@ fn a_file_saved_on_four_threads_is_the_file_one_thread_saves() {
     }
 }
 
-/// One write's refusal: the table's rows and refused cells, the projection
-/// and partitions saved, and the refusal the write meets first.
 struct Refusal {
     label: &'static str,
     rows: usize,
@@ -173,7 +162,7 @@ struct Refusal {
 }
 
 /// Each refusal comes as the one-thread write orders it (the module states
-/// the order), on one thread and on four.
+/// the order).
 #[test]
 fn a_write_on_four_threads_is_refused_as_the_write_on_one_is() {
     let cell = |row, column| Err(Error::Cell(CellError::Access(Rc::new((row, column)))));

@@ -1,25 +1,11 @@
 //! One save: every file a save writes, across every member of an outcome,
 //! opened for writing, staged beside its target, then committed in order.
-//!
-//! A target is a physical file under the local file resolver, or an object a
-//! caller's resolver names. [`stage`] opens every target first, so a target
-//! that cannot be written, or two files that name one target, stop the save
-//! before anything is staged; it then stages every file completely. A run's
-//! output encoded a partition at a time (D264) is staged so too: the file
-//! publisher opens its staged file once and appends each partition, and
-//! [`stage_with`] is asked between two partitions, where a save polls its
-//! cancellation.
-//! [`Staged::commit`] replaces each target in order. The first file that
-//! cannot replace its target stops the save there: the files before it stay
-//! replaced, and every staged file after it is removed. Between staging and
-//! the first commit nothing is visible at any target, so a save stopped there
-//! writes nothing (D74).
+//! Between staging and the first commit nothing is visible at any target, so a
+//! save stopped there writes nothing (D74).
 //!
 //! Each file goes through the engine's one publisher port, the adapters'
-//! `publisher` (#3030 section 2.10). Every save writes through it, as does a
-//! saved table, and a submission composition admits its targets through
-//! `AnchoredTarget` before it is held. The files come encoded: a run's result
-//! and a composition hold their bytes, and a save never encodes again.
+//! `publisher` (#3030 section 2.10). The files come encoded: a save never
+//! encodes again.
 use crate::file_publication as file;
 use std::{
     any::Any,
@@ -29,10 +15,9 @@ use yamaa_adapters::publisher::{
     keeping, AnchoredTarget, Interruption, Leftover, Publisher, Staging,
 };
 
-/// One file a save writes: its target, the path its specification or project
-/// file wrote, its complete bytes, and where each partition of them ends,
-/// the last at their length, for a file published a partition at a time
-/// (D264); none for a file published whole.
+/// `partitions` holds where each partition of the bytes ends, the last at their
+/// length, for a file published a partition at a time (D264); none for a file
+/// published whole.
 pub struct File<'a> {
     pub(crate) target: &'a AnchoredTarget,
     pub(crate) written: &'a str,
@@ -40,7 +25,6 @@ pub struct File<'a> {
     pub(crate) partitions: &'a [usize],
 }
 impl File<'_> {
-    /// The path the save reports for the file once written.
     pub fn path(&self) -> &str {
         self.target.path()
     }
@@ -55,18 +39,14 @@ pub struct Stop {
     pub cause: Cause,
 }
 pub enum Cause {
-    /// The file's target cannot be written.
     Target(file::Error),
-    /// The file names the target of the earlier file at this position.
-    Collision { earlier: usize },
-    /// The file could not be staged.
+    Collision {
+        earlier: usize,
+    },
     Stage(file::Error),
     /// The save was cancelled between two partitions of the file (D264).
     Cancelled,
-    /// The file could not replace its target.
     Commit(file::Error),
-    /// A caller's resolver unwound while staging or committing the file; the
-    /// original payload is kept.
     Unwind(Box<dyn Any + Send>),
 }
 impl std::fmt::Debug for Cause {
@@ -85,8 +65,7 @@ impl std::fmt::Debug for Cause {
     }
 }
 
-/// One staged file with the publisher that staged it. Dropping it before it is
-/// committed removes it.
+/// Dropping it before it is committed removes it.
 struct StagedFile {
     publisher: Publisher,
     staging: Option<Staging>,
@@ -99,9 +78,8 @@ impl Drop for StagedFile {
         }
     }
 }
-/// Every file of one save, staged beside its target in save order and not yet
-/// visible. Dropping it removes every staged file; the save's directory locks
-/// are released after the last file is committed or removed.
+/// Dropping it removes every staged file; the save's directory locks are
+/// released after the last file is committed or removed.
 pub struct Staged {
     files: Vec<StagedFile>,
     locks: file::Locks,
@@ -117,8 +95,7 @@ pub fn stage(files: &[File<'_>]) -> Result<Staged, Stop> {
 
 /// [`stage`], calling `between` before each partition of a file after its
 /// first, with the file's position in save order and the partition's
-/// (D264): a save polls its cancellation there, and a test injects a
-/// failure. A cancellation or a failure stops the save there, before any
+/// (D264). A cancellation or a failure stops the save there, before any
 /// target is replaced: the file's partial staged file and every file
 /// already staged are removed.
 pub fn stage_with(
@@ -186,7 +163,7 @@ impl Staged {
         self.commit_with(|_| Ok(()))
     }
     /// [`Self::commit`], first calling `before` with each file's position;
-    /// an error it returns fails that file's commit, as a test injects one.
+    /// an error it returns fails that file's commit.
     pub fn commit_with(
         mut self,
         mut before: impl FnMut(usize) -> Result<(), file::Error>,
@@ -222,12 +199,10 @@ impl Staged {
         }
         Ok(paths)
     }
-    /// Remove every staged file; no target is touched.
     pub fn abort(mut self) {
         self.remove();
     }
-    /// Remove every file still staged, returning the first removal that left
-    /// something behind.
+    /// Returns the first removal that left something behind.
     fn remove(&mut self) -> Option<Leftover> {
         let mut first = None;
         for mut file in std::mem::take(&mut self.files) {
@@ -241,9 +216,6 @@ impl Staged {
         }
         first
     }
-    /// Stop at `file`, after `committed` files replaced their targets: remove
-    /// every file still staged, and keep what a removal left behind with the
-    /// cause's error.
     fn stop(mut self, file: usize, committed: usize, cause: Cause) -> Stop {
         let cause = match (self.remove(), cause) {
             (Some(leftover), Cause::Stage(error)) => Cause::Stage(keeping(error, leftover)),

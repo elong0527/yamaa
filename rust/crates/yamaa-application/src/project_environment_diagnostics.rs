@@ -1,5 +1,3 @@
-//! Project only retained static admission, restoring each captured source origin.
-//! Capture failures and opaque host payloads remain in the rejected environment.
 use crate::{
     project_source::{CaptureFailure, Origin, RejectedEnvironment},
     specification_source::{
@@ -17,8 +15,8 @@ use yamaa_core::{
 pub enum Error {
     ResourceLimit(crate::resource_diagnostics::Refusal),
     /// A file a project names failed to be read for a host reason no
-    /// condition classifies: the whole preparation is refused with the opaque
-    /// resource refusal of this code, as any file a run reads is (FILE-11).
+    /// condition classifies: the whole preparation is refused, as any file a
+    /// run reads is (FILE-11).
     Resource(Fault),
     Core(core::Error),
     InvalidOrigin,
@@ -34,8 +32,6 @@ fn projection_error(error: projection::Error) -> Error {
         projection::Error::InvalidOrigin => Error::InvalidOrigin,
     }
 }
-/// Report failed inline scalars of the held project file, preserving full
-/// paths.
 pub fn scalar_root(
     root_document: &CapturedDocument,
     findings: &[yamaa_core::project_function_document::Finding],
@@ -44,9 +40,8 @@ pub fn scalar_root(
         .map_err(projection_error)?;
     report.diagnostics().map_err(projection_error)
 }
-/// The projection origin of one captured dependency. A lock carries no
-/// document, and an analysis results file takes no part in the environment's
-/// admission: composition reads its source (DEFINE-32).
+/// A lock carries no document, and an analysis results file takes no part in
+/// the environment's admission: composition reads its source (DEFINE-32).
 fn origin(origin: &Origin) -> Option<projection::Origin> {
     match origin {
         Origin::FunctionFile(index) => Some(projection::Origin::FunctionFile(*index)),
@@ -65,8 +60,6 @@ fn same_schema(origin: &Origin, schema: &CapturedSchema) -> bool {
         Origin::Lock => false,
     }
 }
-/// Independent failed external scalars retain their own captured arenas. Other
-/// capture failures remain available to their typed boundary projections.
 pub fn scalar_sources<E>(rejected: &RejectedEnvironment<E>) -> Result<Vec<Diagnostic>, Error> {
     for source in &rejected.sources {
         let CaptureFailure::Scalar { document, .. } = &source.error else {
@@ -116,14 +109,11 @@ fn schema_issues(
     issues.extend(rows);
     Ok(())
 }
-/// Resolve root schema findings against their actual retained validation input.
 pub fn schema_root(captured: &CapturedFindings) -> Result<Vec<Diagnostic>, Error> {
     let mut issues = Vec::new();
     schema_issues(captured, &captured.source().identity, "$", &mut issues)?;
     Ok(issues)
 }
-/// Project independent failed source schemas against their retained arenas.
-/// Opaque errors, decoding failures and limits retain their original typed forms.
 pub fn schema_sources<E>(rejected: &RejectedEnvironment<E>) -> Result<Vec<Diagnostic>, Error> {
     let mut issues = Vec::new();
     for source in &rejected.sources {
@@ -241,7 +231,6 @@ fn decode_issues(
     Ok(rows)
 }
 
-/// Project a root decoder failure with the caller's explicit environment path.
 pub(crate) fn root_boundary(error: &SourceError, written: &str) -> Result<Vec<Diagnostic>, Error> {
     decode_issues(error, written, written, "$")
 }
@@ -250,9 +239,6 @@ pub(crate) fn root_limit(error: &SourceError) -> Option<Error> {
     source_limit(error).map(|bound| resource_limit(bound, "$"))
 }
 
-/// Native metadata failures retain the authored dependency path and declaration.
-/// A fixed resource boundary refuses the whole projection beside its original owner.
-///
 /// A file a project names that cannot be read fails as any declared file a
 /// run reads (FUNC-2, FILE-11), and a listed file whose header the engine
 /// does not read is refused at the field that lists it (SCHEMA-2).
@@ -295,11 +281,9 @@ pub(crate) fn capture_sources(
     Ok(rows)
 }
 
-/// A file a project names, at `declaration`, that cannot be read: one of
-/// FILE-11's conditions at that field with the path as written, as a schema
-/// link or a changed held file reports it; a bound keeps its resource refusal,
-/// and any other host failure refuses the whole preparation with the opaque
-/// resource refusal (FUNC-2).
+/// One of FILE-11's conditions at `declaration` with the path as written, as a
+/// schema link or a changed held file reports it; any other host failure
+/// refuses the whole preparation (FUNC-2).
 fn declared_read_issue(
     written: &str,
     error: &crate::file_resources::Error,
@@ -317,10 +301,8 @@ fn declared_read_issue(
     }
 }
 
-/// A file a project lists at `declaration` whose header declares a version
-/// the engine does not read, or another type: refused at that field, naming
-/// the file as `source`, as the project's referencing field reports the file
-/// it names (SCHEMA-2).
+/// Refused at `declaration`, naming the file as `source`, as the project's
+/// referencing field reports the file it names (SCHEMA-2).
 fn reference_issue<E>(
     rejected: &RejectedEnvironment<E>,
     declaration: &str,
@@ -342,9 +324,6 @@ fn reference_issue<E>(
     }
 }
 
-/// Return admission issues in their original order. This borrows the rejected
-/// draft and held capture records; it never reads, decodes or activates anything.
-/// Resource-limit failures have no fabricated semantic condition.
 pub fn admission<E>(rejected: &RejectedEnvironment<E>) -> Result<Vec<Diagnostic>, Error> {
     let Some(findings) = &rejected.admission else {
         return Ok(vec![]);
@@ -382,7 +361,6 @@ mod tests {
     use crate::{file_resources, project_source, specification_source::Source};
     use yamaa_core::{limits::Limits, project_function::Language};
 
-    /// A resolver that finds no file the project names.
     struct Missing;
     impl yamaa_core::resolver::Resolver for Missing {
         type Error = file_resources::Error;
