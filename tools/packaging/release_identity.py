@@ -28,8 +28,6 @@ TAG_FORMS = "yamaa-vX.Y.Z or yamaa-vX.Y.Z-rc.N"
 
 @dataclass(frozen=True)
 class Identity:
-    """A final release X.Y.Z, or its release candidate N."""
-
     version: str
     candidate: int | None = None
 
@@ -46,21 +44,18 @@ class Identity:
 
     @property
     def python(self):
-        """The PEP 440 version of the Python packages."""
         if self.candidate is None:
             return self.version
         return f"{self.version}rc{self.candidate}"
 
     @property
     def cargo(self):
-        """The SemVer version of the Rust workspace."""
         if self.candidate is None:
             return self.version
         return f"{self.version}-rc.{self.candidate}"
 
     @property
     def r(self):
-        """The R package version: the final version, also for a candidate."""
         return self.version
 
     @property
@@ -68,7 +63,6 @@ class Identity:
         return f"yamaa-v{self.cargo}"
 
     def previous(self):
-        """The candidate before this one; None for candidate 1 or a final release."""
         if self.candidate is None or self.candidate == 1:
             return None
         return Identity(self.version, self.candidate - 1)
@@ -80,7 +74,6 @@ class Identity:
 
 
 def from_tag(tag):
-    """Return the identity a release tag names; raise ValueError for any other name."""
     match = TAG.fullmatch(tag) if isinstance(tag, str) else None
     if match is None:
         raise ValueError(f"{tag!r} is not a release tag: {TAG_FORMS}")
@@ -88,10 +81,6 @@ def from_tag(tag):
 
 
 def read(root=ROOT):
-    """Return the identity that the tree's declaration names.
-
-    Raise ValueError when the declaration is unreadable or has any other shape.
-    """
     try:
         document = tomllib.loads((root / DECLARATION).read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:

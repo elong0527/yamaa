@@ -16,7 +16,6 @@ from tools.paths import ROOT
 
 
 def violations(root: Path, identity=None) -> list[str]:
-    """List the version disagreements; `identity` defaults to the tree's own."""
     if identity is None:
         try:
             identity = release_identity.read(root)

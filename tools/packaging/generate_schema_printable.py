@@ -67,7 +67,6 @@ def render():
 
 
 def main(argv=None):
-    """Check by default; rewriting generated source requires an explicit option."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args(argv)

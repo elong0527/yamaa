@@ -3,13 +3,11 @@
 `yaml/conditions.yaml` holds every condition with its phases, its message
 template (P-MSG-1) and its history. This writes two tables from it:
 
-- core's message table, each registered condition's template sorted by
-  condition (`rust/crates/yamaa-core/src/diagnostic/message_templates.rs`),
-  from which core renders each issue's message;
+- core's message table
+  (`rust/crates/yamaa-core/src/diagnostic/message_templates.rs`);
 - the facade's catalogue table (`rust/crates/yamaa/src/conditions/registry.rs`),
-  each registered condition's phases and the name a release renamed it from,
-  then each retired condition with the release that retired it, from which
-  `conditions()` builds the catalogue with the core registry's rules (#3700).
+  from which `conditions()` builds the catalogue with the core registry's rules
+  (#3700).
 
 The default mode compares the committed tables with the registry, and
 `--write` regenerates them.
@@ -42,7 +40,6 @@ def registry() -> dict:
 
 
 def templates(document=None) -> list[tuple[str, str]]:
-    """Each registered condition and its message, sorted by condition."""
     result = []
     for condition, registration in sorted(
         (document or registry())["conditions"].items()
@@ -70,7 +67,6 @@ def registered(document=None) -> list[tuple[str, list[str], str | None]]:
 
 
 def retired(document=None) -> list[tuple[str, str]]:
-    """Each retired condition and the release that retired it, sorted."""
     return [
         (condition, entry["retired_in"])
         for condition, entry in sorted(

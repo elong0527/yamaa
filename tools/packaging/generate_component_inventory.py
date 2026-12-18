@@ -1,38 +1,28 @@
 """Generate the component inventory that every package ships beside its notices.
 
-Every package carries COMPONENTS.tsv beside LICENSE-THIRD-PARTY.txt: each
-wheel in its .dist-info/licenses directory, the Python source archive at its
-root, the R source package in inst/, from which R installs it at the package
-root, and each command-line archive beside the executable. The wheels carry
-the Python inventory, python/COMPONENTS.tsv, and the Python source archive the
-same inventory without its rust-std row (source_inventory); the R source
-package carries the R inventory, R/yamaa/inst/COMPONENTS.tsv. The R package's
-configure step, R/yamaa/tools/configure.R, appends a rust-std row for the
-rustc that compiles the installation to the copy that R installs, so an
-installed R package and an R binary package carry the R inventory with that
-row (installed_inventory). The command-line archives carry the command
-line's inventory, rust/crates/yamaa-cli/COMPONENTS.tsv.
+The wheels carry python/COMPONENTS.tsv, and the Python source archive the same
+inventory without its rust-std row (source_inventory); the R source package
+carries R/yamaa/inst/COMPONENTS.tsv, and its configure step,
+R/yamaa/tools/configure.R, appends a rust-std row for the rustc that compiles
+the installation to the copy that R installs (installed_inventory). The
+command-line archives carry rust/crates/yamaa-cli/COMPONENTS.tsv.
 
 A host's inventory lists the components that its packages are built from:
 
 - every package of the host's trimmed lock, which
-  tools/staging/engine_bundle.py stages (#3030 D55): the engine crates, the
-  host's binding crate, or yamaa-cli for the command line, the vendored YAML
-  parser and every crates.io crate that they reach on any platform with any
-  feature, including the crates that only build scripts and procedural macros
-  use and those that no supported target compiles;
+  tools/staging/engine_bundle.py stages (#3030 D55), including the crates that
+  only build scripts and procedural macros use and those that no supported
+  target compiles;
 - the C code that those crates compile from sources that they carry: ReadStat,
   vendored in yamaa-adapters, and the zstd library that zstd-sys bundles;
 - for a host in BINARY_HOSTS, whose committed inventory is that of binary
   packages that the pinned toolchain builds, the Rust standard library of
   that toolchain, which those packages link. A source archive links the
   standard library of whatever toolchain builds it, so its inventory has no
-  such row; the R package's configure step adds the row of the toolchain that
-  builds it when R installs it;
+  such row;
 - for the command line (MUSL_HOSTS), the musl C library that the pinned
   toolchain bundles for the musl targets, which the command-line binaries
-  for those targets alone link (#3030 D168). Every command-line archive
-  carries the same inventory, so the row's purpose names those targets.
+  for those targets alone link (#3030 D168).
 
 It is tab-separated UTF-8 text with LF line endings: a header row, then one
 row per component, sorted by name and version (the row that the R package's
@@ -43,11 +33,9 @@ configure step appends follows them), with these columns:
   the row that configure appends, the release that rustc reports, or musl
   and the release that MUSL in generate_third_party_notices.py pairs with
   that pinned toolchain;
-- license: the license that yamaa relies on, as the notices choose it from
-  the expression that the crate's manifest declares
-  (generate_third_party_notices.relied_on), or that it relies on for the C
-  code or the standard library; never a license that is offered but not
-  relied on, so no row names a GNU license;
+- license: the license that yamaa relies on, as the notices choose it
+  (generate_third_party_notices.relied_on); never a license that is offered
+  but not relied on, so no row names a GNU license;
 - source: crates.io for a registry crate; for a path crate, its directory in
   the yamaa repository, followed for a vendored copy of third-party code by
   the upstream repository and the commit that its provenance names; for
@@ -55,18 +43,13 @@ configure step appends follows them), with these columns:
   Rust repository at the release's tag; for musl, its home and the
   standard library that bundles it;
 - purpose: the crate's purpose in tools/packaging/crate_purposes.toml, or the
-  C code's in VENDORED below, or the standard library's, BINARY_PURPOSE or,
-  for the row that configure appends, INSTALLED_PURPOSE, or musl's
-  (musl_library).
+  C code's in VENDORED below, or the standard library's or musl's.
 
-No column holds a digest: a component is named by its name, version, license,
-source and purpose (AGENTS.md, no content hashing).
+No column holds a digest (AGENTS.md, no content hashing).
 
-A purpose also says whether the host's binaries link the crate: the purposes
-of the crates that they do not link start with one of UNLINKED. Each host's
-LICENSE-THIRD-PARTY.txt lists the third-party crates that its binding links,
-so it must list exactly the crates that the host's inventory marks as linked
-(notice_problems).
+The purposes of the crates that the host's binaries do not link start with
+one of UNLINKED. Each host's LICENSE-THIRD-PARTY.txt must list exactly the
+crates that the host's inventory marks as linked.
 
 By default this checks the committed inventories against the trimmed locks,
 the purposes, the locked crates' manifests, the provenance of the vendored
@@ -96,22 +79,15 @@ from tools.staging import engine_bundle
 NAME = notices.INVENTORY
 COLUMNS = ("name", "version", "license", "source", "purpose")
 REGISTRY = "crates.io"
-# The hosts whose committed inventory is that of binary packages that the
-# pinned toolchain builds: the Python wheels and the command-line binaries.
-# Their inventory names that toolchain's standard library, which they link;
-# the R source package's names none, and the Python source archive's leaves it
-# out (source_inventory). The R package's configure step appends the row to
-# the copy that R installs (installed_inventory).
 BINARY_HOSTS = frozenset({"python", "cli"})
-# The standard library's row: rustup's name for the component that holds it,
-# and the license that yamaa relies on of its MIT OR Apache-2.0.
+# rustup's name for the component that holds the standard library, and the
+# license that yamaa relies on of its MIT OR Apache-2.0.
 STANDARD_LIBRARY = "rust-std"
 STANDARD_LIBRARY_LICENSE = "MIT"
 RUST_REPOSITORY = "https://github.com/rust-lang/rust"
-# The row's purpose in the inventory of the wheels and the command-line
-# binaries, and in an installed R package's. R/yamaa/tools/configure.R writes
-# the second as STANDARD_LIBRARY_PURPOSE, and tools/tests/test_r_configure.py
-# keeps the two texts equal.
+# R/yamaa/tools/configure.R writes INSTALLED_PURPOSE as
+# STANDARD_LIBRARY_PURPOSE, and tools/tests/test_r_configure.py keeps the two
+# texts equal.
 BINARY_PURPOSE = (
     "the Rust standard library (core, alloc and std) of the pinned toolchain "
     "that builds this package, statically linked into its native code; "
@@ -122,29 +98,19 @@ INSTALLED_PURPOSE = (
     "compiled this package, statically linked into its native code; configure "
     "adds this row at installation with the version that rustc reports"
 )
-# The hosts whose binaries for the musl targets link the musl C library that
-# the pinned toolchain bundles for them, statically (#3030 D168): the command
-# line. Its release is the one that MUSL in generate_third_party_notices.py
-# pairs with that toolchain, so another pinned toolchain stops the inventory,
-# as it stops the notices, until the musl release is reviewed.
+# The musl release is the one that MUSL in generate_third_party_notices.py
+# pairs with the pinned toolchain, so another pinned toolchain stops the
+# inventory, as it stops the notices, until the musl release is reviewed.
 MUSL_HOSTS = frozenset({"cli"})
 MUSL_LIBRARY = "musl"
 MUSL_LICENSE = "MIT"
-# A vendored crate's PROVENANCE.md names the upstream commit it was taken from.
 UPSTREAM_COMMIT = re.compile(r"The upstream release commit is `([0-9a-f]{40})`\.")
-# The README of the vendored ReadStat sources names their upstream release,
-# commit and repository.
 READSTAT_RELEASE = re.compile(
     r"ReadStat ([0-9]+(?:\.[0-9]+)+), upstream commit `([0-9a-f]{40})` from "
     r"<(https://[^>\s]+)>"
 )
 # A zstd-sys version names the zstd release it bundles as build metadata.
 BUNDLED_ZSTD = re.compile(r"[^+]+\+zstd\.([0-9]+(?:\.[0-9]+)+)")
-# The beginnings of the purposes of the crates that no host's binaries link,
-# as tools/packaging/crate_purposes.toml states them: the crates that only
-# build scripts and procedural macros use, which run while compiling, and the
-# crates that no supported target compiles. A crate whose purpose begins
-# otherwise is linked.
 UNLINKED = ("build script:", "procedural macro:", "not compiled:")
 NOTICE_HINT = (
     "Each LICENSE-THIRD-PARTY.txt lists the crates that its host's binding links: "
@@ -165,17 +131,14 @@ class Component:
 
 
 def directory_label(path):
-    """A directory's path in the yamaa repository, as the notices name sources."""
     return path.resolve().relative_to(notices.WORKSPACE.parent.resolve()).as_posix()
 
 
 def flat_text(path):
-    """A provenance document's text, with its whitespace collapsed."""
     return " ".join(path.read_text(encoding="utf-8").split())
 
 
 def readstat(package):
-    """The upstream release and source of the ReadStat sources in yamaa-adapters."""
     root = Path(package["manifest_path"]).parent / "vendor/readstat"
     match = READSTAT_RELEASE.search(flat_text(root / "README.md"))
     if match is None:
@@ -188,7 +151,6 @@ def readstat(package):
 
 
 def bundled_zstd(package):
-    """The zstd release that a zstd-sys crate bundles, and that crate."""
     match = BUNDLED_ZSTD.fullmatch(package["version"])
     if match is None:
         raise ValueError(
@@ -200,12 +162,6 @@ def bundled_zstd(package):
 
 @dataclass(frozen=True)
 class Vendored:
-    """C code that a shipped crate compiles from sources that it carries.
-
-    The inventory lists it wherever a host's trimmed lock keeps `crate`;
-    `provenance` gives its version and source from that crate's package.
-    """
-
     name: str
     crate: str
     license: str
@@ -229,7 +185,7 @@ VENDORED = (
         name="libzstd",
         crate="zstd-sys",
         # zstd is offered under BSD-3-Clause or GPL-2.0-only; yamaa relies on
-        # BSD-3-Clause (EXTRA_FILES in generate_third_party_notices.py).
+        # BSD-3-Clause.
         license="BSD-3-Clause",
         purpose=(
             "the Zstandard C library that zstd-sys compiles and links: the zstd "
@@ -241,9 +197,6 @@ VENDORED = (
 
 
 def standard_library(release, purpose=BINARY_PURPOSE):
-    """The row of the Rust standard library of the pinned toolchain, whose
-    release rust/rust-toolchain.toml names, with the binary packages' purpose
-    unless another is given."""
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", release):
         raise ValueError(
             f"rust/rust-toolchain.toml pins {release!r}, not a Rust release such "
@@ -259,9 +212,6 @@ def standard_library(release, purpose=BINARY_PURPOSE):
 
 
 def musl_library(release):
-    """The row of the musl C library that Rust `release`, the pinned
-    toolchain, bundles for the musl targets, which only the command-line
-    binaries for those targets link."""
     targets = " and ".join(notices.MUSL_TARGETS)
     return Component(
         MUSL_LIBRARY,
@@ -275,8 +225,6 @@ def musl_library(release):
 
 
 def crate_source(package):
-    """Where a locked crate comes from: crates.io, or its directory, with the
-    upstream repository and commit of a vendored copy in rust/vendor."""
     if package["source"] == notices.CRATES_IO:
         return REGISTRY
     directory = notices.source_label(package)
@@ -295,15 +243,6 @@ def crate_source(package):
 
 
 def components(kept, metadata, crate_purposes, release=None, musl=False):
-    """The inventory rows of a host, sorted by name and version.
-
-    `kept` holds the (name, version, source) keys of the host's trimmed lock,
-    `metadata` is the canonical lock's `cargo metadata` and `crate_purposes`
-    maps crate names to purposes. `release` is the pinned Rust release for a
-    host in BINARY_HOSTS, whose packages link its standard library, and None
-    for a host whose packages are source archives. `musl` adds the row of
-    the musl C library that `release` bundles, for a host in MUSL_HOSTS.
-    """
     packages = {
         (package["name"], package["version"], package["source"]): package
         for package in metadata["packages"]
@@ -356,7 +295,6 @@ def components(kept, metadata, crate_purposes, release=None, musl=False):
 
 
 def row_line(row):
-    """One component's line of the inventory, without its line ending."""
     fields = (row.name, row.version, row.license, row.source, row.purpose)
     for column, field in zip(COLUMNS, fields):
         if not field or re.search(r"[\t\r\n]", field):
@@ -368,14 +306,11 @@ def row_line(row):
 
 
 def render(rows):
-    """The inventory's text: a header row, then one row per component."""
     text = "\n".join(["\t".join(COLUMNS), *map(row_line, rows)]) + "\n"
     return notices.refuse_gnu(text, f"the {NAME} rows")
 
 
 def generate(hosts, metadata):
-    """The inventory text of each host, by host; `metadata` is the canonical
-    lock's `cargo metadata` (generate_third_party_notices.locked_metadata)."""
     crate_purposes = purposes.read()
     pinned = toolchain.channel()
     inventories = {}
@@ -391,9 +326,6 @@ def generate(hosts, metadata):
 
 
 def source_inventory(text):
-    """The inventory of the Python source archive: the wheels' inventory, the
-    text of python/COMPONENTS.tsv, without its rust-std row. A build from the
-    archive links the standard library of whatever toolchain builds it."""
     lines = text.splitlines(keepends=True)
     rows = [line for line in lines if line.partition("\t")[0] != STANDARD_LIBRARY]
     if len(lines) - len(rows) != 1:
@@ -405,11 +337,6 @@ def source_inventory(text):
 
 
 def installed_inventory(text, release):
-    """The inventory of an installed R package, and so of an R binary package:
-    the R source package's, the text of R/yamaa/inst/COMPONENTS.tsv, followed
-    by the one rust-std row that R/yamaa/tools/configure.R appends for the
-    rustc that compiles the installation, here of the Rust release `release`.
-    """
     if any(line.partition("\t")[0] == STANDARD_LIBRARY for line in text.splitlines()):
         raise ValueError(
             f"R/yamaa/inst/{NAME}: the R source package's inventory must hold no "
@@ -419,13 +346,10 @@ def installed_inventory(text, release):
 
 
 def committed():
-    """The committed inventory of each host, by host."""
     return {host: directory / NAME for host, directory in notices.copies().items()}
 
 
 def listed(text):
-    """The (name, version) of each row of an inventory's text; a line without
-    a tab names no row."""
     return {
         tuple(line.split("\t")[:2]) for line in text.splitlines()[1:] if "\t" in line
     }
@@ -442,13 +366,6 @@ def malformed(text):
 
 
 def check(generated, paths, project):
-    """Messages for the committed inventories that differ from the generated
-    ones, naming the lines that are not rows, and for a Python project whose
-    license files leave the inventory out.
-
-    `generated` and `paths` map each host to its generated inventory and to
-    its committed copy, and `project` is the Python project table.
-    """
     errors = []
     if NAME not in project.get("license-files", ()):
         errors.append(
@@ -486,10 +403,6 @@ def check(generated, paths, project):
 
 
 def linked_crates(text, metadata):
-    """The (name, version) of each third-party crate that an inventory's text
-    marks as linked: each row of a locked package outside the workspace whose
-    purpose begins with none of UNLINKED. `metadata` is the canonical lock's
-    `cargo metadata`."""
     members = set(metadata["workspace_members"])
     third_party = {
         (package["name"], package["version"])
@@ -508,12 +421,11 @@ def notice_problems(generated, metadata):
     """Messages for each host whose LICENSE-THIRD-PARTY.txt lists other crates
     than its inventory marks as linked (#3470).
 
-    `generated` maps each host to its inventory and `metadata` is the
-    canonical lock's `cargo metadata`. An inventory states one purpose for
-    each crate name, whatever the releases of that name that it lists, so the
-    notices must list a release of each name that it marks as linked, and
-    each release that they list must be a row that it marks as linked. A
-    missing notice is generate_third_party_notices's to report.
+    An inventory states one purpose for each crate name, whatever the releases
+    of that name that it lists, so the notices must list a release of each
+    name that it marks as linked, and each release that they list must be a
+    row that it marks as linked. A missing notice is
+    generate_third_party_notices's to report.
     """
     errors = []
     for host, directory in notices.copies().items():

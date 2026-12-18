@@ -4,18 +4,13 @@
 whose expected bytes stay independently authored in `benchmarks/`. The facade
 embeds each case's files when it builds, so every host and the command line
 run the same bytes through the memory route with no file access. This writes
-the table it embeds them from, `rust/crates/yamaa/src/selftest/cases.rs`:
-each case's name, its entries and declared submission (from its
-benchmark.yaml), the optional features and the adapters it exercises (by
-`tools/validation/check_selftest_cases.py`'s evidence), and each file it
-embeds, named by its path in the case. The table names files and copies no
-bytes.
+the table it embeds them from, `rust/crates/yamaa/src/selftest/cases.rs`,
+which names files and copies no bytes.
 
-The crate's build script points the table at the files. Every source archive
-carries them in the facade crate's own `selftest/` directory, which
-`tools/staging/engine_bundle.py` stages from `case_files`, so a build from an
-archive reads nothing outside its package; a build in the repository, where no
-such copy exists, reads them from `benchmarks/`, their one source.
+A build from a source archive reads the files from the facade crate's own
+`selftest/` directory, which `tools/staging/engine_bundle.py` stages from
+`case_files`; a build in the repository reads them from `benchmarks/`, their
+one source.
 
 The default mode compares the committed table with `benchmarks/`, and
 `--write` regenerates it.
@@ -101,7 +96,6 @@ def case_files(root=ROOT):
 
 
 def cases(root=ROOT):
-    """Each listed case as the table writes it, in list order."""
     result = []
     for name in load(root)[0]:
         case = root / "benchmarks" / name
@@ -136,7 +130,6 @@ def literal(text: str) -> str:
 
 
 def strings(values) -> str:
-    """A Rust slice of string literals."""
     return "&[" + ", ".join(literal(value) for value in values) + "]"
 
 

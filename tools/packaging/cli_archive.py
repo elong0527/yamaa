@@ -4,9 +4,9 @@ A command-line archive (#3030 D12) is yamaa-<version>-<target>.zip, where the
 version is the engine's in its Cargo spelling, which `yamaa --version`
 prints, and the target is one of the Rust targets that tools/ci/native.py
 declares. It holds one directory of the same name, and in it the yamaa
-executable built for that target, yamaa.exe on Windows, beside the package
-notices: the license files that python/pyproject.toml lists. The command
-line's LICENSE-THIRD-PARTY.txt and COMPONENTS.tsv are its own, from
+executable built for that target beside the package notices: the license
+files that python/pyproject.toml lists. The command line's
+LICENSE-THIRD-PARTY.txt and COMPONENTS.tsv are its own, from
 rust/crates/yamaa-cli/; the project license and the notices of the vendored
 sources are the Python packages' copies. The archive for a musl target also
 carries the command line's LICENSE-MUSL.txt, the notice of the musl C library
@@ -16,17 +16,7 @@ checks their bytes.
 Each member carries Unix permissions, 0755 for the executable and 0644 for the
 notices, so that unzip on Linux and macOS gives an executable that runs as it
 is. The check also reads the executable's header, which must name the
-target's format and architecture: ELF on Linux, Mach-O on macOS and PE on
-Windows.
-
-    python -m tools.packaging.cli_archive write <target> <executable> <directory>
-
-writes the archive of an executable built for <target> into <directory> and
-prints its path, and
-
-    python -m tools.packaging.cli_archive check <archive>...
-
-checks archives as the release selector does, apart from the notices' bytes.
+target's format and architecture.
 """
 
 import argparse
@@ -45,7 +35,6 @@ NOTICE_MODE = stat.S_IFREG | 0o644
 # The ZIP "version made by" system under which unzip restores the permissions
 # that a member's external attributes hold.
 UNIX = 3
-# The machine field of each executable format, by architecture.
 MACHINES = {
     "ELF": {62: "x86_64", 183: "aarch64"},
     "Mach-O": {0x01000007: "x86_64", 0x0100000C: "aarch64"},
@@ -54,17 +43,14 @@ MACHINES = {
 
 
 def name(identity, target):
-    """The archive's file name; without .zip, the name of its directory."""
     return f"yamaa-{identity.cargo}-{target}.zip"
 
 
 def executable(target):
-    """The executable's file name on the target's system."""
     return "yamaa.exe" if "-windows-" in target else "yamaa"
 
 
 def expected_format(target):
-    """The executable format and architecture of a Rust target."""
     architecture = target.partition("-")[0]
     if "-linux-" in target:
         return "ELF", architecture
@@ -94,7 +80,6 @@ def executable_format(payload):
 
 
 def layout(identity, target, root=ROOT):
-    """The executable's member of the target's archive, and each notice's."""
     _, names = notices.package_notices(root)
     archive = name(identity, target)
     _, notice_members = notices.notice_members(archive, identity, names)
@@ -110,8 +95,6 @@ def add(archive, member, payload, mode, date_time):
 
 
 def write(target, binary, directory, root=ROOT):
-    """Write the archive of `binary`, the executable built for `target`, into
-    `directory`, then check it; return its path."""
     if target not in native.CLI_TARGETS.values():
         raise ValueError(f"{target}: not a command-line target")
     payload = binary.read_bytes()
@@ -132,10 +115,6 @@ def write(target, binary, directory, root=ROOT):
 
 
 def check(path, root=ROOT):
-    """Return the target of a command-line archive; raise ValueError unless it
-    holds exactly the target's executable and the notices, each a regular
-    file with its mode. tools/packaging/check_package_notices.py checks the
-    notices' bytes."""
     identity, _ = notices.package_notices(root)
     targets = {name(identity, target): target for target in native.CLI_TARGETS.values()}
     target = targets.get(path.name)
