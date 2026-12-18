@@ -12,17 +12,14 @@ use yamaa_core::specification::{
     BindError, CompilerLimit, PrepareError, SourceDeclaration, UnsupportedFeature,
 };
 
-/// A refused preparation, typed from the failure site to the issues it
-/// reports. Callers that keep only some refusals choose by variant, never by
-/// reading a reply.
+/// Callers that keep only some refusals choose by variant, never by reading a
+/// reply.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Rejection {
     /// Language findings, in authored order.
     Invalid(Vec<Diagnostic>),
     /// Authored vocabulary the engine does not support, one issue per use.
     Unsupported(Vec<Diagnostic>),
-    /// An engine fault: its step and closed code, with the bound it hit
-    /// when it hit one.
     Fault(Diagnostic),
     /// A bound a preparation pass hit; its context names the pass as `phase`,
     /// or else the bound is a compiler limit cited at its field (LIMIT-1).
@@ -30,7 +27,6 @@ pub enum Rejection {
 }
 
 impl Rejection {
-    /// The issues the refusal reports, in order.
     pub fn into_issues(self) -> Vec<Diagnostic> {
         match self {
             Self::Invalid(issues) | Self::Unsupported(issues) => issues,
@@ -43,7 +39,6 @@ pub(crate) fn fault(step: Step, fault: Fault) -> Rejection {
     Rejection::Fault(issue::rejected(step, fault))
 }
 
-/// The bound one preparation pass, named `phase`, hit.
 pub(crate) fn bound(
     step: Step,
     phase: &str,
@@ -102,9 +97,8 @@ pub fn findings(
     }
 }
 
-/// The refusal of one compiler, codec, binding or execution failure. Semantic
-/// findings stay separate from unsupported vocabulary and from resource and
-/// internal faults; no Debug text leaks.
+/// Semantic findings stay separate from unsupported vocabulary and from
+/// resource and internal faults; no Debug text leaks.
 pub fn failure(error: &Error, source: Option<&SourceDeclaration>) -> Rejection {
     match findings(error, source) {
         Err(crate::source_diagnostics::SourceProjectionError::InvalidContext) => {
@@ -331,7 +325,6 @@ pub use inherited::failure_ref as inheritance_failure_ref;
 mod captured_schema;
 
 pub use captured_schema::Error as CapturedProjectionError;
-/// Resolve findings against the exact held schema and input arena.
 pub fn captured_findings(
     captured: &crate::specification_source::CapturedFindings,
     source_context: &[(&str, &str)],

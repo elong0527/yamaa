@@ -2,10 +2,9 @@
 use crate::storage_api::LaterType;
 use arrow_schema::{DataType, Field, IntervalUnit, TimeUnit, UnionMode};
 
-/// Spell `field`'s type as the file names it: each type in `later`, which
-/// the file's embedded schema names at that path below `field` (the index of
-/// each child, as `storage_api::LaterTypes` counts them), is spelled as named
-/// where Arrow 55 holds its nearest type, as a later Arrow reader spells it.
+/// Each type in `later`, which the file's embedded schema names at that path
+/// below `field`, is spelled as named where Arrow 55 holds its nearest type,
+/// as a later Arrow reader spells it.
 pub(crate) fn stored_type(field: &Field, later: &[(&[usize], LaterType)]) -> String {
     Spelling {
         later,
@@ -16,7 +15,6 @@ pub(crate) fn stored_type(field: &Field, later: &[(&[usize], LaterType)]) -> Str
 
 struct Spelling<'a> {
     later: &'a [(&'a [usize], LaterType)],
-    /// Where the spelling is, below the field it began with.
     path: Vec<usize>,
 }
 
@@ -38,7 +36,6 @@ impl Spelling<'_> {
         )
     }
 
-    /// Spell the child `index` of the type being spelled with `spell`.
     fn child(&mut self, index: usize, spell: impl FnOnce(&mut Self) -> String) -> String {
         self.path.push(index);
         let spelled = spell(self);
@@ -46,7 +43,6 @@ impl Spelling<'_> {
         spelled
     }
 
-    /// The later type the file names here, if any.
     fn later(&self) -> Option<LaterType> {
         self.later
             .iter()
@@ -191,10 +187,9 @@ impl Spelling<'_> {
     }
 }
 
-/// Spell the type of a time field whose footer annotation is adjusted to
-/// UTC, which Arrow reads as `kind`, a time with no zone: as a timestamp
-/// adjusted to UTC is spelled, such as `time64[us, tz=UTC]`, since Arrow C++
-/// has no spelling for the adjustment (PARQUET-7). `None` for another type.
+/// A time adjusted to UTC is spelled as a timestamp adjusted to UTC is, such
+/// as `time64[us, tz=UTC]`, since Arrow C++ has no spelling for the
+/// adjustment (PARQUET-7).
 pub(crate) fn utc_time(kind: &DataType) -> Option<String> {
     match kind {
         DataType::Time32(time) => Some(format!("time32[{}, tz=UTC]", unit(time))),
@@ -249,9 +244,8 @@ mod tests {
         );
     }
 
-    /// A later type the file names is spelled as named where Arrow 55 holds
-    /// its nearest type, at the path where the file names it, below lists,
-    /// structs and maps, as pyarrow 26 spells the same fields.
+    /// A later type the file names is spelled as pyarrow 26 spells the same
+    /// fields.
     #[test]
     fn later_types_are_spelled_as_the_file_names_them() {
         let decimal32 = LaterType::Decimal {

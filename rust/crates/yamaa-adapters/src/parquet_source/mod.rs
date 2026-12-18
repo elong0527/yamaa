@@ -30,7 +30,6 @@ mod metadata;
 mod partitions;
 #[cfg(feature = "parquet")]
 mod payload;
-/// parquet 55's column reader, which the differential harness reads by.
 #[cfg(all(test, feature = "parquet"))]
 mod physical;
 #[cfg(feature = "parquet")]
@@ -39,7 +38,6 @@ mod profile;
 mod reader;
 #[cfg(feature = "parquet")]
 mod rle;
-/// parquet 55's metadata decoder, which the differential harness reads by.
 #[cfg(all(test, feature = "parquet"))]
 mod row_groups;
 #[cfg(feature = "parquet")]
@@ -48,7 +46,6 @@ mod schema;
 mod shape;
 #[cfg(feature = "parquet")]
 mod table;
-/// The Parquet inputs that the integration tests write at test time.
 #[cfg(all(test, feature = "parquet"))]
 #[path = "../../tests/support/parquet_files.rs"]
 mod test_files;
@@ -66,7 +63,6 @@ use crate::column_table::{ColumnTable, TableError};
 /// Typed adapter failures; the consuming frontend supplies diagnostic location.
 #[derive(Debug)]
 pub enum Error {
-    /// This build omits the optional Parquet reader and writer.
     ReaderUnavailable,
     OdmFields(Vec<yamaa_core::odm_source::SchemaError>),
     Malformed,
@@ -100,7 +96,6 @@ pub enum Error {
 }
 
 impl Error {
-    /// Borrow codec facts into the core-owned source finding without cloning errors.
     pub fn finding<'a>(
         &'a self,
         dataset: &'a str,
@@ -169,9 +164,9 @@ impl From<reader::Error> for Error {
     }
 }
 
-/// Decode every physical chunk before reporting closed-profile findings. The
-/// resulting snapshot owns its values independently of `content`. Empty strings
-/// remain present here; input declarations apply missing-string policy later.
+/// Decode every physical chunk before reporting closed-profile findings. Empty
+/// strings remain present here; input declarations apply missing-string policy
+/// later.
 #[cfg(feature = "parquet")]
 pub fn parse(content: &[u8]) -> Result<ColumnTable, Error> {
     convert(reader::read(content)?)
@@ -185,10 +180,7 @@ pub fn parse_odm(content: &[u8]) -> Result<ColumnTable, Error> {
 }
 
 /// One stored column's schema, as the public conformance runner compares two
-/// Parquet files (`parquet_signature`): its path, physical type, logical and
-/// converted type annotations with a decimal's precision and scale, and its
-/// maximum definition and repetition levels, which say whether it holds
-/// missing values and whether it repeats. [`parse`] reads several of these
+/// Parquet files (`parquet_signature`). [`parse`] reads several of these
 /// alike, INT32 and INT64 as one integer type and a column whatever its
 /// nullability, so two equal tables can be stored differently. Annotations
 /// are kept as stored: a legacy converted type alone differs from the logical
@@ -209,15 +201,14 @@ pub struct ColumnSignature {
     pub max_repetition_level: i16,
 }
 
-/// Each stored column's [`ColumnSignature`], in schema order, read from the
-/// footer alone through the same bounded admission as [`parse`].
+/// Read from the footer alone through the same bounded admission as [`parse`].
 #[cfg(feature = "parquet")]
 pub fn signature(content: &[u8]) -> Result<Vec<ColumnSignature>, Error> {
     Ok(reader::signature(content)?)
 }
 
-/// A held file read by partition (#3792): what its scan admitted, which
-/// decodes any range of its records again (#3830).
+/// A held file read by partition (#3792), which decodes any range of its
+/// records again (#3830).
 #[cfg(feature = "parquet")]
 pub struct Scanned {
     /// Boxed: the held file's footer and pages are large beside a CSV
@@ -225,7 +216,6 @@ pub struct Scanned {
     runs: Box<reader::Runs>,
 }
 
-/// A held file read by partition, which this build cannot read.
 #[cfg(not(feature = "parquet"))]
 pub struct Scanned {
     never: std::convert::Infallible,
@@ -250,19 +240,15 @@ const BUILD: reader::Position = (18, 0, 0);
 
 /// Scan held bytes by partition (#3792), with `odm` as [`parse_odm`] does:
 /// the row groups in partitions of at most `rows` records, a row group of
-/// more records a partition of its own. Each partition is decoded once,
-/// its table given to `prepare` on the thread that built it, and what
-/// `prepare` makes of it given to `visit` on the calling thread, in order,
-/// with the position of its first record among the file's records, then
-/// dropped (#3830). Up to `threads` partitions are admitted, decoded,
-/// built and prepared at once, each on a thread of its own, so no more than
-/// `threads` are decoded at once; with one thread, the calling thread
-/// decodes each in turn (#4220). Every finding [`parse`] reports is
-/// reported in the same order, a value's row being its row in the whole
-/// file: the whole read checks each stage over every partition before the
-/// next, so the first finding is the one whose stage
-/// and column come first, then whose partition does. The thread count
-/// changes neither the finding nor what `visit` is given.
+/// more records a partition of its own. Each partition is decoded once, then
+/// dropped (#3830). Up to `threads` partitions are decoded at once, each on a
+/// thread of its own; with one thread, the calling thread decodes each in
+/// turn (#4220). Every finding [`parse`] reports is reported in the same
+/// order, a value's row being its row in the whole file: the whole read
+/// checks each stage over every partition before the next, so the first
+/// finding is the one whose stage and column come first, then whose partition
+/// does. The thread count changes neither the finding nor what `visit` is
+/// given.
 #[cfg(feature = "parquet")]
 pub fn scan<T: Send>(
     content: &[u8],
@@ -277,9 +263,8 @@ pub fn scan<T: Send>(
     })
 }
 
-/// The table of records `range` of a file [`scan`] admitted (#3830),
-/// decoded again from the row groups that hold them, keeping only the
-/// range's records.
+/// The records `range` of a file [`scan`] admitted, decoded again from the
+/// row groups that hold them (#3830).
 #[cfg(feature = "parquet")]
 pub fn decode_range(
     scanned: &Scanned,
@@ -289,8 +274,7 @@ pub fn decode_range(
     convert(decoded)
 }
 
-/// The table schema held bytes decode to, with `odm` as [`parse_odm`] does,
-/// read from the footer alone (#3792); `None` when the footer does not read.
+/// The table schema held bytes decode to, read from the footer alone (#3792).
 #[cfg(feature = "parquet")]
 pub fn schema(content: &[u8], odm: bool) -> Option<yamaa_core::table::TableSchema> {
     reader::table_schema(content, odm, reader::NATIVE).ok()
@@ -321,7 +305,6 @@ mod tests {
     use std::sync::Arc;
     use yamaa_core::table::TableAccess;
 
-    /// A file of one column, `field`, holding `values`.
     fn written(field: Field, values: ArrayRef) -> Vec<u8> {
         let schema = Arc::new(Schema::new(vec![field]));
         let batch = RecordBatch::try_new(schema.clone(), vec![values]).unwrap();
@@ -374,8 +357,6 @@ mod tests {
         let [name] = signature(&text).unwrap().try_into().unwrap();
         assert_eq!(name.physical_type, "BYTE_ARRAY");
         assert!(name.logical_type.is_some());
-        // A file signs alike however often it is read, and a file that does
-        // not admit has no signature.
         assert_eq!(signature(&wide).unwrap(), signature(&wide).unwrap());
         assert!(signature(b"PAR1").is_err());
         assert!(signature(&wide[..wide.len() - 1]).is_err());
@@ -409,7 +390,6 @@ mod tests {
     }
 }
 
-/// Omitted codecs report a capability failure before inspecting source bytes.
 #[cfg(not(feature = "parquet"))]
 pub fn parse(_: &[u8]) -> Result<ColumnTable, Error> {
     Err(Error::ReaderUnavailable)

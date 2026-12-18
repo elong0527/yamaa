@@ -6,17 +6,9 @@
 //! the value they read then depends on the order of the input records. The
 //! lint cannot see the data, so it judges by the declared keys: the window's
 //! terms tell the records apart when they include every key of the records it
-//! orders. Rows built by row templates, or a `SELF` intermediate, are the
-//! output rows, which the root `keys` identifies; the records of a named
-//! intermediate over a declared input are identified by that input's `key`,
-//! whose fields its terms name bare or qualified by the input.
-//! Each output key is first resolved through the column derivations
-//! ([`super::window_keys`]): a constant key drops out, a key a `row_number`
-//! gives stands for that numbering's terms, and a window whose own column a
-//! key reads is not judged. A window over records with no declared key, a
-//! pair or counted relation among them, is not judged either. `rank`
-//! compares the terms alone and is not read, and `baseline_flag` fails a tie
-//! instead (WINDOW-9).
+//! orders. A window over records with no declared key, a pair or counted
+//! relation among them, is not judged. `rank` compares the terms alone and is
+//! not read, and `baseline_flag` fails a tie instead (WINDOW-9).
 //!
 //! A layer, a file that declares `parent` or `include` or a fragment another
 //! linted file includes, is not read, since its keys and windows may come
@@ -28,28 +20,19 @@ use super::checks::Departure;
 use super::document::Document;
 use super::window_keys::{Columns, Resolved};
 
-/// The window verbs whose value depends on positions, each with the value it
-/// reads, as its finding names it.
 const POSITIONAL: [(Verb, &str); 3] = [
     (Verb::Locf, "the carried value"),
     (Verb::RowValue, "the neighbouring value"),
     (Verb::RowNumber, "the row number"),
 ];
 
-/// The declared keys of the records a window orders, and how the finding
-/// names them.
 struct Records {
     keys: Vec<String>,
-    /// The input an intermediate's terms qualify its donor fields by.
     qualifier: Option<String>,
-    /// The column derivations the output keys resolve through; none for an
-    /// input's records.
     columns: Option<Columns>,
     named: String,
 }
 
-/// The texts of a list node's scalar items; none when it is not a list of
-/// text.
 fn texts(document: &Document, node: Option<usize>) -> Option<Vec<String>> {
     document
         .items(node?)?
@@ -58,8 +41,6 @@ fn texts(document: &Document, node: Option<usize>) -> Option<Vec<String>> {
         .collect()
 }
 
-/// The variable each `order_by` or `group_by` term names: a bare variable,
-/// or the `variable` of a term mapping.
 fn terms(document: &Document, node: Option<usize>) -> Vec<String> {
     let Some(items) = node.and_then(|node| document.items(node)) else {
         return Vec::new();
@@ -91,11 +72,8 @@ fn output_records(document: &Document) -> Option<Records> {
     })
 }
 
-/// The records a named intermediate's derivations order: its donor records,
-/// identified by the `key` of the declared input it reads, or the output rows
-/// for `SELF`. A pair relation's records are pairs and a counted relation's
-/// repeat their donor's (LOOKUP-27, LOOKUP-29), which no declared key
-/// identifies.
+/// A pair relation's records are pairs and a counted relation's repeat their
+/// donor's (LOOKUP-27, LOOKUP-29), which no declared key identifies.
 fn intermediate_records(document: &Document, intermediate: usize) -> Option<Records> {
     if ["inner_join", "repeat"]
         .iter()
@@ -123,8 +101,6 @@ struct Walk<'a> {
 }
 
 impl Walk<'_> {
-    /// Visit `node`, which belongs to the derivation of the column
-    /// `deriving` when one is known.
     fn visit(&mut self, node: usize, records: Option<&Records>, deriving: Option<&str>) {
         let document = self.document;
         if let Some(items) = document.items(node) {
@@ -135,7 +111,6 @@ impl Walk<'_> {
         let Some(pairs) = document.pairs(node) else {
             return;
         };
-        // A column entry derives the column it names.
         let named = document
             .member(Some(node), "derivation")
             .and(document.member(Some(node), "name"))
@@ -153,8 +128,6 @@ impl Walk<'_> {
                 self.judge(verb, what, value, records, deriving);
             }
             if name == Some("derivations") {
-                // A row template's or an intermediate's derivations derive
-                // the columns they name.
                 for &(column, derivation) in document.pairs(value).unwrap_or_default() {
                     let column = document.text_scalar(column);
                     self.visit(derivation, records, column.or(deriving));
@@ -165,8 +138,6 @@ impl Walk<'_> {
         }
     }
 
-    /// Report the window of one positional operation whose terms leave out a
-    /// key of the records it orders.
     fn judge(
         &mut self,
         verb: Verb,
@@ -213,7 +184,6 @@ impl Walk<'_> {
         }
         let mut wanted: Vec<String> = Vec::new();
         for key in &records.keys {
-            // A key among the terms tells the records apart itself.
             if named.contains(key) {
                 continue;
             }
@@ -259,7 +229,6 @@ impl Walk<'_> {
     }
 }
 
-/// Every `window_tie` departure in a specification `document`.
 pub(super) fn check(document: &Document) -> Vec<Departure> {
     let (Some(root), false) = (document.root, document.layered()) else {
         return Vec::new();

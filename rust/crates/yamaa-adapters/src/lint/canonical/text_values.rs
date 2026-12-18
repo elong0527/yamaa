@@ -4,8 +4,7 @@
 //! (EXPR-5, VALUE-3), and `empty_text_comparison`, a comparison with `''` of
 //! a field that never holds an empty string (INPUT-8, INPUT-9, FORMULA-4).
 //!
-//! Both read only what the file itself declares: a column's declared type, an
-//! input's `empty_string` and a column's own derivation. A column, input or
+//! Both read only what the file itself declares: a column, input or
 //! derivation the file inherits or does not write is not read, so neither
 //! finding is reported for it.
 
@@ -17,8 +16,6 @@ use yamaa_core::value::{ColumnType, Value};
 use super::super::checks::{Departure, Rewrite};
 use super::Read;
 
-/// One column this file declares: its name, its declared type when written,
-/// and its column-level derivation when written.
 struct Column<'a> {
     name: &'a str,
     declared: Option<&'a str>,
@@ -33,7 +30,6 @@ impl<'a> Read<'a> {
         }
     }
 
-    /// The entries of the root list `field`.
     fn root_entries(&self, field: &str) -> &'a [usize] {
         let values = self.values;
         match values
@@ -45,7 +41,6 @@ impl<'a> Read<'a> {
         }
     }
 
-    /// Each column of `columns` that names itself.
     fn declared_columns(&self) -> Vec<Column<'a>> {
         self.root_entries("columns")
             .iter()
@@ -62,7 +57,6 @@ impl<'a> Read<'a> {
             .collect()
     }
 
-    /// Each derivation a row template writes, with the column it derives.
     fn row_derivations(&self) -> Vec<(&'a str, usize)> {
         let mut found = Vec::new();
         for &entry in self.root_entries("rows") {
@@ -90,10 +84,8 @@ impl<'a> Read<'a> {
     }
 
     /// The values a derivation `node` takes as its result, each with whether
-    /// it is read as grammar text: the derivation itself, the handled form's
-    /// `value` and `unconvertible`, a `case` result, and the constants its
-    /// operation returns, a `dict` value or a handler's answer. An operand,
-    /// such as an operation's `source` with its own `absent`, is not a result.
+    /// it is read as grammar text. An operand, such as an operation's
+    /// `source` with its own `absent`, is not a result.
     fn results(&self, node: usize, out: &mut Vec<(usize, bool)>) {
         let values = self.values;
         let N::Mapping(pairs) = &values.nodes()[node] else {
@@ -143,13 +135,11 @@ impl<'a> Read<'a> {
         }
     }
 
-    /// `number_for_text`: a YAML number that a `str` column takes as its
-    /// value, as a derivation, a `case` result, a `dict` value or a handler's
-    /// answer, written otherwise than the decimal or shortest positional text
-    /// it converts to (VALUE-3), such as `012` for `12` or `1.50` for `1.5`.
-    /// The fix quotes the written spelling, as grammar text in an expression
-    /// field and as YAML text in a value field, so the column keeps what was
-    /// written.
+    /// A YAML number written otherwise than the decimal or shortest
+    /// positional text it converts to (VALUE-3), such as `012` for `12` or
+    /// `1.50` for `1.5`. The fix quotes the written spelling, as grammar text
+    /// in an expression field and as YAML text in a value field, so the
+    /// column keeps what was written.
     pub(super) fn numbers_for_text(&self) -> Vec<Departure> {
         let columns = self.declared_columns();
         let text_column = |name: &str| {
@@ -209,7 +199,6 @@ impl<'a> Read<'a> {
         found
     }
 
-    /// Whether the named type `name` is read as grammar text.
     fn is_grammar(&self, name: &str) -> bool {
         use yamaa_core::schema::SchemaAliasKind;
         let Some((_, alias)) = self.view.alias_named(name) else {
@@ -221,10 +210,10 @@ impl<'a> Read<'a> {
         self.view.descriptors()[descriptor].descriptor.kind() == Some("expression")
     }
 
-    /// Whether the read `name` never holds an empty string: a field of an
-    /// input whose stored empty string is missing (INPUT-9), or, where a bare
-    /// name reads an output column (`bare`), a column whose only derivation
-    /// copies such a read; a column a row template derives is not read.
+    /// A field of an input whose stored empty string is missing (INPUT-9),
+    /// or, where a bare name reads an output column (`bare`), a column whose
+    /// only derivation copies such a read; a column a row template derives is
+    /// not read.
     fn never_empty(&self, name: &str, columns: &[Column<'_>], bare: bool, depth: usize) -> bool {
         if let Some((dataset, field)) = name.split_once('.') {
             return !field.contains('.') && self.missing_empty_input(dataset);
@@ -242,10 +231,9 @@ impl<'a> Read<'a> {
         })
     }
 
-    /// Whether `dataset` is an input this file declares whose stored empty
-    /// string is missing, as an omitted `empty_string` declares (INPUT-9). A
-    /// layer merges an input with the one it inherits (LAYER-6), so there
-    /// only an `empty_string: missing` the layer writes is read.
+    /// An omitted `empty_string` declares a stored empty string missing
+    /// (INPUT-9). A layer merges an input with the one it inherits (LAYER-6),
+    /// so there only an `empty_string: missing` the layer writes is read.
     fn missing_empty_input(&self, dataset: &str) -> bool {
         let values = self.values;
         let Some(input) = values.field(values.root(), "input") else {
@@ -287,12 +275,10 @@ impl<'a> Read<'a> {
             })
     }
 
-    /// `empty_text_comparison`: `=`, `<>`, `IN` or `NOT IN` against the
-    /// literal `''` whose other operand never holds an empty string, so the
-    /// comparison is never TRUE for a missing value (FORMULA-4) and the
-    /// author means `IS NULL`: the message writes the test with `IS NULL`, or
-    /// `IS NOT NULL` when negated, keeping a list's other items. A column a text operation builds can hold
-    /// `''`, so the comparison stays the author's to rewrite.
+    /// A comparison against `''` whose other operand never holds an empty
+    /// string is never TRUE for a missing value (FORMULA-4), and the author
+    /// means `IS NULL`. A column a text operation builds can hold `''`, so the
+    /// comparison stays the author's to rewrite.
     pub(super) fn empty_text_comparisons(&self) -> Vec<Departure> {
         let columns = self.declared_columns();
         let mut found = Vec::new();
@@ -319,8 +305,6 @@ impl<'a> Read<'a> {
                 )
             };
             for (index, node) in parsed.nodes().iter().enumerate() {
-                // The operand, whether the test is negated, and the other
-                // items of a list.
                 let (operand, negated, rest) = match &node.kind {
                     NodeKind::Compare {
                         operator: operator @ (Comparison::Equal | Comparison::NotEqual),
@@ -380,7 +364,6 @@ impl<'a> Read<'a> {
     }
 }
 
-/// The one name `text` reads when the expression is that read alone.
 fn copied(text: &str) -> Option<String> {
     let parsed = yamaa_core::expression::parse(text).ok()?;
     let root = parsed.ungroup(parsed.root());

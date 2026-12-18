@@ -4,18 +4,13 @@
 //! cases of a called function run (FUNC-12), so such a file goes stale
 //! without a word.
 //!
-//! The project is read as preparation reads it: composed through its
-//! `parent` chain (PROJECT-16) and its listed function files admitted, with
-//! no host language, so no lock is read and nothing is activated. Each
-//! specification a section lists (PROJECT-3, PROJECT-5) is resolved as
-//! [`super::unused`] resolves one, and a function is called when a call to
-//! it survives pruning in one of them (LAYER-11): a call in a pruned
-//! declaration binds nothing. `functions` replaces whole across project
-//! files, so only the file that writes it is read for this finding, and only
-//! when the project it composes lists a specification. A project whose
-//! listing, function files or specifications cannot be read is not read for
-//! it: validation reports why. Either remedy, dropping the listing or adding
-//! the call, may be the author's, so no fix is offered.
+//! The project is composed through its `parent` chain (PROJECT-16) with no
+//! host language, so no lock is read and nothing is activated. A function is
+//! called when a call to it survives pruning in a specification a section
+//! lists (PROJECT-3, PROJECT-5, LAYER-11): a call in a pruned declaration
+//! binds nothing. `functions` replaces whole across project files, so only
+//! the file that writes it is read for this finding. Either remedy, dropping
+//! the listing or adding the call, may be the author's, so no fix is offered.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -28,8 +23,6 @@ use super::checks::Departure;
 use super::document::Document;
 use super::inheritance::prose;
 
-/// Every `uncalled_function` in `document`, the project file read from
-/// `file`.
 pub(super) fn check(document: &Document, file: &Path) -> Vec<Departure> {
     uncalled(document, file).unwrap_or_default()
 }
@@ -98,10 +91,9 @@ fn uncalled(document: &Document, file: &Path) -> Option<Vec<Departure>> {
     Some(found)
 }
 
-/// The project functions the specification at `path` calls once resolved;
-/// none when it cannot be read or resolved. It is captured through the local
-/// file resolver, as a linted file is, so a path that is not a regular file
-/// is refused rather than opened (FILE-7, FILE-8).
+/// The specification is captured through the local file resolver, as a linted
+/// file is, so a path that is not a regular file is refused rather than
+/// opened (FILE-7, FILE-8).
 fn calls(path: &Path) -> Option<BTreeSet<String>> {
     let (mut resources, name) = crate::file_configuration::resources(path.to_str()?).ok()?;
     let (bytes, _) = resources.capture_metadata(&name).ok()?;

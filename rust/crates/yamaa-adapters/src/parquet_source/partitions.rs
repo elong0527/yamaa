@@ -1,70 +1,43 @@
-//! The partitions of a held file read by partition (#3792): each one's
-//! pages admitted, its stored columns decoded and its table built once, and
-//! given to the scan's visit in order on the calling thread (#3830), one at
-//! a time on the calling thread or up to `threads` at once, each on a
-//! thread of its own (#4220).
+//! The partitions of a held file read by partition (#3792): each given to
+//! the scan's visit in order on the calling thread (#3830), one at a time
+//! on the calling thread or up to `threads` at once, each on a thread of its
+//! own (#4220).
 //!
 //! A partition's checks read the held file and its layout alone, and its
 //! first record's position among the file's comes from the layout, so no
-//! partition's checks depend on another's. What is serial is the order of
-//! the findings, which the whole read sets ([`super::scan`]), and the
-//! visit, which reads the records in order. So each thread builds the
-//! partitions handed to it ([`partition`]), with what the scan's caller
-//! makes of each table on its own ([`Prepare`]), and the calling thread
-//! takes them back in order and folds them as the serial scan does
-//! ([`Order::take`]), visiting each table in turn. It hands out a partition
-//! only while fewer than `threads` are handed out and not yet taken, so no
-//! more than `threads` partitions are decoded at once.
+//! partition's checks depend on another's.
 //!
 //! A thread may build a partition the serial scan would not have: one past
 //! a partition whose stored columns do not decode, or past one whose pages
 //! do not admit, which ends the scan. The calling thread drops what such a
-//! partition gives, so the result is the serial scan's. A thread that
-//! panics hands its panic back, and the calling thread resumes it in that
-//! partition's turn.
+//! partition gives, so the result is the serial scan's.
 
 use super::{reader, table, table_error, Error, ADMIT, BUILD};
 use crate::column_table::ColumnTable;
 use std::num::NonZeroUsize;
 use std::sync::{mpsc, Mutex};
 
-/// What the scan's caller makes of each table built, on the thread that
-/// built it, before the calling thread visits it: a step that reads that
-/// table alone.
 pub(super) type Prepare<'p, T> = &'p (dyn Fn(ColumnTable) -> T + Sync);
 
-/// What the whole read finds of one partition, stage by stage: its pages,
-/// then its stored columns, then its table.
 enum Partition<T> {
-    /// Its pages do not admit.
     Refused(reader::Error),
-    /// Its pages admit and its stored columns do not decode.
     Undecoded(reader::Error),
-    /// Its table prepared, or its first finding with the finding's
-    /// position; `None` when the read builds no table of it.
+    /// `None` when the read builds no table of it.
     Built(Option<Result<T, (reader::Position, Error)>>),
 }
 
-/// How far the read checks a partition past its pages.
 #[derive(Clone, Copy)]
 struct Steps {
-    /// Decode its stored columns: the layout admits, and no partition
-    /// before it is known not to decode.
     decode: bool,
-    /// Build its table: the checks of the whole file the read makes once
-    /// every partition's stored columns are decoded admit it.
     build: bool,
 }
 
-/// Partition `index` of `runs`, whose first record is record `before` of
-/// the file, checked as far as `steps` asks, its table prepared.
 fn partition<T>(
     runs: &reader::Runs,
     (index, before): (usize, usize),
     steps: Steps,
     prepare: Prepare<'_, T>,
 ) -> Partition<T> {
-    // A partition decodes from the bodies its pages' admission kept.
     let bodies = match runs.admit(index) {
         Ok(bodies) => bodies,
         Err(error) => return Partition::Refused(error),
@@ -83,8 +56,6 @@ fn partition<T>(
     Partition::Built(Some(built(runs, raw, (index, before)).map(prepare)))
 }
 
-/// Partition `index`'s table from its stored columns `raw`, or its first
-/// finding with the finding's position.
 fn built(
     runs: &reader::Runs,
     raw: Vec<super::columns::Column>,
@@ -100,19 +71,14 @@ fn built(
     Ok(table)
 }
 
-/// The whole read's order over the partitions, taken in turn.
 struct Order {
     /// The first finding among the tables built, by its position, then by
     /// its partition.
     first: Option<(reader::Position, Error)>,
-    /// What the first partition whose stored columns do not decode finds.
     undecoded: Option<reader::Error>,
 }
 
 impl Order {
-    /// Take the next partition, whose first record is record `before` of
-    /// the file, visiting its table while no finding has come before it.
-    /// `Err` when its pages do not admit, which ends the read.
     fn take<T>(
         &mut self,
         partition: Partition<T>,
@@ -143,9 +109,6 @@ impl Order {
         Ok(())
     }
 
-    /// The read's result once every partition is taken: what the whole read
-    /// checks once every page is admitted, the first partition that did not
-    /// decode, the checks of the whole file, then the first finding.
     fn finish(self, runs: &reader::Runs) -> Result<(), Error> {
         runs.layout()?;
         if let Some(error) = self.undecoded {
@@ -156,17 +119,12 @@ impl Order {
     }
 }
 
-/// Check every partition of `runs` as the whole read does, on up to
-/// `threads` threads, and give each table, prepared, to `visit` in order on
-/// the calling thread while no finding has come before it.
 pub(super) fn scan<T: Send>(
     runs: &reader::Runs,
     threads: NonZeroUsize,
     (prepare, visit): super::ScanSteps<'_, T>,
 ) -> Result<(), Error> {
     let admitted = runs.layout().is_ok();
-    // Each partition's first record among the file's, once the layout
-    // admits its records.
     let mut at = 0usize;
     let starts: Vec<usize> = (0..runs.len())
         .map(|index| {
@@ -207,7 +165,6 @@ pub(super) fn scan<T: Send>(
     order.finish(runs)
 }
 
-/// What every thread reads to build the partitions handed to it.
 struct Work<'w, T> {
     runs: &'w reader::Runs,
     starts: &'w [usize],
@@ -223,12 +180,8 @@ impl<T> Clone for Work<'_, T> {
 
 impl<T> Copy for Work<'_, T> {}
 
-/// A partition a thread hands back: its index, and what it found, or the
-/// thread's panic.
 type Handed<T> = (usize, std::thread::Result<Partition<T>>);
 
-/// Build the partitions of `work` on `threads` scoped threads, and take
-/// them back in order into `order`.
 fn threaded<T: Send>(
     work: Work<'_, T>,
     threads: usize,
@@ -258,9 +211,8 @@ fn threaded<T: Send>(
     })
 }
 
-/// The calling thread's side: hand out the first `threads` partitions, then
-/// one more for each taken in turn, and take each back in order. Returning
-/// drops `jobs`, which ends every thread once its partition is built.
+/// Returning drops `jobs`, which ends every thread once its partition is
+/// built.
 fn take_in_turn<T>(
     (jobs, handed): (mpsc::Sender<usize>, mpsc::Receiver<Handed<T>>),
     (threads, starts): (usize, &[usize]),
@@ -308,7 +260,6 @@ mod tests {
     use std::sync::Arc;
     use yamaa_core::table::{TableAccess, ValueRef};
 
-    /// `ID` 1 to 15 in five row groups of three.
     fn fifteen() -> Vec<u8> {
         let schema = Arc::new(Schema::new(vec![Field::new("ID", DataType::Int64, true)]));
         let ids = Arc::new(Int64Array::from_iter_values(1..=15));
@@ -323,10 +274,9 @@ mod tests {
         bytes
     }
 
-    /// Partitions of three records on four threads, the third of which
-    /// panics on its thread: the scan panics on the calling thread with that
-    /// panic, in the third partition's turn, once the first two, whose first
-    /// records are 0 and 3, are visited, as the scan on one thread does.
+    /// Partitions of three records, the third of which panics on its thread:
+    /// the first two, whose first records are 0 and 3, are visited, as the
+    /// scan on one thread does.
     #[test]
     fn a_partition_that_panics_on_its_thread_panics_the_scan_in_its_turn() {
         let bytes = fifteen();

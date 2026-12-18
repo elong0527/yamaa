@@ -1,31 +1,18 @@
 //! `restated_inherited_value`: a value a layer writes exactly as it inherits
 //! it (LAYER-5, LAYER-6, LAYER-9).
 //!
-//! A layer's root fields compose apart from one another, and inside a value
-//! that merges with the one it inherits, a member of a keyed collection, a
-//! class, a mapping, or a registry value that names the same keyword, each
-//! field, entry or member composes apart too; every other value replaces
-//! what it inherits whole. A value written where it composes apart, equal to
-//! the value it inherits there, composes the same specification as the
-//! layer without it: it reads as a change to a reviewer, and it stops
-//! following the inherited value if that later changes. The outermost such
-//! value is reported, a scalar, a list, a whole registry value, a mapping or
-//! a member alike, with the layers it inherits the value from. The header
+//! A value written where it composes apart, equal to the value it inherits
+//! there, composes the same specification as the layer without it: it reads
+//! as a change to a reviewer, and it stops following the inherited value if
+//! that later changes. The outermost such value is reported. The header
 //! every layer declares (SCHEMA-2), the identity a member is matched by and
 //! a column a copy entry declares are never reported, and a value the layer
 //! lists in `clear` is no longer inherited, so it is never reported either
 //! (LAYER-9). Either meaning may be the author's, so no fix is offered.
 //!
-//! The layer is read as preparation reads it: its chain followed as
-//! [`super::layers`] reads it, and each layer normalized at the version it
-//! declares, its copy entries replaced by the columns their producers'
-//! output contracts declare and its relative paths respelled from the entry
-//! (SPEC-9, LAYER-10), then composed by the engine's own composition. What
-//! the layer inherits is the composition of the layers before it with the
-//! layer's own `clear` applied, and whether a value merges is what the
-//! composition of the whole chain does with it. A file whose chain cannot be
-//! followed, admitted, expanded or composed is not read for this finding:
-//! validation reports why.
+//! What the layer inherits is the composition of the layers before it with
+//! the layer's own `clear` applied, and whether a value merges is what the
+//! composition of the whole chain does with it.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -42,13 +29,9 @@ use super::document::{Document, Value};
 use super::inheritance::prose;
 use super::layers::Port;
 
-/// The root fields every layer declares, its header (SCHEMA-2), which a
-/// layer writes again without restating anything.
+/// The header, which a layer writes again without restating anything.
 const HEADER: [&str; 2] = ["yamaa", "type"];
 
-/// Every `restated_inherited_value` in `document`, the specification read
-/// from `file`; none for a file that declares neither `parent` nor
-/// `include`.
 pub(super) fn check(document: &Document, file: &Path) -> Vec<Departure> {
     restatements(document, file).unwrap_or_default()
 }
@@ -125,7 +108,6 @@ fn clearing(own: &NormalizedDocument) -> Option<NormalizedDocument> {
     })
 }
 
-/// The text of a node that holds text.
 fn text(values: &Values, node: usize) -> Option<&str> {
     match &values.nodes()[node] {
         N::Text(text) => Some(text),
@@ -133,9 +115,8 @@ fn text(values: &Values, node: usize) -> Option<&str> {
     }
 }
 
-/// The field a member of a keyed list is matched by and its value: `name`
-/// when the member writes it, else `id`, as the spec path notation names a
-/// member (P-CLR-2).
+/// `name` when the member writes it, else `id`, as the spec path notation
+/// names a member (P-CLR-2).
 fn identity(values: &Values, member: usize) -> Option<(&'static str, &str)> {
     let field = if values.field(member, "name").is_some() {
         "name"
@@ -145,28 +126,21 @@ fn identity(values: &Values, member: usize) -> Option<(&'static str, &str)> {
     Some((field, text(values, values.field(member, field)?)?))
 }
 
-/// The entry layer as it composes, read beside what it inherits.
 struct Walk<'a> {
     own: &'a Values,
     inherited: &'a Values,
-    /// The entry layer as written, decoded: a member of a keyed list that a
-    /// copy entry declares was written there as the name it lists.
+    /// A member of a keyed list that a copy entry declares was written here
+    /// as the name it lists.
     written: &'a Values,
-    /// Where each node of the entry layer was written.
     origins: &'a [SchemaOrigin],
     /// Whether the composition of the whole chain holds each node of the
     /// entry layer as written: a value that replaces what it inherits, or
     /// that inherits nothing, so nothing inside it merges.
     replaces: Vec<bool>,
-    /// Each value of the entry layer that restates what it inherits, with
-    /// the inherited value.
     found: Vec<(usize, usize)>,
 }
 
 impl<'a> Walk<'a> {
-    /// The walk of `own`, the entry layer, numbered `entry` in contribution
-    /// order, beside `inherited`, given `composed`, the whole chain composed,
-    /// and `written`, the entry as decoded.
     fn new(
         own: &'a NormalizedDocument,
         entry: usize,
@@ -192,17 +166,13 @@ impl<'a> Walk<'a> {
         }
     }
 
-    /// The values the entry layer restates, outermost first, in written
-    /// order. Root fields compose apart, so the root merges.
+    /// Root fields compose apart, so the root merges.
     fn run(mut self) -> Vec<(usize, usize)> {
         self.within(self.own.root(), self.inherited.root(), &HEADER);
         self.found
     }
 
-    /// `node`, a value of the entry layer written where it composes apart,
-    /// beside `inherited`, the value it inherits: it restates that value, or
-    /// it merges with it and the values it holds are read in turn. `skip`
-    /// names the fields inside it that never restate.
+    /// `skip` names the fields inside `node` that never restate.
     fn value(&mut self, node: usize, inherited: usize, skip: &[&str]) {
         if same(self.own, node, self.inherited, inherited) {
             self.found.push((node, inherited));
@@ -211,10 +181,6 @@ impl<'a> Walk<'a> {
         }
     }
 
-    /// The values held by `node`, a value of the entry layer that merges
-    /// with `inherited`: a mapping's entries by key, the fields in `skip`
-    /// left out, and a keyed list's members by identity, each member's
-    /// identity left out.
     fn within(&mut self, node: usize, inherited: usize, skip: &[&str]) {
         let (own, before) = (self.own, self.inherited);
         match (&own.nodes()[node], &before.nodes()[inherited]) {
@@ -251,8 +217,8 @@ impl<'a> Walk<'a> {
         }
     }
 
-    /// Whether `member` of a keyed list was written in the entry layer as a
-    /// member that writes `field`, not declared by a copy entry (SPEC-9).
+    /// Whether `member` was written as a member that writes `field`, not
+    /// declared by a copy entry (SPEC-9).
     fn declared(&self, member: usize, field: &str) -> bool {
         let origin = self.origins[member];
         matches!(origin.source, SchemaSource::Input)
@@ -260,7 +226,6 @@ impl<'a> Walk<'a> {
     }
 }
 
-/// What the walk found, with what it needs to name each finding.
 struct Restated<'a> {
     own: &'a NormalizedDocument,
     inherited: &'a ComposedLayers,
@@ -268,9 +233,9 @@ struct Restated<'a> {
     found: Vec<(usize, usize)>,
 }
 
-/// The findings at the values the walk found, each at the key of the value
-/// as written, or at the member a list writes it as, once per written node.
-/// `nodes` gives the lint's node for each node of the file as decoded.
+/// Each finding is at the key of the value as written, or at the member a
+/// list writes it as, once per written node. `nodes` gives the lint's node
+/// for each node of the file as decoded.
 fn departures(
     document: &Document,
     nodes: &[usize],
@@ -316,9 +281,8 @@ fn departures(
     found
 }
 
-/// The layers that wrote `inherited`, a value of what the entry inherits,
-/// in contribution order, each spelled from the entry's directory as the
-/// resolver respells a path (LAYER-10), and joined as prose.
+/// The layers that wrote `inherited`, each spelled from the entry's
+/// directory as the resolver respells a path (LAYER-10).
 fn sources(restated: &Restated<'_>, inherited: usize, port: &mut Port<'_>) -> Option<String> {
     let values = &restated.inherited.document;
     let mut layers = BTreeSet::new();

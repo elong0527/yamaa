@@ -1,10 +1,4 @@
-//! Analysis results metadata in the Define-XML document (DEFINE-31): the
-//! `arm:AnalysisResultDisplays` element, and the where clause and the join
-//! comment each analysis result adds to the document's definitions.
-//!
-//! Each shared construct is written by the function that writes it for a
-//! specification's metadata: a where clause's range checks, a comment's
-//! description and document references, and translated text.
+//! Analysis results metadata in the Define-XML document (DEFINE-31).
 use super::{described, push_shared, range_check, where_oid, Element};
 use yamaa_core::submission_composition::{AnalysisDataset, AnalysisDisplay, AnalysisResult, Study};
 
@@ -12,7 +6,6 @@ use yamaa_core::submission_composition::{AnalysisDataset, AnalysisDisplay, Analy
 /// carries a result display (DEFINE-11).
 pub(super) const NAMESPACE: &str = "http://www.cdisc.org/ns/arm/v1.0";
 
-/// Every result of the study, with its display, in display and result order.
 fn results(study: &Study) -> impl Iterator<Item = (&AnalysisDisplay, &AnalysisResult)> {
     study.analysis_displays().iter().flat_map(|display| {
         display
@@ -125,8 +118,6 @@ pub(super) fn push_displays(metadata: &mut Element, study: &Study, language: Opt
     metadata.push(root);
 }
 
-/// One `arm:AnalysisResult`: its identity, reason and purpose, then its
-/// description, the datasets it reads, its documentation and its code.
 fn analysis_result(
     study: &Study,
     display: &AnalysisDisplay,

@@ -1,23 +1,18 @@
-//! The JSON Schema of each 1.0 file type (#3030 section 2.12): the file
-//! `tools/packaging/generate_json_schema.py` commits in `yaml/json/`,
-//! which the package embeds byte for byte from its copy in the crate's
-//! `schema/json/` when it is built, so nothing is read at run time. The
-//! committed file is indented for review; the engine gives the same document
-//! as canonical JSON text, the encoding of every JSON text it writes: one
-//! line, members in key order, numbers as written.
+//! The JSON Schema of each 1.0 file type (#3030 section 2.12), which the
+//! package embeds byte for byte when it is built, so nothing is read at run
+//! time. The committed file is indented for review; the engine gives the same
+//! document as canonical JSON text.
 
 use yamaa_core::language::FileType;
 
 use crate::json_wire;
 
-/// The JSON Schema of a file of `file_type`, as canonical JSON text.
 pub fn json_schema(file_type: FileType) -> String {
     let document = json_wire::decode(committed(file_type))
         .expect("the embedded JSON Schema is the JSON its generator wrote");
     json_wire::encode(&document)
 }
 
-/// The embedded copy of `yaml/json/<file_type>.schema.json`.
 fn committed(file_type: FileType) -> &'static str {
     super::data::V1_JSON_SCHEMAS
         .iter()

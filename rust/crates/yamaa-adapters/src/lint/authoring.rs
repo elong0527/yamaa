@@ -1,13 +1,9 @@
 //! Authoring lints that read the specification's value, not only its layout.
 //!
-//! `repeated_row_derivation`, `redundant_intermediate` and `missing_label`
-//! name departures that leave the parsed value unchanged only when the author
-//! rewrites them: a uniform row-template derivation that belongs at column
-//! level, a named intermediate equivalent to the implicit join, and an output
-//! column without a label. A finding is not a validation diagnostic; the
-//! specification stays valid and runs the same way. No fix is offered: moving
-//! a derivation, removing an intermediate or writing a label changes the
-//! written text of a value, so its author corrects it.
+//! A finding is not a validation diagnostic; the specification stays valid and
+//! runs the same way. No fix is offered: moving a derivation, removing an
+//! intermediate or writing a label changes the written text of a value, so its
+//! author corrects it.
 //!
 //! The value is the file's YAML 1.2 value as the style guide's reference
 //! reader resolved it: a plain scalar is null, a Boolean, a 64-bit integer
@@ -22,13 +18,11 @@ use yamaa_core::expression_table::{Form, Verb};
 use super::checks::{sort, Departure};
 use super::document::{Document, Style, Value};
 
-/// Whether `key` names an operation over a dataset's rows rather than one
-/// row: an `aggregate`, or a verb its declaration gives a window.
 fn dataset_level_operation(key: &str) -> bool {
     Verb::from_name(key).is_some_and(|verb| verb == Verb::Aggregate || verb.form() == Form::Window)
 }
 
-/// One resolved value. A mapping keeps its keys in written order, each once.
+/// A mapping keeps its keys in written order, each once.
 #[derive(Clone, Debug)]
 enum Data {
     Null,
@@ -66,12 +60,10 @@ impl Data {
         matches!(self, Self::Null)
     }
 
-    /// The value a mapping holds under the text key `name`.
     fn get(&self, name: &str) -> Option<&Data> {
         lookup(self.map()?, &Data::Text(name.to_owned()))
     }
 
-    /// The kind `values_equal` requires both sides to share.
     fn kind(&self) -> u8 {
         match self {
             Self::Null => 0,
@@ -101,8 +93,7 @@ enum Number {
 }
 
 /// Equality as the reference reader's values compare: Booleans, integers and
-/// floats by numeric value, text with text, lists item by item and mappings
-/// by keys and values.
+/// floats by numeric value.
 fn equal(first: &Data, second: &Data) -> bool {
     match (first, second) {
         (Data::Null, Data::Null) => true,
@@ -125,7 +116,6 @@ fn equal(first: &Data, second: &Data) -> bool {
     }
 }
 
-/// An integer equals a float only when the float is that exact integer.
 fn integral_equal(integer: i64, float: f64) -> bool {
     // Every float in [-2^63, 2^63) converts to an i64 exactly when integral.
     let low = i64::MIN as f64;
@@ -165,17 +155,14 @@ fn same_keys(a: &[(Data, Data)], b: &[(Data, Data)]) -> bool {
     a.len() == b.len() && a.iter().all(|(key, _)| lookup(b, key).is_some())
 }
 
-/// Whether a plain scalar reads as text: no null, Boolean or number.
 pub(super) fn plain_text(text: &str) -> bool {
     matches!(resolve(text), Data::Text(_))
 }
 
-/// Whether a plain scalar reads as the Boolean true.
 pub(super) fn plain_true(text: &str) -> bool {
     matches!(resolve(text), Data::Boolean(true))
 }
 
-/// A plain scalar's value under the reference reader's YAML 1.2 resolution.
 fn resolve(text: &str) -> Data {
     if let Some(digits) = text.strip_prefix("0x") {
         if let Ok(value) = i64::from_str_radix(digits, 16) {
@@ -238,7 +225,6 @@ fn data(document: &Document, id: usize) -> Data {
     }
 }
 
-/// Every text in a value, mapping keys included, in written order.
 fn strings(value: &Data) -> Vec<&str> {
     fn visit<'a>(value: &'a Data, out: &mut Vec<&'a str>) {
         match value {
@@ -266,9 +252,8 @@ fn starts_name(byte: u8) -> bool {
     byte.is_ascii_alphabetic() || byte == b'_'
 }
 
-/// Conservative names written in a filter, for the hoisting lint: each run of
-/// word characters that starts at a word boundary with a letter or `_`. Extra
-/// names can only retain a row derivation, never change behavior.
+/// Conservative names written in a filter: extra names can only retain a row
+/// derivation, never change behavior.
 fn filter_identifiers(predicate: Option<&Data>) -> HashSet<String> {
     let Some(text) = predicate.and_then(Data::text) else {
         return HashSet::new();
@@ -292,9 +277,8 @@ fn filter_identifiers(predicate: Option<&Data>) -> HashSet<String> {
     names
 }
 
-/// Identifiers `text` reads bare, not as part of a qualified name: a
-/// predicate or flag string reads the columns it names (`"AGG > 0"` reads
-/// AGG), while a token beside a `.` is a dataset or a qualified column.
+/// Identifiers `text` reads bare: a token beside a `.` is a dataset or a
+/// qualified column.
 fn bare_identifiers(text: &str) -> HashSet<&str> {
     let bytes = text.as_bytes();
     let mut names = HashSet::new();
@@ -348,8 +332,8 @@ fn reads_intermediate(value: &Data, intermediates: &BTreeSet<&str>) -> bool {
         })
 }
 
-/// True when `value` is a literal derivation, driver-independent: quoted
-/// text, a YAML number or null (D18).
+/// A literal derivation is driver-independent: quoted text, a YAML number or
+/// null (D18).
 fn is_literal(value: &Data) -> bool {
     match value {
         Data::Null | Data::Integer(_) | Data::Float(_) => true,
@@ -401,7 +385,6 @@ fn blocked_columns<'a>(columns: &[&'a Data], intermediates: &BTreeSet<&str>) -> 
     blocked
 }
 
-/// The mapping entries of a list field.
 fn entries<'a>(value: &'a Data, field: &str) -> Vec<&'a Data> {
     indexed(value, field)
         .into_iter()
@@ -409,9 +392,8 @@ fn entries<'a>(value: &'a Data, field: &str) -> Vec<&'a Data> {
         .collect()
 }
 
-/// (raw index, entry) for the mapping entries of a list field. A stray entry
-/// that is not a mapping keeps its place, so node lookups name the entry as
-/// written.
+/// A stray entry that is not a mapping keeps its place, so node lookups name
+/// the entry as written.
 fn indexed<'a>(value: &'a Data, field: &str) -> Vec<(usize, &'a Data)> {
     value
         .get(field)
@@ -426,15 +408,12 @@ fn indexed<'a>(value: &'a Data, field: &str) -> Vec<(usize, &'a Data)> {
         .unwrap_or_default()
 }
 
-/// The mapping node at `index` of the root list `field`.
 fn mapping_at(document: &Document, field: &str, index: usize) -> Option<usize> {
     let sequence = document.member(document.root, field)?;
     let item = *document.items(sequence)?.get(index)?;
     document.pairs(item).map(|_| item)
 }
 
-/// The position of an entry's `name` (or `id`) key, else of the entry itself,
-/// with the entry's spec path.
 fn entry_key(
     document: &Document,
     field: &str,
@@ -461,7 +440,6 @@ fn row_derivation_key(
     Some((start.line, start.column, document.path(key).to_owned()))
 }
 
-/// `missing_label`: every output column declares `label:`.
 fn missing_labels(document: &Document, value: &Data) -> Vec<Departure> {
     let mut found = Vec::new();
     let Some(output) = value.get("output").filter(|output| output.map().is_some()) else {
@@ -515,11 +493,11 @@ fn missing_labels(document: &Document, value: &Data) -> Vec<Departure> {
     found
 }
 
-/// `repeated_row_derivation`: a uniform row-template derivation belongs at
-/// column level. Only row-local derivations are reported (SPEC-6); a
-/// derivation reading a driver dataset stays when the templates build from
-/// different datasets, and a column a row filter reads stays, since filters
-/// resolve only columns their own template derives.
+/// A uniform row-template derivation belongs at column level. Only row-local
+/// derivations are reported (SPEC-6); a derivation reading a driver dataset
+/// stays when the templates build from different datasets, and a column a row
+/// filter reads stays, since filters resolve only columns their own template
+/// derives.
 fn repeated_row_derivations(document: &Document, value: &Data) -> Vec<Departure> {
     let mut found = Vec::new();
     let rows = entries(value, "rows");
@@ -642,7 +620,6 @@ fn key_pairs_input_key(key: &Data, input_key: &[&str]) -> bool {
             .all(|(column, item)| item.text().is_some() && column.text() == item.text())
 }
 
-/// A field among `fields` that `entry` declares with a value other than null.
 fn declares_any(entry: &Data, fields: &[&str]) -> bool {
     fields
         .iter()
@@ -669,14 +646,10 @@ const NARROWING: [&str; 11] = [
     "pivot",
 ];
 
-/// `redundant_intermediate`: a named intermediate equal to the implicit join
-/// to its input (LOOKUP-1, LOOKUP-4). An intermediate that
-/// narrows nothing, answers absence with the join's missing (`absent`
-/// omitted or null), requires no match, and whose `key` pairs exactly the
-/// columns of its input's declared `key`, each with the same-named value,
-/// reads what `DATASET.COLUMN` already reads. A `key` written as that list
-/// fails validation as `rename_only_intermediate` instead, so only the
-/// mapping that spells the same pairs is reported.
+/// A named intermediate equal to the implicit join to its input (LOOKUP-1,
+/// LOOKUP-4). A `key` written as that list fails validation as
+/// `rename_only_intermediate` instead, so only the mapping that spells the
+/// same pairs is reported.
 fn redundant_intermediates(document: &Document, value: &Data) -> Vec<Departure> {
     let mut found = Vec::new();
     for (index, entry) in indexed(value, "intermediates") {
@@ -742,7 +715,6 @@ fn redundant_intermediates(document: &Document, value: &Data) -> Vec<Departure> 
     found
 }
 
-/// Every authoring departure in `document`; none when its root is not a mapping.
 pub(super) fn check(document: &Document) -> Vec<Departure> {
     let Some(root) = document.root else {
         return Vec::new();
@@ -759,9 +731,8 @@ pub(super) fn check(document: &Document) -> Vec<Departure> {
     found
 }
 
-/// True when every row the specification builds comes from the input
-/// `dataset`: each row template's driver, or without templates the root
-/// `base`, is that input, a missing one being the sole declared input.
+/// Each row template's driver, or without templates the root `base`, is the
+/// input `dataset`, a missing one being the sole declared input.
 fn every_row_from(value: &Data, dataset: &str) -> bool {
     let inputs: Vec<&str> = value
         .get("input")
@@ -780,8 +751,6 @@ fn every_row_from(value: &Data, dataset: &str) -> bool {
         .all(|row| sole(row.get("dataset").and_then(Data::text)))
 }
 
-/// Every `aggregate` operation in `value`: its payload, the shorthand text or
-/// the class form.
 fn aggregates<'a>(value: &'a Data, out: &mut Vec<&'a Data>) {
     match value {
         Data::Map(entries) => {
@@ -816,9 +785,8 @@ fn reads_joined(value: &Data, dataset: &str) -> bool {
 /// P-JOIN-1). A read uses it when it is an implicit join, a qualified read of
 /// the input that is not a read of the current row's driver, or a qualified
 /// aggregate over the input that declares no `key` of its own (D63); a `copy`
-/// entry reads the input through the implicit join too (SPEC-9). A named
-/// intermediate over the input reads its records by its own `key`, and when
-/// every row comes from the input, a qualified read of it reads the driver.
+/// entry reads the input through the implicit join too (SPEC-9). When every
+/// row comes from the input, a qualified read of it reads the driver.
 /// Validation admits such a key, so a shared parent layer can declare it for
 /// its children; a layer that declares `parent` or `include`, or that another
 /// linted file includes, is not read, since its columns may come from a layer

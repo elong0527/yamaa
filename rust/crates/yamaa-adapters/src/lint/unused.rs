@@ -5,21 +5,14 @@
 //! is never checked (LAYER-12), so a broken declaration that nothing reads
 //! passes validation.
 //!
-//! The specification is resolved as preparation resolves it: its chain
-//! followed as [`super::layers`] reads it, then composed, pruned and
-//! normalized by the engine's own preparation, which names each declaration
-//! it prunes with the declarations that read it. A declaration is reported
-//! in the file that writes it, the chain's entry: where the entry declares
-//! it, or, for a member a parent or a fragment declares, where the entry
-//! writes into it. What only a parent or a fragment writes is never reported
-//! here, since a layer drops an inherited member by leaving it out of
-//! `output.columns` (LAYER-9). The roots LAYER-11 names survive, and so
-//! does an intermediate that only reaches its refusal (LOOKUP-3); an input
-//! only such an intermediate reads is not reported either. A fragment
-//! composes on whatever includes it, so it is not read for this finding, nor
-//! is a specification that does not resolve: validation reports why. Either
-//! remedy, deleting the declaration or reading it, may be the author's, so no
-//! fix is offered.
+//! A declaration is reported in the file that writes it, the chain's entry.
+//! What only a parent or a fragment writes is never reported here, since a
+//! layer drops an inherited member by leaving it out of `output.columns`
+//! (LAYER-9). An intermediate that only reaches its refusal survives
+//! (LOOKUP-3); an input only such an intermediate reads is not reported
+//! either. A fragment composes on whatever includes it, so it is not read for
+//! this finding. Either remedy, deleting the declaration or reading it, may
+//! be the author's, so no fix is offered.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -36,8 +29,6 @@ use super::document::{Document, Value};
 use super::inheritance::prose;
 use super::layers::Port;
 
-/// Every `unused_declaration` in `document`, the specification read from
-/// `file`.
 pub(super) fn check(document: &Document, file: &Path) -> Vec<Departure> {
     unused(document, file).unwrap_or_default()
 }
@@ -57,10 +48,9 @@ fn unused(document: &Document, file: &Path) -> Option<Vec<Departure>> {
     })
 }
 
-/// The findings at the pruned declarations the entry of `chain` writes, each
-/// at the key of the value as written, or at the first character of the
-/// member a list writes. `nodes` gives the lint's node for each node of the
-/// entry as decoded.
+/// Each finding is at the key of the value as written, or at the first
+/// character of the member a list writes. `nodes` gives the lint's node for
+/// each node of the entry as decoded.
 fn departures(
     document: &Document,
     nodes: &[usize],
@@ -141,10 +131,6 @@ fn departures(
     found
 }
 
-/// Why the resolved specification prunes `declared`: nothing reads it, or
-/// only declarations it prunes too; a column is also left out of
-/// `output.columns`, and a row template's derivation derives a pruned
-/// column.
 fn reason(declared: &PrunedVersioned) -> String {
     if let Declaration::RowDerivation { column, .. } = &declared.declaration {
         let column = Declaration::Column(column.clone()).spec_path();

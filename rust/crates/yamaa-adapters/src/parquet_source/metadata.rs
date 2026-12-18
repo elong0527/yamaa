@@ -3,13 +3,10 @@ use super::compact::Error;
 use crate::storage_api::LaterTypes;
 use base64::{prelude::BASE64_STANDARD, Engine};
 
-/// A file's embedded Arrow schema, in Arrow 55's types.
 #[derive(Debug, PartialEq)]
 pub(super) struct Hint {
-    /// The schema, with each later type it names held as its nearest Arrow
-    /// 55 type (`storage_api::ipc_schema`).
+    /// The schema, with each later type it names held as its nearest Arrow 55 type.
     pub schema: arrow_schema::Schema,
-    /// Where `schema` holds a later type, and which; empty for most files.
     pub later: LaterTypes,
     /// Whether the message verifies within the FlatBuffers verifier's
     /// default depth, as the Arrow schema conversion verified it again: a
@@ -18,8 +15,6 @@ pub(super) struct Hint {
     pub shallow: bool,
 }
 
-/// The embedded Arrow schema of the key-value metadata `metadata`, if it
-/// has one.
 pub(super) fn admit(metadata: &[(String, Option<String>)]) -> Result<Option<Hint>, Error> {
     // The general reader uses the last non-null value for each metadata key.
     let value = metadata.iter().rev().find_map(|(key, value)| {
@@ -62,7 +57,6 @@ mod tests {
     use super::*;
     use parquet::file::metadata::KeyValue;
 
-    /// Key-value metadata as the footer holds it.
     fn pairs(metadata: &[KeyValue]) -> Vec<(String, Option<String>)> {
         metadata
             .iter()
@@ -204,8 +198,7 @@ mod tests {
         assert_eq!(admit(&pairs(&data)), Err(Error::Malformed));
     }
 
-    /// The type of one field of an authored IPC schema; a child is named
-    /// `item`, the children of a struct `c0`, `c1` and so on, and a map's
+    /// A child is named `item`, the children of a struct `c0`, `c1` and so on, and a map's
     /// `entries`, `key` and `value`, as the parquet crate's writer names them.
     enum Ipc {
         Int64,
@@ -217,7 +210,6 @@ mod tests {
         List(Box<Ipc>),
         ListView(Box<Ipc>),
         LargeListView(Box<Ipc>),
-        /// A list of this many values in every row.
         FixedSizeList(Box<Ipc>, i32),
         Struct(Vec<Ipc>),
         /// A map from text keys to values of this type.
@@ -343,7 +335,6 @@ mod tests {
         arrow_ipc::Field::create(builder, &args)
     }
 
-    /// A map's `entries`: a struct, never null, of `children`.
     fn ipc_entries<'a>(
         builder: &mut flatbuffers::FlatBufferBuilder<'a>,
         children: &[flatbuffers::WIPOffset<arrow_ipc::Field<'a>>],
@@ -362,9 +353,8 @@ mod tests {
         arrow_ipc::Field::create(builder, &args)
     }
 
-    /// Key-value metadata embedding an IPC schema of `fields`, as writers
-    /// embed one: an encapsulated message, its continuation marker, length
-    /// and flatbuffer padded to eight bytes.
+    /// An IPC schema of `fields` as writers embed one: an encapsulated message, its
+    /// continuation marker, length and flatbuffer padded to eight bytes.
     fn hint(fields: &[(&str, Ipc)], endianness: arrow_ipc::Endianness) -> Vec<KeyValue> {
         let mut builder = flatbuffers::FlatBufferBuilder::new();
         let fields: Vec<_> = fields
@@ -440,7 +430,6 @@ mod tests {
                 (vec![3, 0], decimal(32)),
             ]
         );
-        // An ordinary hint holds no later type.
         let ordinary = admit(&pairs(&hint(&[("V", Ipc::Int64)], little)));
         let ordinary = ordinary.unwrap().unwrap();
         assert!(ordinary.later.is_empty());
@@ -476,7 +465,6 @@ mod tests {
                 [("D", Ipc::DecimalOver(32, Box::new(Ipc::Decimal(64))))],
                 little,
             ),
-            // A decimal in a big-endian schema, below its field too.
             (
                 "big-endian in a struct",
                 [("S", Ipc::Struct(vec![Ipc::Decimal(128)]))],

@@ -12,11 +12,9 @@ use super::document::{Document, Value};
 use super::{fix, functions, inheritance, restated, unused, Error, Finding, Linted};
 use crate::yaml_decode::DecodeFailure;
 
-/// The findings that remain in `text` once suppressions apply, one-based.
-/// With `file`, the path `text` was read from, a specification is also
-/// compared with the layers it inherits and resolved, and a project file's
-/// listed specifications are resolved. `included` reads `text` as a
-/// fragment that a linted specification, or a layer it inherits, includes.
+/// The findings that remain once suppressions apply, one-based. `included`
+/// reads `text` as a fragment that a linted specification, or a layer it
+/// inherits, includes.
 pub(super) fn findings(
     text: &[u8],
     file: Option<&Path>,
@@ -44,8 +42,6 @@ pub(super) fn findings(
         .collect())
 }
 
-/// One file to lint: the path to read and its absolute spelling with
-/// forward slashes.
 struct File {
     path: PathBuf,
     display: String,
@@ -111,19 +107,15 @@ pub(super) fn lint(paths: &[String], fix: bool) -> Result<Vec<Linted>, Error> {
     Ok(linted)
 }
 
-/// The canonical path of a linted file, or of a file one names; none for a
-/// path that reaches no file.
 fn canonical(path: &Path) -> Option<PathBuf> {
     crate::canonical_path::canonicalize(path).ok()
 }
 
-/// The fragments the call's 1.x specifications compose: the files that each
-/// specification, or any layer of the parent chain it inherits, names in
-/// `include`, each resolved from the layer that lists it. They are read as
-/// layers that compose on whatever includes them (LAYER-3). The chain is
-/// followed through files the call may not name, as composition follows it,
-/// up to the link limit, and stops at a layer that cannot be read; the layers
-/// it reads are only scanned for `parent` and `include`.
+/// The fragments the call's 1.x specifications compose, each resolved from
+/// the layer that lists it, are read as layers that compose on whatever
+/// includes them (LAYER-3). The chain is followed through files the call may
+/// not name, as composition follows it, up to the link limit, and stops at a
+/// layer that cannot be read.
 fn fragments(sources: &[(File, Document)]) -> BTreeSet<PathBuf> {
     use yamaa_core::schema::{Document as Values, DocumentNode as N};
     let text = |values: &Values, node: usize| match &values.nodes()[node] {
@@ -179,9 +171,7 @@ fn fragments(sources: &[(File, Document)]) -> BTreeSet<PathBuf> {
 /// A named file is always read. A directory names the `.yaml` files beneath
 /// it, outside hidden directories, in sorted path order, that are yamaa
 /// files: a root that declares the 1.x header with a `type` naming a file
-/// type (`spec`, `project`, `codelists`, `analysis_results` or `function`). A
-/// mapping dictionary, a file that declares `schema_version` and any other
-/// YAML file are left out.
+/// type.
 fn expand(path: &Path) -> Result<Vec<File>, Error> {
     if !path.is_dir() {
         return Ok(vec![File::new(path.to_path_buf())]);
@@ -214,9 +204,7 @@ fn discovery_error(path: &Path, error: std::io::Error) -> Error {
     }
 }
 
-/// Every `.yaml` file beneath `directory`, as path components relative to the
-/// directory expanded; hidden directories and linked directories are not
-/// entered.
+/// Hidden directories and linked directories are not entered.
 fn collect(
     directory: &Path,
     parents: &mut Vec<String>,
@@ -297,9 +285,8 @@ fn is_yamaa_file(path: &Path) -> Result<bool, Error> {
     Ok(declared.and_then(FileType::parse).is_some())
 }
 
-/// Capture a file once through the local file resolver: its parent is
-/// selected and the file must be a regular file, never a link (FILE-7,
-/// FILE-8).
+/// The file's parent is selected and the file must be a regular file, never
+/// a link (FILE-7, FILE-8).
 fn read(file: &File) -> Result<Vec<u8>, Error> {
     let refused = |error| Error::Read {
         file: file.display.clone(),
@@ -315,8 +302,6 @@ fn read(file: &File) -> Result<Vec<u8>, Error> {
     Ok(bytes.to_vec())
 }
 
-/// Replace a fixed file atomically through the file publisher, keeping its
-/// permissions.
 fn write(file: &File, content: &[u8]) -> Result<(), Error> {
     let refused = |error| Error::Write {
         file: file.display.clone(),

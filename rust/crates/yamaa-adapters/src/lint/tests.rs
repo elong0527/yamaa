@@ -77,8 +77,6 @@ fn fixed(text: &str) -> String {
     String::from_utf8(fix_text(text.as_bytes()).expect("the text is admitted")).unwrap()
 }
 
-/// Fix `text`, requiring the fix to be proved and settled, and return the
-/// fixed text with the findings that remain.
 fn fix(text: &str) -> (String, Vec<&'static str>) {
     let after = fixed(text);
     assert!(super::fix::proved(text, &after));
@@ -88,7 +86,6 @@ fn fix(text: &str) -> (String, Vec<&'static str>) {
     (after, remaining)
 }
 
-/// CANONICAL with the blank line after the first column entry removed.
 fn packed() -> String {
     CANONICAL.replace(
         "    derivation: DM.STUDYID\n\n",
@@ -279,8 +276,8 @@ columns:
 #[test]
 fn a_1_0_header_stands_together_before_parent_and_domain() {
     assert!(findings(VERSIONED).is_empty());
-    // As the 0.5 header may, the fields before `output` may also stand apart,
-    // so a fix leaves such a header as written.
+    // The fields before `output` may stand apart, so a fix leaves such a
+    // header as written.
     let spaced = VERSIONED.replace("type: spec\nmodel: ADaM\n", "\ntype: spec\n\nmodel: ADaM\n");
     assert!(names(&spaced).is_empty());
     assert_eq!(fixed(&spaced), spaced);
@@ -353,8 +350,7 @@ fn a_1_0_specification_follows_the_1_0_field_order() {
     }
 }
 
-/// A 1.0 project file in canonical form: its header together, then one blank
-/// line before each submission section.
+/// A 1.0 project file in canonical form.
 const PROJECT: &str = r#"yamaa: "1.0"
 type: project
 functions: [functions/bmi.yaml]
@@ -382,8 +378,7 @@ adam:
   specs: [adam/adsl.yaml]
 "#;
 
-/// A 1.0 function file in canonical form: one blank line before `tests` and
-/// between its entries.
+/// A 1.0 function file in canonical form.
 const FUNCTION: &str = r#"yamaa: "1.0"
 type: function
 name: bmi
@@ -406,8 +401,7 @@ tests:
     result: 0.0
 "#;
 
-/// A 1.0 codelists file in canonical form: one blank line before `codelists`
-/// and between its entries.
+/// A 1.0 codelists file in canonical form.
 const CODELISTS: &str = r#"yamaa: "1.0"
 type: codelists
 standard: {name: CDISC/NCI, publishing_set: SDTM, version: "2023-12-15"}
@@ -1277,8 +1271,6 @@ rows:
       DOMAIN: "'DM'"
 "#;
 
-/// The 1.0 finding for `column`, at the first template's derivation, which
-/// the 1.x spec path notation names by the template's `id`.
 fn repeated_1_0(column: &str) -> (&'static str, String) {
     (
         "repeated_row_derivation",

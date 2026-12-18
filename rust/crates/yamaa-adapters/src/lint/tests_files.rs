@@ -81,9 +81,7 @@ fn directories_expand_to_specifications_in_sorted_order() {
 fn a_fragment_linted_with_a_file_that_includes_it_is_a_layer() {
     // A fragment's value may replace one of the layers it composes on, so
     // a call that also lints a specification whose composition includes
-    // it reads the fragment as a layer: its restated default is not
-    // reported and no fix removes it (LAYER-3). Linted alone, the same
-    // file is read as standalone.
+    // it reads the fragment as a layer (LAYER-3).
     let directory = Directory::new("fragments");
     let fragment_text = "yamaa: \"1.0\"\ntype: spec\ninput:\n  AE: {path: ae.csv, \
                          types: {AESEQ: int}, empty_string: missing}\n";
@@ -114,8 +112,7 @@ fn a_fragment_linted_with_a_file_that_includes_it_is_a_layer() {
     );
     assert_eq!(std::fs::read_to_string(&fragment).unwrap(), fragment_text);
     // A fragment that the parent of a linted specification includes is a
-    // layer too, though the call names neither the parent nor any other
-    // file that includes it: the parent chain is followed.
+    // layer too: the parent chain is followed.
     directory.write(
         "templates/template.yaml",
         "yamaa: \"1.0\"\ntype: spec\ninclude: [../shared/fragment.yaml]\n",
@@ -216,9 +213,8 @@ fn a_named_file_is_always_linted_and_files_keep_argument_order() {
 }
 
 /// A named file written for 0.5 declares `schema_version`, which no
-/// reader reads: the lint refuses the whole call as
-/// `unsupported_language_version`, naming 0.5 (SCHEMA-2), and writes
-/// nothing, the files named before it included.
+/// reader reads: the lint refuses the whole call, naming 0.5 (SCHEMA-2),
+/// and writes nothing, the files named before it included.
 #[test]
 fn a_named_file_that_declares_schema_version_refuses_the_call() {
     let directory = Directory::new("named-0-5");
@@ -439,7 +435,6 @@ fn fix_rewrites_only_the_files_it_proves_and_keeps_their_mode() {
         let mode = std::fs::metadata(&packed).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o744);
     }
-    // Nothing staged is left beside the files.
     let mut names = std::fs::read_dir(&directory.0)
         .unwrap()
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())

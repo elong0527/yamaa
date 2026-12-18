@@ -1,18 +1,13 @@
 //! Source admission: XML versus TAR detection and TAR member selection.
 //!
-//! A local file is a caller path, opened once through the local file
-//! resolver: detection, both archive passes and a plain XML file's read
-//! stream that handle, so nothing is held whole and no second open can name
-//! another file, and a plain XML file is refused above `max_expanded_bytes`
-//! before it is read and read under that bound.
+//! A local file is opened once through the local file resolver: detection,
+//! both archive passes and a plain XML file's read stream that handle, so
+//! nothing is held whole and no second open can name another file.
 //!
-//! A caller's resolver serves a source as one capture, which every pass
-//! reads. The resolver protocol has no streaming read, so the source is held
+//! The resolver protocol has no streaming read, so a resolver's source is held
 //! whole, under the per-file source bound of ten gigabytes and its own
 //! [`Limit::SourceBytes`], before anything detects it or checks
-//! `max_expanded_bytes`: a plain XML source above that option is refused only
-//! once it is held. The first pass counts every member and selects the XML
-//! member; the second streams only that member into the parser.
+//! `max_expanded_bytes`.
 use super::{
     archive::{self, Member, Source, Stream, Tar, BLOCK},
     items,
@@ -28,7 +23,6 @@ use std::{
 };
 use yamaa_core::odm_items::{self, Limit, Member as MemberRefusal, Options};
 
-/// How the archive bytes are stored.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Compression {
     None,
@@ -41,11 +35,9 @@ enum Format {
     Tar(Compression),
 }
 
-/// A caller path, read through the local file resolver: its parent is
-/// selected once, and the file is opened as one name below it, a regular file
-/// and never a link (FILE-7, FILE-8). The name is the caller's own file name,
-/// not a written path, so it may hold a `:` or, on Unix, a `\`. Options are
-/// checked once the file is found, before any of it is read.
+/// The name is the caller's own file name, not a written path, so it may hold
+/// a `:` or, on Unix, a `\`. Options are checked once the file is found,
+/// before any of it is read.
 pub(super) fn read(path: &Path, options: &Options) -> Result<PublicTable, Error> {
     let written = path
         .to_str()
@@ -73,10 +65,6 @@ pub(super) fn read(path: &Path, options: &Options) -> Result<PublicTable, Error>
     }
 }
 
-/// A source a caller's resolver serves under `source`, captured once after the
-/// options are checked and held whole: under the per-file source bound, a
-/// larger one refused as [`Limit::SourceBytes`], before `max_expanded_bytes`
-/// applies to what it holds.
 pub(super) fn read_with_resolver(
     resolver: Arc<dyn crate::host_resources::Resolver>,
     source: &str,
@@ -98,10 +86,9 @@ pub(super) fn read_with_resolver(
     }
 }
 
-/// A specification input's captured `.xml` bytes, read as one plain XML
-/// document under the default options: its extension selected the profile,
-/// so nothing detects an archive, and the bytes are held already, so only
-/// `max_expanded_bytes` bounds them before the parser reads them (ODM-1).
+/// The input's extension selected the profile, so nothing detects an archive,
+/// and the bytes are held already, so only `max_expanded_bytes` bounds them
+/// (ODM-1).
 pub(super) fn read_input(bytes: &[u8]) -> Result<ColumnTable, Error> {
     let options = Options::default();
     admit_xml(u64::try_from(bytes.len()).unwrap_or(u64::MAX), &options)?;
@@ -114,10 +101,8 @@ pub(super) fn read_input(bytes: &[u8]) -> Result<ColumnTable, Error> {
         .ok_or(Error::Table(crate::public_table::TableError::Internal))
 }
 
-/// A capture over its bound is over `limit`, the read's limit that bound
-/// enforces. Any other failure is the resolver's: a name that reaches no
-/// regular file, or one the resolver cannot serve, which the caller's path
-/// reports as any caller's path does (FILE-7, FILE-8).
+/// A failure other than a capture over its bound is the resolver's, which the
+/// caller's path reports as any caller's path does (FILE-7, FILE-8).
 fn refusal(error: crate::file_resources::Error, limit: fn(u64) -> Limit) -> Error {
     match error {
         crate::file_resources::Error::Limit(bound) => {
@@ -127,8 +112,6 @@ fn refusal(error: crate::file_resources::Error, limit: fn(u64) -> Limit) -> Erro
     }
 }
 
-/// A plain XML source takes no archive member and holds at most
-/// `max_expanded_bytes`, refused before it is read.
 fn admit_xml(length: u64, options: &Options) -> Result<(), Error> {
     if options.archive_member.is_some() {
         return Err(odm_items::Error::Member(MemberRefusal::RequiresArchive).into());
@@ -139,8 +122,6 @@ fn admit_xml(length: u64, options: &Options) -> Result<(), Error> {
     Ok(())
 }
 
-/// Read the clinical items of plain XML `bytes`, at most
-/// `max_expanded_bytes` of them.
 fn xml(bytes: impl io::Read, options: &Options) -> Result<PublicTable, Error> {
     items::read(Xml::new(
         bytes,
@@ -149,9 +130,6 @@ fn xml(bytes: impl io::Read, options: &Options) -> Result<PublicTable, Error> {
     ))
 }
 
-/// Read the selected XML member of an archive of `length` bytes: one pass
-/// counts the members and selects the XML member, and a second pass from the
-/// start streams that member. `open` gives the archive from its start.
 fn tar<'f>(
     open: impl Fn() -> io::Result<Source<'f>>,
     compression: Compression,
@@ -179,7 +157,6 @@ fn tar<'f>(
     ))
 }
 
-/// Start one archive pass at the beginning of the source.
 fn open_tar(source: Source<'_>, compression: Compression, length: u64, limit: u64) -> Tar<'_> {
     Tar::new(match compression {
         Compression::None => Stream::plain(source, length),
@@ -187,9 +164,6 @@ fn open_tar(source: Source<'_>, compression: Compression, length: u64, limit: u6
     })
 }
 
-/// Decide between plain XML and a plain or gzip TAR archive, refusing other
-/// compressed archives and archive names that hold no archive. `open` gives
-/// the source from its start; only its head is read.
 fn detect<'f>(open: impl Fn() -> io::Result<Source<'f>>, name: &str) -> Result<Format, Error> {
     let io_error = |error: io::Error| -> Error { Fault::from_io(&error).into() };
     let archive = |reason| -> Error { odm_items::Error::Archive { reason }.into() };
@@ -236,7 +210,6 @@ fn detect<'f>(open: impl Fn() -> io::Result<Source<'f>>, name: &str) -> Result<F
     not_archive()
 }
 
-/// The first pass: count every member and select the one XML member.
 fn select(tar: &mut Tar<'_>, options: &Options) -> Result<(usize, Member), Error> {
     let mut count = 0_usize;
     let mut candidates = 0_usize;

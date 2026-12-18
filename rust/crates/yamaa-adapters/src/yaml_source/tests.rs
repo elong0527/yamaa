@@ -140,8 +140,7 @@ fn only_effective_escapes_in_double_quotes_are_repaired() {
 
 #[test]
 fn many_repaired_scalars_recover_in_a_fixed_number_of_passes() {
-    // Seam: the repair passes behind `scan`, which restarted the parse once
-    // per repaired scalar, quadratic in their count (#5079).
+    // Seam: the repair passes behind `scan` (#5079).
     let count = 50_000;
     let source = format!("[{}]", vec![r#""\uD800""#; count].join(","));
     assert_eq!(

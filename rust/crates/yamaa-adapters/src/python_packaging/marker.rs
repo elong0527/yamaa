@@ -3,12 +3,11 @@
 use super::version::{specifier, Limit, Refusal};
 use std::collections::BTreeMap;
 
-/// A marker that cannot be parsed or evaluated. Every such marker refuses its
-/// lock alike, so no reason is kept.
+/// Every marker that cannot be parsed or evaluated refuses its lock alike, so
+/// no reason is kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Invalid;
 
-/// Why a parsed marker could not be evaluated.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Failure {
     /// A comparison that cannot be evaluated: of an undefined variable, of a
@@ -28,8 +27,6 @@ impl From<Invalid> for Failure {
     }
 }
 
-/// The values PEP 508 names, which the Python host reads from `sys`,
-/// `platform` and `os`.
 const NAMES: [&str; 11] = [
     "implementation_name",
     "implementation_version",
@@ -54,15 +51,14 @@ const VERSIONS: [&str; 4] = [
     "python_version",
 ];
 
-/// The marker environment of a lock: the host's values of `NAMES`, with the
-/// sets `extras` and `dependency_groups` empty and `extra` undefined.
+/// The marker environment of a lock: the sets `extras` and
+/// `dependency_groups` are empty and `extra` undefined.
 pub(crate) struct Environment {
     values: BTreeMap<String, String>,
 }
 
 enum Value<'a> {
     Text(&'a str),
-    /// `extras` or `dependency_groups`, which are empty in a lock.
     EmptySet,
 }
 
@@ -93,13 +89,11 @@ impl Environment {
 
 #[derive(Debug)]
 enum Operand {
-    /// A variable, by its normalized name.
     Variable(&'static str),
     Literal(String),
 }
 
 impl Operand {
-    /// The variable's name or the literal's text.
     fn text(&self) -> &str {
         match self {
             Self::Variable(name) => name,
@@ -123,7 +117,6 @@ enum Element {
     Or,
 }
 
-/// A parsed marker.
 #[derive(Debug)]
 pub(crate) struct Marker(Vec<Element>);
 
@@ -131,7 +124,6 @@ pub(crate) struct Marker(Vec<Element>);
 /// its recursion limit; this bound keeps the parser's stack small.
 const DEPTH: usize = 100;
 
-/// The variable spellings, each with its normalized name.
 const VARIABLES: [(&str, &str); 20] = [
     ("python_version", "python_version"),
     ("python_full_version", "python_full_version"),
@@ -176,7 +168,6 @@ impl<'a> Parser<'a> {
         &self.source[self.at..]
     }
 
-    /// Spaces and tabs.
     fn whitespace(&mut self) -> bool {
         let length = self
             .rest()
@@ -187,7 +178,6 @@ impl<'a> Parser<'a> {
         length > 0
     }
 
-    /// Whether `spelling` follows, starting and ending at word boundaries.
     fn word(&mut self, spelling: &str) -> bool {
         let before = self.source[..self.at].chars().next_back();
         let rest = self.rest();
@@ -293,7 +283,6 @@ impl<'a> Parser<'a> {
     }
 }
 
-/// Parse a marker, as `packaging.markers.Marker` does.
 pub(crate) fn parse(source: &str) -> Result<Marker, Invalid> {
     let mut parser = Parser { source, at: 0 };
     let elements = parser.marker(0)?;
@@ -305,10 +294,8 @@ pub(crate) fn parse(source: &str) -> Result<Marker, Invalid> {
 }
 
 impl Marker {
-    /// Evaluate the marker in `environment`, under the interpreter's integer
-    /// limit `limit`. Every comparison is evaluated, so one that cannot be
-    /// fails the marker whatever the others give; `and` binds more tightly
-    /// than `or`.
+    /// Every comparison is evaluated, so one that cannot be fails the marker
+    /// whatever the others give; `and` binds more tightly than `or`.
     pub(crate) fn evaluate(
         &self,
         environment: &Environment,
@@ -342,8 +329,6 @@ fn evaluate(
 
 impl Comparison {
     fn evaluate(&self, environment: &Environment, limit: Limit) -> Result<bool, Failure> {
-        // The variable on the left, or else the right side, names the value
-        // that the environment supplies.
         let (name, left, right) = match &self.left {
             Operand::Variable(name) => (
                 *name,
@@ -413,7 +398,6 @@ mod tests {
         )
     }
 
-    /// Evaluate under CPython's default integer limit.
     fn evaluated(source: &str, environment: &Environment) -> Result<bool, Failure> {
         let limit = Limit::Read(Some(crate::python_packaging::version::DIGITS));
         parse(source)?.evaluate(environment, limit)

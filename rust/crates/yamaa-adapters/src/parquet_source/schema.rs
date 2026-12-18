@@ -4,8 +4,7 @@ use std::sync::Arc;
 
 /// A stored date is Date32 even if an original Arrow writer used Date64.
 /// Timestamp timezone hints survive writer coercion from seconds to milliseconds;
-/// the stored timestamp unit remains authoritative. Neither changes admission of
-/// the closed physical/logical pairs, which the profile checks separately.
+/// the stored timestamp unit remains authoritative.
 pub(super) fn normalize(schema: &Schema, hint: Option<&Schema>) -> Schema {
     Schema::new(fields(schema.fields(), hint.map(Schema::fields)))
 }
@@ -58,8 +57,7 @@ fn normalize_field(field: &Field, hint: Option<&Field>) -> Field {
             }
         }
         // A dictionary is a layout of its value type (PARQUET-7): its values
-        // normalize as a field of that type does, so a dictionary of date64
-        // reads as a date, as a plain date64 hint does.
+        // normalize as a field of that type does.
         DataType::Dictionary(index, value) => {
             let value = normalize_field(&Field::new(field.name(), *value.clone(), true), None);
             DataType::Dictionary(index.clone(), Box::new(value.data_type().clone()))

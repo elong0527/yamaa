@@ -2,29 +2,17 @@
 //! parquet 55.2.0's Arrow schema conversion read it, with the hints of the
 //! file's embedded Arrow schema, so that each field takes the type, and each
 //! file the refusal, that conversion gave it.
-//!
-//! Each leaf takes the Arrow type its physical type and annotations give it,
-//! or the hint's type where the hint names a layout of that type, such as a
-//! large string or a dictionary of it (`hinted`). A group is a list, a map
-//! or a struct by its converted type, with the levels of nesting the format
-//! allows each; a repeated field outside a list is a list of it. A group
-//! that holds no field holds no Arrow field either. The hint must have the
-//! shape of the schema where it is given: a struct of as many fields, named
-//! as the schema's, a list or a map.
 use super::footer::{Kind, Node, Repetition, Schema};
 use super::format::{Converted, Logical, Physical, TimeUnit as Unit};
 use super::reader::Error;
 use arrow_schema::{DataType, Field, Fields, IntervalUnit, TimeUnit};
 use std::sync::Arc;
 
-/// A converted field: its Arrow type and nullability.
 struct Typed {
     data_type: DataType,
     nullable: bool,
 }
 
-/// The Arrow schema of `schema`, with the fields of the embedded schema
-/// `hint` as hints.
 pub(super) fn schema(
     schema: &Schema,
     hint: Option<&arrow_schema::Schema>,
@@ -74,8 +62,7 @@ fn into_list(name: &str, field: Typed) -> Typed {
     }
 }
 
-/// The Arrow field of node `node`, converted as `field`, with the hint
-/// field `hint`: a dictionary keeps the hint's ordering.
+/// A dictionary keeps the hint's ordering.
 fn field(node: &Node, field: Typed, hint: Option<&Field>) -> Field {
     let ordered = match (&field.data_type, hint.and_then(Field::dict_is_ordered)) {
         (DataType::Dictionary(..), Some(ordered)) => ordered,
@@ -186,7 +173,6 @@ fn map(schema: &Schema, at: usize, hint: Option<&DataType>) -> Result<Option<Typ
     };
     let key = field(key_node, key, key_hint).with_nullable(false);
     let value = field(value_node, value, value_hint);
-    // The entries are never null.
     let entries = Field::new_struct(
         entries.name.clone(),
         [Arc::new(key), Arc::new(value)],
@@ -266,8 +252,6 @@ fn list(schema: &Schema, at: usize, hint: Option<&DataType>) -> Result<Option<Ty
     }))
 }
 
-/// Whether a group is annotated as a list: by its logical type when it has
-/// one, or else by its converted type.
 fn is_list(node: &Node) -> bool {
     match node.logical {
         Some(logical) => logical == Logical::List,
@@ -275,12 +259,10 @@ fn is_list(node: &Node) -> bool {
     }
 }
 
-/// Whether a group holds exactly one field, a repeated one.
 fn single_repeated_child(schema: &Schema, node: &Node) -> bool {
     matches!(children(node), [child] if schema.nodes[*child].repetition == Some(Repetition::Repeated))
 }
 
-/// A leaf's Arrow type, from its physical type and annotations.
 fn primitive(leaf: &super::footer::Leaf) -> Result<DataType, Error> {
     use Converted as C;
     let time = |unit: Unit| match unit {
@@ -384,8 +366,6 @@ fn primitive(leaf: &super::footer::Leaf) -> Result<DataType, Error> {
     })
 }
 
-/// A decimal of `precision` and `scale`, in 128 bits when `narrow` and in
-/// 256 otherwise; neither may be out of Arrow's range for it.
 fn decimal(scale: i32, precision: i32, narrow: bool) -> Result<DataType, Error> {
     let scale = i8::try_from(scale).map_err(|_| Error::Malformed)?;
     let precision = u8::try_from(precision).map_err(|_| Error::Malformed)?;
@@ -400,10 +380,6 @@ fn decimal128(scale: i32, precision: i32) -> Result<DataType, Error> {
     decimal(scale, precision, true)
 }
 
-/// The type a leaf of Arrow type `parquet` reads as with the hint's type
-/// `hint`: the hint where it names another layout or unit of the same
-/// values, a dictionary of the type a dictionary's value type gives, and
-/// otherwise `parquet`.
 fn hinted(parquet: DataType, hint: DataType) -> DataType {
     use DataType as D;
     use TimeUnit::{Microsecond, Millisecond, Nanosecond, Second};

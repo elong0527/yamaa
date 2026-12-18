@@ -43,10 +43,8 @@ impl<'a> Value<'a> {
         Ok(found)
     }
 
-    /// Every field of a struct with an id from 1 to `N - 1`, read in one
-    /// pass, by id, the last occurrence supplying each; with how many fields
-    /// the struct holds and the id of the first, which name a union's
-    /// variant. Any other value has none.
+    /// Every field with an id from 1 to `N - 1`, the last occurrence supplying each; with
+    /// how many fields the struct holds and the id of the first, which name a union's variant.
     pub(super) fn fields<const N: usize>(&self) -> Result<Fields<'a, N>, Error> {
         let mut fields = Fields {
             values: [None; N],
@@ -73,13 +71,9 @@ impl<'a> Value<'a> {
     }
 }
 
-/// A struct's fields, read in one pass (`Value::fields`).
 pub(super) struct Fields<'a, const N: usize> {
-    /// Each field by its id.
     pub values: [Option<Value<'a>>; N],
-    /// How many fields the struct holds, any id.
     pub count: usize,
-    /// The id of its first field.
     pub first: Option<i16>,
 }
 
@@ -104,7 +98,7 @@ impl Sequence<'_> {
 pub(super) struct Cursor<'a>(Reader<'a>);
 
 impl<'a> Cursor<'a> {
-    /// Walk the fields of an admitted struct. Any other value has no fields.
+    /// Any other value has no fields.
     pub(super) fn new(value: Value<'a>) -> Self {
         Self(Reader::new(if let Value::Struct(bytes) = value {
             bytes
@@ -113,7 +107,6 @@ impl<'a> Cursor<'a> {
         }))
     }
 
-    /// The next field's id and held wire type, or `None` at the struct's stop.
     /// This reads the header as `Reader::field` does; a helper shared with
     /// that hot loop measurably slowed every parse.
     pub(super) fn field(&mut self, previous: i16) -> Result<Option<(i16, u8)>, Error> {
@@ -131,17 +124,14 @@ impl<'a> Cursor<'a> {
         Ok(Some((id, kind)))
     }
 
-    /// Skip the value of a field whose wire type is `kind`.
     pub(super) fn skip_value(&mut self, kind: u8) -> Result<(), Error> {
         self.0.value(kind, 0).map(drop)
     }
 
-    /// Skip one collection element whose wire type is `kind`.
     pub(super) fn skip_element(&mut self, kind: u8) -> Result<(), Error> {
         self.0.element(kind, 0).map(drop)
     }
 
-    /// Read a list or set header as its element wire type and element count.
     pub(super) fn collection(&mut self) -> Result<(u8, usize), Error> {
         let header = self.0.byte()?;
         let count = if header >> 4 == 15 {
@@ -152,7 +142,6 @@ impl<'a> Cursor<'a> {
         Ok((header & 15, count))
     }
 
-    /// The bytes of the walked struct not yet read.
     pub(super) fn remaining(&self) -> usize {
         self.0.bytes.len() - self.0.position
     }
@@ -162,13 +151,10 @@ impl<'a> Cursor<'a> {
         self.0.position
     }
 
-    /// The bytes at `range` of the walked struct.
     pub(super) fn held(&self, range: Range<usize>) -> &'a [u8] {
         &self.0.bytes[range]
     }
 
-    /// Read the value of a binary field or element, and return where its
-    /// bytes lie.
     pub(super) fn binary(&mut self) -> Result<Range<usize>, Error> {
         let length = self.0.length()?;
         let start = self.0.position;
@@ -217,7 +203,7 @@ struct Reader<'a> {
 /// The kind the native decoder skips in place of `kind`: it cannot skip a
 /// set or map in a footer or a UUID anywhere, so a set becomes the
 /// identically encoded list and a map or UUID becomes a binary of the same
-/// length (`native_binary`).
+/// length.
 pub(super) fn native_opaque(kind: u8) -> u8 {
     match kind {
         10 => 9,
@@ -454,8 +440,7 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// Parse one struct prefix; return its exact extent for page-body slicing.
-/// Every container and binary payload borrows the held input. Validate all
+/// Parse one struct prefix; return its exact extent for page-body slicing. Validate all
 /// children, including ignored metadata, without retaining a node per child.
 pub(super) fn parse(bytes: &[u8]) -> Result<(Value<'_>, usize), Error> {
     let mut reader = Reader::new(bytes);
@@ -476,13 +461,10 @@ pub(super) fn parse(bytes: &[u8]) -> Result<(Value<'_>, usize), Error> {
 /// result has the input's length, so a page header is presented in place in
 /// the held file. A skipped binary whose bytes are not UTF-8, which only the
 /// struct's shape tells from a known one, is presented afterwards by
-/// `wire::Presentation`, as is what parquet 55 does not know of the footer.
-/// Keep the original metadata for admission and the original data pages for
-/// reads. This independently
-/// authored correction copies the struct only when needed, changes no values
-/// that decoder reads from a well-typed struct, and never turns invalid
-/// booleans into bytes. The native reader asks only whether a page header
-/// would be presented otherwise (`reader::refuse_shared_presented_pages`).
+/// `wire::Presentation`. Keep the original metadata for admission and the
+/// original data pages for reads. This correction copies the struct only when
+/// needed, changes no values that decoder reads from a well-typed struct, and
+/// never turns invalid booleans into bytes.
 pub(super) fn native_metadata(bytes: &[u8]) -> Result<Cow<'_, [u8]>, Error> {
     let mut reader = Reader::new(bytes);
     reader.native_metadata = Some(Cow::Borrowed(bytes));
@@ -825,7 +807,6 @@ mod tests {
         assert_eq!(cursor.field(2).unwrap(), Some((3, 9)));
         assert_eq!(cursor.collection().unwrap(), (6, 1));
         cursor.skip_element(6).unwrap();
-        // Descend into the struct, then continue after its stop.
         assert_eq!(cursor.field(3).unwrap(), Some((4, 12)));
         assert_eq!(cursor.field(0).unwrap(), Some((1, 8)));
         cursor.skip_value(8).unwrap();
@@ -833,7 +814,6 @@ mod tests {
         assert_eq!(cursor.field(4).unwrap(), Some((300, 10)));
         cursor.skip_value(10).unwrap();
         assert_eq!(cursor.field(300).unwrap(), None);
-        // Only a struct has fields.
         assert_eq!(Cursor::new(Value::Integer(1)).field(0).unwrap(), None);
     }
 

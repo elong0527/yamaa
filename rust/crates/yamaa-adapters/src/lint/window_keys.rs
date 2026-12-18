@@ -1,53 +1,36 @@
 //! What each output key stands for when `window_tie` asks whether a window's
 //! terms tell the output rows apart.
 //!
-//! The keys are read through the column derivations of the specification as
-//! the engine lowers it ([`yamaa_core::front_end::v1::spec::lower`]), after
-//! named windows expand, with the names each derivation reads as the engine's
-//! traversal reports them ([`yamaa_core::ast::Spec::reads`]), a numbering's
-//! terms among them. A key whose every derivation is the same literal, in
-//! every row template, is the same on every row and tells none apart; a key
-//! that reads, directly or through other columns, a column `row_number`
-//! derives stands for that numbering's `group_by` and `order_by` terms, since
-//! the number is given by them; and a key that reads the column the judged
-//! window derives cannot be one of its terms, so the window is not judged.
-//! Any other key stands for itself.
+//! A key whose every derivation is the same literal, in every row template,
+//! is the same on every row and tells none apart; a key that reads, directly
+//! or through other columns, a column `row_number` derives stands for that
+//! numbering's `group_by` and `order_by` terms, since the number is given by
+//! them; and a key that reads the column the judged window derives cannot be
+//! one of its terms, so the window is not judged.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use yamaa_core::ast::{ExprId, ExprKind, Literal, Scope, Spec, WindowFunction};
 use yamaa_core::schema::Document as Values;
 
-/// How one derivation of a column reads.
 enum Derivation {
-    /// A constant: the same value on every row the derivation writes.
     Literal(Literal),
-    /// A `row_number`, with its window's `group_by` and `order_by` terms.
     Numbering(Vec<String>),
-    /// Any other derivation, with the bare names it reads.
     Reads(BTreeSet<String>),
 }
 
-/// What a key stands for in the judged window.
 pub(super) enum Resolved {
-    /// The key itself.
     Itself,
-    /// Nothing: a constant tells no rows apart.
     Constant,
-    /// The terms of the numberings it reads.
     Terms(Vec<String>),
-    /// The key reads the judged window's own column, so the window is not
-    /// judged.
     Circular,
 }
 
-/// The column derivations of a specification's output rows.
 #[derive(Default)]
 pub(super) struct Columns {
     derivations: BTreeMap<String, Vec<Derivation>>,
 }
 
-/// The name a term expression reads.
 fn term(spec: &Spec, expr: ExprId) -> Option<String> {
     match &spec.expr(expr).kind {
         ExprKind::Ref(name) => Some(name.as_str().to_owned()),
@@ -83,9 +66,6 @@ fn derivation(spec: &Spec, expr: ExprId) -> Derivation {
 }
 
 impl Columns {
-    /// The column derivations of `values`, a specification's root, as the
-    /// engine lowers it: each column's `derivation` and each row template's
-    /// `derivations`.
     pub(super) fn read(values: &Values) -> Self {
         // Named windows expand first, as preparation expands them, so a
         // numbering through a named window reads its terms (WINDOW-2).
@@ -117,7 +97,6 @@ impl Columns {
         columns
     }
 
-    /// The columns `key` reads, itself included, through every derivation.
     fn closure(&self, key: &str) -> BTreeSet<String> {
         let mut seen = BTreeSet::new();
         let mut pending = vec![key.to_owned()];
@@ -138,7 +117,6 @@ impl Columns {
         seen
     }
 
-    /// What `key` stands for in a window that derives the column `deriving`.
     pub(super) fn resolve(&self, key: &str, deriving: Option<&str>) -> Resolved {
         let closure = self.closure(key);
         if deriving.is_some_and(|column| closure.contains(column)) {

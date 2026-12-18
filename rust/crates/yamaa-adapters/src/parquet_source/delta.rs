@@ -44,7 +44,6 @@ fn length(value: i64) -> Result<usize, Error> {
     usize::try_from(value).map_err(|_| Error::Malformed)
 }
 
-/// One delta integer stream, borrowing its current miniblock and width bytes.
 /// Keeping the cursor resumable lets byte-array prefixes and suffixes advance
 /// together without retaining one prefix length per value.
 struct Integers<'a> {
@@ -216,9 +215,8 @@ pub(super) fn admit(
                         return Err(Error::Malformed);
                     }
                     previous = prefix.checked_add(suffix).ok_or(Error::Malformed)?;
-                    // Count the actual bytes before the physical decoder can
-                    // copy them. Keep validating the page if the total exceeds
-                    // Arrow's representation, so malformed data keeps priority.
+                    // Keep validating the page if the total exceeds Arrow's
+                    // representation, so malformed data keeps priority.
                     reconstructed = reconstructed.and_then(|total| total.checked_add(previous));
                     stored = stored.checked_add(suffix).ok_or(Error::Malformed)?;
                     Ok(())
