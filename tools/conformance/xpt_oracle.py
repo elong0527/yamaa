@@ -3,8 +3,7 @@
 An independent test oracle written from the public TS-140 record layout: 80-byte
 records, 140-byte NAMESTR descriptors and IBM System/360 doubles computed with
 exact rational arithmetic. It imports nothing from yamaa and reads no engine
-output; the committed ``.xpt`` goldens of the transport benchmarks are written
-by ``python -m tools.conformance.xpt_goldens`` from the literal tables there.
+output.
 """
 
 import datetime
@@ -22,7 +21,7 @@ MISSING = frozenset("._ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 
 @dataclass(frozen=True)
 class Format:
-    """A SAS display format: name, width and decimals (an empty name is w.d)."""
+    """A SAS display format (an empty name is w.d)."""
 
     name: str
     width: int
@@ -41,14 +40,12 @@ class Variable:
 
 
 def record(content: bytes) -> bytes:
-    """One record, blank padded; a record never overflows."""
     if len(content) > RECORD:
         raise ValueError("record longer than 80 bytes")
     return content.ljust(RECORD, b" ")
 
 
 def ascii_field(text: str, width: int) -> bytes:
-    """Printable ASCII text left aligned and blank padded to its field."""
     data = text.encode("ascii")
     if len(data) > width or any(not 0x20 <= byte <= 0x7E for byte in data):
         raise ValueError(f"{text!r} does not fit a {width}-byte transport field")
@@ -108,18 +105,15 @@ def ibm(value) -> bytes:
 
 
 def sas_date(day: datetime.date) -> int:
-    """Days since 1960-01-01."""
     return (day - SAS_ORIGIN).days
 
 
 def sas_datetime(moment: datetime.datetime) -> int:
-    """Whole seconds since 1960-01-01T00:00:00, without a zone."""
     elapsed = moment - datetime.datetime(1960, 1, 1)
     return elapsed.days * 86400 + elapsed.seconds
 
 
 def namestr(index: int, variable: Variable, position: int) -> bytes:
-    """One 140-byte NAMESTR; integers are big-endian, unused bytes are zero."""
     form = variable.format or Format("", 0, 0)
     return struct.pack(
         ">hhhh8s40s8shhh2s8shhi52s",

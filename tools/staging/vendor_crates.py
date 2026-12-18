@@ -108,7 +108,6 @@ SUFFIXES = {
 
 
 def is_binary(path):
-    """Whether a file holds executable or linkable code."""
     if path.suffix.lower() in SUFFIXES or ".so." in path.name:
         return True
     with path.open("rb") as stream:
@@ -122,20 +121,15 @@ def is_binary(path):
 
 
 def manifest(crate):
-    """Return a vendored crate's parsed manifest."""
     return tomllib.loads((crate / MANIFEST).read_text(encoding="utf-8"))
 
 
 def package(crate):
-    """Return the name and version that a vendored crate's manifest declares."""
     declared = manifest(crate)["package"]
     return declared["name"], declared["version"]
 
 
 def cargo(workspace, directory, *arguments):
-    """Run a Cargo command in the workspace, offline and with the locked
-    versions, reading the crates.io crates from the vendor directory, and
-    return its output."""
     location = json.dumps(str(Path(directory).absolute()), ensure_ascii=False)
     command = ["cargo", *arguments, "--locked", "--offline"]
     for setting in (
@@ -199,8 +193,6 @@ def compiled(workspace, directory, targets):
             return packages[identifier]["name"], packages[identifier]["version"]
 
         def build_time(dependency):
-            """Whether a build compiles the dependency for the machine that
-            runs it: a build dependency or a procedural macro."""
             kinds = {kind["kind"] for kind in dependency["dep_kinds"]}
             package = packages[dependency["pkg"]]
             macro = any("proc-macro" in item["kind"] for item in package["targets"])
@@ -240,8 +232,6 @@ def binaries(crate, label):
 
 
 def alternative_licenses(crate, name, label):
-    """Return the license texts of ALTERNATIVE_LICENSES that a crate ships;
-    refuse a listed text that it no longer ships."""
     listed = sorted(ALTERNATIVE_LICENSES.get(name, ()))
     for relative in listed:
         if not (crate / relative).is_file():
@@ -253,7 +243,6 @@ def alternative_licenses(crate, name, label):
 
 
 def toolchain_files(crate):
-    """Return the Rust toolchain files anywhere in a crate."""
     return [
         path.relative_to(crate).as_posix()
         for path in sorted(crate.rglob("*"))
@@ -314,8 +303,6 @@ def load_policy(path=POLICY):
 
 
 def plain_path(value):
-    """Whether a policy path is a relative path below a crate's root, with no
-    glob, empty, current or parent part."""
     return (
         isinstance(value, str)
         and not value.startswith("/")
@@ -325,7 +312,6 @@ def plain_path(value):
 
 
 def legal(path):
-    """Whether a file is a license or notice text, which vendoring keeps."""
     return (
         path.name.lstrip(".")
         .upper()
@@ -334,8 +320,6 @@ def legal(path):
 
 
 def files_below(crate, directory):
-    """The files below a directory of a crate, but the legal texts, as paths
-    relative to the crate."""
     return [
         path.relative_to(crate).as_posix()
         for path in directory.rglob("*")
@@ -482,11 +466,8 @@ def stub(crate, label):
 def vendor(workspace, directory, targets):
     """Vendor the workspace's locked registry crates into a new directory.
 
-    A crate that one of `targets` compiles keeps its files but the left-out
-    ones, among them the sources of features that no build enables
-    (feature_files); any other keeps only its manifest (stub). Returns (name,
-    version, left-out paths, whether the crate is kept whole) for each crate,
-    in name order.
+    Returns (name, version, left-out paths, whether the crate is kept whole)
+    for each crate, in name order.
     """
     policy = load_policy()
     directory = Path(directory)

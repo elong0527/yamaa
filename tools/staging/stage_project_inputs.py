@@ -34,7 +34,6 @@ def python_lock(case: Path, project: str) -> PurePosixPath | None:
     environments = document.get("environments") if isinstance(document, dict) else None
     python = environments.get("python") if isinstance(environments, dict) else None
     lock = python.get("lock") if isinstance(python, dict) else None
-    # A project's own paths resolve from the project file.
     return None if lock is None else PurePosixPath(project).parent / lock
 
 

@@ -110,18 +110,16 @@ def fixture_rows(name):
     return json.loads((FIXTURES / (name + ".json")).read_text(encoding="utf-8"))
 
 
-# Installed hosts expose these five issue columns. The adapter geometry
-# (`source_span`, `operand_route`) that the same fixtures assert for the Rust
-# boundary stays out of host-visible truth until a host column carries it
-# (#2676). Projecting here keeps the fixture the one source of truth: a row
-# missing a host field or carrying a field this projection does not know is
-# refused rather than silently narrowed.
+# The adapter geometry (`source_span`, `operand_route`) that the same fixtures
+# assert for the Rust boundary stays out of host-visible truth until a host
+# column carries it (#2676). Projecting here keeps the fixture the one source
+# of truth: a row missing a host field or carrying a field this projection
+# does not know is refused rather than silently narrowed.
 HOST_ISSUE_FIELDS = ("phase", "condition", "rule", "spec_paths", "context")
 ADAPTER_GEOMETRY_FIELDS = ("source_span", "operand_route")
 
 
 def host_issue_rows(rows):
-    """Project authored issue rows onto the host-visible issue columns."""
     projected = []
     for row in rows:
         fields = set(row)
@@ -140,7 +138,6 @@ def host_issue_rows(rows):
 
 
 def host_truth(source):
-    """Read authored case truth with every issue row projected for installed hosts."""
     truth = json.loads(source.read_text(encoding="ascii"))
     for case in truth["cases"].values():
         for group in ("issues", "check_issues"):
@@ -164,7 +161,6 @@ def stage_json_fixtures(destination: Path):
 
 
 def stage_text_extract_truth(destination: Path):
-    """Stage originals and separately captured complete reference extraction cases."""
     source = (
         REPOSITORY
         / "rust/crates/yamaa-application/tests/fixtures/text_extract_reference.json"
@@ -240,7 +236,6 @@ def stage_text_extract_truth(destination: Path):
 
 
 def stage_text_template_truth(destination: Path):
-    """Stage originals and separately captured complete reference template cases."""
     source = (
         REPOSITORY
         / "rust/crates/yamaa-application/tests/fixtures/text_template_reference.json"
@@ -330,7 +325,6 @@ def stage_text_template_truth(destination: Path):
 
 
 def stage_temporal_imputation_truth(destination: Path):
-    """Retain independently stated original failures and complete reference captures."""
     cases = [
         (
             "negative-impute-bad-month",
@@ -424,7 +418,6 @@ def stage_temporal_imputation_truth(destination: Path):
 
 
 def stage_text_case_truth(destination: Path):
-    """Keep complete legacy captures and stage their shared normative facts."""
     original = (
         REPOSITORY
         / "rust/crates/yamaa-application/tests/fixtures/text_case_reference.json"
@@ -467,14 +460,12 @@ def stage_text_case_truth(destination: Path):
 
 
 def stage_text_pad_truth(destination: Path):
-    """Stage untouched independent captures and complete shared normative findings."""
     original = (
         REPOSITORY
         / "rust/crates/yamaa-application/tests/fixtures/text_pad_reference.json"
     )
     shutil.copy2(original, destination / "text-pad-reference.json")
     capture = json.loads(original.read_text(encoding="utf-8"))
-    # Each successful case's complete handler ledger, as the report writes it.
     with (destination / "text-pad-handlers.tsv").open(
         "w", newline="", encoding="ascii"
     ) as stream:
@@ -556,7 +547,6 @@ def stage_text_pad_truth(destination: Path):
 
 
 def stage_flag_truth(destination: Path):
-    """Retain complete independent captures and emit literal installed R truth."""
     original = (
         REPOSITORY / "rust/crates/yamaa-application/tests/fixtures/flag_reference.json"
     )
@@ -672,7 +662,6 @@ def stage_flag_truth(destination: Path):
 
 
 def stage_intermediate_key_truth(destination: Path):
-    """Stage all unchanged scalar-key captures without evaluating the candidate."""
     original = (
         REPOSITORY
         / "rust/crates/yamaa-application/tests/fixtures/intermediate_key_reference.json"
@@ -741,7 +730,6 @@ def stage_intermediate_key_truth(destination: Path):
 
 
 def stage_row_intermediate_truth(destination: Path):
-    """Materialize unchanged originals and complete independently captured row truth."""
     original = (
         REPOSITORY
         / "rust/crates/yamaa-application/tests/fixtures/row_intermediate_reference.json"
@@ -771,7 +759,6 @@ def stage_row_intermediate_truth(destination: Path):
         directory = root / name
         directory.mkdir()
         if name in reference["originals"]:
-            # The full copied original keeps its source/expected fixtures unchanged.
             shutil.copytree(
                 REPOSITORY / "benchmarks" / name, directory, dirs_exist_ok=True
             )
@@ -840,7 +827,6 @@ def stage_row_intermediate_truth(destination: Path):
 
 
 def stage_issue_frame_truth(destination: Path):
-    """Project committed report truth to literal R column expectations, never candidate output."""
     reports = {
         name: json.loads((destination / "expected" / (name + ".json")).read_text())[
             "diagnostics"
@@ -1002,7 +988,6 @@ def stage_public_output_truth(destination: Path):
 def stage_source_selection_truth(
     destination: Path, fixture="source_selection", label="source-selection"
 ):
-    """Project authored typed cells into both installed hosts without executing them."""
     source = REPOSITORY / (
         "rust/crates/yamaa-application/tests/fixtures/" + fixture + ".json"
     )
@@ -1093,7 +1078,6 @@ def stage_source_selection_truth(
 
 
 def stage_completed_lookup_assertion_truth(destination: Path):
-    """Project authored typed cells into both installed hosts without executing them."""
     fixture, label = "completed_lookup_assertions", "completed-lookup-assertions"
     source = REPOSITORY / (
         "rust/crates/yamaa-application/tests/fixtures/" + fixture + ".json"
@@ -1194,7 +1178,6 @@ def stage_completed_lookup_assertion_truth(destination: Path):
 
 
 def stage(destination: Path):
-    """Keep original files separate from independently authored expected reports."""
     destination.mkdir(parents=True, exist_ok=False)
     stage_completed_lookup_assertion_truth(destination)
     stage_json_fixtures(destination)

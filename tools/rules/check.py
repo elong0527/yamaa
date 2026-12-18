@@ -65,7 +65,6 @@ VERIFICATION_REGISTRIES = (
 # "`unique` requires ...".
 DEFINING_NAME = re.compile(r"(?:An?\s+|The\s+)?`([a-z][a-z0-9_]*)`")
 
-# Rules state what is expected; these phrases signal rationale prose.
 RATIONALE_PHRASES = (
     "because",
     "in order to",
@@ -136,8 +135,6 @@ class Report:
 
 
 def registered_conditions(root):
-    """The line of ``yaml/conditions.yaml`` that registers each condition, by
-    name, or None when the registry cannot be read."""
     try:
         document = yaml.compose(
             (root / "yaml/conditions.yaml").read_text("utf-8"), Loader=yaml.SafeLoader
@@ -156,11 +153,7 @@ def registered_conditions(root):
     return None
 
 
-# -- the index ----------------------------------------------------------------
-
-
 def index_errors(rules):
-    """The Rule files table lists every rule file once with a valid prefix."""
     if rules.readme is None:
         return [f"{INDEX}: missing rule index"]
     if rules.listing is None:
@@ -199,10 +192,7 @@ def index_errors(rules):
 
 
 def principle_errors(rules):
-    """Principles are numbered in order and each cites at least one rule.
-
-    Whether the cited IDs resolve is checked with every other citation.
-    """
+    """Whether the cited IDs resolve is checked with every other citation."""
     if rules.readme is None:
         return []
     if not rules.principles:
@@ -219,11 +209,7 @@ def principle_errors(rules):
     return errors
 
 
-# -- rule files ---------------------------------------------------------------
-
-
 def file_errors(rules):
-    """Each rule file has a title and holds cards, without front matter."""
     errors = []
     for rule_file in rules.files.values():
         label = f"rules/{rule_file.path}"
@@ -311,7 +297,6 @@ def metadata_errors(root, card, conditions):
 
 
 def card_errors(root, rules, conditions):
-    """Structure of every card, and IDs across all cards."""
     errors = []
     prefixes = {
         row.path: row.prefix
@@ -364,9 +349,7 @@ def card_errors(root, rules, conditions):
 
 
 def verification_errors(root, rules):
-    """Match the checks the verification contract defines with the registries.
-
-    A rule in the verification contract may open with a registered check or
+    """A rule in the verification contract may open with a registered check or
     with a payload field one declares (`filter`, `when`); any other opening
     name defines a check the schema rejects. Every registered check must open
     at least one rule, so none is registered without its contract.
@@ -382,7 +365,6 @@ def verification_errors(root, rules):
     classes = {name: value for name, value in schema.items() if isinstance(value, list)}
 
     def fields(definition):
-        """Yield the payload fields one check declares, through named classes."""
         if isinstance(definition, list):
             for item in definition:
                 if isinstance(item, dict):
@@ -422,11 +404,7 @@ def verification_errors(root, rules):
     return errors
 
 
-# -- the repository -----------------------------------------------------------
-
-
 def citation_errors(root, rules):
-    """Every rule ID cited in the repository names a card, and none is retired."""
     errors = []
     for path in authored_files(root, CITATION_SUFFIXES, CITATION_NAMES):
         relative = path.relative_to(root).as_posix()
@@ -490,7 +468,6 @@ def link_target(root, source, link):
 
 
 def link_errors(root, rules):
-    """Relative links name an existing file and anchor; rule ID links agree."""
     errors = []
     cache = {}
     for path in authored_files(root, {".md"}):
@@ -534,7 +511,6 @@ def link_errors(root, rules):
 
 
 def schema_errors(root, rules):
-    """Schema comments point at a rule; descriptions cite rules that resolve."""
     errors = []
     for path in sorted((root / "yaml").glob("schema*.yaml")):
         label = path.name
@@ -557,7 +533,6 @@ def schema_errors(root, rules):
 
 
 def rationale_errors(root):
-    """Rules prose, outside code, has no rationale phrases."""
     errors = []
     directory = root / "rules"
     for path in sorted(directory.rglob("*.md")):
@@ -577,12 +552,8 @@ def rationale_errors(root):
 
 
 def condition_errors(rules, conditions):
-    """Every registered condition is named on a card's Fails line.
-
-    Only a Fails line cites a condition: a statement or detail that mentions
-    one does not. Whether each Fails item is registered is checked with the
-    card's metadata.
-    """
+    """Whether each Fails item is registered is checked with the card's
+    metadata."""
     named = {name for card in rules.all_cards() for name in card.fails}
     return [
         f"yaml/conditions.yaml:{line}: {name} is registered, but no card's "
@@ -593,7 +564,6 @@ def condition_errors(rules, conditions):
 
 
 def check(root):
-    """Run every rule check once on a checkout."""
     root = Path(root)
     rules = load(root)
     conditions = registered_conditions(root)

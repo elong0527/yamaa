@@ -20,9 +20,7 @@ CONTRACTS = {
     "expression": "formulas",
     "string-template": "text",
 }
-# The contexts of the expression grammar, in its order, each read by a public
-# specification field: a predicate field, an aggregate's text and an
-# expression field, which holds the derivation context's text (FORMULA-27).
+# The contexts of the expression grammar, in its order.
 CONTEXTS = ("predicate", "aggregate", "derivation")
 
 
@@ -36,7 +34,6 @@ def documents(root=REPOSITORY):
 
 
 def cases(root=REPOSITORY):
-    """Yield every authored case, then the expression vocabulary boundaries."""
     docs = dict(documents(root))
     for contract, document in docs.items():
         for case in document["cases"]:

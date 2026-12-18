@@ -17,8 +17,6 @@ DEFINE_STANDARDS = ("sdtm", "adam", "send")
 CREATED = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
 
 
-# The models a specification declares (D25), as the CDISC vocabulary lists
-# them; `standard` may also name CDISC or TEST.
 MODELS = frozenset(
     entry["value"]
     for entry in yaml.load(
@@ -303,9 +301,7 @@ def layered_field(path, field):
 
     At each layer its parent chain contributes first, then the fragments its
     `include` lists, in order, then the layer itself, a later contribution
-    taking precedence (LAYER-3). So the layer supplies the field when it
-    writes it, then the last fragment it lists that writes it, then its
-    parent chain.
+    taking precedence (LAYER-3).
     """
     import yaml12
 

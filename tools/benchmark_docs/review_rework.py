@@ -1,15 +1,8 @@
 """Write the rework issue for a published review that does not approve.
 
 The Benchmark review workflow runs this module when a `Review:` discussion is
-created or edited, so a disagreement reaches the repository as an issue without
-anyone filing it. The issue mentions the reviewer, which subscribes them: GitHub
-notifies them when the pull request that reworks the benchmark closes it, and
-they review the benchmark again. Their new review replaces the one that opened
-the issue, so agreeing approves the benchmark and disagreeing opens another.
-
-Anyone can review, so the issue states the reviewer's association with the
-repository as GitHub reports it. A reviewer whose association is not one of
-`CONFIRMED` (NONE, a first-time contributor, or none reported) also gets the
+created or edited. A reviewer whose association is not one of `CONFIRMED`
+(NONE, a first-time contributor, or none reported) also gets the
 `needs-human-input` label: their review is a report for the coordinator, not a
 work item a session acts on.
 """
@@ -26,8 +19,6 @@ SITE = "https://elong0527.github.io/yamaa/benchmark/"
 NOT_APPROVED = review_status.DECISIONS[1]
 LABEL = "benchmark-review"
 UNCONFIRMED_LABEL = "needs-human-input"
-# The associations GitHub reports for an account that already owns, belongs
-# to, collaborates on or has contributed to the repository.
 CONFIRMED = ("OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR")
 
 
@@ -35,9 +26,8 @@ def rework_issue(discussion):
     """The (title, body, labels) of the issue a discussion event asks for, or
     None.
 
-    The event names the discussion's fields as the REST API does; the review is
-    read as the review page reads it, so only a review the page counts as not
-    approving opens an issue.
+    The review is read as the review page reads it, so only a review the page
+    counts as not approving opens an issue.
     """
     review = review_status.read_review(
         {

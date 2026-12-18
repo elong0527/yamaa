@@ -8,17 +8,14 @@ tests or toolchain file. The package builds offline:
 src/rust/vendor.tar.xz carries the crates.io crates that the trimmed lock
 selects, written by tools/vendor_crates.py, which the package carries too,
 and the Makevars that configure writes point Cargo at them through
-src/rust/vendor-config.toml, the bundle's Cargo configuration.
-configure reads the minimum Cargo and rustc from the rust-version of the
-bundle's workspace manifest. inst/AUTHORS names every bundled crate's authors
-and license, as CRAN's Repository Policy asks.
+src/rust/vendor-config.toml, the bundle's Cargo configuration. inst/AUTHORS
+names every bundled crate's authors and license, as CRAN's Repository Policy
+asks.
 
 inst/ holds only AUTHORS, the license notices and the component inventory of
-the R bundle (tools/packaging/generate_component_inventory.py), which R
-installs with the package. tests/ carries the small CRAN smoke suite and its
-project study. The full supplemental suites and their inputs stay in the
-checkout: tools.commands.installed stages them outside it for CI to run
-against the installed package, independently of R CMD check.
+the R bundle, which R installs with the package. tests/ carries the small CRAN
+smoke suite and its project study. The full supplemental suites and their
+inputs stay in the checkout.
 """
 
 import argparse
@@ -72,7 +69,6 @@ TEST_INPUTS = (
     "project-base",
     "define-fixtures",
 )
-# The authored project studies; stage_projects adds a benchmark study to them.
 PROJECTS = REPOSITORY / "R/yamaa/tests/project-base"
 # Staged test inputs that no R suite reads, left out wherever the R suites'
 # inputs are staged, as paths from the directory that holds the TEST_INPUTS
@@ -109,7 +105,6 @@ UNREAD_BY_R_SUITES = (
 
 
 def matches(relative: str, pattern: str) -> bool:
-    """Match a staged path against one UNREAD_BY_R_SUITES pattern."""
     names, parts = relative.split("/"), pattern.split("/")
     if parts[-1] == "**":
         parts = parts[:-1]
@@ -122,10 +117,7 @@ def matches(relative: str, pattern: str) -> bool:
 
 
 def leave_out_unread_inputs(resources: Path, patterns=UNREAD_BY_R_SUITES) -> None:
-    """Remove the staged inputs no R suite reads.
-
-    A pattern that matches no staged file is refused before anything is removed.
-    """
+    """A pattern that matches no staged file is refused before anything is removed."""
     matched, unread = set(), []
     for path in sorted(resources.rglob("*")):
         if not path.is_file():
@@ -151,14 +143,6 @@ def leave_out_unread_inputs(resources: Path, patterns=UNREAD_BY_R_SUITES) -> Non
 
 
 def bundle_rust(destination: Path):
-    """Stage the R engine bundle in src/rust, its crates.io crates compressed.
-
-    The bundle's workspace becomes src/rust, its vendored crates
-    src/rust/vendor.tar.xz and its Cargo configuration
-    src/rust/vendor-config.toml, which the Makevars copy into the Cargo home
-    of the build. The package also carries the script that wrote the archive.
-    Returns (name, version, left-out paths) for each vendored crate.
-    """
     with tempfile.TemporaryDirectory(prefix="yamaa-r-bundle-") as scratch:
         bundle = Path(scratch) / "bundle"
         crates = engine_bundle.stage("r", bundle)
@@ -326,7 +310,6 @@ def stage_cran_tests(tests: Path) -> None:
 
 
 def stage(destination: Path):
-    """Copy shared sources and a small smoke suite into a new archive tree."""
     # A source package must never generate its own dependency resolution.
     if not (WORKSPACE / "Cargo.lock").is_file():
         raise FileNotFoundError("canonical Cargo.lock is missing")

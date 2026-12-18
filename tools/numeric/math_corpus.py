@@ -11,7 +11,6 @@ CORPUS = "numeric-math-v1"
 
 
 def expected_inputs():
-    """Construct exact named inputs using fixed boundaries and the specified u64 sequence."""
     boundaries = [
         ("8000000000000000", "3ff0000000000000"),
         ("0000000000000000", "4000000000000000"),

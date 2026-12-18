@@ -2,8 +2,7 @@
 
 GitHub's Discussions API needs a token, so the static page cannot ask it. The
 Docs workflow runs this module before the build, and the generator reads the
-file it saves. The dashboards write each review's title and Overall row, and
-these patterns read them back.
+file it saves.
 """
 
 import json
@@ -18,7 +17,6 @@ from tools.paths import ROOT
 API = "https://api.github.com/graphql"
 DESTINATION = ROOT / "docs/benchmark/review/reviews.json"
 TITLE = re.compile(r"Review: ([a-z0-9-]+)")
-# A reviewer's decision, as the Overall row of the review states it.
 DECISIONS = ("Approve", "Not approve")
 # GitHub can store a submitted form's line breaks as CRLF.
 OVERALL = re.compile(
@@ -26,7 +24,6 @@ OVERALL = re.compile(
 )
 # Skipping publishes nothing. The reviewer's next review, or the report the
 # queue offers at its end, names the benchmarks skipped since in a Skipped row.
-# The review page counts them, and they decide nothing.
 SKIPPED = re.compile(
     r"^\| \*\*Skipped\*\* \| ([a-z0-9-]+(?:, [a-z0-9-]+)*) \|\s*$", re.MULTILINE
 )
@@ -52,7 +49,6 @@ query ($cursor: String) {
 
 
 def read_review(discussion):
-    """One review from a discussion, or None for any other discussion."""
     title = TITLE.fullmatch(discussion["title"])
     overall = OVERALL.search(discussion["body"])
     if not title or not overall or not discussion["author"]:
@@ -67,7 +63,6 @@ def read_review(discussion):
 
 
 def read_skips(discussion):
-    """The skips a `Review:` discussion reports, one for each benchmark named."""
     found = SKIPPED.search(discussion["body"])
     if (
         not discussion["title"].startswith("Review: ")
@@ -87,7 +82,6 @@ def read_skips(discussion):
 
 
 def status(verdicts):
-    """A benchmark settles only once enough people have reviewed it."""
     if not verdicts:
         return NOT_REVIEWED
     if len(verdicts) < REQUIRED_REVIEWS:
@@ -116,7 +110,6 @@ def rounds(reviews, starts):
 
 
 def tally(names, reviews):
-    """Each benchmark's rounds, from the reviews of the benchmarks in `names`."""
     found = {name: [] for name in names}
     for review in reviews:
         if review["benchmark"] in found:
@@ -125,7 +118,6 @@ def tally(names, reviews):
 
 
 def skips(names, skipped):
-    """How many reviewers skipped each benchmark in `names`."""
     found = {name: set() for name in names}
     for skip in skipped:
         if skip["benchmark"] in found:
@@ -134,7 +126,6 @@ def skips(names, skipped):
 
 
 def fetch(token):
-    """Every review and skip published in the repository's discussions."""
     reviews, skipped, cursor = [], [], None
     while True:
         request = urllib.request.Request(

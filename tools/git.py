@@ -16,8 +16,7 @@ class GitError(RuntimeError):
 
 def git(root, *arguments, input=None):
     """The standard output, as bytes, of a git command in the repository at
-    `root`; `input` is its standard input. A failing command raises GitError
-    with git's own message."""
+    `root`. A failing command raises GitError with git's own message."""
     result = subprocess.run(
         ["git", "-C", str(root), *arguments],
         input=input,
@@ -31,7 +30,6 @@ def git(root, *arguments, input=None):
 
 
 def revision(root=ROOT):
-    """The full commit name of the checkout at `root`."""
     return git(root, "rev-parse", "HEAD").decode("ascii").strip()
 
 
@@ -39,8 +37,7 @@ class Tree:
     """The files of the repository at `root`: at the revision `ref`, or, when
     `ref` is None, in the working tree.
 
-    Paths are repository-relative and POSIX. A revision's file is read with
-    `git cat-file blob <ref>:<path>`.
+    Paths are repository-relative and POSIX.
     """
 
     def __init__(self, root, ref=None):
@@ -51,7 +48,6 @@ class Tree:
         return self.ref or "the working tree"
 
     def files(self, directory):
-        """The paths of the files under `directory`, sorted."""
         if self.ref is None:
             base = self.root / directory
             if not base.is_dir():
@@ -81,7 +77,6 @@ class Tree:
         return git(self.root, "cat-file", "blob", f"{self.ref}:{path}")
 
     def text(self, path):
-        """The file at `path` as UTF-8 text, or None when the tree has none."""
         data = self.read(path)
         if data is None:
             return None

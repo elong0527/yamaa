@@ -3,9 +3,8 @@ summarize where an observed value first differs from its truth; never import
 an engine or evaluate a case.
 
 Each installed suite runs in its own process and may read several families,
-so the document is decoded once per process: a suite walks the truth once,
-however many families it reads. The families it returns are shared within the
-process; a suite reads them and never changes them.
+so the document is decoded once per process. The families it returns are shared
+within the process; a suite reads them and never changes them.
 """
 
 import functools
@@ -47,8 +46,6 @@ def function_study(suite, case):
 
 
 class _Absent:
-    """What a summary shows where one value holds an item the other lacks."""
-
     def __repr__(self):
         return "<absent>"
 
@@ -57,8 +54,6 @@ ABSENT = _Absent()
 
 
 def _shown(value):
-    """`value`, or its type and length when it is a container of more than
-    ten items, so that a summary stays short."""
     if isinstance(value, (list, tuple, dict, set, frozenset)) and len(value) > 10:
         return f"<{type(value).__name__} of {len(value)} items>"
     return value

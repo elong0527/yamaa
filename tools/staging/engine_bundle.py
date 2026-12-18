@@ -36,8 +36,6 @@ must be the release that python/pyproject.toml requires.
 
 writes a host's bundle alone: the workspace in rust/, the vendored crates in
 vendor/ and the configuration in .cargo/config.toml.
-tools/staging/stage_r_package.py stages the R bundle into the R source
-package, with the vendored crates compressed.
 """
 
 import argparse
@@ -54,21 +52,15 @@ from tools.paths import ROOT, WORKSPACE
 from tools.staging import vendor_crates
 
 ENGINE = ("yamaa-core", "yamaa-adapters", "yamaa-application", "yamaa")
-# The facade crate, which embeds the selftest cases.
 FACADE = "yamaa"
 # The adapters crate's directories of the data it embeds with include_str!,
-# and the suffix each file there has: the copies of the schema files
-# (src/shipped_schema/data.rs), which tools/packaging/generate_shipped_schema.py
-# writes, the closed Parquet profile (src/parquet_source/closed_profile.rs) and
-# the case table and its Windows exceptions (src/file_resources.rs), which
-# tools/packaging/generate_case_table.py writes.
+# and the suffix each file there has.
 EMBEDDED = {"schema": (".yaml", ".json"), "profile": (".toml",), "casing": (".txt",)}
-# The crate through which both host bindings negotiate their interface
-# (rust/interface/README.md); the command line crosses no boundary.
+# The crate through which both host bindings negotiate their interface; the
+# command line crosses no boundary.
 BOUNDARY = "yamaa-boundary"
 BINDINGS = {"python": "yamaa-python", "r": "yamaa-r", "cli": "yamaa-cli"}
 MANIFEST, LOCK = "Cargo.toml", "Cargo.lock"
-# The table of a member's test-only dependencies, which no bundle holds.
 DEV_DEPENDENCIES = "[dev-dependencies]"
 # Cargo reads its configuration from the directory it runs in and its parents.
 # pip builds a Python source archive from its root, so the archive carries this
@@ -76,26 +68,20 @@ DEV_DEPENDENCIES = "[dev-dependencies]"
 # command in the archive from reaching the network.
 CARGO_CONFIG = vendor_crates.CONFIG + "\n[net]\noffline = true\n"
 PYTHON_MANIFEST_PATH = "crates/yamaa-python/Cargo.toml"
-# The profile that the Python wheels, as python/pyproject.toml selects, and the
-# command-line binaries build with: release without the symbol table. The R
-# bundle's manifest leaves it out, so that the R source package names no
-# stripping. Its Makevars build with release: the R package strips nothing
-# itself, as CRAN's Repository Policy asks and
-# tools/packaging/check_cargo_lock.py checks. Its shared object keeps its
-# symbols on Linux and macOS, and on Windows R's own toolchain links every
-# package DLL with `-s` (#3030 D140).
+# The profile that the Python wheels and the command-line binaries build
+# with: release without the symbol table. The R bundle's manifest leaves it
+# out, so that the R source package names no stripping, as CRAN's Repository
+# Policy asks. Its shared object keeps its symbols on Linux and macOS, and on
+# Windows R's own toolchain links every package DLL with `-s` (#3030 D140).
 WHEEL_PROFILE = "dist"
 
 
 def members(host):
-    """The workspace members of a host's bundle."""
     boundary = () if host == "cli" else (BOUNDARY,)
     return (*ENGINE, *boundary, BINDINGS[host])
 
 
 def member_sources(member_root: Path):
-    """Yield a member's manifest, build script, license files and Rust sources,
-    the data the adapters embed (EMBEDDED) and their ReadStat sources."""
     manifest = member_root / MANIFEST
     build_script = member_root / "build.rs"
     sources = member_root / "src"
@@ -118,7 +104,6 @@ def member_sources(member_root: Path):
             raise ValueError("workspace member sources must not be symlinks")
         if path.is_file() and path.suffix == ".rs":
             yield path
-    # The data that the adapters embed with include_str! (EMBEDDED).
     for name, suffixes in EMBEDDED.items():
         embedded = member_root / name
         if embedded.is_symlink():
@@ -155,9 +140,7 @@ def member_sources(member_root: Path):
 
 
 def vendored_sources(workspace: Path):
-    """Retain complete, regular vendored crate sources and licensing notices.
-
-    Workspace members depend on each crate under `vendor/` by path, which
+    """Workspace members depend on each crate under `vendor/` by path, which
     reaches every graph that builds them, including a project that embeds the
     facade. A `[patch]` applies only when this workspace is the root, so such
     a project would silently build without it (#2929): the workspace declares
@@ -205,8 +188,6 @@ def vendored_sources(workspace: Path):
 def sources(host, workspace=WORKSPACE):
     """Yield (path in the bundle workspace, checkout file) for each copied source.
 
-    The facade crate's `selftest` directory holds each file that the facade
-    embeds from the selftest cases of the checkout that holds `workspace`.
     The YAML parser keeps its provenance, patch and licenses but not its tests.
     """
     # Imported here because only staging reads the selftest list, a YAML file,
@@ -252,10 +233,6 @@ def member_manifest(path: Path):
     """A member's manifest without its dev-dependencies, which only its tests
     build, and a bundle holds no tests: the parquet crate, the adapters'
     differential oracle, is one, so no bundle vendors it (#3878).
-
-    The table goes with the comment lines directly above it and every line up
-    to the blank line that ends it (without_table), and the result must parse
-    as the member's manifest without that table.
     """
     text = path.read_text(encoding="utf-8")
     expected = tomllib.loads(text)
@@ -434,8 +411,6 @@ def trim_lock(workspace: Path, canonical: str) -> str:
 
 
 def stage_workspace(host, destination: Path, workspace=WORKSPACE):
-    """Write a host's bundle workspace, with its verified trimmed lock, to a new
-    directory. Returns the retained lock packages."""
     if not (workspace / LOCK).is_file():
         raise FileNotFoundError("canonical Cargo.lock is missing")
     canonical = (workspace / LOCK).read_bytes().decode("utf-8")
@@ -452,9 +427,6 @@ def stage_workspace(host, destination: Path, workspace=WORKSPACE):
 
 
 def stage(host, destination: Path, workspace=WORKSPACE):
-    """Write a host's bundle to a new directory: the workspace in rust/, the
-    crates.io crates of its lock in vendor/ and the configuration that makes
-    Cargo read them in .cargo/config.toml. Returns the vendored crates."""
     if destination.exists():
         raise FileExistsError(f"{destination} already exists")
     stage_workspace(host, destination / "rust", workspace)
@@ -500,7 +472,6 @@ def python_project(destination: Path, project=ROOT / "python"):
 
 
 def python_archive(output: Path) -> Path:
-    """Build the Python source archive from the bundle into `output`."""
     pyproject = tomllib.loads(
         (ROOT / "python/pyproject.toml").read_text(encoding="utf-8")
     )

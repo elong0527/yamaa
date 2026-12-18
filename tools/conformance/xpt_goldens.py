@@ -4,8 +4,6 @@ Each table below is authored literally from the benchmark's independently
 written expected dataset: names, labels, character widths (the longest value
 of each column, in bytes), display formats and cell values. SAS dates and
 datetimes are counted here from the civil values with the standard library.
-``python -m tools.conformance.xpt_goldens`` rewrites the goldens; the tests
-re-encode every table and compare it with the committed bytes.
 """
 
 import argparse
@@ -148,7 +146,7 @@ ADSL_TMF_ROWS = [
 ]
 
 # schema-define-non-standard/expected/ze.csv, authored from the examination
-# transfer. Character widths are the longest literal values in each column.
+# transfer.
 ZE_VARIABLES = [
     character("STUDYID", "Study Identifier", 4),
     character("DOMAIN", "Domain Abbreviation", 2),
@@ -161,7 +159,6 @@ ZE_ROWS = [
     ["NS01", "ZE", "NS01-02", 1, "Fundoscopy"],
 ]
 
-# benchmark, file, member name, member label, variables, rows
 GOLDENS = [
     (
         "schema-define-non-standard",
@@ -183,8 +180,7 @@ GOLDENS = [
 ]
 
 
-# Minimum clinical guide witnesses; the source tables are authored in each
-# benchmark expected CSV. Guide versions do not change XPT v5 bytes.
+# Minimum clinical guide witnesses. Guide versions do not change XPT v5 bytes.
 GOLDENS.extend(
     [
         (
@@ -748,7 +744,6 @@ GOLDENS.append(
 
 
 def golden(benchmark, name, label, variables, rows):
-    """The bytes of one golden, after checking each authored width."""
     for index, variable in enumerate(variables):
         if variable.character:
             longest = max(len((row[index] or "").encode("ascii")) for row in rows)
