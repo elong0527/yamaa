@@ -3,10 +3,8 @@
 //! back. Each input is such a CSV artifact, admitted by the same CSV profile
 //! and declared typing as that build; every typed table is rendered in both
 //! representations (JSON-4), and the output must parse as JSON that holds
-//! every cell: the single-object form as one object, the newline-delimited
-//! form as a first line and one JSON array per later line. Each rendered file
-//! must then read back through the shared source decode, as a `.json` or
-//! `.ndjson` input, as the table it was written from (JSON-15).
+//! every cell. Each rendered file must then read back through the shared
+//! source decode as the table it was written from (JSON-15).
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -67,9 +65,8 @@ fn document(table: &TypedRows) -> DatasetJsonDocument {
     }
 }
 
-/// The parts of a rendered file that must hold the table. Cells stay raw
-/// tokens: serde_json's default number parsing is not correctly rounded,
-/// while the standard library's is.
+/// Cells stay raw tokens: serde_json's default number parsing is not
+/// correctly rounded, while the standard library's is.
 #[derive(Deserialize)]
 struct Rendered<'a> {
     records: usize,
@@ -83,7 +80,6 @@ struct RenderedColumn {
     name: String,
 }
 
-/// The first line of the newline-delimited form: the object without `rows`.
 #[derive(Deserialize)]
 struct Head {
     records: usize,
@@ -115,10 +111,8 @@ fn rendered(bytes: &[u8], layout: Layout) -> Rendered<'_> {
     }
 }
 
-/// The rendered file read as an input of the profile its representation's
-/// extension selects gives the table it was written from: its fields, their
-/// types and every value (JSON-15). A CSV artifact holds no present empty
-/// string, so the default convention reads it back.
+/// A CSV artifact holds no present empty string, so the default convention
+/// reads it back.
 fn read_back(bytes: &[u8], layout: Layout, table: &TypedRows) {
     let profile = match layout {
         Layout::Object => SourceProfile::DatasetJson,
@@ -139,7 +133,6 @@ fn read_back(bytes: &[u8], layout: Layout, table: &TypedRows) {
     }
 }
 
-/// The rendered file is JSON whose header and rows hold the table exactly.
 fn check(rendered: &Rendered<'_>, table: &TypedRows) {
     let columns = table.schema().columns();
     assert_eq!(rendered.records, table.row_count());

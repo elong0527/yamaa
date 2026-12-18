@@ -1,14 +1,7 @@
 //! `yamaa.Table`, the table that every Python call returns (#3030 D11, D43).
 //!
 //! It holds the facade's table and shares its immutable Arrow buffers through
-//! the Arrow PyCapsule stream interface, never through IPC serialization. Its
-//! counts, names and printed preview come from the facade, `to_pylist()`
-//! builds Python values here without importing anything, and `to_arrow()`,
-//! `to_polars()` and `to_pandas()` import their library only when called.
-//!
-//! The output of a run with `stream=True` is a table over the run's output
-//! stream (#3697): its Arrow stream produces the output as it is read, and
-//! its other members read the output whole.
+//! the Arrow PyCapsule stream interface, never through IPC serialization.
 use pyo3::{
     exceptions::{PyModuleNotFoundError, PyTypeError, PyValueError},
     prelude::*,
@@ -25,13 +18,6 @@ use yamaa_boundary::{HandleKind, Live};
 /// A table that yamaa returned: immutable columns of str, int, float, date,
 /// datetime, time or list values, any of which may be missing.
 ///
-/// `len()` and `num_rows` count its rows, `column_names` names its columns,
-/// and `repr()` prints a preview. `to_pylist()` gives its rows as Python
-/// values and needs no other package. `to_arrow()`, `to_polars()` and
-/// `to_pandas()` convert it with PyArrow, Polars or pandas, which they import
-/// only when called, and any library that reads the Arrow PyCapsule stream
-/// interface reads it directly.
-///
 /// The output of a run with `stream=True` is produced as it is read: a
 /// library that reads its Arrow stream drives the run, one batch per pull,
 /// and every other member reads the output whole, running the run whole if
@@ -44,7 +30,6 @@ pub struct Table {
     _live: Live,
 }
 
-/// What a table holds: its batches, or a streamed run's output.
 enum Held {
     Table(yamaa::Table),
     Stream(Arc<yamaa::Streamed>),
@@ -74,9 +59,7 @@ impl Table {
 
     /// The whole table: the held one, or a streamed run's output read whole,
     /// detached from the interpreter (#4072) inside a native call that raises
-    /// an interrupt again (D46). A streamed run's refusal is a
-    /// `yamaa.StateError`, as a busy handle's is. A streamed run read whole
-    /// releases its callback.
+    /// an interrupt again (D46).
     fn whole(&self, py: Python<'_>) -> PyResult<yamaa::Table> {
         crate::interrupt::run(py, |_| match &self.held {
             Held::Table(table) => Ok(table.clone()),
@@ -97,13 +80,11 @@ impl Table {
         self.causes.traverse(visit)
     }
 
-    /// The number of rows.
     #[getter]
     fn num_rows(&self, py: Python<'_>) -> PyResult<usize> {
         Ok(self.whole(py)?.rows())
     }
 
-    /// The column names, in order.
     #[getter]
     fn column_names(&self) -> Vec<String> {
         let fields = match &self.held {
@@ -116,8 +97,6 @@ impl Table {
         fields.iter().map(|field| field.name().clone()).collect()
     }
 
-    /// Pickle a materialized table. An unread streamed output is read whole,
-    /// as by to_pylist(); a taken stream keeps its existing refusal.
     fn __reduce__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let table = self.whole(py)?;
         // The encoding reaches no Python object, so other threads run.
@@ -128,7 +107,6 @@ impl Table {
         (restore, (PyBytes::new(py, &bytes),)).into_bound_py_any(py)
     }
 
-    /// The number of rows.
     fn __len__(&self, py: Python<'_>) -> PyResult<usize> {
         Ok(self.whole(py)?.rows())
     }
@@ -138,9 +116,6 @@ impl Table {
         Ok(self.whole(py)?.preview())
     }
 
-    /// A fresh Arrow C stream over the held buffers, as a PyCapsule named
-    /// `arrow_array_stream`; for a streamed run's output, a stream that
-    /// produces it as it is read. A requested schema is refused.
     #[pyo3(signature=(requested_schema=None))]
     // `PyCapsule::new` builds on the PyO3 0.27.2 floor; 0.29 renamed it
     // `new_with_value`, with the same pointer and drop behaviour.
@@ -171,10 +146,6 @@ impl Table {
         PyCapsule::new(py, stream, Some(c"arrow_array_stream".into()))
     }
 
-    /// The rows as a list of dicts, each keyed by the column names in order.
-    /// A value is a str, int, float, datetime.date, naive datetime.datetime,
-    /// naive datetime.time or list, and a missing value is None. Imports
-    /// nothing.
     fn to_pylist<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyList>> {
         let table = self.whole(py)?;
         let names = table
@@ -200,14 +171,12 @@ impl Table {
         Ok(rows)
     }
 
-    /// The table as a `pyarrow.Table`, with the columns' Arrow types.
     fn to_arrow<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
         let pyarrow = import(slf.py(), "pyarrow", "to_arrow()")?;
         slf.get().whole(slf.py())?;
         pyarrow.call_method1("table", (slf,))
     }
 
-    /// The table as a `polars.DataFrame`.
     fn to_polars<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
         let polars = import(slf.py(), "polars", "to_polars()")?;
         slf.get().whole(slf.py())?;
@@ -216,7 +185,7 @@ impl Table {
 
     /// The table as a `pandas.DataFrame` whose columns keep their Arrow types
     /// as `pandas.ArrowDtype`, so that every value, and every missing value,
-    /// stays as it is. Needs pandas and PyArrow.
+    /// stays as it is.
     fn to_pandas<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
         let py = slf.py();
         let pandas = import(py, "pandas", "to_pandas()")?;
@@ -230,9 +199,9 @@ impl Table {
     }
 }
 
-/// Import `package` for `method`. A package that is not installed raises a
-/// `ModuleNotFoundError` naming it, chained to the import's own; an installed
-/// package that fails to import raises its own error.
+/// A package that is not installed raises a `ModuleNotFoundError` naming it,
+/// chained to the import's own; an installed package that fails to import
+/// raises its own error.
 fn import<'py>(py: Python<'py>, package: &str, method: &str) -> PyResult<Bound<'py, PyModule>> {
     let error = match PyModule::import(py, package) {
         Ok(module) => return Ok(module),
@@ -257,8 +226,6 @@ fn import<'py>(py: Python<'py>, package: &str, method: &str) -> PyResult<Bound<'
     Err(raised)
 }
 
-/// The Python values of one Arrow column, in row order; None for a missing
-/// value. A column of a type that no engine table has is refused.
 fn values<'py>(py: Python<'py>, array: &dyn Array) -> PyResult<Vec<Bound<'py, PyAny>>> {
     fn cast<T: 'static>(array: &dyn Array) -> PyResult<&T> {
         array.as_any().downcast_ref::<T>().ok_or_else(|| {
@@ -354,8 +321,6 @@ fn values<'py>(py: Python<'py>, array: &dyn Array) -> PyResult<Vec<Bound<'py, Py
     }
 }
 
-/// The Arrow IPC stream of `table`, a pickle's bytes, or the text of its
-/// refusal.
 fn encode_pickle(table: &yamaa::Table) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
     let mut writer = arrow_ipc::writer::StreamWriter::try_new(&mut bytes, table.schema())
@@ -368,9 +333,6 @@ fn encode_pickle(table: &yamaa::Table) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-/// The reconstruction callable stored in a Table pickle: no file or host
-/// library participates, and the imported table owns its restored values.
-///
 /// The bytes may come from anywhere. Arrow's push decoder reads them in
 /// place, so no length a message declares allocates before its bytes are
 /// there, as the reading decoder's would; its panics on a malformed message
@@ -392,7 +354,6 @@ pub fn _table_from_pickle(data: &Bound<'_, PyAny>) -> PyResult<Table> {
     Ok(Table::from(&table))
 }
 
-/// The table of an Arrow IPC pickle's bytes, or the text of its refusal.
 fn decode_pickle(data: &[u8]) -> Result<yamaa::Table, String> {
     let decoded = std::panic::catch_unwind(|| -> Result<_, String> {
         let mut decoder = arrow_ipc::reader::StreamDecoder::new();

@@ -152,7 +152,7 @@ mod tests {
 
     /// D46: the real POSIX handler reaches the token, and cleanup precedes
     /// native signal termination. Isolate the process-wide handler from
-    /// the test harness and the other tests; no timing or sleep is needed.
+    /// the test harness and the other tests.
     #[test]
     fn ctrl_c_cancels_before_native_signal_termination() {
         const CHILD: &str = "YAMAA_CLI_INTERRUPT_TEST";

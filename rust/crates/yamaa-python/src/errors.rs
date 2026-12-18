@@ -1,4 +1,3 @@
-//! Native refusal classes shared by module calls and Table methods.
 use pyo3::{exceptions::PyException, prelude::*, types::PyList};
 
 use crate::arrow_bridge::Table;

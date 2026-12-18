@@ -1,5 +1,4 @@
-//! The helpers the command line's test families share: the binary run in a
-//! directory, and a scratch directory of a test's own.
+//! The helpers the command line's test families share.
 //!
 //! Every family shares one test process (#3556), so a scratch directory's
 //! name carries the process, a counter shared by every scratch directory and
@@ -11,7 +10,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// Run the binary with `arguments` in `directory`.
 pub fn yamaa_in(directory: &Path, arguments: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_yamaa"))
         .args(arguments)
@@ -24,7 +22,7 @@ static NEXT: AtomicUsize = AtomicUsize::new(0);
 
 /// A fresh directory of a test's own, canonical and without a Windows
 /// verbatim prefix, so its files are spelled as the engine spells the files
-/// it reads and writes (D38). It is removed when the value drops.
+/// it reads and writes (D38).
 pub struct Scratch(PathBuf);
 
 impl Scratch {
@@ -41,15 +39,12 @@ impl Scratch {
         Self(PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(text)))
     }
 
-    /// Write `contents` to `name`, creating its parent directories.
     pub fn write(&self, name: &str, contents: impl AsRef<[u8]>) {
         let path = self.0.join(name);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, contents).unwrap();
     }
 
-    /// The directory, or a file in it, as the engine spells it: absolute,
-    /// with forward slashes.
     pub fn spelled(&self, name: &str) -> String {
         let directory = self.0.to_str().unwrap().replace('\\', "/");
         if name.is_empty() {

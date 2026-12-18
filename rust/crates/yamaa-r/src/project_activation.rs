@@ -1,9 +1,7 @@
 //! Installed R metadata and namespace capabilities on the calling R thread,
 //! behind the facade's project-functions port. Original condition objects
-//! are rooted in owned error payloads; no longjmp
-//! crosses Rust because installed host helpers return closed reply envelopes.
-//! Project functions receive and return plain R values: arguments convert
-//! before the call and results convert by the declared column type.
+//! are rooted in owned error payloads; no longjmp crosses Rust because
+//! installed host helpers return closed reply envelopes.
 use extendr_api::prelude::*;
 use std::sync::Mutex;
 use yamaa::host::functions::{
@@ -15,17 +13,14 @@ use yamaa::{HostLanguage, ProjectFunctions};
 
 use crate::thread_bound::ThreadBound;
 
-/// The value `bound` holds, on the R thread that made it; any other thread
-/// gets the `host_thread` failure instead of touching R.
 fn on_thread<T>(bound: &ThreadBound<T>) -> Result<&T, FunctionError> {
     bound.get().ok_or(FunctionError::Internal {
         code: "host_thread",
     })
 }
 
-/// Installed capabilities: lock verification, binding resolution and host
-/// condition rendering. Constructing this host port does not query versions,
-/// load project namespaces or invoke any project function.
+/// Constructing this host port does not query versions, load project
+/// namespaces or invoke any project function.
 pub struct Functions {
     verify: Mutex<ThreadBound<Function>>,
     resolve: Mutex<ThreadBound<Function>>,
@@ -42,7 +37,6 @@ impl Functions {
     }
 }
 
-/// One bound R callable and the declared column type its result converts to.
 struct Bound {
     function: ThreadBound<Function>,
     returns: ColumnType,
@@ -56,7 +50,6 @@ impl Bound {
         })
     }
 
-    /// Borrow the callable and its declared result type on the owning thread.
     fn get(handle: &FunctionHandle) -> std::result::Result<(Function, ColumnType), CallError> {
         handle
             .with::<Self, _>(|bound| {
@@ -67,7 +60,6 @@ impl Bound {
     }
 }
 
-/// One closed host reply: a completed payload or a classified failure status.
 enum Status {
     Completed(Robj),
     Host(Robj),
@@ -157,7 +149,6 @@ fn classify_host(formatter: &Function, condition: &Robj) -> FunctionError {
     }
 }
 
-/// Unwrap a completed reply, classifying a raised condition or an interrupt.
 fn completed(formatter: &Function, status: Status) -> std::result::Result<Robj, FunctionError> {
     match status {
         Status::Completed(payload) => Ok(payload),
@@ -171,8 +162,7 @@ fn completed(formatter: &Function, status: Status) -> std::result::Result<Robj, 
     }
 }
 
-/// Plain R arguments in declaration order, named for the host call. A value
-/// R cannot hold exactly fails the call before any project code runs.
+/// A value R cannot hold exactly fails the call before any project code runs.
 fn plain_arguments<'a>(
     arguments: &[Argument<'a>],
 ) -> std::result::Result<Vec<(&'a str, Robj)>, CallError> {
@@ -191,8 +181,6 @@ fn plain_arguments<'a>(
         .collect()
 }
 
-/// Convert a returned plain R value by the declared column type; any other
-/// value is an invalid result with the reason it was refused.
 fn plain_result(value: &Robj, returns: ColumnType) -> std::result::Result<Scalar, CallError> {
     crate::function_callback::result(value, returns).map_err(|message| {
         CallError::InvalidResult(FunctionError::Representation {

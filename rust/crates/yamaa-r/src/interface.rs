@@ -2,41 +2,35 @@
 //! routine passes, and the census of the binding's live handles
 //! (`rust/interface/README.md`, "Version and feature handshake").
 //!
-//! The generated `.onLoad` calls `interface_handshake` before any other
-//! routine. Every other routine replies through `api_entry::reply`, which
-//! passes the gate first, so until a negotiation is accepted each one
-//! refuses with an empty issues frame.
+//! Every other routine replies through `api_entry::reply`, which passes the
+//! gate first, so until a negotiation is accepted each one refuses with an
+//! empty issues frame.
 use crate::api_entry::{answer, reply, Refusal};
 use crate::function_callback::text_at;
 use extendr_api::prelude::*;
 use yamaa_boundary::{Census, EngineFacts, Gate, Outcome, Value, DEPTH};
 
-/// The gate, which the first accepted handshake opens.
 static GATE: Gate = Gate::new();
 
-/// The binding's live native handles, by kind.
 pub(crate) static CENSUS: Census = Census::new();
 
-/// Refuse a native routine until the interface handshake succeeds.
 pub(crate) fn gate() -> std::result::Result<(), Refusal> {
     GATE.pass()
         .map_err(|closed| Refusal::State(closed.to_string()))
 }
 
 /// A boundary version as R holds it: an integer, or a double beyond R's
-/// integers, as R reads such a number.
+/// integers.
 fn version(version: u32) -> Robj {
     i32::try_from(version).map_or_else(|_| r!(f64::from(version)), |version| r!(version))
 }
 
-/// Answer an interface request: the accepted record, or the refusal
-/// envelope, with `NULL` for an absent version. The first acceptance opens
-/// the gate; a later call answers its request and changes nothing.
+/// The first acceptance opens the gate; a later call answers its request and
+/// changes nothing.
 #[extendr]
 fn interface_handshake(request: Robj) -> List {
     answer(|| {
-        // The engine information names no host version, which nothing here
-        // reads.
+        // The engine information names no host version, which nothing here reads.
         let info = yamaa::info(yamaa::Host::R, None);
         let engine = EngineFacts::new(&info.features, yamaa::VERSION, &info.language_versions);
         let absent = |value: Option<u32>| value.map_or_else(|| NULL.into_robj(), version);
@@ -61,8 +55,8 @@ fn interface_handshake(request: Robj) -> List {
     })
 }
 
-/// The live native handles by kind, in the census's order, as a named
-/// integer vector: the private accessor of the handle lifetime suites.
+/// The live native handles by kind: the private accessor of the handle
+/// lifetime suites.
 #[extendr]
 fn live_handles() -> List {
     reply(|| {
@@ -82,14 +76,9 @@ fn live_handles() -> List {
 }
 
 /// A request at `depth` below its mapping, as the boundary reads it, never
-/// deeper than [`DEPTH`]. A list with names is the request's mapping, where a
-/// name R cannot give as text reads as the empty key, which names no field; a
-/// list without names above the items is a sequence; and an atomic vector, at
-/// any depth, is a vector of its elements. An integer or a whole, finite
-/// double is an integer, as R writes integers; text is read strictly, and
-/// `NA` text reads as "NA", which no identifier is. A logical, a missing
-/// number, a list with names below the request, a list among the items or
-/// any other object is no field of a request.
+/// deeper than [`DEPTH`]. A name R cannot give as text reads as the empty key,
+/// which names no field; a whole, finite double is an integer, as R writes
+/// integers; and `NA` text reads as "NA", which no identifier is.
 fn value(object: &Robj, depth: usize) -> Value {
     match object.rtype() {
         Rtype::List => {
@@ -138,7 +127,6 @@ fn value(object: &Robj, depth: usize) -> Value {
     }
 }
 
-/// A double as an integer when it is whole, finite and within 64 bits.
 fn whole(value: f64) -> Value {
     // 2^63, the first magnitude beyond `i64`.
     const LIMIT: f64 = 9_223_372_036_854_775_808.0;

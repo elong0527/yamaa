@@ -2,21 +2,17 @@
 //! function passes, and the census of the binding's live handles
 //! (`rust/interface/README.md`, "Version and feature handshake").
 //!
-//! The generated `yamaa/__init__.py` calls `_interface_handshake` right after
-//! importing this module, before any other native call. Until a negotiation
-//! is accepted, every other module function refuses with a `StateError`;
-//! a result handle only comes from such a function, so its methods need no
-//! gate of their own.
+//! Until a negotiation is accepted, every other module function refuses with
+//! a `StateError`; a result handle only comes from such a function, so its
+//! methods need no gate of their own.
 use pyo3::{
     prelude::*,
     types::{PyBool, PyDict, PyInt, PyList, PyString, PyTuple},
 };
 use yamaa_boundary::{Census, EngineFacts, Gate, Outcome, Value, DEPTH};
 
-/// The gate, which the first accepted handshake opens.
 static GATE: Gate = Gate::new();
 
-/// The binding's live native handles, by kind.
 pub(crate) static CENSUS: Census = Census::new();
 
 /// Refuse a native call until the interface handshake succeeds, with the
@@ -26,9 +22,6 @@ pub(crate) fn gate() -> PyResult<()> {
         .map_err(|closed| Python::attach(|py| crate::errors::message(py, true, closed.to_string())))
 }
 
-/// Answer an interface request: the accepted record, or the refusal
-/// envelope. The first acceptance opens the gate; a later call answers its
-/// request and changes nothing.
 #[pyfunction]
 pub fn _interface_handshake<'py>(
     py: Python<'py>,
@@ -70,12 +63,6 @@ pub fn _live_handles(py: Python<'_>) -> PyResult<Bound<'_, PyDict>> {
     Ok(counts)
 }
 
-/// A request at `depth` below its mapping, as the boundary reads it, never
-/// deeper than [`DEPTH`]. An `int` within 64 bits that is not a `bool` is an
-/// integer and a `str` text at any depth; a list or tuple above the items is
-/// a sequence; and a dict is the request's mapping, where a key that is not a
-/// `str` reads as the empty key, which names no field. Anything else, or
-/// anything deeper, is no field of a request.
 fn value(object: &Bound<'_, PyAny>, depth: usize) -> Value {
     if object.is_instance_of::<PyBool>() {
         Value::Other
@@ -104,8 +91,6 @@ fn value(object: &Bound<'_, PyAny>, depth: usize) -> Value {
     }
 }
 
-/// A key of the request's mapping as text, or the empty key, which names no
-/// field, when it is not a `str`.
 fn key_text(key: &Bound<'_, PyAny>) -> String {
     key.cast::<PyString>()
         .ok()

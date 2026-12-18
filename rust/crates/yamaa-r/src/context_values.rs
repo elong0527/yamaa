@@ -1,15 +1,11 @@
 //! Convert the facade's nested values to R without a host JSON decoder.
 //!
-//! Objects are named lists (an empty object keeps its empty `names`), arrays
-//! unnamed lists, text character and `null` is `NULL`. An integer token whose
-//! magnitude is at most 2^53 becomes a double; every other integer token keeps
-//! its exact decimal spelling as a character scalar, so binary64 never narrows
-//! it. Fraction and exponent tokens are doubles. Text or a name containing NUL
-//! is refused.
+//! An integer token whose magnitude is at most 2^53 becomes a double; every
+//! other integer token keeps its exact decimal spelling as a character scalar,
+//! so binary64 never narrows it.
 use extendr_api::prelude::*;
 use yamaa::ContextValue;
 
-/// The largest magnitude every integer below it holds exactly in binary64.
 const EXACT_DOUBLE_MAGNITUDE: u128 = 1 << 53;
 
 /// A named list keeps its names attribute even when empty, so an empty

@@ -1,7 +1,6 @@
 //! Parquet admission and decoding: framing, footer and page admission, the
-//! native decoder and the closed profile, under both source interpretations.
-//! A read by partition, a run of whole row groups at a time, gives the whole
-//! read's table or finding (#3792).
+//! native decoder and the closed profile. A read by partition, a run of whole
+//! row groups at a time, gives the whole read's table or finding (#3792).
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;

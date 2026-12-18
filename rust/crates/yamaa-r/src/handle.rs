@@ -1,4 +1,4 @@
-//! R external-pointer identity; no pointee is dereferenced.
+//! R external-pointer identity.
 use extendr_api::prelude::*;
 
 pub(super) fn address(value: &Robj) -> std::result::Result<usize, String> {

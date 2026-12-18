@@ -18,8 +18,6 @@ pub(super) fn in_cli() -> bool {
     CLI.with(std::cell::Cell::get)
 }
 
-/// Invoke under the port's origin and restore the worker's previous one,
-/// including on an error or unwind. Nested engine calls inherit it.
 pub(super) fn with_cli<T>(cli: bool, run: impl FnOnce() -> T) -> T {
     struct Restore(bool);
     impl Drop for Restore {
@@ -61,8 +59,6 @@ pub(super) fn host_argument<'py>(
     }
 }
 
-/// Classify one Python failure, retaining the original exception object.
-/// Exceptions stay raisable payloads; anything else is an interrupt.
 pub(super) fn host_error(py: Python<'_>, error: PyErr) -> FunctionError {
     if error.is_instance_of::<pyo3::exceptions::PyException>(py) {
         let (class, message) = describe(py, &error);
@@ -100,7 +96,6 @@ fn describe(py: Python<'_>, error: &PyErr) -> (String, String) {
     (class, message)
 }
 
-/// Reject a returned representation without converting it to another logical type.
 fn rejected(reason: &str, returned: Option<String>) -> FunctionError {
     FunctionError::Rejected {
         reason: reason.into(),
@@ -108,7 +103,6 @@ fn rejected(reason: &str, returned: Option<String>) -> FunctionError {
     }
 }
 
-/// Admit exact numeric/temporal built-ins, compatible text subclasses, and None.
 /// ABI3 date fields use safe attributes after exact built-in type admission.
 pub(super) fn host_result(value: &Bound<'_, PyAny>) -> Result<Scalar, FunctionError> {
     if value.is_none() {

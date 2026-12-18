@@ -1,4 +1,3 @@
-//! Installed Python metadata, normal callable resolution and exact scalar IO.
 //! The shared engine owns activation order, defaults, tests and comparisons,
 //! the uv lock's included: Python reports only what is installed.
 use pyo3::{
@@ -49,9 +48,6 @@ fn text(value: &Bound<'_, PyAny>) -> Result<String, FunctionError> {
         .map_err(|error| crate::function_callback::host_error(value.py(), error))
 }
 
-/// The interpreter's installation, which the helper module observes through
-/// `importlib.metadata`, `sys` and `platform`. Each observation looks its
-/// helper up when it runs, and a raised exception keeps its identity.
 struct Installed<'py> {
     py: Python<'py>,
 }

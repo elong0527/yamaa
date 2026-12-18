@@ -14,8 +14,6 @@
 use libfuzzer_sys::fuzz_target;
 use yamaa_core::portable_regex::Pattern;
 
-/// The scans agree, `search_all` is the one its length selects, and its
-/// first span is the leftmost-first match `search` reports.
 fn check(pattern: &Pattern, subject: &str) {
     let [restarted, scanned] = pattern.search_all_by_each_scan(subject);
     assert_eq!(restarted, scanned, "the scans of {} bytes", subject.len());

@@ -4,14 +4,10 @@
 //! Each input builds a stream that keeps the producer contract the C Data
 //! interface leaves to the producer, every buffer as long as its type and
 //! length need and every offset inside its values, while the input chooses
-//! everything a consumer must judge itself: the schema, its names and its
-//! list nesting past `NESTING_DEPTH`, the batches and their lengths, slice
-//! offsets, validity at every level including the batch's struct, values
-//! including text whose bytes are not UTF-8, and a producer that lacks a
-//! callback, loses `get_next`, or fails with or without a message. Every
-//! buffer is then also moved one, two or four bytes past its alignment, which
-//! the interface only recommends: each import must read the displaced stream
-//! as it reads the aligned one.
+//! everything a consumer must judge itself. Every buffer is then also moved
+//! one, two or four bytes past its alignment, which the interface only
+//! recommends: each import must read the displaced stream as it reads the
+//! aligned one.
 #![no_main]
 
 use std::{
@@ -34,7 +30,6 @@ use arrow_schema::{DataType, Field, Fields, Schema};
 use libfuzzer_sys::fuzz_target;
 use yamaa_adapters::arrow_bridge::{self, FFI_ArrowArrayStream, NESTING_DEPTH};
 
-/// A column type: each one an import reads, and some it refuses.
 fn kind(input: &mut Unstructured<'_>, depth: usize) -> Result<DataType> {
     // Down to the depth the imports refuse a type may be a list, and below
     // the column most are, so the input reaches that depth and one past it
@@ -66,7 +61,6 @@ fn kind(input: &mut Unstructured<'_>, depth: usize) -> Result<DataType> {
     })
 }
 
-/// A validity buffer of `len` records, or none.
 fn nulls(input: &mut Unstructured<'_>, len: usize) -> Result<Option<NullBuffer>> {
     if !input.arbitrary::<bool>()? {
         return Ok(None);
@@ -84,8 +78,6 @@ fn values<T: for<'a> arbitrary::Arbitrary<'a>>(
     (0..len).map(|_| input.arbitrary()).collect()
 }
 
-/// Text as bytes the input chooses, UTF-8 or not, as the `text` type spells
-/// it. Only that type changes; the offsets or views stay the binary array's.
 fn text(input: &mut Unstructured<'_>, len: usize, kind: &DataType) -> Result<ArrayRef> {
     let mut cells = Vec::with_capacity(len);
     for _ in 0..len {
@@ -103,7 +95,6 @@ fn text(input: &mut Unstructured<'_>, len: usize, kind: &DataType) -> Result<Arr
     Ok(make_array(unsafe { data.build_unchecked() }))
 }
 
-/// An array of `kind` with `len` records, sliced past some leading ones.
 fn array(input: &mut Unstructured<'_>, kind: &DataType, len: usize) -> Result<ArrayRef> {
     let skip = input.int_in_range(0..=3)?;
     let whole = skip + len;
@@ -192,7 +183,6 @@ fn displaced(data: &ArrayData, offset: usize) -> ArrayData {
     unsafe { builder.build_unchecked() }
 }
 
-/// How the producer behaves beside the batches it yields.
 #[derive(Clone, Copy)]
 struct Behaviour {
     /// `get_next` fails once this many batches were taken.
@@ -274,7 +264,6 @@ unsafe extern "C" fn release(stream: *mut FFI_ArrowArrayStream) {
     }
 }
 
-/// A stream of `batches` under `schema` that behaves as `behaviour` says.
 fn stream(schema: &Schema, batches: &[ArrayData], behaviour: Behaviour) -> FFI_ArrowArrayStream {
     let producer = Producer {
         schema: schema.clone(),
@@ -290,7 +279,6 @@ fn stream(schema: &Schema, batches: &[ArrayData], behaviour: Behaviour) -> FFI_A
     stream
 }
 
-/// The schema, the batches as struct arrays and the producer's behaviour.
 fn build(input: &mut Unstructured<'_>) -> Result<(Schema, Vec<ArrayData>, Behaviour)> {
     let count = input.int_in_range(0..=4)?;
     let fields: Fields = (0..count)

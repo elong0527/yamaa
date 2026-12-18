@@ -1,18 +1,11 @@
 //! The project functions of a standalone run: an interpreter's worker, which
 //! the binary starts and talks to over its standard input and output.
 //!
-//! The binary runs on no interpreter, so a run that calls a project
-//! function starts one, `python -m yamaa._worker` or
-//! `Rscript -e 'yamaa:::.yamaa_worker()'`, the first time the engine asks
-//! its host-functions port for anything, and keeps it until the port drops.
 //! The worker is the host package's: it resolves each callable, runs each
 //! call and reports what is installed with the same helpers the package's
 //! own `run()` uses, so a function behaves as it does there. The worker's
 //! standard error is the binary's, so a function's warnings reach the
-//! terminal; its standard output carries the protocol, which a function
-//! that writes there would corrupt, so the Python worker moves `sys.stdout`
-//! and descriptor 1 to standard error, and the R worker diverts R's
-//! standard output to standard error while it answers a request.
+//! terminal; its standard output carries the protocol.
 //!
 //! The protocol is lines of UTF-8 text ending in a line feed, each a request
 //! of the binary or the worker's reply to it, in order, one reply per
@@ -51,12 +44,6 @@
 //! engine's own failure: a raised exception, an interrupt, a rejected
 //! result, or a lock finding; anything else the binary reads, and a worker
 //! that cannot start or that ends, is an exception of the class `worker`.
-//!
-//! The binary's engine and the worker's package must be one engine version:
-//! the lock pins yamaa because the engine is part of what the functions were
-//! tested with (FUNC-3), so a declared lock's verification ends with the
-//! worker's `info`, and a version that differs from the binary's is a lock
-//! finding of the package `yamaa`.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -75,9 +62,6 @@ use yamaa::{HostLanguage, ProjectFunctions};
 
 use crate::Stderr;
 
-/// The worker of one language, started when first asked, on the interpreter
-/// the user named or the first of the language's defaults found on PATH,
-/// writing its own failures to the binary's standard error.
 pub struct Worker {
     language: HostLanguage,
     interpreter: Option<String>,
@@ -85,7 +69,6 @@ pub struct Worker {
     connection: Mutex<Option<Connection>>,
 }
 
-/// A started worker: its process, and its standard input and output.
 struct Connection {
     child: Child,
     requests: BufWriter<ChildStdin>,
@@ -104,7 +87,7 @@ impl Worker {
 
     /// The interpreters tried in order when none is named: `python3` then
     /// `python` on POSIX, where `python` is often Python 2 or absent, and
-    /// the other way round on Windows; `Rscript` for R.
+    /// the other way round on Windows.
     fn defaults(&self) -> &'static [&'static str] {
         match (self.language, cfg!(windows)) {
             (HostLanguage::Python, false) => &["python3", "python"],
@@ -114,7 +97,6 @@ impl Worker {
         }
     }
 
-    /// The arguments that start the language's worker in an interpreter.
     fn arguments(&self) -> &'static [&'static str] {
         match self.language {
             HostLanguage::Python => &["-m", "yamaa._worker"],
@@ -123,8 +105,6 @@ impl Worker {
         }
     }
 
-    /// Start the worker: the named interpreter, or the first default that
-    /// starts.
     fn start(&self) -> Result<Connection, FunctionError> {
         let candidates: Vec<&str> = match &self.interpreter {
             Some(interpreter) => vec![interpreter.as_str()],
@@ -158,8 +138,6 @@ impl Worker {
         )))
     }
 
-    /// Send one request and read its reply's fields; a worker that cannot be
-    /// reached is an exception of the class `worker`.
     fn exchange(&self, request: &str) -> Result<Vec<String>, FunctionError> {
         let mut guard = self
             .connection
@@ -194,8 +172,6 @@ impl Worker {
         Ok(reply.split('\t').map(str::to_owned).collect())
     }
 
-    /// Send `request` and take its `ok` reply's fields; any other reply is
-    /// the failure it names.
     fn ask(&self, request: &str) -> Result<Vec<String>, FunctionError> {
         let fields = self.exchange(request)?;
         match fields.first().map(String::as_str) {
@@ -222,11 +198,8 @@ impl Worker {
         }
     }
 
-    /// A failure of the worker itself, which the engine reports as a host
-    /// exception of the class `worker`. The engine keeps a host failure of
-    /// its lock verification opaque, so the reason is written to the
-    /// binary's standard error too, as `yamaa: <message>`, where its own
-    /// refusals go.
+    /// The engine keeps a host failure of its lock verification opaque, so
+    /// the reason is written to the binary's standard error too.
     fn failure(&self, message: String) -> FunctionError {
         self.stderr.line(&format!("yamaa: {message}"));
         FunctionError::Exception {
@@ -236,7 +209,6 @@ impl Worker {
         }
     }
 
-    /// The engine version of the worker's installed package.
     fn engine_version(&self) -> Result<String, FunctionError> {
         let fields = self.ask("info")?;
         decode(fields.first().map_or("", String::as_str))
@@ -260,7 +232,6 @@ impl Worker {
 }
 
 impl Drop for Worker {
-    /// End the worker: ask it to exit, then make sure it has.
     fn drop(&mut self) {
         if let Ok(mut guard) = self.connection.lock() {
             if let Some(mut connection) = guard.take() {
@@ -458,8 +429,6 @@ impl ProjectFunctions for Worker {
     }
 }
 
-/// A failure of a call: a rejected result the worker reported, or anything
-/// else, which the call raised.
 fn raised(error: FunctionError) -> CallError {
     match error {
         rejected @ FunctionError::Rejected { .. } => CallError::InvalidResult(rejected),

@@ -1,7 +1,6 @@
 //! The standalone run's R worker as the binary talks to it, played by a
 //! stand-in worker: a shell script answering the protocol of
-//! `src/worker.rs`, run as `--interpreter`. It binds every callable and
-//! answers every call with the value it was given, so these tests reach the
+//! `src/worker.rs`, run as `--interpreter`, so these tests reach the
 //! binary's own side of a call without an R installation: what it refuses
 //! before it sends anything. The R package's suites cover the real worker.
 //! The stand-in is a POSIX shell script, so the family runs on Unix.
@@ -11,11 +10,6 @@ use std::os::unix::fs::PermissionsExt;
 
 use crate::support::{yamaa_in, Scratch};
 
-/// The stand-in worker: it logs each request but `exit`, which the binary
-/// sends as it ends the worker, beside itself, ends at `exit`, and answers
-/// `info` with this engine's version, `bind` with handle 1, `invoke` with
-/// its last argument's value, the identity of a one-parameter function, and
-/// anything else with a bare `ok`.
 fn stand_in(study: &Scratch) -> String {
     study.write(
         "worker.sh",

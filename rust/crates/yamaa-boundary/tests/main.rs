@@ -1,8 +1,4 @@
 //! Every integration test of `yamaa-boundary`, in one binary.
-//!
-//! Each file under `tests/` holds one family and is a module here, so the
-//! families link into one executable (#3556). A new family file gets its
-//! `mod` line below, which `every_family_file_is_declared` requires.
 
 mod support;
 

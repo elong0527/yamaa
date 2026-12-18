@@ -2,15 +2,10 @@
 //! its exit status (#3030 section 2.8, D12, D41, D68, D97 to D99, D103, D119,
 //! D122, D125, D134, D149, D169).
 //!
-//! What the command line composes is written out here: the summary and
-//! member lines, the order of the lines, the written paths, the JSON keys and
-//! the exit statuses. An issue's line and object are the facade's words, so
-//! each test takes them from the facade, run from the binary's own directory
-//! with the same absolute paths; issue locations (#3262) and message text
-//! can then change without an edit here.
-//!
-//! The command line reads only 1.x files (D122), so the studies here are
-//! written as 1.0.
+//! An issue's line and object are the facade's words, so each test takes
+//! them from the facade, run from the binary's own directory with the same
+//! absolute paths; issue locations (#3262) and message text can then change
+//! without an edit here.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -30,7 +25,6 @@ fn yamaa(arguments: &[&str]) -> Output {
         .expect("the yamaa binary starts")
 }
 
-/// The exit status, standard output and standard error of one run.
 fn outcome(output: &Output) -> (Option<i32>, String, String) {
     let text = |bytes: &[u8]| String::from_utf8(bytes.to_vec()).expect("UTF-8 output");
     (
@@ -40,7 +34,6 @@ fn outcome(output: &Output) -> (Option<i32>, String, String) {
     )
 }
 
-/// A run that succeeded or found something prints on standard output alone.
 fn printed(status: i32, stdout: String) -> (Option<i32>, String, String) {
     (Some(status), stdout, String::new())
 }
@@ -54,12 +47,10 @@ fn engine() -> Engine {
     ))
 }
 
-/// Each issue's line, as the facade prints it from this directory.
 fn lines(issues: &[Diagnostic]) -> String {
     issues.iter().map(|issue| issue.text() + "\n").collect()
 }
 
-/// The issues as a JSON array of the facade's issue objects.
 fn json(issues: &[Diagnostic]) -> String {
     let objects = issues
         .iter()
@@ -68,8 +59,6 @@ fn json(issues: &[Diagnostic]) -> String {
     format!("[{}]", objects.join(","))
 }
 
-/// A scratch directory of this test's own, which `new` fills with the study
-/// below.
 struct Study(Scratch);
 
 /// DM builds; ADAE fails its own check: ASTDY reads TRTSDT, which is
@@ -101,8 +90,6 @@ impl Study {
         self.0.write(name, contents);
     }
 
-    /// A file of the study as the engine spells it: absolute, with forward
-    /// slashes.
     fn path(&self, name: &str) -> String {
         format!("{}/{name}", self.0.spelled(""))
     }
@@ -111,7 +98,6 @@ impl Study {
         self.0.join(name).exists()
     }
 
-    /// The names of the files in `directory`, sorted.
     fn files(&self, directory: &str) -> Vec<String> {
         let mut names = std::fs::read_dir(self.0.join(directory))
             .unwrap()
@@ -438,11 +424,9 @@ fn schema_of_a_type_naming_no_file_type_is_refused_with_exit_status_1() {
 /// `yamaa selftest` runs the cases the binary carries and prints the facade's
 /// report, the hosts' words with the host `cli` (D119). A shipped build
 /// compiles every feature, so every case passes, and a case covers every
-/// adapter, so no `not covered:` line is printed. With `--format json` it
-/// prints the status, each case in list order and the engine information as
-/// `--version` prints it; the JSON has no key for uncovered adapters, which
-/// only the printed report names. No case failed, so it exits 0; it writes
-/// no file (D108).
+/// adapter, so no `not covered:` line is printed; the JSON has no key for
+/// uncovered adapters, which only the printed report names. It writes no
+/// file (D108).
 #[test]
 fn selftest_prints_the_report_and_exits_0_when_no_case_failed() {
     let study = Study::empty();
@@ -626,11 +610,9 @@ fn a_run_names_each_violated_warning_after_its_issues() {
 /// `--verbose` (#3762) leaves standard output as it is and writes to
 /// standard error each phase of the run as it starts and ends, the phases of
 /// a run without project functions in their documented order; then how the
-/// run divided its driver input (#3794); then the timings table: its column
-/// names, then one row per phase with the run's path as given, its phase,
-/// two numbers of milliseconds and its outcome. The command line runs
-/// key-bounded over the two leading declared keys, in partitions of at most
-/// 624,640 records (D264): DM declares one key and its input holds two
+/// run divided its driver input (#3794); then the timings table. The command
+/// line runs key-bounded over the two leading declared keys, in partitions of
+/// at most 624,640 records (D264): DM declares one key and its input holds two
 /// records, so the run derives one key-bounded partition of 2 records.
 #[test]
 fn verbose_writes_each_phase_the_division_and_then_the_timings_to_standard_error() {
@@ -803,12 +785,10 @@ fn a_project_path_is_checked_and_run_whole() {
 
 /// A PATH whose declared type the command does not take is a usage error: it
 /// exits 2, prints nothing on standard output in either format and writes
-/// nothing (D68; `api.md`, "The command line"). That is a codelists or
-/// function file for any command; a spec given `--spec` or `--section`, or
-/// given to `submission`; a project given to `resolve` without `--spec`,
-/// since a project has no resolved form of its own; and a project given to
-/// `check` with `--parent`, which checks only a fragment (#3694). The facade
-/// reads only a file's header to type it, so these files need no body.
+/// nothing (D68; `api.md`, "The command line"). A project has no resolved
+/// form of its own, and `check` with `--parent` checks only a fragment
+/// (#3694). The facade reads only a file's header to type it, so these files
+/// need no body.
 #[test]
 fn a_path_whose_type_the_command_does_not_take_exits_with_status_2() {
     let study = Study::new();
@@ -879,10 +859,8 @@ fn a_path_whose_type_the_command_does_not_take_exits_with_status_2() {
 }
 
 /// `check PATH --parent PARENT` checks the fragment PATH composed on the
-/// specification PARENT as its parent (#3694), and prints the check's summary
-/// line in both formats. PARENT is a path given from the current directory,
-/// as PATH is, not from the fragment's directory: the fragment in
-/// `fragments/` composes on the template in `templates/`.
+/// specification PARENT as its parent (#3694). PARENT is a path given from
+/// the current directory, as PATH is, not from the fragment's directory.
 #[test]
 fn check_with_a_parent_checks_the_fragment_composed_on_the_parent_it_names() {
     let directory = Scratch::new("check-parent");
@@ -922,9 +900,6 @@ fn check_with_a_parent_checks_the_fragment_composed_on_the_parent_it_names() {
     );
 }
 
-/// The facade's refusal to read the type of the file at `path`, after
-/// checking that it names the call as `cannot read <path>` (D39, D125) and
-/// holds one issue, `condition`.
 fn unread(path: &str, condition: &str) -> yamaa::Failure {
     let refused = engine().file_type(path).unwrap_err();
     assert!(
@@ -1043,8 +1018,7 @@ fn a_type_naming_no_file_type_is_refused_with_exit_status_1() {
 
 /// A PATH that reaches no regular file, or reaches a link, is refused as any
 /// read refuses it, naming the path as given, and exits 1 as a file problem
-/// the facade reports (FILE-7, FILE-8, FILE-11, D68, D125): here a file that
-/// does not exist, a directory and, on Unix, a symbolic link.
+/// the facade reports (FILE-7, FILE-8, FILE-11, D68, D125).
 #[test]
 fn a_path_that_cannot_be_read_is_refused_with_exit_status_1() {
     let study = Study::new();
@@ -1292,7 +1266,6 @@ fn a_member_whose_listing_cannot_be_read_is_named_by_its_path() {
 #[test]
 fn a_save_with_nothing_to_write_prints_its_issue_and_exits_1() {
     let study = Study::new();
-    // The `send` section lists no specification, so its scope is empty.
     study.write("project.yaml", format!("{PROJECT}send:\n  specs: []\n"));
     let project = study.path("project.yaml");
     let refusal = engine()
@@ -1628,7 +1601,6 @@ fn a_refusal_with_two_issues_prints_the_second_after_its_error_text() {
     );
 }
 
-/// The authored benchmark whose project composes one SDTM define.xml.
 fn define_fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../benchmarks/sdtm-dm-metadata")
 }
@@ -1637,7 +1609,7 @@ fn define_example() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/declaration-examples/sdtm-dm-metadata")
 }
 
-/// A copy of that benchmark's inputs, written as 1.0, with its DM dataset
+/// A copy of the benchmark's inputs, written as 1.0, with its DM dataset
 /// saved, which a submission reads.
 fn define_study() -> Study {
     let study = Study::empty();
@@ -1707,9 +1679,6 @@ fn a_submission_prints_its_summary_and_the_files_in_publication_order() {
     );
 }
 
-/// SDTM's section metadata copied as an ADaM section that lists no
-/// specification and writes its own define target, `adam-define.xml`, as
-/// the facade's own test of D129 makes it.
 fn adam_section(project: &str) -> String {
     project[project.find("sdtm:\n").unwrap()..]
         .replacen("sdtm:", "adam:", 1)
@@ -1723,9 +1692,6 @@ fn adam_section(project: &str) -> String {
         .replace("define: define.xml", "define: adam-define.xml")
 }
 
-/// The one creation time every document of the study's last submission
-/// carries: both define.xml files' `CreationDateTime` and the transport
-/// file's `datasetJSONCreationDateTime` (D129).
 fn carried(study: &Study) -> String {
     let read = |name: &str| std::fs::read_to_string(study.0.join(name)).unwrap();
     let define = read("define.xml");
@@ -1804,7 +1770,6 @@ fn odm_document() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../yamaa-adapters/tests/fixtures/odm/odm13.xml")
 }
 
-/// A study that holds that document as `odm13.xml`.
 fn odm_study() -> Study {
     let study = Study::empty();
     study.write("odm13.xml", std::fs::read(odm_document()).unwrap());
@@ -1837,10 +1802,9 @@ const ODM_ITEMS_CSV: &str = concat!(
 /// `yamaa read-odm SOURCE OUT` reads SOURCE as the hosts' `read_odm()` reads
 /// it and saves its items to OUT, whose extension selects the csv profile
 /// whatever its case (OUTPUT-5, D134). It prints only the absolute path it
-/// wrote (D38) and exits 0; with `--format json`, its `path` is SOURCE as
-/// given and its `rows` counts the items read. The file holds the bytes the
-/// csv cards give the hosts' truth, also when every bound is given at the
-/// tightest value the document meets.
+/// wrote (D38) and exits 0. The file holds the bytes the csv cards give the
+/// hosts' truth, also when every bound is given at the tightest value the
+/// document meets.
 #[test]
 fn read_odm_saves_the_items_of_a_document_and_prints_the_path_it_wrote() {
     let study = odm_study();
@@ -1897,9 +1861,8 @@ fn read_odm_saves_the_items_of_a_document_and_prints_the_path_it_wrote() {
     );
 }
 
-/// A 1.0 specification that copies every item column of `items.parquet` to
-/// `output`. The input keeps a stored empty string as the collected empty
-/// value the table holds (INPUT-9).
+/// The input keeps a stored empty string as the collected empty value the
+/// table holds (INPUT-9).
 fn copying_spec(output: &str) -> String {
     let mut spec = format!(
         "yamaa: \"1.0\"\ntype: spec\ndomain: ITEMS\nkeys: [SourceOrdinal]\ninput: {{ODM: {{path: items.parquet, empty_string: present}}}}\noutput:\n  path: {output}\n  columns: [{}]\ncolumns:\n",
@@ -1964,17 +1927,12 @@ fn read_odm_saves_parquet_and_both_files_hold_what_a_run_saves() {
 ///
 /// - The save refuses an extension outside OUTPUT-5's closed mapping, or
 ///   none, before it writes anything, and a target that cannot be written,
-///   as a run's save refuses it (D99, D189): a missing directory or a
-///   directory, with FILE-7's conditions naming OUT as given.
-///   The items were read, so the JSON `status` is `succeeded`, its `rows`
-///   counts them, and its `issues` hold the save's refusal.
+///   as a run's save refuses it (D99, D189), with FILE-7's conditions naming
+///   OUT as given.
 /// - The reader refuses a file that does not exist, a bound below its
 ///   minimum or one the document exceeds, and an archive member of a plain
-///   XML file. Each message names the option or its value, so each flag is
-///   seen to reach its own option. Nothing was read, so the JSON `status` is
-///   `failed` and its `rows` null. Each refusal carries its registered issue
-///   (D158), as the hosts' does. The read comes first, so a SOURCE it refuses
-///   is the refusal whatever OUT names.
+///   XML file. Each refusal carries its registered issue (D158), as the
+///   hosts' does.
 #[test]
 fn a_refused_read_or_save_prints_its_error_text_and_exits_1() {
     let study = odm_study();
@@ -2024,7 +1982,6 @@ fn a_refused_read_or_save_prints_its_error_text_and_exits_1() {
     }
     let absent = study.path("absent.xml");
     let out = study.path("items.csv");
-    // The read's refusal, as the hosts' `read_odm()` raises it.
     let refusal = |read: &str, options: &OdmOptions| engine.read_odm(read, options).unwrap_err();
     struct ExpectedIssue<'a> {
         condition: &'a str,
@@ -2043,7 +2000,6 @@ fn a_refused_read_or_save_prints_its_error_text_and_exits_1() {
                 .collect(),
         )
     };
-    // An option below its minimum names the minimum and the value given.
     let option_issue = |name: &'static str, minimum, value| ExpectedIssue {
         condition: "value_not_permitted",
         phase: "validation",
@@ -2458,8 +2414,6 @@ fn a_value_that_is_not_utf8_exits_with_status_2() {
     }
 }
 
-/// The study of [`a_run_settles_the_language_of_its_functions`]: one
-/// project function, implemented in Python alone, with no lock.
 fn settling_study() -> Study {
     let study = Study::empty();
     study.write("raw.csv", "ID,V\n1,a\n");
@@ -2483,10 +2437,7 @@ fn settling_study() -> Study {
 /// which its function file alone implements. Its worker is the interpreter
 /// `--interpreter` names, and one that cannot start fails the run before
 /// it reads data, naming the interpreter on standard error, where the
-/// engine's own issue keeps the host failure opaque. `--host` takes
-/// `python` or `r`; with a spec PATH, which calls no project function, both
-/// flags are usage errors, and `--interpreter` alone needs a project that
-/// names one language.
+/// engine's own issue keeps the host failure opaque.
 #[test]
 fn a_run_settles_the_language_of_its_functions() {
     let study = settling_study();
@@ -2514,8 +2465,6 @@ fn a_run_settles_the_language_of_its_functions() {
             "{arguments:?}"
         );
     }
-    // The project names Python, so the run settles on it without --host and
-    // starts the interpreter named; one that does not exist fails the run.
     for arguments in [
         vec![
             "run",

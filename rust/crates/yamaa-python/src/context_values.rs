@@ -1,8 +1,3 @@
-//! Convert the facade's nested values to Python objects.
-//!
-//! Integer tokens become `int` (unbounded, so a token wider than 64 bits
-//! keeps its exact value), other number tokens `float`, objects `dict` and
-//! arrays `list`.
 use pyo3::{
     exceptions::PyRuntimeError,
     prelude::*,
@@ -11,9 +6,6 @@ use pyo3::{
 };
 use yamaa::ContextValue;
 
-/// Build the owned Python value tree: integer tokens become `int` (unbounded,
-/// so a token wider than 64 bits parses its exact spelling), other number
-/// tokens `float`, objects `dict` and arrays `list`.
 pub(crate) fn context_value<'py>(
     py: Python<'py>,
     value: &ContextValue,

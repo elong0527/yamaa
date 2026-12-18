@@ -3,14 +3,7 @@
 //! call passes, and the census of live native handles.
 //!
 //! `rust/interface/README.md` ("Version and feature handshake") is the
-//! contract. The generated Python or R layer of a host package sends one
-//! request through its binding's handshake export before any other native
-//! call. The binding converts the host's request into a [`Value`], and its
-//! [`Gate`] answers with an [`Outcome`]: the accepted record, or the
-//! five-field refusal envelope. The first acceptance opens the gate; every
-//! other native call of the binding passes it first and is refused until
-//! then. A later call of the handshake answers its request and changes
-//! nothing.
+//! contract.
 //!
 //! Only the boundary version is negotiated, by exact equality: no ranges and
 //! no retry with a lower version. The check order stays the same in every
@@ -29,26 +22,20 @@
 //! 5. Otherwise the request is accepted: the required identifiers and then
 //!    the supported optional ones, in request order, are enabled.
 //!
-//! Negotiation reads nothing, calls nothing and publishes nothing. The crate
-//! depends on nothing else in the workspace, and the boundary version and the
-//! identifiers are internal (#3030 D225): any release may change them with a
-//! new boundary version, and an identifier is never reused with another
-//! meaning.
+//! The boundary version and the identifiers are internal (#3030 D225): any
+//! release may change them with a new boundary version, and an identifier is
+//! never reused with another meaning.
 use std::fmt;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-/// The boundary version, which the generated layers of both hosts request.
-/// It moves with any change to what crosses the boundary that an older side
-/// would misread.
+/// The boundary version moves with any change to what crosses the boundary
+/// that an older side would misread.
 pub const BOUNDARY_VERSION: u32 = 9;
 
-/// The capability identifiers that every engine of this boundary version
-/// supports, in order.
 pub const CAPABILITIES: [&str; 3] = ["structured_records", "arrow_c_stream", "plan_reuse"];
 
 /// Each format identifier with the compiled feature that names it in
-/// `info()`'s `features`, in order. An engine supports the identifier of each
-/// feature it compiles.
+/// `info()`'s `features`.
 pub const FORMATS: [(&str, &str); 4] = [
     ("format_yaml", "yaml"),
     ("format_parquet", "parquet"),
@@ -56,18 +43,13 @@ pub const FORMATS: [(&str, &str); 4] = [
     ("format_odm", "odm"),
 ];
 
-/// The fields of a request, each exactly once.
 const FIELDS: [&str; 3] = ["version", "required", "optional"];
 
 /// How deep a request nests below its mapping: a field's list, then that
 /// list's items. A binding converts no deeper, so deeper input reads as
-/// [`Value::Other`] whatever its size, and the conversion never recurses
-/// past it.
+/// [`Value::Other`] whatever its size.
 pub const DEPTH: usize = 2;
 
-/// A request as a host built it, in the shapes that the check order tells
-/// apart. Each binding converts its host's object structurally; nothing here
-/// knows a host type.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
     /// An exact integer within 64 bits: a Python `int` that is not a `bool`,
@@ -93,8 +75,6 @@ pub enum Value {
 }
 
 impl Value {
-    /// The value that an R vector of one element reads as; any other value
-    /// reads as itself.
     fn scalar(&self) -> &Value {
         match self {
             Value::Vector(items) => match items.as_slice() {
@@ -105,7 +85,6 @@ impl Value {
         }
     }
 
-    /// The items of a sequence: a list, or an R vector of any length.
     fn items(&self) -> Option<&[Value]> {
         match self {
             Value::List(items) | Value::Vector(items) => Some(items),
@@ -114,7 +93,6 @@ impl Value {
     }
 }
 
-/// Why a negotiation refused, one of the envelope's four reasons.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reason {
     /// The request asks for another boundary version.
@@ -129,7 +107,6 @@ pub enum Reason {
 }
 
 impl Reason {
-    /// The reason as the envelope spells it.
     pub const fn as_str(self) -> &'static str {
         match self {
             Reason::VersionMismatch => "version_mismatch",
@@ -141,15 +118,12 @@ impl Reason {
 }
 
 /// The refusal envelope, whose fields keep their meaning in every boundary
-/// version; its `accepted` field, always false, is the host's to write. It
-/// carries no text: each host renders the message of its reason.
+/// version; its `accepted` field, always false, is the host's to write.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Refusal {
-    /// The version the request asked for, or `None` when its version field
-    /// is malformed.
+    /// The version the request asked for, or `None` when its version field is malformed.
     pub requested_version: Option<u32>,
-    /// The version this side supports, which a negotiation always names;
-    /// `None` only where the native side has no handshake.
+    /// The version this side supports; `None` only where the native side has no handshake.
     pub supported_version: Option<u32>,
     /// Why the negotiation refused.
     pub reason: Reason,
@@ -171,22 +145,16 @@ pub struct Accepted {
     pub supported: Vec<String>,
     /// The engine's release, which nothing negotiates.
     pub core_version: String,
-    /// The language versions the engine reads, as `info()` reports them,
-    /// which nothing negotiates.
+    /// The language versions the engine reads, which nothing negotiates.
     pub language_versions: Vec<String>,
 }
 
-/// What a negotiation answers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
-    /// The request is accepted.
     Accepted(Accepted),
-    /// The request is refused.
     Refused(Refusal),
 }
 
-/// What an engine reports when it accepts a request: every identifier it
-/// supports, its release and the language versions it reads.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EngineFacts {
     supported: Vec<String>,
@@ -195,8 +163,6 @@ pub struct EngineFacts {
 }
 
 impl EngineFacts {
-    /// The facts of an engine that compiles `features`, its release
-    /// `core_version` and its `language_versions`, as `info()` reports them.
     pub fn new(
         features: &[impl AsRef<str>],
         core_version: &str,
@@ -279,7 +245,6 @@ pub fn negotiate(request: &Value, engine: &EngineFacts) -> Outcome {
     })
 }
 
-/// The field `name` where the mapping holds it exactly once.
 fn field<'a>(fields: &'a [(String, Value)], name: &str) -> Option<&'a Value> {
     let mut found = fields.iter().filter(|(key, _)| key == name);
     match (found.next(), found.next()) {
@@ -288,7 +253,6 @@ fn field<'a>(fields: &'a [(String, Value)], name: &str) -> Option<&'a Value> {
     }
 }
 
-/// Step 1: the one `version` field, a positive integer of at most 32 bits.
 fn requested_version(fields: &[(String, Value)]) -> Option<u32> {
     match field(fields, "version")?.scalar() {
         Value::Integer(version) => u32::try_from(*version).ok().filter(|version| *version > 0),
@@ -296,8 +260,6 @@ fn requested_version(fields: &[(String, Value)]) -> Option<u32> {
     }
 }
 
-/// Step 3: exactly the three fields, and two lists of identifiers with no
-/// identifier twice within or across them.
 fn feature_lists(fields: &[(String, Value)]) -> Option<(Vec<&str>, Vec<&str>)> {
     // `version` is there once (step 1), so three fields that hold `required`
     // and `optional` once each are exactly the three.
@@ -314,7 +276,6 @@ fn feature_lists(fields: &[(String, Value)]) -> Option<(Vec<&str>, Vec<&str>)> {
     (!repeated).then_some((required, optional))
 }
 
-/// The identifiers of a list, or `None` when it is no list of identifiers.
 fn identifiers(value: &Value) -> Option<Vec<&str>> {
     value
         .items()?
@@ -326,7 +287,6 @@ fn identifiers(value: &Value) -> Option<Vec<&str>> {
         .collect()
 }
 
-/// Whether `text` is an identifier: `[a-z][a-z0-9_]*`.
 fn is_identifier(text: &str) -> bool {
     let mut bytes = text.bytes();
     bytes.next().is_some_and(|first| first.is_ascii_lowercase())
@@ -342,15 +302,12 @@ pub struct Gate {
 }
 
 impl Gate {
-    /// A closed gate.
     pub const fn new() -> Self {
         Self {
             open: AtomicBool::new(false),
         }
     }
 
-    /// Answer `request` for `engine`; an acceptance opens the gate, and a
-    /// refusal leaves it as it was.
     pub fn negotiate(&self, request: &Value, engine: &EngineFacts) -> Outcome {
         let outcome = negotiate(request, engine);
         if matches!(outcome, Outcome::Accepted(_)) {
@@ -359,7 +316,6 @@ impl Gate {
         outcome
     }
 
-    /// Let a native call through once a negotiation was accepted.
     pub fn pass(&self) -> Result<(), Closed> {
         if self.open.load(Ordering::Acquire) {
             Ok(())
@@ -369,8 +325,6 @@ impl Gate {
     }
 }
 
-/// The refusal of a native call before the interface handshake succeeded,
-/// which each binding gives as its ordinary boundary refusal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Closed;
 
@@ -385,7 +339,6 @@ impl fmt::Display for Closed {
 
 impl std::error::Error for Closed {}
 
-/// The kinds of native handle that a census counts, in order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HandleKind {
     /// A check's result.
@@ -407,7 +360,6 @@ pub enum HandleKind {
 }
 
 impl HandleKind {
-    /// Every kind, in the census's order.
     pub const ALL: [HandleKind; 8] = [
         HandleKind::Check,
         HandleKind::Run,
@@ -419,7 +371,6 @@ impl HandleKind {
         HandleKind::Table,
     ];
 
-    /// The kind as the census names it.
     pub const fn as_str(self) -> &'static str {
         match self {
             HandleKind::Check => "check",
@@ -435,36 +386,30 @@ impl HandleKind {
 }
 
 /// The live native handles of one binding, by kind: each handle holds a
-/// [`Live`] from its census while it lives. A binding keeps one in a
-/// `static`; the lifetime suites read it through the binding's private
-/// census accessor.
+/// [`Live`] from its census while it lives.
 #[derive(Debug, Default)]
 pub struct Census {
     live: [AtomicUsize; HandleKind::ALL.len()],
 }
 
 impl Census {
-    /// A census with no live handle.
     pub const fn new() -> Self {
         Self {
             live: [const { AtomicUsize::new(0) }; HandleKind::ALL.len()],
         }
     }
 
-    /// Count one live handle of `kind` until the returned [`Live`] drops.
     #[must_use = "the handle counts only while its Live is held"]
     pub fn hold(&'static self, kind: HandleKind) -> Live {
         self.live[kind as usize].fetch_add(1, Ordering::Relaxed);
         Live { census: self, kind }
     }
 
-    /// The live handles of each kind, in the census's order.
     pub fn counts(&self) -> [(HandleKind, usize); HandleKind::ALL.len()] {
         HandleKind::ALL.map(|kind| (kind, self.live[kind as usize].load(Ordering::Relaxed)))
     }
 }
 
-/// One live handle in its binding's census, counted until it drops.
 #[derive(Debug)]
 pub struct Live {
     census: &'static Census,

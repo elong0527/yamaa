@@ -14,15 +14,12 @@ use yamaa::CancellationToken;
 /// each check attaches to it again.
 const CHECK_EVERY: Duration = Duration::from_millis(20);
 
-/// One call's interrupt state: the interrupt it kept, if any, and when its
-/// probe last asked the interpreter.
 #[derive(Default)]
 pub(super) struct Call {
     kept: Option<PyErr>,
     checked: Option<Instant>,
 }
 
-/// The state of one call, which its token's probe shares.
 pub(super) type State = Arc<Mutex<Call>>;
 
 thread_local! {
@@ -60,10 +57,6 @@ pub(super) fn remember(py: Python<'_>, error: &PyErr) {
     }
 }
 
-/// Whether the call `state` belongs to is cancelled: an interrupt it kept,
-/// or a signal pending now, which it keeps, asked of the interpreter at most
-/// every [`CHECK_EVERY`] unless `force` (D186). The engine asks this probe at
-/// its cancellation points, and the call once more, forced, as it returns.
 fn cancelled(state: &State, force: bool) -> bool {
     {
         let mut call = call(state);
@@ -107,9 +100,8 @@ pub(super) fn run<T>(_py: Python<'_>, run: impl FnOnce(&State) -> PyResult<T>) -
     }
 }
 
-/// The token of the call that keeps `state`. On the thread that made the
-/// call its probe asks [`cancelled`]; on any other thread it never touches
-/// the interpreter.
+/// On the thread that made the call its probe asks [`cancelled`]; on any
+/// other thread it never touches the interpreter.
 pub(super) fn token(state: &State) -> CancellationToken {
     let owner = std::thread::current().id();
     let state = Arc::clone(state);
