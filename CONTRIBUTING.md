@@ -1,8 +1,8 @@
 # Contributing to yamaa
 
-[AGENTS.md](AGENTS.md) is the contract: the repository map, the hard
-rules, the design principles, the pull request flow and what to run before
-a push. This guide holds the mechanics those rules point to. Language
+[AGENTS.md](AGENTS.md) is the contract: the hard rules, the design
+principles, the pull request flow and what to run before a push. This
+guide holds the mechanics those rules point to. Language
 behavior belongs in [rules/](rules/README.md) and [yaml/](yaml/README.md);
 each release's platforms and changes in its notes under
 [docs/releases/](docs/releases/), which are its GitHub release body.
@@ -492,14 +492,24 @@ uv run --project python --no-sync python -m tools.ci.dependency_graphs \
 
 **The merge gate.** Every merge into `main` lands a tree whose required
 checks are green on its current base; never merge while a required job is
-queued, running or cancelled (D176 on #3030). While `main-protection` has
-no merge queue, bring the branch up to date with its base and wait until
-CI is green on the exact head. Once `main-protection` requires a merge
-queue, the maintenance session adds the reviewed pull request to the
-queue instead of updating each branch by hand: CI's `merge_group` trigger
-runs the four required checks on the group, selected from the group's
-base and head like a pull request with the same changes, and the queue
-merges only a green group. The merge needs one completed review of that
+queued, running or cancelled (D176 on #3030). The `main-protection`
+ruleset enforces only part of this gate: a change reaches main through a
+pull request, whose `repository`, `rust`, `python` and `r` checks pass.
+It requires no approval, no resolved thread and no up-to-date branch, so
+the review, the resolved findings and the exact head rest on the
+maintenance session (#4869). The ruleset's bypass actor (`RepositoryRole`
+5, the admin role, with `bypass_mode: always`) is not bound by it, not
+even by "a change reaches main through a pull request", so that rests on
+the maintenance session too. While `main-protection` has no merge queue,
+bring the branch up to date with its base and wait until CI is green on
+the exact head: a pull request that is green against an older base can
+still fail to compile against the current one. Once `main-protection`
+requires a merge queue, the maintenance session adds the reviewed pull
+request to the queue instead of updating each branch by hand: CI's
+`merge_group` trigger runs the four required checks on the group,
+selected from the group's base and head like a pull request with the same
+changes, and the queue merges only a green group, so the queue holds the
+exact tree that lands (#4920). The merge needs one completed review of that
 head and every thread resolved: CodeRabbit's, checked by
 
 ```sh
