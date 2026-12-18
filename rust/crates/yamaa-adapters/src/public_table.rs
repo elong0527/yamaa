@@ -1,12 +1,6 @@
 //! The tables every host receives: a run's output and report, issues, lint
-//! findings, self-test cases and ODM clinical items.
-//!
-//! A public table holds its columns in the engine's own storage
-//! ([`crate::columns`]), each value in its public form: a date as days and a
-//! datetime as whole seconds since 1970-01-01, with no zone. Collected
-//! temporal precision stays in the execution table. The table also records
-//! how its rows split into the record batches of its Arrow form, which the
-//! table builds once, on first use, for the hosts that take Arrow.
+//! findings, self-test cases and ODM clinical items. Collected temporal
+//! precision stays in the execution table.
 use crate::columns::{Text, Validity, Values};
 use crate::epoch::{date_days, datetime_seconds};
 #[cfg(feature = "arrow")]
@@ -19,7 +13,6 @@ use yamaa_core::{
     value::ColumnType,
 };
 
-/// A public table that could not be built, without disclosing raw input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TableError {
     Representation { representation: &'static str },
@@ -40,7 +33,6 @@ impl fmt::Display for TableError {
 
 impl std::error::Error for TableError {}
 
-/// One column of a public table.
 #[derive(Clone, Debug, PartialEq)]
 pub enum PublicColumn {
     Str(Text),
@@ -52,13 +44,11 @@ pub enum PublicColumn {
     DateTime(Values<i64>),
     /// Whole seconds since midnight, 0 to 86399.
     Time(Values<i32>),
-    /// A list of values of one type in each row, which only engine-built
-    /// tables such as issues carry.
+    /// A list in each row, which only engine-built tables such as issues carry.
     List(Box<List>),
 }
 
 impl PublicColumn {
-    /// The number of rows.
     pub fn len(&self) -> usize {
         match self {
             Self::Str(values) => values.len(),
@@ -73,8 +63,6 @@ impl PublicColumn {
         self.len() == 0
     }
 
-    /// The column type of a column the language profile has: every column
-    /// but a list.
     pub fn kind(&self) -> Option<ColumnType> {
         Some(match self {
             Self::Str(_) => ColumnType::Str,
@@ -87,8 +75,6 @@ impl PublicColumn {
         })
     }
 
-    /// The language name of the column's type: `str`, `int`, `float`,
-    /// `date`, `datetime`, `time`, or `list<T>` for a list of `T`.
     pub fn type_name(&self) -> String {
         match self {
             Self::List(lists) => format!("list<{}>", lists.items.type_name()),
@@ -100,7 +86,6 @@ impl PublicColumn {
         }
     }
 
-    /// Whether the value at `row` is missing.
     pub fn is_missing(&self, row: usize) -> bool {
         !match self {
             Self::Str(values) => values.validity().get(row),
@@ -111,7 +96,6 @@ impl PublicColumn {
         }
     }
 
-    /// An empty column of the same type, a list keeping its item type.
     fn emptied(&self) -> Self {
         match self {
             Self::Str(_) => Self::Str(Text::default()),
@@ -124,7 +108,6 @@ impl PublicColumn {
         }
     }
 
-    /// Append the rows `rows` of `other`, a column of the same type.
     pub(crate) fn extend(&mut self, other: &Self, rows: Range<usize>) {
         fn values<T: Copy + Default>(into: &mut Values<T>, from: &Values<T>, rows: Range<usize>) {
             for row in rows {
@@ -157,7 +140,6 @@ impl PublicColumn {
         }
     }
 
-    /// The text bytes that the rows `rows` hold, a list counting its items'.
     fn text_bytes(&self, rows: Range<usize>) -> usize {
         match self {
             Self::Str(values) => values.bytes_in(rows),
@@ -171,8 +153,8 @@ impl PublicColumn {
     }
 }
 
-/// The lists of a list column: list `i` holds the items
-/// `offsets[i]..offsets[i + 1]`, and a missing list holds none.
+/// List `i` holds the items `offsets[i]..offsets[i + 1]`, and a missing list
+/// holds none.
 #[derive(Clone, Debug, PartialEq)]
 pub struct List {
     offsets: Vec<usize>,
@@ -181,8 +163,6 @@ pub struct List {
 }
 
 impl List {
-    /// An empty list column whose items are columns like `items`, which
-    /// holds no rows.
     pub fn new(items: PublicColumn) -> Self {
         debug_assert!(items.is_empty());
         Self {
@@ -192,7 +172,6 @@ impl List {
         }
     }
 
-    /// The items column, to append the next list's items to.
     pub fn items_mut(&mut self) -> &mut PublicColumn {
         &mut self.items
     }
@@ -205,7 +184,6 @@ impl List {
         self.offsets.push(self.items.len());
     }
 
-    /// A list of text items in each row, or a missing list.
     pub fn text<'a>(lists: impl IntoIterator<Item = Option<Vec<&'a str>>>) -> Self {
         let mut column = Self::new(PublicColumn::Str(Text::default()));
         for list in lists {
@@ -219,7 +197,6 @@ impl List {
         column
     }
 
-    /// A list of integer items in each row, or a missing list.
     pub fn int(lists: impl IntoIterator<Item = Option<Vec<i64>>>) -> Self {
         let mut column = Self::new(PublicColumn::Int(Values::default()));
         for list in lists {
@@ -233,7 +210,6 @@ impl List {
         column
     }
 
-    /// The number of lists.
     pub fn len(&self) -> usize {
         self.offsets.len() - 1
     }
@@ -242,7 +218,6 @@ impl List {
         self.len() == 0
     }
 
-    /// The items of list `row`, or `None` when it is missing.
     pub fn get(&self, row: usize) -> Option<Range<usize>> {
         self.validity
             .get(row)
@@ -253,7 +228,6 @@ impl List {
         &self.items
     }
 
-    /// Each list's first item, then the end of the last.
     pub fn offsets(&self) -> &[usize] {
         &self.offsets
     }
@@ -263,11 +237,8 @@ impl List {
     }
 }
 
-/// Rows per record batch of a run's output and report.
 const BATCH_ROWS: usize = 65_536;
 
-/// An owned immutable public table, cheap to clone: clones share the
-/// columns and the Arrow form.
 #[derive(Clone, Debug)]
 pub struct PublicTable {
     inner: Arc<Inner>,
@@ -278,7 +249,6 @@ struct Inner {
     names: Vec<String>,
     columns: Vec<PublicColumn>,
     rows: usize,
-    /// The rows of each record batch of the Arrow form, in order.
     chunks: Vec<usize>,
     #[cfg(feature = "arrow")]
     arrow: std::sync::OnceLock<crate::arrow_bridge::ArrowView>,
@@ -296,16 +266,14 @@ impl PartialEq for PublicTable {
 }
 
 impl PublicTable {
-    /// A table of `columns`, each with its name, as one record batch.
     pub fn new(columns: Vec<(String, PublicColumn)>) -> Result<Self, TableError> {
         let rows = columns.first().map_or(0, |(_, column)| column.len());
         Self::chunked(columns, vec![rows])
     }
 
-    /// A table of `columns` whose rows split into record batches of
-    /// `chunks` rows: a table without columns has as many rows as its
-    /// batches hold. Every column has that many rows, and each batch's text in each column fits
-    /// the signed 32-bit offsets of Arrow's Utf8, which the Arrow form uses.
+    /// A table whose rows split into record batches of `chunks` rows: a table
+    /// without columns has as many rows as its batches hold. Each batch's text
+    /// in each column fits the signed 32-bit offsets of Arrow's Utf8.
     pub fn chunked(
         columns: Vec<(String, PublicColumn)>,
         chunks: Vec<usize>,
@@ -317,9 +285,6 @@ impl PublicTable {
         Self::assemble(columns, chunks, rows)
     }
 
-    /// `columns` of `rows` rows each in record batches of `chunks` rows,
-    /// once their geometry is admitted: every column has that many rows and
-    /// each batch's text in each column fits Arrow's Utf8 offsets.
     fn assemble(
         columns: Vec<(String, PublicColumn)>,
         chunks: Vec<usize>,
@@ -352,11 +317,8 @@ impl PublicTable {
         })
     }
 
-    /// Materialize the checked projection `projection` of `table`, such as a
-    /// run's output or report, once. Each record batch holds 65,536 rows, the
-    /// last the rest, and an empty table has one empty batch. A value whose
-    /// type is not its column's is missing, and a temporal value keeps its
-    /// civil fields, not its collected precision.
+    /// A value whose type is not its column's is missing, and a temporal value
+    /// keeps its civil fields, not its collected precision.
     pub fn from_table<T: TableAccess<Error = Infallible>>(
         table: &T,
         projection: &[usize],
@@ -366,9 +328,8 @@ impl PublicTable {
     }
 
     /// [`Self::from_table`] of a table [`check_table`] admitted under
-    /// `projection`, with the logical schema it returned, which a host view
-    /// builds when it is first read (#4201). Every check the build makes,
-    /// the admission made first.
+    /// `projection`, which a host view builds when it is first read (#4201).
+    /// Every check the build makes, the admission made first.
     pub fn from_admitted<T: TableAccess<Error = Infallible>>(
         table: &T,
         projection: &[usize],
@@ -386,7 +347,6 @@ impl PublicTable {
         Self::from_rows(table, projection, selected, 0..rows, chunks)
     }
 
-    /// Build only the requested rows after the table's admission.
     fn from_rows<T: TableAccess<Error = Infallible>>(
         table: &T,
         projection: &[usize],
@@ -402,8 +362,6 @@ impl PublicTable {
                 let len = rows.len();
                 let column = match field.kind {
                     ColumnType::Str => {
-                        // The arena's size, from the present text the
-                        // column's views lend.
                         let bytes = reader.text_bytes(rows.clone());
                         let mut text = Text::with_capacity(len, bytes);
                         fill(&reader, rows.clone(), |value| {
@@ -471,8 +429,6 @@ impl PublicTable {
         Self::assemble(columns, chunks, rows.len())
     }
 
-    /// `tables`, which have the same column names and types, stacked in
-    /// order, each keeping its record batches.
     pub fn stack(tables: &[&PublicTable]) -> Result<Self, TableError> {
         let Some(first) = tables.first() else {
             return Self::new(Vec::new());
@@ -505,22 +461,18 @@ impl PublicTable {
         Self::chunked(columns, chunks)
     }
 
-    /// The number of rows.
     pub fn rows(&self) -> usize {
         self.inner.rows
     }
 
-    /// The number of columns.
     pub fn width(&self) -> usize {
         self.inner.columns.len()
     }
 
-    /// The name of column `index`.
     pub fn name(&self, index: usize) -> &str {
         &self.inner.names[index]
     }
 
-    /// The column names, in order.
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.inner.names.iter().map(String::as_str)
     }
@@ -529,12 +481,10 @@ impl PublicTable {
         &self.inner.columns[index]
     }
 
-    /// The rows of each record batch of the Arrow form, in order.
     pub fn chunks(&self) -> &[usize] {
         &self.inner.chunks
     }
 
-    /// The Arrow form, built on first use and shared by every clone.
     #[cfg(feature = "arrow")]
     fn arrow(&self) -> &crate::arrow_bridge::ArrowView {
         self.inner
@@ -542,7 +492,6 @@ impl PublicTable {
             .get_or_init(|| crate::arrow_bridge::ArrowView::of(self))
     }
 
-    /// The Arrow fields in declaration order.
     #[cfg(feature = "arrow")]
     pub fn columns(&self) -> &arrow_schema::Fields {
         self.arrow().schema().fields()
@@ -557,7 +506,6 @@ impl PublicTable {
         self.arrow().schema()
     }
 
-    /// The Arrow record batches, in record order.
     #[cfg(feature = "arrow")]
     pub fn batches(&self) -> &[arrow_array::RecordBatch] {
         self.arrow().batches()
@@ -570,8 +518,6 @@ impl PublicTable {
     }
 }
 
-/// The public Arrow type of a column of the language's type `kind` in a
-/// table the engine built: text is `Utf8`, as every batch it builds holds it.
 #[cfg(feature = "arrow")]
 fn public_type(kind: ColumnType) -> DataType {
     match kind {
@@ -584,8 +530,6 @@ fn public_type(kind: ColumnType) -> DataType {
     }
 }
 
-/// The public schema of a table the engine built with the logical
-/// `columns`: what [`PublicTable::from_table`] gives it.
 #[cfg(feature = "arrow")]
 fn public_schema(columns: &[yamaa_core::table::Column]) -> SchemaRef {
     Arc::new(Schema::new(
@@ -596,10 +540,8 @@ fn public_schema(columns: &[yamaa_core::table::Column]) -> SchemaRef {
     ))
 }
 
-/// The public schema of the output `compiled` builds, known before its run:
-/// the schema of the table its run's host view holds, and of every batch a
-/// stream of it hands out (#3697). None when a projected column is not one
-/// the specification declares.
+/// The public schema of the output `compiled` builds, known before its run
+/// (#3697).
 #[cfg(feature = "arrow")]
 pub fn output_schema(
     compiled: &yamaa_core::specification::PreparedSpecification,
@@ -619,8 +561,7 @@ pub fn output_schema(
     Some(public_schema(&columns))
 }
 
-/// Push the value of each of `rows` of `column`, which an admitted table
-/// holds, in order.
+/// Push the value of each of `rows` of `column`, which an admitted table holds.
 fn fill<'a, T: TableAccess<Error = Infallible>>(
     column: &ColumnReader<'a, T>,
     rows: Range<usize>,
@@ -635,8 +576,6 @@ fn fill<'a, T: TableAccess<Error = Infallible>>(
         .expect("validated coordinate");
 }
 
-/// The columns `projection` names of `table`, as the host view's logical
-/// schema; a position outside the table, or a repeated name, is refused.
 fn projected<T: TableAccess>(table: &T, projection: &[usize]) -> Result<TableSchema, TableError> {
     TableSchema::new(
         projection
@@ -669,8 +608,7 @@ pub fn check_table<T: TableAccess<Error = Infallible>>(
         let column = ColumnReader::new(table, column);
         for start in (0..table.row_count()).step_by(BATCH_ROWS) {
             let end = table.row_count().min(start + BATCH_ROWS);
-            // The batch's text bytes: its offsets fit when their last does,
-            // as lengths only add.
+            // A batch's offsets fit when their last does, as lengths only add.
             let mut bytes = 0usize;
             let sum = |value| {
                 if let ValueRef::Str(text) = value {
@@ -691,16 +629,12 @@ pub fn check_table<T: TableAccess<Error = Infallible>>(
 }
 
 /// The rows of an accepted output handed out as public batches, one built per
-/// pull (#3697): a run whose output is read as a stream holds its accepted
-/// rows here instead of a [`PublicTable`]. Nothing is built ahead of a pull,
-/// and nothing built is kept.
+/// pull (#3697). Nothing is built ahead of a pull, and nothing built is kept.
 ///
-/// The batches hold the values, in the order and with the types,
-/// [`PublicTable::from_table`] gives the same table and projection, under the
-/// schema [`PublicBatches::schema`] gives before any batch is built. Each
-/// holds at most `rows` records, and none crosses the boundary between two
-/// of the whole table's batches, so a stream of batches can always be built
-/// when the whole table can.
+/// The batches hold the values [`PublicTable::from_table`] gives the same
+/// table and projection. None crosses the boundary between two of the whole
+/// table's batches, so a stream of batches can always be built when the whole
+/// table can.
 #[cfg(feature = "arrow")]
 pub struct PublicBatches<T = yamaa_core::dataset::Dataset> {
     table: T,
@@ -714,9 +648,8 @@ pub struct PublicBatches<T = yamaa_core::dataset::Dataset> {
 
 #[cfg(feature = "arrow")]
 impl<T: TableAccess<Error = Infallible>> PublicBatches<T> {
-    /// The batches of `table`'s columns `projection`, at most `rows` records
-    /// each. `table` is refused here, before any batch is built, exactly when
-    /// [`PublicTable::from_table`] refuses it (see [`PublicBatches::check`]).
+    /// `table` is refused here, before any batch is built, exactly when
+    /// [`PublicTable::from_table`] refuses it.
     pub fn new(
         table: T,
         projection: Vec<usize>,
@@ -734,32 +667,24 @@ impl<T: TableAccess<Error = Infallible>> PublicBatches<T> {
         })
     }
 
-    /// Whether [`PublicTable::from_table`] can build the host view of
-    /// `table`'s columns `projection`, checked without building it: the
-    /// projection, then the one refusal that depends on the values, a batch whose text in one column exceeds Arrow `Utf8`'s
-    /// 32-bit offsets. The whole table is rebuilt in batches of 65,536
-    /// records, every column of each, so each such batch of each text column
-    /// is measured. Returns the projection's logical schema.
+    /// The whole table is rebuilt in batches of 65,536 records, every column
+    /// of each, so each such batch of each text column is measured.
     pub fn check(table: &T, projection: &[usize]) -> Result<TableSchema, TableError> {
         check_table(table, projection)
     }
 
-    /// The public schema of every batch, known before any is built.
     pub fn schema(&self) -> &SchemaRef {
         &self.schema
     }
 
-    /// The records all the batches hold.
     pub fn rows(&self) -> usize {
         self.table.row_count()
     }
 
-    /// Whether every batch has been built, so the next pull ends.
     pub fn ended(&self) -> bool {
         self.done
     }
 
-    /// Build the public batch of rows `start..start + rows`.
     fn build(&self, start: usize, rows: usize) -> Result<RecordBatch, TableError> {
         let table = PublicTable::from_rows(
             &self.table,
@@ -776,9 +701,8 @@ impl<T: TableAccess<Error = Infallible>> PublicBatches<T> {
 impl<T: TableAccess<Error = Infallible>> Iterator for PublicBatches<T> {
     type Item = Result<RecordBatch, TableError>;
 
-    /// Build the next batch, or end. A table with no record has one empty
-    /// batch, as the whole table does; a batch that cannot be built ends the
-    /// batches.
+    /// A table with no record has one empty batch, as the whole table does; a
+    /// batch that cannot be built ends the batches.
     fn next(&mut self) -> Option<Self::Item> {
         if self.done {
             return None;

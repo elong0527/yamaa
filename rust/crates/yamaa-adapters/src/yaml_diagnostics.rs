@@ -2,7 +2,6 @@
 use crate::yaml_decode::DecodeFailure;
 use yamaa_core::diagnostic::Diagnostic;
 
-/// Semantic source findings are shared by byte probes and document preparation.
 /// Resource refusals and internal defects are never fabricated language findings.
 fn source_diagnostics(error: &DecodeFailure, identity: &str) -> Option<Vec<Diagnostic>> {
     use crate::yaml_decode::Encoding;

@@ -668,6 +668,7 @@ mod tests {
         );
         assert!(!copies.resolved.model);
         assert!(copies.resolved.published.contains("AGE"));
+        // A later layer that clears the link leaves the input unlinked.
         let unlinked =
             T::map(vec![("clear", T::list(vec![T::text("input.ADSL.schema")]))]).document();
         let copies = Copies::of(&[&parent, &unlinked]).unwrap();

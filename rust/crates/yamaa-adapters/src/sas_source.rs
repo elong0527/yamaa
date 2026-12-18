@@ -7,7 +7,6 @@ use yamaa_core::{csv_source::Field, diagnostic::SourceFinding};
 
 #[derive(Debug)]
 pub enum Error {
-    /// A file refused with one closed cause that no field locates (SAS-7).
     Invalid(&'static str),
     /// A refusal one field locates (SAS-7): the field's name, or the
     /// position, counted from one, of a field whose name is empty or does
@@ -18,7 +17,6 @@ pub enum Error {
         field: Field,
         record: Option<usize>,
     },
-    /// The declaration contradicts the encoding recorded by a SAS dataset.
     EncodingMismatch {
         declared: String,
         stored: String,
@@ -30,7 +28,6 @@ pub enum Error {
         actual: Option<usize>,
     },
     Internal,
-    /// This build omitted the optional SAS binary input backend.
     Unavailable,
 }
 impl Error {
@@ -83,7 +80,6 @@ mod native;
 #[cfg(feature = "readstat")]
 pub use native::parse;
 
-/// SAS binary input is unavailable when the `readstat` feature is disabled.
 #[cfg(not(feature = "readstat"))]
 pub fn parse(_bytes: &[u8], _source: &SourceDeclaration) -> Result<ColumnTable, Error> {
     Err(Error::Unavailable)

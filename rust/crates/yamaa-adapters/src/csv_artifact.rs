@@ -1,5 +1,4 @@
 //! R020 CSV rendering over an already admitted typed table and projection.
-//! Filesystem publication and output declaration diagnostics belong to the runner.
 use yamaa_core::{
     conversion::float_text,
     csv_precision::fixed_point,
@@ -60,9 +59,9 @@ impl Writer {
     }
 }
 /// Missing and collected empty text remain distinct. Every record ends in LF;
-/// no BOM, exponent spelling, whitespace normalization, or host CSV library.
-/// Precision affects floats only. Its physical file width is checked before
-/// formatting or asking the table for the next projected cell.
+/// no BOM, exponent spelling or whitespace normalization. Its physical file
+/// width is checked before formatting or asking the table for the next
+/// projected cell.
 pub fn render<T: TableAccess>(
     table: &T,
     projection: &[usize],
@@ -76,27 +75,20 @@ pub fn render<T: TableAccess>(
     render_partitions(table, projection, text, std::slice::from_ref(&whole)).map(|(bytes, _)| bytes)
 }
 
-/// An encoded file, and where each of its partitions' bytes end, the last at
-/// its length.
+/// An encoded file, and where each of its partitions' bytes end.
 pub type Partitioned = (Vec<u8>, Vec<usize>);
 
-/// How an artifact spells its values: the display precision `decimals` of
-/// CSV-6, and the `missing` text of CSV-17 that stands for a missing value
-/// in place of an empty bare field.
+/// The display precision `decimals` of CSV-6, and the `missing` text of CSV-17
+/// that stands for a missing value in place of an empty bare field.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Text<'a> {
     pub decimals: Option<&'a str>,
     pub missing: Option<&'a str>,
 }
 
-/// [`render`] one partition of rows at a time (D264): the header once, then
-/// the records of each of `partitions`, the consecutive ranges that divide
-/// the table's rows in order, each value spelled as `text` asks. Every byte
-/// is row-local and CSV-9's display precision is per value, so the file
-/// equals the whole-table render's
-/// whatever the partitions. Each partition is admitted on its own, the file
-/// is checked before it grows, and the end of each partition's bytes is
-/// returned with them, the last at the file's length.
+/// [`render`] one partition of rows at a time (D264). Every byte is row-local
+/// and CSV-9's display precision is per value, so the file equals the
+/// whole-table render's whatever the partitions.
 pub fn render_partitions<T: TableAccess>(
     table: &T,
     projection: &[usize],
@@ -144,9 +136,7 @@ pub fn render_partitions<T: TableAccess>(
 }
 
 impl Writer {
-    /// The display precision `decimals` asks for, read once the table holds a
-    /// record and a float column: a count of digits whose narrowest value
-    /// still fits in the file.
+    /// A count of digits whose narrowest value still fits in the file.
     fn precision<E>(&self, decimals: Option<&str>) -> Result<Option<usize>, Error<E>> {
         decimals
             .map(|text| {
@@ -171,8 +161,6 @@ impl Writer {
             .transpose()
     }
 
-    /// Write the projected cells of `row`, a missing one as the `missing`
-    /// text when one is declared (CSV-17), then its LF.
     fn record<T: TableAccess>(
         &mut self,
         table: &T,

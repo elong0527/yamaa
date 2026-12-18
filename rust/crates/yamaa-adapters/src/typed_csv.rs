@@ -10,8 +10,8 @@ pub enum Error {
     Table(TableError),
     Typing(yamaa_core::typed_csv::Error),
 }
-/// Undeclared fields stay text. Source conversion never invokes a result handler.
-/// Unknown declarations are reported before any cell conversion, in declaration order.
+/// Undeclared fields stay text. Unknown declarations are reported before any
+/// cell conversion, in declaration order.
 pub fn parse(content: &[u8], declarations: &[(String, ColumnType)]) -> Result<ColumnTable, Error> {
     let types = PreparedTypes::new(declarations).map_err(Error::Typing)?;
     let parsed = csv_source::parse(content).map_err(Error::Csv)?;

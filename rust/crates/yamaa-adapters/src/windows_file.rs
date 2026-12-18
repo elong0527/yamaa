@@ -51,7 +51,6 @@ pub struct Status {
     /// [`Kind::Symlink`] stands for every reparse point; `reparse_tag` says
     /// which one.
     pub kind: Kind,
-    /// The reparse tag of a reparse point, and 0 for any other entry.
     pub reparse_tag: u32,
 }
 #[derive(Debug)]
@@ -137,8 +136,8 @@ impl Directory {
         self.open_child_status(name, access, share, disposition, options, security)?
             .map_err(status_error)
     }
-    /// One `NtCreateFile` of `name` beneath this handle. A refusal keeps its
-    /// NTSTATUS, which a caller tells apart where its Win32 mapping would not.
+    /// A refusal keeps its NTSTATUS, which a caller tells apart where its Win32
+    /// mapping would not.
     fn open_child_status(
         &self,
         name: &str,
@@ -194,7 +193,6 @@ impl Directory {
         Ok(Ok(unsafe { File::from_raw_handle(result) }))
     }
 }
-/// The Win32 error of a refused native call's status.
 fn status_error(code: NTSTATUS) -> io::Error {
     // SAFETY: this routine maps a returned status value and borrows no buffers.
     io::Error::from_raw_os_error(unsafe { RtlNtStatusToDosError(code) } as i32)
@@ -472,7 +470,6 @@ impl Directory {
     pub fn remove(&self) -> io::Result<()> {
         mark_delete(&self.0)
     }
-    /// Rename the held source to one validated child of this held directory.
     pub fn replace(&self, source: &File, name: &str) -> io::Result<()> {
         validate_publication_name(name)?;
         let name = child_name(name)?;
@@ -529,16 +526,12 @@ pub fn mark_delete(file: &File) -> io::Result<()> {
 /// create fails while the entry exists, so a second acquisition fails from any
 /// handle, thread, process or user, the same thread included, and an entry the
 /// lock did not create is never opened or removed. The open shares nothing, so
-/// no other open can rename or delete the entry while it is held. The
-/// directory's own access control is the only authority, with no name in a
-/// global object namespace; the entry inherits the directory's ACL. Its
-/// disposition is set to a POSIX delete as soon as it
-/// is created, so its name goes when the lock's handle closes, also when the
-/// process ends, even while another program holds the entry open to read its
-/// attributes. Where a filesystem has no POSIX delete, delete-on-close removes
-/// the entry once every such handle has closed, and saves into the directory
-/// are refused until then. An entry an interrupted machine left behind refuses
-/// saves into its directory until it is removed; the refusal names it.
+/// no other open can rename or delete the entry while it is held. Its POSIX
+/// delete disposition removes its name when the lock's handle closes, also when
+/// the process ends, even while another program holds the entry open to read
+/// its attributes; without POSIX deletes, delete-on-close removes it once every
+/// handle has closed. An entry an interrupted machine left behind refuses saves
+/// into its directory until it is removed.
 pub struct DirectoryLock {
     _held: File,
 }
@@ -574,8 +567,6 @@ impl DirectoryLock {
         }
     }
 }
-/// Mark `file` for a POSIX delete: its name goes when this handle closes,
-/// whatever other handles to it stay open.
 fn mark_posix_delete(file: &File) -> io::Result<()> {
     let mut info = FILE_DISPOSITION_INFO_EX {
         Flags: FILE_DISPOSITION_FLAG_DELETE | FILE_DISPOSITION_FLAG_POSIX_SEMANTICS,
@@ -657,9 +648,6 @@ impl Directory {
         file_name(&self.0)
     }
 }
-/// The 8.3 short spelling of the existing `path`, for tests that spell one
-/// directory several ways: each name that has a short name takes it, and
-/// the others stay as they are.
 #[cfg(test)]
 pub(crate) fn short_path(path: &Path) -> io::Result<std::path::PathBuf> {
     use std::os::windows::ffi::{OsStrExt, OsStringExt};

@@ -533,6 +533,7 @@ mod tests {
                 value: "Transactional".into(),
             })
         );
+        // Values compare exactly, as XML attribute values do.
         for value in ["snapshot", "Archive", ""] {
             assert_eq!(
                 admit_file_type(Some(value)),

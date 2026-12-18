@@ -1,7 +1,6 @@
 //! Owned callback failures; no request/reply protocol crosses a host callback.
 use std::fmt;
 use yamaa_core::project_diagnostics::HostDetails;
-/// Boundary failures are distinct from normative function conditions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BoundaryError {
     Internal,
@@ -17,7 +16,6 @@ impl fmt::Display for BoundaryError {
 }
 impl std::error::Error for BoundaryError {}
 
-/// Owned host facts. Borrowed diagnostic views retain their exact text.
 #[derive(Debug)]
 pub enum CallbackError {
     Exception {
@@ -31,7 +29,6 @@ pub enum CallbackError {
     Boundary(BoundaryError),
 }
 
-/// Project the admitted host classification without copying or rendering it.
 pub fn details(error: &CallbackError) -> Option<HostDetails<'_>> {
     match error {
         CallbackError::Exception { class, message } => {

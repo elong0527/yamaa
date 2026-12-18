@@ -13,9 +13,8 @@ pub(crate) fn append(source: &SourceDeclaration, table: ColumnTable) -> Result<C
 }
 
 /// Append the generated field to `table`, whose records follow `start`
-/// records of the source: one partition of a source read by partition
-/// (#3792). Each value is the record's position in the whole source, and
-/// the field is admitted with the partition's own records.
+/// records of the source (#3792). Each value is the record's position in the
+/// whole source.
 pub(crate) fn append_at(
     source: &SourceDeclaration,
     table: ColumnTable,

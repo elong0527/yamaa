@@ -1,8 +1,4 @@
 //! Deterministic UTF-8 Define-XML for the shared admitted column metadata profile.
-//!
-//! yamaa-core owns the composed metadata model (`submission_composition`) and
-//! the findings this writer raises (`define_diagnostics`); this writer owns the
-//! element tree, its schema checks, escaping and the bytes.
 use std::collections::{BTreeMap, BTreeSet};
 use yamaa_core::{
     application_issue::{Fault, Step},
@@ -21,8 +17,7 @@ mod analysis;
 
 /// One document reference as `def:DocumentRef` writes it (DEFINE-19): the
 /// document's identifier and, when it says where it points, the page
-/// reference's `PageRefs`, `Type` and `Title`. A specification's metadata and
-/// an analysis results source declare one form, which one writer reads.
+/// reference's `PageRefs`, `Type` and `Title`.
 struct Reference<'a> {
     document: &'a str,
     pages: Option<(&'a str, &'a str, Option<&'a str>)>,
@@ -70,24 +65,21 @@ struct Element {
     text_path: Option<String>,
     path: String,
     /// The spec path of the declaration an attribute writes as declared,
-    /// where its untransportable character is reported; an attribute
-    /// without one reports at the element's path.
+    /// where its untransportable character is reported.
     attribute_paths: Vec<(&'static str, String)>,
-    /// The spec path of the declaration that names the element's `OID`,
-    /// where a repeated identifier is reported (DEFINE-10); none for a
-    /// generated `OID`.
+    /// The spec path of the declaration that names the element's `OID`; none
+    /// for a generated `OID`.
     declared: Option<String>,
 }
 impl Element {
-    /// The element's own `OID` attribute.
     fn oid(&self) -> Option<&str> {
         self.attributes
             .iter()
             .find(|(name, _)| *name == "OID")
             .map(|(_, value)| value.as_str())
     }
-    /// Whether two elements write the same bytes: their names, attributes,
-    /// text and children, never the declaration paths they report at.
+    /// Whether two elements write the same bytes, never the declaration paths
+    /// they report at.
     fn same_content(&self, other: &Self) -> bool {
         self.name == other.name
             && self.attributes == other.attributes
@@ -111,8 +103,6 @@ impl Element {
             declared: None,
         }
     }
-    /// Report a repeated `OID` at the declaration that names it, when one
-    /// does (DEFINE-10).
     fn declared_at(mut self, declared: Option<String>) -> Self {
         self.declared = declared;
         self
@@ -121,15 +111,12 @@ impl Element {
         self.attributes.push((name, value.to_string()));
         self
     }
-    /// The attribute `name`, reporting an untransportable character at the
-    /// field `path` that declares its value, if one does.
     fn attr_at(mut self, name: &'static str, value: impl ToString, path: Option<String>) -> Self {
         if let Some(path) = path {
             self.attribute_paths.push((name, path));
         }
         self.attr(name, value)
     }
-    /// The spec path an attribute's untransportable character is reported at.
     fn attribute_path(&self, name: &str) -> &str {
         self.attribute_paths
             .iter()
@@ -142,8 +129,6 @@ impl Element {
         }
         self
     }
-    /// The optional attribute `name`, reporting an untransportable character
-    /// at the field `path` that declares its value.
     fn optional_at(self, name: &'static str, value: Option<impl ToString>, path: String) -> Self {
         match value {
             Some(value) => self.attr_at(name, value, Some(path)),
@@ -172,8 +157,6 @@ impl Element {
         wrapper.push(translated);
         self.push(wrapper);
     }
-    /// One `def:DocumentRef` per reference of the declaration's list at
-    /// `at`, each reported at its own position in that list.
     fn refs<'a, R: Into<Reference<'a>>>(&mut self, refs: impl IntoIterator<Item = R>, at: &str) {
         for (index, reference) in refs.into_iter().enumerate() {
             let at = format!("{at}[{index}]");
@@ -192,8 +175,6 @@ impl Element {
             self.push(node);
         }
     }
-    /// A `def:leaf` declared at `at`: its `xlink:href`, reported at the
-    /// field that writes it, and its title.
     fn leaf(
         &mut self,
         id: &str,
@@ -251,8 +232,7 @@ impl Element {
         }
         Ok(())
     }
-    /// Each `OID` or `ID` maps to the declaration that names it, if any: a
-    /// repeated identifier is reported at the later element's declaration,
+    /// A repeated identifier is reported at the later element's declaration,
     /// else at the earlier one's, else at the later element (DEFINE-10).
     fn validate(
         &self,
@@ -261,7 +241,6 @@ impl Element {
         references: &mut Vec<(String, String)>,
         oid_references: &mut Vec<(String, String)>,
     ) -> Result<(), Finding> {
-        // Each refusal names the attribute value that breaks the schema.
         let invalid = |facet, value: &str| xml_invalid(&self.path, facet, text(value));
         for (name, value) in &self.attributes {
             match *name {
@@ -302,8 +281,7 @@ impl Element {
 }
 impl Element {
     /// A page reference's `Title` is a Define-XML 2.1 attribute: each one the
-    /// tree writes is refused at the `pages.title` that declares it, with the
-    /// title as `value`, once however many definitions write it (DEFINE-29).
+    /// tree writes is refused once however many definitions write it (DEFINE-29).
     fn legacy_titles(&self, refusals: &mut Vec<Finding>) {
         if self.name == "def:PDFPageRef" {
             if let Some((_, title)) = self.attributes.iter().find(|(name, _)| *name == "Title") {
@@ -331,7 +309,6 @@ fn ncname(value: &str) -> bool {
     let mut chars = value.chars();
     chars.next().is_some_and(start) && chars.all(|c| start(c) || matches!(c, '-' | '.' | '0'..='9' | '\u{b7}' | '\u{300}'..='\u{36f}' | '\u{203f}'..='\u{2040}'))
 }
-/// A finding's text value.
 fn text(value: &str) -> yamaa_core::json::Value {
     yamaa_core::json::Value::String(value.into())
 }
@@ -342,7 +319,6 @@ fn escape(value: &str, path: &str, attribute: bool) -> Result<String, Finding> {
     {
         return Err(xml_whitespace(path, character));
     }
-    // The forbidden character, named by its code point.
     if let Some(character) = value
         .chars()
         .find(|&c| c < '\u{20}' && c != '\n' || c == '\u{fffe}' || c == '\u{ffff}')
@@ -377,7 +353,6 @@ fn yes(value: bool) -> &'static str {
         "No"
     }
 }
-/// Write the comment declared at `node`'s path into `node`.
 fn comment(node: &mut Element, comment: &s::Comment, language: Option<&str>) {
     let at = node.path.clone();
     match comment {
@@ -395,11 +370,8 @@ fn comment(node: &mut Element, comment: &s::Comment, language: Option<&str>) {
         }
     }
 }
-/// Write a comment's content into `node` (DEFINE-21): its text as the one
-/// `Description`, then one `def:DocumentRef` per document it refers to, each
-/// reported in the `documents` of the declaration at `node`'s path. A
-/// `def:CommentDef` of a specification, an analysis join comment and an
-/// `arm:Documentation` hold the one content.
+/// A comment's content (DEFINE-21): a `def:CommentDef` of a specification, an
+/// analysis join comment and an `arm:Documentation` hold the one content.
 fn described<'a, R: Into<Reference<'a>>>(
     node: &mut Element,
     text: &str,
@@ -410,15 +382,11 @@ fn described<'a, R: Into<Reference<'a>>>(
     let at = format!("{}.documents", node.path);
     node.refs(documents, &at);
 }
-/// A method's OID: the one a reproduced declaration names, otherwise the
-/// generated `MT.<identity>` (DEFINE-9).
 fn method_oid(method: &s::Method, identity: &str) -> String {
     method
         .oid()
         .map_or_else(|| format!("MT.{identity}"), str::to_owned)
 }
-/// A comment's OID: the one a reproduced declaration names, otherwise the
-/// generated `COM.<identity>` (DEFINE-9).
 fn comment_oid(comment: &s::Comment, identity: &str) -> String {
     comment
         .oid()
@@ -455,14 +423,9 @@ fn push_shared(
         metadata.push(node);
     }
 }
-/// The submission metadata of a composed column or value-level entry.
 fn submission(declaration: &s::Column) -> &s::ColumnSubmission {
     declaration.submission.as_ref().expect("composed column")
 }
-/// One base or per-value definition of a dataset, in `ItemDef` order: its
-/// column metadata, the column a value-level entry belongs to, the identity
-/// its generated identifiers close with (DEFINE-9) and what a reproduced
-/// entry keeps.
 struct Variant<'a> {
     column: &'a model::Column,
     /// The column whose entry this is; none for the column itself.
@@ -481,14 +444,10 @@ impl Variant<'_> {
             _ => self.column,
         }
     }
-    /// Whether the definition writes what `field` reads itself.
     fn writes<T: PartialEq + ?Sized>(&self, field: fn(&s::Column) -> &T) -> bool {
         std::ptr::eq(self.declaring(field), self.column)
     }
 }
-/// One `ItemDef`, base or per value (DEFINE-19), reported at its declaration;
-/// its description at the `label` that declares it, the entry's own or its
-/// column's.
 fn item_definition(
     dataset: &model::Dataset,
     variant: &Variant<'_>,
@@ -547,7 +506,6 @@ fn item_definition(
                 .attr("CodeListOID", format!("CL.{}", list.value)),
         );
     }
-    // One `def:Origin` per declared origin, in declaration order (DEFINE-19).
     let declaring = variant.declaring(|c| &submission(c).origins);
     for (index, origin) in column.origins().iter().enumerate() {
         let declared = origin.declaration();
@@ -581,21 +539,16 @@ fn item_definition(
     }
     item
 }
-/// An `ItemDef`'s OID: the one a reproduced entry declares, otherwise the
-/// generated `IT.<identity>` (DEFINE-9).
 fn item_oid(identity: &str, received: Option<&model::Received>) -> String {
     received
         .and_then(|received| received.oid.clone())
         .unwrap_or_else(|| format!("IT.{identity}"))
 }
-/// A where clause's OID: the one a reproduced declaration names, otherwise
-/// the generated `<prefix>.<identity>` (DEFINE-9).
 fn where_oid(declared: Option<&str>, prefix: &str, identity: &str) -> String {
     declared.map_or_else(|| format!("{prefix}.{identity}"), str::to_owned)
 }
-/// Every base and per-value definition of a dataset, in `ItemDef` order: each
-/// column followed by its value-level entries, with the entry `id` closing
-/// the per-value identity (DEFINE-9), and what a reproduced entry keeps.
+/// Each column followed by its value-level entries, with the entry `id`
+/// closing the per-value identity (DEFINE-9).
 fn variants(dataset: &model::Dataset) -> impl Iterator<Item = Variant<'_>> {
     dataset.columns().iter().flat_map(move |column| {
         let identity = format!("{}.{}", dataset.id(), column.declaration().name.value);
@@ -614,8 +567,6 @@ fn variants(dataset: &model::Dataset) -> impl Iterator<Item = Variant<'_>> {
     })
 }
 
-/// Append one value-list definition per column that declares values, in
-/// dataset and column order.
 fn push_value_lists(metadata: &mut Element, study: &Study) {
     let modern = matches!(
         study.section().define_version,
@@ -655,7 +606,6 @@ fn push_value_lists(metadata: &mut Element, study: &Study) {
                         "MethodOID",
                         meta.method.as_ref().map(|m| method_oid(m, &identity)),
                     )
-                    // No row the entry selects holds a value (SUB-28).
                     .optional(
                         "def:HasNoData",
                         (modern && value.column().has_no_data()).then_some("Yes"),
@@ -671,10 +621,8 @@ fn push_value_lists(metadata: &mut Element, study: &Study) {
     }
 }
 
-/// Append one where-clause definition per declared value, in dataset,
-/// column and value order, then the analysis datasets' (DEFINE-11). Where
-/// clauses that declare one received OID with the same range checks share
-/// one definition (DEFINE-10).
+/// Where clauses that declare one received OID with the same range checks
+/// share one definition (DEFINE-10).
 fn push_where_clauses(metadata: &mut Element, study: &Study) {
     let mut written = Vec::new();
     for dataset in study.datasets() {
@@ -686,8 +634,6 @@ fn push_where_clauses(metadata: &mut Element, study: &Study) {
                     column.declaration().name.value,
                     value.id()
                 );
-                // A received OID is reported at the `where_oid` that
-                // declares it (DEFINE-10).
                 let declared = value.received().where_oid.as_deref();
                 let at = format!("{}.where", value.path());
                 let mut clause = Element::new("def:WhereClauseDef", &at)
@@ -706,12 +652,8 @@ fn push_where_clauses(metadata: &mut Element, study: &Study) {
     analysis::push_where_clauses(metadata, study, &mut written);
 }
 
-/// One `RangeCheck` of a where clause, a value-level entry's or an analysis
-/// dataset's (DEFINE-27): one value is an equality and several a membership,
-/// an exclusion is NE for one value and NOTIN for several, and an ordered
-/// term writes its own comparator. `typed` gives the term's values as the
-/// where column's type holds them, where composition converted them. `at` is
-/// the clause's `where`, which names the where column.
+/// `typed` gives the term's values as the where column's type holds them,
+/// where composition converted them.
 fn range_check<'v>(
     at: &str,
     dataset: &model::Dataset,
@@ -741,7 +683,6 @@ fn range_check<'v>(
     check
 }
 
-/// Append one item-group definition per dataset, in dataset order.
 fn push_item_groups(metadata: &mut Element, study: &Study, language: Option<&str>) {
     let section = study.section();
     let modern = matches!(section.define_version, ast::project::DefineVersion::V2_1(_));
@@ -867,7 +808,6 @@ fn push_item_groups(metadata: &mut Element, study: &Study, language: Option<&str
     }
 }
 
-/// Append one code-list definition per bound codelist, in catalogue order.
 fn push_codelists(metadata: &mut Element, study: &Study, language: Option<&str>) {
     let modern = matches!(
         study.section().define_version,
@@ -942,9 +882,6 @@ fn push_codelists(metadata: &mut Element, study: &Study, language: Option<&str>)
     }
 }
 
-/// The writer's closed element construction fixes official schema order and
-/// references. Composition admits required attributes, numeric ranges, types,
-/// keys and cross-references; character admission happens before bytes escape.
 /// Every fact the selected release cannot represent is refused, each
 /// reported (DEFINE-29): the declarations a Define-XML 2.0 document cannot
 /// carry, then each 2.1 attribute the element tree writes; only then is the
@@ -966,12 +903,9 @@ pub fn render(study: &Study) -> Result<Vec<u8>, Vec<Finding>> {
     validate_facets(study).map_err(|finding| vec![finding])?;
     write(study, &odm).map_err(|finding| vec![finding])
 }
-/// The element tree of a study's document.
 fn build(study: &Study) -> Element {
     let section = study.section();
     let modern = matches!(section.define_version, ast::project::DefineVersion::V2_1(_));
-    // The translated text outside and inside the analysis results metadata
-    // carries `xml:lang` as the section's scope says (DEFINE-21).
     let scope = section.xml_lang_scope;
     let language = scope.document().then_some(section.xml_lang.text.as_str());
     let results_language = scope
@@ -1070,8 +1004,6 @@ fn build(study: &Study) -> Element {
     odm.push(root);
     odm
 }
-/// The bytes of the document `odm` holds, once every identifier and
-/// reference is checked and every character admitted.
 fn write(study: &Study, odm: &Element) -> Result<Vec<u8>, Finding> {
     let section = study.section();
     let key = model::family_name(section.family);
@@ -1086,9 +1018,6 @@ fn write(study: &Study, odm: &Element) -> Result<Vec<u8>, Finding> {
     odm.write(0, &mut out)?;
     Ok(out.into_bytes())
 }
-/// Every identifier is unique and every reference resolves (DEFINE-10): an
-/// unresolved reference is reported at the declaration of the element that
-/// writes it.
 fn resolve(odm: &Element) -> Result<(), Finding> {
     let mut identities = BTreeMap::new();
     let mut leaves = BTreeSet::new();
@@ -1123,9 +1052,6 @@ fn resolve(odm: &Element) -> Result<(), Finding> {
     }
     Ok(())
 }
-/// `def:Standards`, written by a Define-XML 2.1 document: each standard at
-/// the declaration that names it, a section guide or a codelist source's
-/// terminology standard.
 fn standards(study: &Study) -> Element {
     let key = model::family_name(study.section().family);
     let mut standards = Element::new("def:Standards", &format!("{key}.standards"));
@@ -1147,8 +1073,6 @@ fn standards(study: &Study) -> Element {
     }
     standards
 }
-/// The annotated case report form and the supplemental documents, each
-/// reference at the section's `documents` entry that declares it.
 fn push_documents(metadata: &mut Element, section: &ast::Section) {
     let key = model::family_name(section.family);
     for (kind, name) in [
@@ -1169,7 +1093,6 @@ fn push_documents(metadata: &mut Element, section: &ast::Section) {
         }
     }
 }
-/// Append every base and per-value `ItemDef`, in dataset and column order.
 fn push_items(metadata: &mut Element, study: &Study, language: Option<&str>) {
     for dataset in study.datasets() {
         for variant in variants(dataset) {
@@ -1184,9 +1107,6 @@ fn push_items(metadata: &mut Element, study: &Study, language: Option<&str>) {
         }
     }
 }
-/// Append one `MethodDef` per definition that declares a method, each at
-/// the `method` that declares it, a value-level entry's own or its
-/// column's.
 fn push_methods(metadata: &mut Element, study: &Study, language: Option<&str>) {
     let mut written = Vec::new();
     // A declared OID whose methods declare no `Name` takes the one generated
@@ -1248,8 +1168,6 @@ fn push_methods(metadata: &mut Element, study: &Study, language: Option<&str>) {
         }
     }
 }
-/// Append one `def:CommentDef` per dataset and definition that declares a
-/// comment, each at the `comment` that declares it.
 fn push_comments(metadata: &mut Element, study: &Study, language: Option<&str>) {
     let mut written = Vec::new();
     for dataset in study.datasets() {
@@ -1274,8 +1192,6 @@ fn push_comments(metadata: &mut Element, study: &Study, language: Option<&str>) 
         }
     }
 }
-/// The `MetaDataVersion` element's own attributes: its identity, and the
-/// implementation guide a Define-XML 2.0 document names on it.
 fn metadata_version(study: &Study, modern: bool) -> Element {
     let section = study.section();
     let key = model::family_name(section.family);
@@ -1321,19 +1237,15 @@ fn metadata_version(study: &Study, modern: bool) -> Element {
     }
     metadata
 }
-/// The section's field `name`, when it declares the value an attribute
-/// writes: an untransportable character is reported there.
 fn declared_field<T>(section: &ast::Section, value: Option<T>, name: &str) -> Option<String> {
     value.map(|_| format!("{}.{name}", model::family_name(section.family)))
 }
-/// The first generated value outside its Define-XML schema facet.
 fn validate_facets(study: &Study) -> Result<(), Finding> {
     let created = study.created();
     if yamaa_core::define_diagnostics::created_text(created).is_err() {
         return Err(xml_invalid("created", "CreationDateTime", text(created)));
     }
-    // Complete scalar facets for this closed generated element profile. The
-    // immutable writer fixes element order/cardinality and generated references;
+    // The immutable writer fixes element order/cardinality and generated references;
     // independent installed tests validate bytes with the unchanged official XSD.
     for standard in study.standards() {
         if StandardName::from_name(&standard.name).is_none() {
@@ -1357,7 +1269,6 @@ fn validate_facets(study: &Study) -> Result<(), Finding> {
     }
     for list in study.codelists() {
         let declaration = &list.declaration;
-        // A codelist with an empty item list names that list.
         if declaration.items.as_ref().is_some_and(Vec::is_empty) {
             return Err(xml_invalid(
                 &format!("{}.items", list.path),
@@ -1419,13 +1330,9 @@ fn validate_facets(study: &Study) -> Result<(), Finding> {
 /// discarding them while changing a namespace (DEFINE-29). The one exception
 /// is a terminology standard a codelist source names: it resolves that
 /// source's codelists (CT-6) and 2.0 omits it, so only the section's
-/// implementation guides are judged here, never the study's standards.
-/// Each refusal is reported at the declared field, in the project file or
-/// the listed specification that writes it, with the declared value 2.0
-/// cannot record as its `value` (DEFINE-25), and every one is reported. A
-/// value-level entry is judged by what it writes itself: what it takes from
-/// its column is refused at the column. A page title is judged where the
-/// element tree writes it ([`Element::legacy_titles`]).
+/// implementation guides are judged here. Each refusal is reported at the
+/// declared field with the declared value 2.0 cannot record as its `value`
+/// (DEFINE-25), and every one is reported.
 fn legacy_refusals(study: &Study) -> Vec<Finding> {
     let mut refusals = Vec::new();
     let mut refuse = |path: String, value: yamaa_core::json::Value| {
@@ -1470,8 +1377,6 @@ fn legacy_refusals(study: &Study) -> Vec<Finding> {
     }
     refusals
 }
-/// The 2.0 refusals of one base or per-value definition: a declared
-/// `has_no_data`, and the type or source of each origin it writes itself.
 fn legacy_definition(
     study: &Study,
     variant: &Variant<'_>,

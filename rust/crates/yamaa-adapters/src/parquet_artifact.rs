@@ -1,13 +1,11 @@
 //! Closed Parquet output profile over an admitted, immutable typed table.
 //! The file writer keeps values, not bytes (D305), and the table geometry.
-//! No filesystem authority, Arrow metadata or numeric rounding.
 use yamaa_core::table::{CellError, TableAccess, ValueRef};
 #[cfg(feature = "parquet")]
 mod encode;
 
 #[derive(Debug, PartialEq)]
 pub enum Error<E> {
-    /// This build omits the optional Parquet reader and writer.
     Unavailable,
     Projection,
     Limit {
@@ -22,8 +20,6 @@ pub enum Error<E> {
     Compression,
 }
 
-/// Artifact encoding retains a capability boundary without the codec dependency.
-/// The table is encoded whole, on the calling thread.
 pub fn render<T: TableAccess>(table: &T, projection: &[usize]) -> Result<Vec<u8>, Error<T::Error>> {
     let whole = 0..table.row_count();
     render_partitions(
@@ -35,21 +31,17 @@ pub fn render<T: TableAccess>(table: &T, projection: &[usize]) -> Result<Vec<u8>
     .map(|(bytes, _)| bytes)
 }
 
-/// An encoded file, and where each of its partitions' bytes end, the last at
-/// its length.
+/// An encoded file, and where each of its partitions' bytes end.
 pub type Partitioned = (Vec<u8>, Vec<usize>);
 
-/// [`render`] one partition of rows at a time (D264), over `partitions`, the
-/// consecutive ranges that divide the table's rows in order. The writer
-/// holds rows until its row group is full and writes the last group when
-/// the file ends, so the file reads back as the whole-table render does
-/// whatever the partitions (D264, D305). The end of each partition's bytes
-/// is returned with them, the last at the file's length.
+/// [`render`] one partition of rows at a time (D264). The writer holds rows
+/// until its row group is full and writes the last group when the file ends,
+/// so the file reads back as the whole-table render does whatever the
+/// partitions.
 ///
 /// Up to the run's `threads` row groups are encoded at once (#4220) when the
-/// table lends itself to threads ([`TableAccess::shared`]); otherwise, and
-/// for one thread, they are encoded on the calling thread. The bytes, the
-/// ends and the first refusal are the same either way.
+/// table lends itself to threads; the bytes, the ends and the first refusal
+/// are the same either way.
 pub fn render_partitions<T: TableAccess>(
     table: &T,
     projection: &[usize],

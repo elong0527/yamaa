@@ -1,10 +1,7 @@
 //! Host resource authority, separate from codecs, credentials and language rules.
 //!
-//! Every resource an operation reads goes through one [`Resolver`]: the local
-//! file resolver ([`crate::file_resolver::FileResolver`]) unless the caller
-//! brings its own, such as a [`MemoryResolver`]. References are immutable host
-//! identities, never content digests. Captures retain their original bytes and
-//! compare those bytes on every freshness check.
+//! References are immutable host identities, never content digests. Captures
+//! retain their original bytes and compare those bytes on every freshness check.
 use std::{
     collections::BTreeMap,
     sync::{Arc, Mutex},
@@ -48,29 +45,21 @@ impl Kind {
 }
 /// The kind of entry a name reaches (FILE-7, FILE-8). A resolver serves a
 /// regular file; for any other name it reports, with [`Failure::Kind`], the
-/// kind of the first entry that stops the name: a link of any sort, a
-/// directory where a file is required, a file where a directory is required,
-/// or another kind of entry. The engine raises FILE-7's and FILE-8's
-/// conditions from that report alone, so every resolver can model them.
+/// kind of the first entry that stops the name. The engine raises FILE-7's and
+/// FILE-8's conditions from that report alone, so every resolver can model them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ResourceKind {
-    /// A regular file.
     File,
-    /// A directory.
     Directory,
-    /// A symbolic link.
     SymbolicLink,
     /// A Windows directory junction: a mount-point reparse point.
     Junction,
     /// Any other Windows reparse point.
     ReparsePoint,
-    /// A FIFO, socket, device or any other entry.
     Other,
-    /// No entry.
     Missing,
 }
 impl ResourceKind {
-    /// Every kind, in declaration order.
     pub const ALL: [Self; 7] = [
         Self::File,
         Self::Directory,
@@ -80,7 +69,6 @@ impl ResourceKind {
         Self::Other,
         Self::Missing,
     ];
-    /// The stable kind name.
     pub fn name(self) -> &'static str {
         match self {
             Self::File => "file",
@@ -92,11 +80,9 @@ impl ResourceKind {
             Self::Missing => "missing",
         }
     }
-    /// The kind a stable name spells.
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.name() == name)
     }
-    /// Whether the entry is a link of any sort, which FILE-8 refuses.
     pub fn is_link(self) -> bool {
         matches!(
             self,
@@ -127,19 +113,14 @@ pub struct Reply {
     /// Present only for Capture. Inspect and Target must never read data.
     pub bytes: Option<Arc<[u8]>>,
     /// The identity the resource has from now on, from which its own
-    /// relative declarations resolve: the canonical path a walk reached. Without
-    /// it the engine names the resource by its lexical location, the
-    /// declaring identity's directory joined with the written path.
+    /// relative declarations resolve. Without it the engine names the resource
+    /// by its lexical location.
     pub location: Option<String>,
-    /// The physical file the name reaches, when the resolver knows it, as
-    /// the local file resolver does. A hint, not a key: snapshots stay keyed
-    /// by reference, and a capture that names a held file under another
-    /// reference, such as a hard link to it, binds that file's snapshot and
-    /// never reads other bytes from it.
+    /// The physical file the name reaches, when the resolver knows it. A hint,
+    /// not a key: snapshots stay keyed by reference.
     pub physical: Option<PhysicalFile>,
 }
 impl Reply {
-    /// A reply with a reference and nothing else.
     pub fn reference(reference: String) -> Self {
         Self {
             frame: None,
@@ -157,7 +138,6 @@ pub struct PhysicalFile {
     pub volume: i128,
     pub file: i128,
 }
-/// A local path the file resolver refuses before it walks anything.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PathRefusal {
     /// The written form fails FILE-4 or FILE-5.
@@ -166,7 +146,6 @@ pub enum PathRefusal {
     /// segment, a target or caller file named `.` or `..`, or a malformed
     /// identity.
     Invalid,
-    /// A root directory the resolver cannot select.
     Root,
     /// A caller's own file named in a directory that is not a selected one.
     OutsideRoots,
@@ -183,12 +162,10 @@ pub enum Failure {
     /// the way a directory, is required. [`ResourceKind::Missing`] is
     /// [`Failure::Missing`].
     Kind(ResourceKind),
-    /// The resource exists and cannot be read.
     Unreadable,
     /// The resource holds more bytes than the request's limit: its size,
     /// when the resolver knows it.
     Limit(Option<u64>),
-    /// The resolver refuses the local path itself.
     Path(PathRefusal),
 }
 impl From<ResourceKind> for Failure {
@@ -200,9 +177,8 @@ impl From<ResourceKind> for Failure {
     }
 }
 impl Failure {
-    /// Translate a host resolver protocol failure name. Both host resolver
-    /// ports speak the same closed name set: the protocol failures and the
-    /// [`ResourceKind`] names; any other name is `Rejected`.
+    /// Both host resolver ports speak the same closed name set: the protocol
+    /// failures and the [`ResourceKind`] names; any other name is `Rejected`.
     pub fn from_name(name: &str) -> Self {
         match name {
             "changed" => Self::Changed,
@@ -213,7 +189,6 @@ impl Failure {
             name => ResourceKind::from_name(name).map_or(Self::Rejected, Self::from),
         }
     }
-    /// The kind a failure reports, when it reports one.
     pub fn resource_kind(self) -> Option<ResourceKind> {
         match self {
             Self::Missing | Self::Kind(ResourceKind::Missing) => Some(ResourceKind::Missing),
@@ -222,7 +197,6 @@ impl Failure {
         }
     }
 }
-/// A resolver may serve local objects, opaque URI identities or warehouse data.
 /// Inspect and Capture name one resource: a resolver serves a regular file,
 /// or reports what else the name reaches with [`Failure::Kind`] or
 /// [`Failure::Missing`]. Stage creates a private provisional object and
@@ -231,8 +205,7 @@ impl Failure {
 /// is atomic by contract: a failed Stage must not leave provisional output, so
 /// Abort receives only the staging token and never the target reference. Abort
 /// is idempotent and token-scoped. Implementations must return closed failures
-/// and must not panic. Python and R adapters contain exceptions/conditions,
-/// retaining their original objects.
+/// and must not panic.
 pub trait Resolver: Send + Sync {
     fn request(&self, request: Request<'_>) -> Result<Reply, Failure>;
 }
@@ -242,7 +215,6 @@ struct Snapshot {
     written: String,
     kind: Kind,
     reference: String,
-    /// The identity the capture's reply gave the resource, if any.
     location: Option<String>,
     /// The physical file the capture's reply reported, or the one a later
     /// check found the held name reaching with the same bytes. None once a
@@ -251,8 +223,6 @@ struct Snapshot {
     bytes: Arc<[u8]>,
     frame: Option<Arc<crate::column_table::ColumnTable>>,
 }
-/// The snapshots one scope captured through one resolver: every capture of
-/// an operation, whatever resolver serves it, is held and verified here.
 pub(crate) struct Resources {
     pub resolver: Arc<dyn Resolver>,
     pub base: String,
@@ -262,7 +232,6 @@ impl Resources {
     pub fn new(resolver: Arc<dyn Resolver>, _entry: String) -> Self {
         Self::at(resolver, "/".into())
     }
-    /// An empty scope whose undeclared requests come from `base`.
     pub fn at(resolver: Arc<dyn Resolver>, base: String) -> Self {
         Self {
             resolver,
@@ -270,7 +239,6 @@ impl Resources {
             snapshots: Mutex::new(Vec::new()),
         }
     }
-    /// A run scope over the same resolver, starting from these snapshots.
     /// Later captures in either owner are invisible to the other.
     pub fn scope(&self) -> Self {
         Self {
@@ -311,8 +279,6 @@ impl Resources {
         }
         Ok(reply)
     }
-    /// The identity of the resource `written` names from `declaring`: the
-    /// location the resolver's reply gives it, else its lexical location.
     pub fn resolve(&self, declaring: &str, written: &str, kind: Kind) -> Result<String, Failure> {
         let reply = self.call(Operation::Inspect, kind, declaring, written, None, None)?;
         match reply.location {
@@ -355,15 +321,13 @@ impl Resources {
         )
         .map(|reply| reply.reference)
     }
-    /// Capture at most `maximum` bytes. Every capture that reuses a held
-    /// snapshot, the same request again or another spelling the resolver
-    /// gives the same reference, captures each request that snapshot holds
-    /// again and requires it unchanged (FILE-9, FILE-10), so a substituted
-    /// name cannot redirect a read silently. A capture that reaches, under
-    /// another reference, the physical file a held snapshot holds, such as
-    /// a hard link to it, must read that snapshot's bytes (FILE-9): two names
-    /// of one file never observe different bytes. It binds the snapshot
-    /// while a held name still reaches the file; see [`Self::same_file`].
+    /// Every capture that reuses a held snapshot, the same request again or
+    /// another spelling the resolver gives the same reference, captures each
+    /// request that snapshot holds again and requires it unchanged (FILE-9,
+    /// FILE-10), so a substituted name cannot redirect a read silently. A
+    /// capture that reaches, under another reference, the physical file a held
+    /// snapshot holds, such as a hard link to it, must read that snapshot's
+    /// bytes: two names of one file never observe different bytes.
     pub fn capture(
         &self,
         declaring: &str,
@@ -452,19 +416,15 @@ impl Resources {
         Ok((bytes, created))
     }
     /// The held snapshot a new capture binds when it reached, under another
-    /// reference, the physical file `physical` that snapshot was taken from,
-    /// such as through a hard link to it. A held name confirms the snapshot
-    /// while an inspection finds it still reaching that file.
+    /// reference, the physical file that snapshot was taken from. A held name
+    /// confirms the snapshot while an inspection finds it still reaching that
+    /// file.
     ///
-    /// When no held name reaches the file, the names were renamed or removed,
-    /// and the identity is either that file reached by another of its names
-    /// or a new file to which the file system gave a removed file's identity.
-    /// A snapshot holds no file open that would tell the two apart, so the
-    /// capture fails closed: other `bytes` are a change (FILE-9), and the same
-    /// bytes are a fresh snapshot, which the identity names from then on. A
-    /// check moves a snapshot whose name reaches a new file with the same
-    /// bytes to that file's identity ([`Self::check`]), so an identity the
-    /// snapshot gave up is not refused as its file.
+    /// When no held name reaches the file, the identity is either that file
+    /// reached by another of its names or a new file to which the file system
+    /// gave a removed file's identity. A snapshot holds no file open that would
+    /// tell the two apart, so the capture fails closed: other `bytes` are a
+    /// change (FILE-9), and the same bytes are a fresh snapshot.
     fn same_file(
         &self,
         physical: Option<PhysicalFile>,
@@ -512,7 +472,6 @@ impl Resources {
         }
         Ok(None)
     }
-    /// Capture every held request for `reference` again, each unchanged.
     fn check_aliases(&self, reference: &str) -> Result<(), Failure> {
         let aliases = self
             .snapshots
@@ -524,12 +483,11 @@ impl Resources {
             .collect::<Vec<_>>();
         aliases.iter().try_for_each(|alias| self.check(alias))
     }
-    /// Capture one held request again: the resolver must give it the same
-    /// reference and the same content, and may refuse a resource longer than
-    /// the held bytes before reading it. A name that now reaches another
-    /// physical file with the same bytes, such as one an editor wrote in its
-    /// place, gives the snapshot that file's identity: the identity it had
-    /// may go to a new file, which must not then be refused as this one.
+    /// The resolver may refuse a resource longer than the held bytes before
+    /// reading it. A name that now reaches another physical file with the same
+    /// bytes, such as one an editor wrote in its place, gives the snapshot that
+    /// file's identity: the identity it had may go to a new file, which must
+    /// not then be refused as this one.
     fn check(&self, snapshot: &Snapshot) -> Result<(), Failure> {
         let reply = match self.call(
             Operation::Capture,
@@ -596,11 +554,9 @@ impl Resources {
             .map(|s| (s.reference.clone(), Arc::clone(&s.bytes)))
             .collect()
     }
-    /// Check the first `count` held snapshots again, in capture order, each
-    /// at its own reference and bytes. A failed one is named by the identity
-    /// [`Self::resolve`] gave the document it holds, as every document
-    /// carries it: the location of its capture's reply, else its lexical
-    /// location.
+    /// Check the first `count` held snapshots again, in capture order. A failed
+    /// one is named by the identity [`Self::resolve`] gave the document it
+    /// holds, as every document carries it.
     pub fn verify(&self, count: usize) -> Result<(), (String, Failure)> {
         let name = |snapshot: &Snapshot| {
             snapshot.location.clone().unwrap_or_else(|| {
@@ -624,8 +580,6 @@ impl Resources {
     }
 }
 
-/// Whether two held frames have the same cells: floats by bits, and dates and
-/// datetimes with their collected precision.
 fn same_frame(
     old: &Option<Arc<crate::column_table::ColumnTable>>,
     new: &Option<Arc<crate::column_table::ColumnTable>>,
@@ -662,8 +616,6 @@ fn same_frame(
 
 /// Deterministic object store for tests and host-owned local/remote adapters.
 /// Replacing a value with a new reference models a remote object-version change.
-/// A name can also hold a kind fact: requests for it report that kind, as a
-/// file resolver reports a directory, link or other entry (FILE-7, FILE-8).
 #[derive(Default)]
 pub struct MemoryResolver {
     objects: Mutex<BTreeMap<(String, String), Object>>,
@@ -703,8 +655,7 @@ impl MemoryResolver {
             }),
         );
     }
-    /// Report `kind` for this name instead of serving it. A
-    /// [`ResourceKind::File`] fact names a file where a directory is
+    /// A [`ResourceKind::File`] fact names a file where a directory is
     /// required, as a walk reports one on the way to a deeper name.
     pub fn insert_kind(&self, declaring: &str, written: &str, kind: ResourceKind) {
         self.objects
@@ -826,9 +777,6 @@ mod tests {
         assert_eq!(ResourceKind::from_name("link"), None);
     }
 
-    /// Names that reach physical files, as a file system holds them: a hard
-    /// link is a second name of one file, and a rewrite changes what every
-    /// name of that file reads.
     #[derive(Default)]
     struct Files {
         names: Mutex<BTreeMap<String, i128>>,
@@ -887,13 +835,12 @@ mod tests {
         assert_eq!(capture(&resources, "c"), Err(Failure::Changed));
         assert_eq!(a.as_ref(), b"one");
         assert_eq!(resources.len(), 2);
-        // Each name is still verified at its own reference and bytes.
         assert_eq!(resources.verify(2), Err(("/a".into(), Failure::Changed)));
     }
 
     /// FILE-9 after the captured name moves: a file rewritten once no held
     /// name reaches it is still the file a snapshot was taken from when
-    /// another of its names reaches it, and its other bytes are a change.
+    /// another of its names reaches it.
     #[test]
     fn a_file_no_held_name_reaches_never_reads_other_bytes() {
         for moved in ["renamed", "removed", "replaced"] {
@@ -919,7 +866,6 @@ mod tests {
             if moved == "renamed" {
                 assert_eq!(capture(&resources, "a.old"), Err(Failure::Changed));
             }
-            // The refusal holds on a second try, and the held bytes stay.
             assert_eq!(capture(&resources, "b"), Err(Failure::Changed), "{moved}");
             assert_eq!(a.as_ref(), b"one");
             assert_eq!(resources.len(), 1, "{moved}");
@@ -940,9 +886,7 @@ mod tests {
     /// The file system may give a removed file's identity to a new file.
     /// Nothing tells that file apart from the held one reached by another
     /// name, so its other bytes fail closed and its same bytes are a fresh
-    /// snapshot. A name a check finds reaching another file with the same
-    /// bytes, as an editor's save leaves it, gives its snapshot that file's
-    /// identity, so the identity it gave up binds nothing.
+    /// snapshot.
     #[test]
     fn a_reused_identity_fails_closed_until_a_check_moves_the_snapshot() {
         let files = Arc::new(Files::default());
@@ -950,7 +894,6 @@ mod tests {
         files.link("a", 1);
         let resources = Resources::at(files.clone(), "/spec.yaml".into());
         capture(&resources, "a").unwrap();
-        // `a` is removed and a new file takes its identity.
         files.unlink("a");
         files.write(1, b"new");
         files.link("c", 1);
@@ -970,7 +913,6 @@ mod tests {
         files.link("b", 4);
         files.write(3, b"another file");
         files.link("e", 3);
-        // Before a check, its other bytes fail closed.
         let unchecked = resources.scope();
         assert_eq!(capture(&unchecked, "e"), Err(Failure::Changed));
         // A check finds `b` unchanged at its new file, and the identity it
@@ -979,7 +921,6 @@ mod tests {
         let (e, created) = capture(&resources, "e").unwrap();
         assert!(created);
         assert_eq!(e.as_ref(), b"another file");
-        // The new file `b` reaches binds its snapshot.
         files.link("f", 4);
         assert!(!capture(&resources, "f").unwrap().1);
     }

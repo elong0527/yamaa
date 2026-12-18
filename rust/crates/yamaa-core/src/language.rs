@@ -568,6 +568,7 @@ mod tests {
         assert!(!declares_header(&both));
         let legacy = document(T::map(vec![("schema_version", T::text("1.0"))]));
         assert!(!declares_header(&legacy));
+        // A header-less 0.5 function or codelist file, or a scalar root.
         assert!(!declares_header(&document(T::map(vec![(
             "name",
             T::text("f")
@@ -592,6 +593,7 @@ mod tests {
                 file_type: FileType::Spec,
             })
         );
+        // A newer version than the engine reads, and any version when it reads none.
         for (version, reads, listed) in [
             ("1.1", Some(LANGUAGE_VERSION), vec!["1.0"]),
             ("1.0", None, vec![]),
@@ -797,6 +799,7 @@ mod tests {
             let document = document(tree);
             (read_declared_header(&document, LANGUAGE_VERSION), document)
         };
+        // Each type a 1.0 document declares is read without expecting it.
         for kind in FileType::ALL {
             let (header, document) = read(file(T::text("1.0"), T::text(kind.name())));
             assert_eq!(declared_type(&document), Some(kind));

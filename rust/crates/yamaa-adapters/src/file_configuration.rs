@@ -11,8 +11,7 @@ fn text(path: &Path) -> Result<&str, Error> {
     path.to_str().ok_or(Error::Path(ResourceError::InvalidPath))
 }
 
-/// Caller paths use ordinary host argument resolution. Each later declaration
-/// resolves once at its own file; no yamaa-project.yaml is discovered or read.
+/// Caller paths use ordinary host argument resolution.
 pub fn resources(written: &str) -> Result<(Resources, String), Error> {
     if written.is_empty() || written.contains('\0') {
         return Err(Error::Path(ResourceError::InvalidPath));
@@ -59,12 +58,10 @@ fn parent_failure(parent: &Path, error: &io::Error) -> ResourceError {
     }
 }
 
-/// The identity compilation gives the file a caller path names, resolved now:
-/// the path is made absolute against the current working directory, as
-/// [`resources`] and a project path's admission make it, and its parent
-/// directory canonical, so a changed working directory or a retargeted link
-/// in the parent gives another identity. Reads no file. A kept plan is reused
-/// only while its caller paths still resolve to the identities it recorded.
+/// The identity compilation gives the file a caller path names, resolved now,
+/// so a changed working directory or a retargeted link in the parent gives
+/// another identity. A kept plan is reused only while its caller paths still
+/// resolve to the identities it recorded.
 pub fn caller_identity(written: &str) -> Result<String, Error> {
     if written.is_empty() || written.contains('\0') {
         return Err(Error::Path(ResourceError::InvalidPath));
@@ -85,13 +82,10 @@ pub fn caller_identity(written: &str) -> Result<String, Error> {
         .ok_or(Error::Path(ResourceError::InvalidPath))
 }
 
-/// The identity compilation gives the existing directory `path` names,
-/// resolved now: canonical, as [`resources`] selects an entry's directory, in
-/// the engine's spelling with a trailing separator. It starts the identity of
-/// every file compilation reads beneath the directory, such as the `file` of
-/// an issue's location, and every spelling of the directory has it: a path
-/// through a link, and on Windows 8.3 short names, another letter case,
-/// forward slashes or the verbatim prefix. Reads no file.
+/// The identity compilation gives the existing directory `path` names, with a
+/// trailing separator. Every spelling of the directory has it: a path through
+/// a link, and on Windows 8.3 short names, another letter case, forward
+/// slashes or the verbatim prefix.
 pub fn directory_identity(path: &Path) -> Result<String, Error> {
     let canonical = crate::canonical_path::canonicalize(path)
         .map_err(|_| Error::Path(ResourceError::Missing))?;
@@ -127,8 +121,6 @@ mod tests {
         }
         #[cfg(windows)]
         {
-            // Another drive-letter case, every name in capitals, forward
-            // slashes, the verbatim prefix, and the 8.3 short names.
             let text = canonical.to_str().unwrap();
             let (drive, rest) = text.split_at(1);
             spellings.extend(
@@ -150,12 +142,10 @@ mod tests {
         #[cfg(unix)]
         std::fs::remove_file(&link).unwrap();
         std::fs::remove_dir_all(&directory).unwrap();
-        // The canonical path in the engine's spelling, with a trailing `/`...
         let identity = format!("{}/", canonical.to_str().unwrap().replace('\\', "/"));
         for (spelling, found) in spellings.iter().zip(&identities) {
             assert_eq!(found.as_ref(), Some(&identity), "{}", spelling.display());
         }
-        // ...which starts the identity of each file compilation reads in it.
         assert_eq!(file, Some(format!("{identity}spec.yaml")));
         assert!(directory_identity(&directory).is_err());
     }

@@ -1,12 +1,7 @@
 //! The local file resolver: descriptor-anchored walks from caller-selected
 //! directories (FILE-7) that report what a name reaches, links included
-//! (FILE-8). It is the default [`Resolver`]: every local file an operation
-//! inspects or captures goes through it, exactly as a caller's resolver would
-//! be asked, and [`crate::file_resources::Resources`] holds and verifies the
-//! snapshots. Its references and locations are canonical paths in the
-//! engine's spelling, and each reply names the physical file it reached, so
-//! two hard links to one file bind one snapshot (FILE-9). Publication stays
-//! with [`crate::file_publication`], which this resolver only anchors.
+//! (FILE-8). Each reply names the physical file it reached, so two hard links
+//! to one file bind one snapshot (FILE-9).
 #[cfg(windows)]
 use crate::windows_file::{Directory as OwnedFd, Kind as FileType};
 #[cfg(unix)]
@@ -44,15 +39,9 @@ struct Anchor {
 struct Opened {
     file: File,
     key: Segments,
-    /// The physical file the walk opened.
     physical: PhysicalFile,
 }
 
-/// Local files under the caller-selected directories. Each request names a
-/// declaring identity, which is a canonical file path or the base identity
-/// [`FileResolver::for_entry`] returns for the selected directory, and a
-/// written path. A declaration outside every selected directory is walked
-/// from its own filesystem root with the same link checks.
 pub struct FileResolver {
     roots: RwLock<Vec<Root>>,
     /// Caller paths in the engine's spelling. A caller path on a network
@@ -81,13 +70,11 @@ impl FileResolver {
     }
     /// The project file a caller passes is a caller path like the entry
     /// (PROJECT-1): its existing parent is selected once, and the caller's own
-    /// spelling of that directory keeps its authority (FILE-7). A project
-    /// operation names each listed specification by its canonical identity,
-    /// so without this root the caller's spelling of the project file, such
-    /// as the macOS `/var` alias of `/private/var`, lies outside the entry
-    /// parent and is walked from its filesystem root and refused as a link.
-    /// A parent that cannot be selected adds no root: reading the project
-    /// file then reports its own failure.
+    /// spelling of that directory keeps its authority (FILE-7). Without this
+    /// root, a spelling such as the macOS `/var` alias of `/private/var` is
+    /// walked from its filesystem root and refused as a link. A parent that
+    /// cannot be selected adds no root: reading the project file then reports
+    /// its own failure.
     pub fn select_caller_parent(&self, path: &str) {
         self.callers
             .write()
@@ -109,11 +96,8 @@ impl FileResolver {
             roots.push(root);
         }
     }
-    /// The entry file a caller passes, by its file `name` in the selected
-    /// directory `base`, a base identity [`Self::for_entry`] returned. It is
-    /// a caller path like the project file (FILE-1), so its name is the
-    /// host's own: on Unix a `\` or a `:` in it is a character of the name,
-    /// not a separator or a URI scheme.
+    /// The entry file a caller passes is a caller path like the project file
+    /// (FILE-1), so its name is the host's own.
     pub fn select_caller_entry(&self, base: &str, name: &str) {
         let Some(mut segments) = declaring_directory(base) else {
             return;
@@ -124,9 +108,7 @@ impl FileResolver {
             .unwrap_or_else(PoisonError::into_inner)
             .push(path_text(&segments));
     }
-    /// The lexical location a declaration names under this resolver's
-    /// policy: its anchored canonical path. The target may be absent; no
-    /// file below a root is opened.
+    /// The target may be absent; no file below a root is opened.
     pub(crate) fn location(&self, declaring: &str, written: &str) -> Result<String, Error> {
         let base = declaring_directory(declaring).ok_or(Error::InvalidPath)?;
         let anchor = self.declaration_anchor(&base, written)?;
@@ -159,23 +141,16 @@ impl FileResolver {
         }
         self.written_anchor(base, written)
     }
-    /// The caller's own file `name` in the selected directory `base`, a base
-    /// identity [`Self::for_entry`] returned, opened for reading: one name
-    /// below that directory's held descriptor, a regular file and never a
-    /// link (FILE-7, FILE-8). `name` is the host file name of a path the
-    /// caller passed, not a written path, so FILE-5's written form does not
-    /// apply to it: on Unix it may hold a `:` or a `\`. Windows refuses a
-    /// `:` in a name, which would name a stream of another file.
+    /// `name` is the host file name of a path the caller passed, not a written
+    /// path, so FILE-5's written form does not apply to it: on Unix it may
+    /// hold a `:` or a `\`. Windows refuses a `:` in a name, which would name
+    /// a stream of another file.
     #[cfg(feature = "odm")]
     pub(crate) fn open_named(&self, base: &str, name: &str) -> Result<File, Failure> {
         self.named(base, name).map(|opened| opened.file)
     }
-    /// The caller's own file `name` in the selected directory `base` as a
-    /// publication target: one name below that directory's held descriptor,
-    /// as [`Self::open_named`] reads one. The name is checked as
-    /// [`Self::open_named`] checks it; the publisher refuses, when it opens
-    /// the target, a name that is anything but absent or a regular file
-    /// (OUTPUT-8, FILE-8).
+    /// The publisher refuses, when it opens the target, a name that is
+    /// anything but absent or a regular file (OUTPUT-8, FILE-8).
     pub fn publication_target_named(
         &self,
         base: &str,
@@ -205,13 +180,12 @@ impl FileResolver {
         let roots = self.roots.read().unwrap_or_else(PoisonError::into_inner);
         named_in(&roots, &base, name).map_err(refusal)
     }
-    /// Whether `written`, read from the directory `base`, is a path a
-    /// caller passed: the project file or a parent as given, or the entry's
-    /// own name in its selected directory. A document's path written as that
-    /// same name in that directory would match too: this relies on every
-    /// written path being judged before the resolver is asked (schema
-    /// admission, input preflight, `parent` in `file_resources`), so a
-    /// route that skips those checks must not reach here.
+    /// Whether `written`, read from the directory `base`, is a path a caller
+    /// passed. A document's path written as that same name in that directory
+    /// would match too: this relies on every written path being judged before
+    /// the resolver is asked (schema admission, input preflight, `parent` in
+    /// `file_resources`), so a route that skips those checks must not reach
+    /// here.
     fn is_caller(&self, base: &[String], written: &str) -> bool {
         let named = (!written.contains('/')).then(|| {
             let mut segments = base.to_vec();
@@ -224,7 +198,6 @@ impl FileResolver {
             .iter()
             .any(|caller| caller == written || named.as_ref() == Some(caller))
     }
-    /// The anchor a written path names from the directory `base`.
     fn written_anchor(&self, base: &[String], written: &str) -> Result<Anchor, Error> {
         // A caller path is the host's own path (FILE-1), not a written
         // `project_path`: its network-share root is a separator like `/`, so
@@ -306,10 +279,8 @@ impl FileResolver {
 }
 
 impl Resolver for FileResolver {
-    /// Inspect walks to the file and Capture reads it; both answer with its
-    /// canonical path as reference and location. Any other name reports the
-    /// kind of the entry that stops the walk. Publication goes through
-    /// [`FileResolver::publication_target`], not through requests.
+    /// Publication goes through [`FileResolver::publication_target`], not
+    /// through requests.
     fn request(&self, request: Request<'_>) -> Result<Reply, Failure> {
         let base =
             declaring_directory(request.declaring).ok_or(Failure::Path(PathRefusal::Invalid))?;
@@ -347,10 +318,8 @@ impl Resolver for FileResolver {
     }
 }
 
-/// Read the file `open` reaches, refusing it before reading when it holds
-/// more than `limit` bytes, and open and read it again to confirm one
-/// snapshot: the second read is compared chunk by chunk, never held whole. A
-/// held reference the first open no longer reaches has changed.
+/// Open and read the file again to confirm one snapshot: the second read is
+/// compared chunk by chunk, never held whole.
 fn capture(
     open: impl Fn() -> Result<Opened, Failure>,
     limit: usize,
@@ -370,7 +339,6 @@ fn capture(
     Ok((opened, content.into()))
 }
 
-/// An anchor failure as the protocol reports it.
 fn refusal(error: Error) -> Failure {
     match error {
         Error::WrittenForm(failure) => Failure::Path(PathRefusal::WrittenForm(failure)),
@@ -388,9 +356,8 @@ fn refusal(error: Error) -> Failure {
     }
 }
 
-/// The anchor of the one name `name` in the directory `start`, which must lie
-/// in a selected root; [`FileResolver::named_anchor`] has refused every name
-/// that is not a single component.
+/// [`FileResolver::named_anchor`] has refused every name that is not a single
+/// component.
 fn named_in(roots: &[Root], start: &[String], name: &str) -> Result<Anchor, Error> {
     let mut resolved = start.to_vec();
     resolved.push(name.into());
@@ -420,7 +387,6 @@ fn anchor(root: &Root, remainder: Segments) -> Result<Anchor, Error> {
     })
 }
 
-/// The kind a walk reports for an entry of this type.
 #[cfg(unix)]
 fn reported(kind: FileType) -> ResourceKind {
     match kind {
@@ -430,7 +396,6 @@ fn reported(kind: FileType) -> ResourceKind {
         _ => ResourceKind::Other,
     }
 }
-/// The kind a walk reports for an entry with this status.
 #[cfg(windows)]
 fn reported(status: &crate::windows_file::Status) -> ResourceKind {
     match status.kind {
@@ -440,8 +405,8 @@ fn reported(status: &crate::windows_file::Status) -> ResourceKind {
         FileType::Other => ResourceKind::Other,
     }
 }
-/// The kind of a Windows reparse point, from its tag. FILE-8 refuses all of
-/// them; the kind only names which one a name reached.
+/// FILE-8 refuses every Windows reparse point; the kind only names which one
+/// a name reached.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn reparse_kind(tag: u32) -> ResourceKind {
     // winnt.h: IO_REPARSE_TAG_MOUNT_POINT and IO_REPARSE_TAG_SYMLINK.
@@ -454,9 +419,6 @@ fn reparse_kind(tag: u32) -> ResourceKind {
     }
 }
 
-/// Walk the anchor's remainder one component at a time: every component but
-/// the last is a directory and the last is a regular file. The first entry
-/// that is anything else stops the walk with its kind.
 #[cfg(unix)]
 fn open_anchor(anchor: Anchor) -> Result<Opened, Failure> {
     let root = &anchor.descriptor;
@@ -509,7 +471,6 @@ fn open_anchor(anchor: Anchor) -> Result<Opened, Failure> {
             file = Some((File::from(descriptor), physical(identity(&status))));
         }
     }
-    // Verify the complete retained parent chain, including the file entry.
     for (index, expected) in links.iter().enumerate() {
         let parent = if index == 0 {
             root
@@ -716,10 +677,9 @@ pub fn caller_path(path: &Path) -> Result<String, Error> {
 fn rooted_segments(path: &str) -> Option<Segments> {
     split_rooted(path, cfg!(windows))
 }
-/// A network-share root `//server/share` and what follows it, when `shares`
-/// admits shares and `path` starts with one: a nonempty server and share,
-/// neither `.`, `..` nor `?`, so device (`//./`) and verbatim (`//?/`)
-/// namespaces are not shares.
+/// A network-share root `//server/share` and what follows it: neither `.`,
+/// `..` nor `?`, so device (`//./`) and verbatim (`//?/`) namespaces are not
+/// shares.
 fn share_root(path: &str, shares: bool) -> Option<(&str, &str)> {
     if !shares {
         return None;
@@ -736,8 +696,7 @@ fn share_root(path: &str, shares: bool) -> Option<(&str, &str)> {
 }
 /// The root marker and segments of a rooted path in the engine's spelling:
 /// `/` (marker ``), a drive (`C:`) or, when `shares` admits them, a network
-/// share (`//server/share`, D15). A root with nothing below it has no
-/// segments. Any other spelling is not rooted.
+/// share (`//server/share`, D15).
 pub(crate) fn split_rooted(path: &str, shares: bool) -> Option<Segments> {
     if path.starts_with("//") && shares {
         let (root, rest) = share_root(path, true)?;
@@ -763,14 +722,9 @@ pub(crate) fn split_rooted(path: &str, shares: bool) -> Option<Segments> {
     }
     Some(result)
 }
-/// The physical file a walk identity names: device and inode on Unix, volume
-/// serial number and file ID on Windows.
 fn physical((volume, file, _): Identity) -> PhysicalFile {
     PhysicalFile { volume, file }
 }
-/// Whether `file` holds exactly `content`, from its current position: read
-/// in bounded chunks and compared as they arrive, so confirming a capture
-/// never holds a second copy of the file.
 fn holds(file: &mut File, content: &[u8]) -> std::io::Result<bool> {
     let mut buffer = [0u8; 65_536];
     let mut offset = 0;
@@ -824,8 +778,6 @@ fn within(path: &[String], root: &[String]) -> bool {
 fn path_text(segments: &[String]) -> String {
     format!("{}/{}", segments[0], segments[1..].join("/"))
 }
-/// The identity of the directory `segments`, from which undeclared requests
-/// resolve: its path with a trailing separator, naming no file in it.
 fn directory_identity(segments: &[String]) -> String {
     let text = path_text(segments);
     if text.ends_with('/') {
@@ -834,8 +786,6 @@ fn directory_identity(segments: &[String]) -> String {
         format!("{text}/")
     }
 }
-/// The directory a declaring identity's relative paths resolve from: the
-/// parent of a canonical file, or the directory a base identity names.
 fn declaring_directory(identity: &str) -> Option<Segments> {
     let mut segments = rooted_segments(identity)?;
     if segments.len() > 1 {
@@ -846,17 +796,13 @@ fn declaring_directory(identity: &str) -> Option<Segments> {
         .any(|s| s.is_empty() || s == "." || s == ".."))
     .then_some(segments)
 }
-/// The identity a walk gives the file `name` in the canonical directory
-/// `parent`: its rooted segments in the engine's spelling. Opens nothing.
 pub(crate) fn file_identity(parent: &Path, name: &str) -> Option<String> {
     let mut segments = directory_segments(parent)?;
     segments.push(name.to_owned());
     Some(path_text(&segments))
 }
-/// The identity of the canonical directory `path`, from which undeclared
-/// requests resolve: its rooted segments in the engine's spelling with a
-/// trailing separator, so it starts the identity a walk gives every file
-/// beneath it. Opens nothing.
+/// The identity of the canonical directory `path`, with a trailing separator
+/// so it starts the identity a walk gives every file beneath it.
 pub(crate) fn canonical_directory_identity(path: &Path) -> Option<String> {
     directory_segments(path).map(|segments| directory_identity(&segments))
 }
@@ -882,7 +828,6 @@ mod classification_tests {
             assert_eq!(split("study/spec.yaml", shares), None);
             assert_eq!(split("C:study", shares), None);
         }
-        // A network share is one root, with or without a trailing separator.
         assert_eq!(
             split("//server/share", true),
             Some(vec!["//server/share".into()])
@@ -904,7 +849,6 @@ mod classification_tests {
             split("//server/share", false),
             Some(vec!["".into(), "".into(), "server".into(), "share".into()])
         );
-        // Device and verbatim namespaces, and incomplete shares, are not roots.
         for path in [
             "//",
             "//server",
@@ -1078,12 +1022,10 @@ mod walk_tests {
                 ))
             );
         }
-        // A capture refuses a file over its limit before reading it.
         assert_eq!(
             ask(&resolver, &base, Operation::Capture, "data.csv", Some(4)).unwrap_err(),
             Failure::Limit(Some(5))
         );
-        // A held reference the walk no longer reaches has changed.
         let changed = resolver.request(Request {
             operation: Operation::Capture,
             kind: Kind::Input,

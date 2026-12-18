@@ -1,35 +1,6 @@
 //! The engine's infrastructure adapters: what reads and writes bytes, files
 //! and host objects behind the ports of `yamaa-core`. Nothing here
-//! orchestrates a run: `yamaa-application` prepares, binds, executes and
-//! publishes over these modules, and the facade composes both.
-//!
-//! - **Formats.** The physical readers and writers: CSV (`csv_source`,
-//!   `typed_csv`, `csv_artifact`), Parquet (`parquet_source`,
-//!   `parquet_artifact`), SAS (`sas_source`), ODM XML (`odm_xml`),
-//!   Dataset-JSON (`dataset_json_source`), the submission encoders
-//!   (`submission_json`, `submission_xml`, `submission_xpt`), YAML
-//!   (`yaml_decode`), and the lint of a file's written form (`lint`,
-//!   `style_values`).
-//! - **Decoding.** The decoder port (`decoder`), the decoding of a
-//!   specification's held sources and the run error it reports
-//!   (`source_decoding`), and the documents a run reads: specifications
-//!   (`document`, `specification_source`), project files (`project_source`)
-//!   and their packaging locks (`project_lock`).
-//! - **Tables.** The engine's columnar tables (`column_table`, `columns`,
-//!   `epoch`), the public form of a table (`public_table`) and its Arrow
-//!   bridge (`arrow_bridge`).
-//! - **Resources.** The resolver port: the local file resolver
-//!   (`file_resolver`, `canonical_path`, `file_configuration`), a caller's
-//!   resolver (`host_resources`) and the snapshots an operation holds
-//!   (`file_resources`); and the publisher port a save writes through
-//!   (`publisher`), over the file publisher (`file_publication`).
-//! - **Records.** The diagnostics these report (`resource_diagnostics`,
-//!   `source_diagnostics`, `specification_diagnostics`,
-//!   `project_diagnostic_projection`), the typed execution results they
-//!   render (`dataset_result`, `callback`), a report's encoded rows
-//!   (`report_storage`) and the JSON wire form (`json_wire`).
-//! - **Schema.** The shipped schema closures (`shipped_schema`); the
-//!   bootstrap resource is embedded at build time.
+//! orchestrates a run.
 #![deny(unsafe_code)]
 #[cfg(windows)]
 #[allow(unsafe_code)]
@@ -79,8 +50,6 @@ pub mod typed_csv;
 pub mod canonical_path;
 pub mod file_configuration;
 mod file_metadata;
-// File descriptors and retained Windows handles are platform-selected
-// modules beneath one publication boundary.
 pub mod file_publication;
 pub mod file_resolver;
 pub mod file_resources;

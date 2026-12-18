@@ -1,5 +1,5 @@
-//! Report metadata owns immutable encoded table rows. Sharing a report never
-//! copies its cell objects or re-enters a source/host port.
+//! Sharing a report never copies its cell objects or re-enters a source/host
+//! port.
 use serde::{
     ser::{SerializeMap, SerializeSeq},
     Serialize, Serializer,
@@ -14,7 +14,6 @@ use yamaa_core::diagnostic::Diagnostic;
 use yamaa_core::json::{Map, Value};
 use yamaa_core::table::{TableAccess, ValueRef};
 
-/// Why a report could not be built from what an attempt observed.
 #[derive(Debug)]
 pub enum Error {
     UnsupportedOutcome,
@@ -85,15 +84,14 @@ impl Serialize for WireCell<'_> {
         map.end()
     }
 }
-/// Every record of `table`, in order, as report rows.
 pub fn encode_table<T: TableAccess>(table: &T) -> Result<Arc<RawValue>, Error> {
     let mut writer = RowWriter::default();
     writer.table(table)?;
     writer.finish()
 }
 
-/// Report rows written a table after another, in order: the rows of an
-/// input read by partition are written a partition at a time (#3830).
+/// The rows of an input read by partition are written a partition at a time
+/// (#3830).
 #[derive(Default)]
 pub struct RowWriter {
     bytes: Vec<u8>,
@@ -101,7 +99,6 @@ pub struct RowWriter {
 }
 
 impl RowWriter {
-    /// Write every record of `table`, after the records written before.
     pub fn table<T: TableAccess>(&mut self, table: &T) -> Result<(), Error> {
         use std::io::Write;
         let bytes = &mut self.bytes;
@@ -129,7 +126,6 @@ impl RowWriter {
         Ok(())
     }
 
-    /// The rows written, as one array.
     pub fn finish(mut self) -> Result<Arc<RawValue>, Error> {
         self.bytes
             .extend_from_slice(if self.rows == 0 { b"[]" } else { b"]" });
@@ -139,22 +135,20 @@ impl RowWriter {
     }
 }
 
-/// The rows of one table of a report, encoded whenever the report is
-/// serialized: from the table the run holds (#4187), or, for an input read
-/// by partition, from its held bytes (#3830). The report keeps no encoded
-/// copy of any record, and clones share what encodes them.
+/// Encoded whenever the report is serialized: from the table the run holds
+/// (#4187), or, for an input read by partition, from its held bytes. The
+/// report keeps no encoded copy of any record, and clones share what encodes
+/// them.
 #[derive(Clone)]
 pub struct Rows(Arc<dyn Fn() -> Result<Arc<RawValue>, Error> + Send + Sync>);
 
 impl Rows {
-    /// Rows that `encode` writes each time the report is serialized.
     pub fn deferred(
         encode: impl Fn() -> Result<Arc<RawValue>, Error> + Send + Sync + 'static,
     ) -> Self {
         Self(Arc::new(encode))
     }
 
-    /// The rows, encoded.
     fn encoded(&self) -> Result<Arc<RawValue>, Error> {
         (self.0)()
     }
@@ -192,9 +186,8 @@ impl fmt::Debug for ArtifactContent {
     }
 }
 
-/// The report's form of one diagnostic: phase, condition, rule,
-/// paths and context, with `source_span` and `operand_route` only when
-/// recorded, so an absent span stays distinct from a zero-width one.
+/// `source_span` and `operand_route` only when recorded, so an absent span
+/// stays distinct from a zero-width one.
 pub fn diagnostic_value(diagnostic: &Diagnostic) -> Value {
     let definition = diagnostic.definition();
     let mut object = Map::new();
@@ -246,10 +239,8 @@ pub fn diagnostic_value(diagnostic: &Diagnostic) -> Value {
     Value::Object(object)
 }
 
-/// The row blocks are private, validated JSON arrays. Metadata retains the
-/// existing reserved rows field; serialization supplies the immutable block.
-/// The report holds its diagnostics as typed records and renders them into
-/// the metadata it serializes.
+/// Metadata retains the existing reserved rows field; serialization supplies
+/// the immutable block.
 #[derive(Clone, Debug)]
 pub struct StoredReport {
     metadata: Value,
@@ -285,9 +276,6 @@ impl PartialEq for StoredReport {
     }
 }
 impl StoredReport {
-    /// Attach tables to metadata whose first node can record diagnostics.
-    /// Reject metadata without an object containing a nonempty `nodes` array
-    /// whose first entry is an object.
     pub fn with_tables(mut metadata: Value, tables: Vec<StoredTable>) -> Result<Self, Error> {
         metadata
             .get("nodes")
@@ -312,18 +300,13 @@ impl StoredReport {
             contents: Vec::new(),
         })
     }
-    /// Encode the `records` and the `content` of the artifact `content` names
-    /// only when the report is serialized (#3870).
     pub fn defer_content(&mut self, content: ArtifactContent) {
         self.contents.retain(|held| held.name != content.name);
         self.contents.push(content);
     }
-    /// The diagnostics the report records, in authored order.
     pub fn diagnostics(&self) -> &[Diagnostic] {
         &self.diagnostics
     }
-    /// Record `diagnostics` and render them into the report's diagnostics
-    /// and its node's.
     pub fn set_diagnostics(&mut self, diagnostics: Vec<Diagnostic>) {
         let rendered = Value::Array(diagnostics.iter().map(diagnostic_value).collect());
         self.metadata["diagnostics"] = rendered;
@@ -438,8 +421,6 @@ impl Serialize for ReportView<'_> {
         map.end()
     }
 }
-/// The artifacts, each deferred artifact's `records` and `content` encoded
-/// as it is serialized (#3870).
 struct ArtifactsView<'a> {
     artifacts: &'a Value,
     contents: &'a [ArtifactContent],
@@ -555,7 +536,7 @@ mod tests {
         )
     }
 
-    /// Frozen pre-migration wire expectations, independent of registry construction.
+    /// Wire expectations independent of registry construction.
     fn truth(name: &str) -> Value {
         let truth = crate::json_wire::decode(include_str!(
             "../tests/fixtures/diagnostic_literal_truth.json"

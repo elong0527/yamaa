@@ -130,6 +130,7 @@ fn a_record_template_resolves_cells_phases_and_the_schedule() {
     let column = resolved.cell(template, number).unwrap();
     assert_eq!(resolved.binding(column).stage, Stage::Column);
     assert_eq!(resolved.binding(column).templates, [template]);
+    // Checks: the column group, the two key checks, then the dataset check.
     let (group, missing_key, duplicate_keys, count) =
         (CheckId(0), CheckId(1), CheckId(2), CheckId(3));
     assert_eq!(resolved.check(missing_key).family, CheckFamily::KeyMissing);
@@ -234,6 +235,9 @@ fn a_grouped_filter_that_reads_a_window_runs_after_the_window_stage() {
 
 #[test]
 fn column_phase_cells_are_bound_per_driver_context() {
+    // The first template is driven by the primary input, the second by the
+    // secondary input. Both need Y in the column phase; only the second
+    // still needs X there.
     let plan = DatasetPlan::new_with_intermediates(
         SourceSchemas {
             primary: ints(&["ID", "V"]),
@@ -665,6 +669,9 @@ fn a_named_read_has_an_absence_site_unless_it_requires_a_match() {
     );
 }
 
+/// A value-level `mandatory` or `data_type` check selects its rows by a where
+/// column. When the column phase completes that column after the checked one,
+/// the check waits for it in the schedule, so the plan resolves.
 #[test]
 fn a_scoped_check_waits_for_a_where_column_the_column_phase_completes() {
     use crate::dataset::{RowScope, WhereClause};
@@ -881,6 +888,7 @@ fn every_node_carries_its_operation_and_every_relation_check_its_declaration() {
             assert_eq!(matches!(check.payload, CheckPayload::Keys), keys);
         }
     }
+    // The handler plan's named read carries the bound intermediate.
     let resolved = handler_plan().resolve().unwrap();
     let named = resolved.relations()[0].named.as_deref().unwrap();
     assert_eq!(named.identifier, "L");
@@ -956,6 +964,8 @@ fn binding(
 #[test]
 fn a_column_bound_per_driver_reads_each_rows_own_record() {
     use crate::dataset::ColumnScope::Template;
+    // V is bound once for SEC, reading its second field, and once for the
+    // primary, reading its second field: the same position in two inputs.
     let plan = driver_bindings_plan(vec![
         binding(Expression::Source(1), vec![1], Template),
         binding(Expression::Source(1), vec![2], Template),
@@ -1024,6 +1034,9 @@ fn a_whole_dataset_binding_reads_through_the_primary_port() {
 #[test]
 fn column_bindings_register_their_sites_one_binding_after_another() {
     use crate::dataset::ColumnScope::Template;
+    // The SEC binding answers an absent variable; the primary binding counts
+    // a missing `first_available`. Each binding's sites register in turn,
+    // whatever their kinds.
     let source = Expression::SourceBinding {
         source: Box::new(assign(1, Expression::Source(1))),
         absent: Some(Value::Int(0)),
@@ -1124,6 +1137,9 @@ fn a_run_polls_its_probe_once_at_every_checkpoint_of_its_schedule() {
     }
 }
 
+/// A run cancelled at any checkpoint ends cancelled, asks its probe no more
+/// and keeps nothing it built: no output, handler counts, verifications or
+/// template rows.
 #[test]
 fn a_run_cancelled_at_any_checkpoint_ends_cancelled_and_keeps_nothing() {
     for (plan, rows) in [

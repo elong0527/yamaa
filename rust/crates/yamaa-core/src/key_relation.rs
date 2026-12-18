@@ -132,6 +132,10 @@ mod tests {
         .unwrap()
     }
 
+    /// A declared key pairs every column it names, in declared order, and
+    /// selects nothing: a column the relation does not store, one the
+    /// current row has no column of, and an incomparable pair each fail at
+    /// the first such column; no key matches on no pair.
     #[test]
     fn a_declared_key_pairs_every_column_it_names() {
         let catalog = catalog();

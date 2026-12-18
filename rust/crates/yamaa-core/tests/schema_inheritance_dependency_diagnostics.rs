@@ -1701,6 +1701,7 @@ mod schema {
             assert!(descriptor
                 .check_constraints(&N::Text("a".into()))
                 .is_empty());
+            // A million scalars, which the retired step budget refused.
             assert!(descriptor
                 .check_constraints(&N::Text("a".repeat(1_000_000)))
                 .is_empty());
@@ -2092,6 +2093,7 @@ mod schema {
                 "root_class",
             )
             .unwrap();
+            // A complete 1.x document, normalized once its header is read.
             let raw = document(Authored::map(vec![("yamaa", Authored::text("1.0"))]));
             let normalized = schema.normalize_root(&raw).unwrap();
             let value = normalized

@@ -4,10 +4,6 @@
 use crate::file_resources::Error as ResourceError;
 use yamaa_core::resolver::Located;
 
-/// The path a finding shows for the file `written` names from the file
-/// `declaring`: the written path when it is rooted, else the declaring
-/// file's directory joined with it. Lexical: a declaring identity that names
-/// no rooted file has none.
 pub(crate) fn display_path(declaring: &str, written: &str) -> Result<String, ResourceError> {
     Ok(if is_absolute_spelling(written) {
         written.to_owned()
@@ -15,9 +11,6 @@ pub(crate) fn display_path(declaring: &str, written: &str) -> Result<String, Res
         format!("{}/{written}", directory(declaring)?)
     })
 }
-/// [`rebase`], refused as the resolver port refuses it: an identity that
-/// names no rooted file is an invalid path, and a location on a network share
-/// the entry is not on is outside the roots it reaches.
 pub(crate) fn rebased(layer: &str, entry: &str, written: &str) -> Result<String, ResourceError> {
     rebase(layer, entry, written).map_err(|unwritten| match unwritten {
         Unwritten::Unrooted => ResourceError::InvalidPath,
@@ -31,13 +24,10 @@ fn directory(identity: &str) -> Result<&str, ResourceError> {
         .filter(|_| is_absolute_spelling(identity))
         .ok_or(ResourceError::InvalidPath)
 }
-/// Lexical root test for declaring identities and authored spellings:
-/// `/`-rooted or drive-rooted (`X:/...`). These spellings are judged by
-/// the resource grammar, never by host path semantics: `Path::is_absolute`
-/// is host-dependent (on Windows a prefix-less root such as `/spec.yaml`
-/// is not absolute), so it rejects canonical declaring identities there
-/// and every parent, dictionary and cross-layer rebase fails as
-/// `InvalidPath` (see #2769). Mirrors the admission grammar in
+/// Spellings are judged by the resource grammar, never by host path semantics:
+/// `Path::is_absolute` is host-dependent (on Windows a prefix-less root such
+/// as `/spec.yaml` is not absolute), so it rejects canonical declaring
+/// identities there (see #2769). Mirrors the admission grammar in
 /// `yamaa_core::resource::written_path_failure`.
 fn is_absolute_spelling(path: &str) -> bool {
     path.starts_with('/')
@@ -46,29 +36,21 @@ fn is_absolute_spelling(path: &str) -> bool {
             && path.as_bytes()[1] == b':'
             && path.as_bytes()[2] == b'/')
 }
-/// Why [`rebase`] writes no path.
 #[derive(Debug, PartialEq, Eq)]
 enum Unwritten {
-    /// An identity that names no rooted file.
     Unrooted,
-    /// A location beside a layer on a network share the entry is not on: the
-    /// layer's root, that share, and the entry's root (FILE-4).
     Share { layer: String, entry: String },
 }
 /// Respell the path `written` that the layer `layer` declares so that it names
-/// the same location from the entry `entry` (LAYER-10). Lexical only:
-/// preparation never inspects or opens a study/output path.
+/// the same location from the entry `entry` (LAYER-10). Lexical only.
 ///
-/// Each identity's directory is one root and its segments: `/`, a drive
-/// (`C:`) or a network share (`//server/share`, D15) is one root. On the
-/// entry's root, the path is respelled relative to the entry's directory, a
-/// parent step at the root staying there (FILE-6). No relative path leaves
-/// the entry's root, so a location on another root is written whole, as
-/// LAYER-10 writes a location the entry cannot reach relatively: below `/` or
-/// a drive, its absolute path, which file resolution walks from that root.
-/// A location on another network share fails closed with both roots: no
-/// written path names a share (FILE-4), and a parent step through the entry's
-/// root would walk a local folder of the same name instead.
+/// `/`, a drive (`C:`) or a network share (`//server/share`, D15) is one root.
+/// A parent step at the root stays there (FILE-6). No relative path leaves the
+/// entry's root, so a location on another root is written whole: below `/` or
+/// a drive, its absolute path. A location on another network share fails
+/// closed with both roots: no written path names a share (FILE-4), and a
+/// parent step through the entry's root would walk a local folder of the same
+/// name instead.
 fn rebase(layer: &str, entry: &str, written: &str) -> Result<String, Unwritten> {
     let layer = rebase_directory(layer)?;
     let entry = rebase_directory(entry)?;
@@ -111,9 +93,8 @@ fn rebase(layer: &str, entry: &str, written: &str) -> Result<String, Unwritten> 
         result
     })
 }
-/// The root and segments of the directory that holds the file a declaring
-/// identity names. A network share is one root on every host: rebasing is
-/// lexical, and only a Windows walk gives an identity a share root.
+/// A network share is one root on every host: rebasing is lexical, and only a
+/// Windows walk gives an identity a share root.
 fn rebase_directory(identity: &str) -> Result<Vec<String>, Unwritten> {
     let mut segments =
         crate::file_resolver::split_rooted(identity, true).ok_or(Unwritten::Unrooted)?;
@@ -128,8 +109,6 @@ fn rebase_directory(identity: &str) -> Result<Vec<String>, Unwritten> {
     }
     Ok(segments)
 }
-/// A root as an identity spells it: `/` for the marker of `/`, otherwise the
-/// drive (`C:`) or the share (`//server/share`).
 fn root_name(root: &str) -> String {
     if root.is_empty() {
         "/".into()
@@ -137,10 +116,6 @@ fn root_name(root: &str) -> String {
         root.into()
     }
 }
-/// The finding for a layer whose relative path `written` names a location on
-/// a network share the entry is not on (LAYER-10): it names the layer, the
-/// path as the layer wrote it, and the roots of the layer and of the entry.
-/// Every other rebase, written or refused, has none.
 pub(crate) fn share_refusal(
     layer: &Located,
     entry: &Located,
@@ -162,9 +137,8 @@ pub(crate) fn share_refusal(
     .diagnostic()
     .ok()
 }
-/// Whether two roots are one. Windows names drives and shares
-/// case-insensitively; a host without them still compares a lexical drive or
-/// share root that way, and `/` equals only itself.
+/// Windows names drives and shares case-insensitively; a host without them
+/// still compares a lexical drive or share root that way.
 fn same_root(left: &str, right: &str) -> bool {
     left.eq_ignore_ascii_case(right) || crate::file_resources::same_spelling(left, right)
 }
@@ -195,11 +169,7 @@ mod spelling_tests {
 
     #[test]
     fn declaring_directory_accepts_canonical_identities_on_every_host() {
-        // Canonical declaring identities are `/`-rooted on every host.
-        // Judging them with `Path::is_absolute` rejects them on Windows,
-        // where a prefix-less root is not absolute, so every parent,
-        // dictionary and cross-layer rebase failed there as `InvalidPath`
-        // (see #2769).
+        // Canonical declaring identities are `/`-rooted on every host (see #2769).
         assert_eq!(directory("/spec.yaml").unwrap(), "");
         assert_eq!(directory("/layers/parent.yaml").unwrap(), "/layers");
         assert_eq!(directory("C:/study/spec.yaml").unwrap(), "C:/study");
@@ -312,8 +282,7 @@ mod spelling_tests {
 
     #[test]
     fn rebase_writes_a_location_on_another_root_whole_and_never_climbs_to_it() {
-        // Below `/` or a drive, the location is written as its absolute path
-        // (LAYER-10), which file resolution walks from that root.
+        // Below `/` or a drive, the location is written as its absolute path.
         for (layer, entry, written, rebased) in [
             (
                 "D:/std/spec.yaml",
@@ -353,10 +322,8 @@ mod spelling_tests {
                 "{layer} {entry} {written}"
             );
         }
-        // A location on a share is never respelled through the entry's root,
-        // where `../../server/share/...` would walk local folders of the same
-        // names, nor through another share: it fails closed with both roots,
-        // since no written path names a share (FILE-4).
+        // A location on a share fails closed with both roots, since no written
+        // path names a share.
         for (layer, entry, layer_root, entry_root) in [
             (
                 "//server/share/std/spec.yaml",
@@ -394,7 +361,6 @@ mod spelling_tests {
                 );
             }
         }
-        // Identities that name no rooted file are refused.
         for (layer, entry) in [
             ("relative/spec.yaml", "/study/spec.yaml"),
             ("/study/spec.yaml", "//server"),
