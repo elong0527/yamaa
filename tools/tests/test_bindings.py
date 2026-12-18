@@ -11,7 +11,6 @@ from tools.tests import support
 
 
 def load_edited(edit):
-    """Load bindings.yaml after replacing text in a temporary copy of it."""
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "bindings.yaml"
         path.write_text(edit(generator.DEFINITION.read_text(encoding="utf-8")))
@@ -82,7 +81,6 @@ class BindingsTests(unittest.TestCase):
         self.assertNotIn("issue_record", definition["python"])
         self.assertEqual(stub.count("def issues(self) -> Table: ..."), 4)
         self.assertIn("def member_issues(self, name: str) -> Table: ...", stub)
-        # The removed row alias is neither a definition key nor a type token.
         candidate = copy.deepcopy(definition)
         candidate["python"]["issue_record"] = "tuple<text>"
         with self.assertRaisesRegex(ValueError, "unknown Python definition keys"):

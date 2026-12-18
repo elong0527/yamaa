@@ -23,7 +23,6 @@ EXPECTED_HOSTS = {
 
 
 def observations(report):
-    """Validate finite/missing observations and preserve every exact input/result bit."""
     if report["schema_version"] != 2 or report["policy"] != "PortableLibmV1":
         raise ValueError("wrong assessment schema or numerical policy")
     result = {}
@@ -42,7 +41,6 @@ def observations(report):
 
 
 def compare(reports):
-    """Reject any sample-set, input, value, missingness or zero-sign difference."""
     if len(reports) < 2:
         raise ValueError("at least two reports are required")
     expected = observations(reports[0])
@@ -61,13 +59,11 @@ def compare(reports):
 
 
 def validate_hosts(hosts):
-    """Require one numerical report for each approved OS/architecture/interpreter."""
     if len(hosts) != len(EXPECTED_HOSTS) or set(hosts) != EXPECTED_HOSTS:
         raise AssertionError(f"incomplete or duplicate native matrix: {hosts}")
 
 
 def main():
-    """Require every OS/Python report and complete per-function samples before comparison."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     args = parser.parse_args()

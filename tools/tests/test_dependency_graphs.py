@@ -30,8 +30,7 @@ from tools.packaging.check_minimum_rust import minimum as minimum_rust
 from tools.paths import ROOT
 from tools.tests import support
 
-# Floors by interpreter in python/pyproject.toml. lxml's floor is the same on
-# every interpreter; the others split at CPython 3.15.
+# Floors by interpreter in python/pyproject.toml.
 EARLIER_FLOORS = {
     "lxml": "6.2.1",
     "pandas": "2.3.3",
@@ -46,8 +45,7 @@ PYTHON_315_FLOORS = {
     "pyarrow": "26.0.0",
     "pydantic": "2.14.0",
 }
-# The smallest checkout that a graph's preparation reads: a workspace with no
-# member to pin, a lock to drop and a Python project with no requirement.
+# The smallest checkout that a graph's preparation reads.
 SCRATCH_CHECKOUT = {
     "rust/Cargo.toml": (
         '[workspace]\nmembers = []\n\n[workspace.package]\nrust-version = "1.82"\n'
@@ -66,12 +64,10 @@ SCRATCH_CHECKOUT = {
 
 
 SEVEN_DAYS = 7 * 24 * 60 * 60
-# When a recorded lane starts: its clock reads this before its first command.
 LANE_START = datetime(2026, 12, 9, 6, 0, tzinfo=timezone.utc)
 
 
 def applicable(requirements, python):
-    """Specifiers by package for the requirements that apply on one interpreter."""
     selected = {}
     for line in requirements:
         requirement = Requirement(line)
@@ -386,14 +382,7 @@ class DependencyGraphsTests(unittest.TestCase):
     def lane_commands(
         self, source, destination, effect=None, youngest=None, environments=None
     ):
-        """Run a newest lane with each command recorded instead of run.
-
-        The youngest release the canonical lock ships was published at
-        `youngest` rather than at a time read from crates.io, under a seven-day
-        cooldown, and the clock reads LANE_START plus ten seconds for each
-        command already recorded. Each command's environment, as it was when
-        the command ran, is appended to `environments`.
-        """
+        """Run a newest lane with each command recorded instead of run."""
         commands = []
 
         def record(arguments, cwd, env):
@@ -440,10 +429,7 @@ class DependencyGraphsTests(unittest.TestCase):
         # which no fixture reader observes.
         two_days = 2 * 24 * 60 * 60
         cases = (
-            # No shipped release has a publication time: every command keeps
-            # the configured cooldown.
             ("no shipped release has a time", None, lambda index: None),
-            # Every shipped release is older than the cooldown.
             (
                 "every shipped release is older than the cooldown",
                 LANE_START - timedelta(seconds=SEVEN_DAYS),
@@ -510,7 +496,6 @@ class DependencyGraphsTests(unittest.TestCase):
         install = ("uv", "pip", "install", "--python", python, "--no-deps")
 
         def step(*prefix):
-            """The position of the one command that starts with prefix."""
             [index] = [
                 index
                 for index, (arguments, _) in enumerate(commands)
@@ -518,8 +503,6 @@ class DependencyGraphsTests(unittest.TestCase):
             ]
             return index
 
-        # The copy's own tools write the copy's notices from the resolved lock,
-        # before the extension and the R package are built from that graph.
         generate = (python, "-m", "tools.packaging.generate_third_party_notices")
         notices = step(*generate)
         self.assertEqual(

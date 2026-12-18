@@ -22,7 +22,7 @@ def without_displays(document):
     (DEFINE-25). A document carries at most one such element, the last child
     of `MetaDataVersion`, and declares the `arm` namespace exactly when it
     carries one (DEFINE-11); the rest validates against the Define-XML
-    schema. The installed Define suite takes the same step.
+    schema.
     """
     root = document.getroot()
     displays = root.findall(f".//{{{ARM}}}AnalysisResultDisplays")
@@ -92,7 +92,6 @@ class DefineStage(unittest.TestCase):
             xml_schema = etree.XMLSchema(
                 etree.parse(str(schemas / "define/2.1/define2-1-0.xsd"), parser)
             )
-            # The non-standard dataset's document, authored the same way.
             xml_schema.assertValid(
                 etree.parse(
                     str(

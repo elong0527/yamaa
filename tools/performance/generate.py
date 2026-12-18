@@ -32,18 +32,14 @@ FIRST_TREATMENT = datetime.date(2025, 1, 6)
 
 
 def _subject_id(number):
-    """`PERF-01-000001` for subject number 1, from an integer expression."""
     return pl.concat_str(pl.lit(f"{STUDY}-"), number.cast(pl.String).str.zfill(6))
 
 
 def _treatment_start(number):
-    """A subject's TRTSDT: one of 28 consecutive days, by subject number."""
     return pl.lit(FIRST_TREATMENT) + pl.duration(days=number % 28)
 
 
 def _mix(*terms):
-    """A well-spread integer in [0, 1,000,003) of the row's coordinates: a
-    linear combination, squared modulo a prime."""
     expression = pl.lit(0, pl.Int64)
     for term, factor in terms:
         expression = expression + (term + 1) * factor
@@ -52,7 +48,6 @@ def _mix(*terms):
 
 
 def adsl(subjects):
-    """One record per subject: STUDYID, USUBJID, TRTSDT, TRT01A."""
     number = pl.col("n")
     return pl.DataFrame({"n": pl.int_range(1, subjects + 1, eager=True)}).select(
         pl.lit(STUDY).alias("STUDYID"),
@@ -65,7 +60,6 @@ def adsl(subjects):
 
 
 def lb(subjects):
-    """`subjects` x 72 records with the 7 columns of an SDTM LB extract."""
     row = pl.col("r")
     number = row // ROWS_PER_SUBJECT + 1
     test = (row // len(DAYS)) % len(TESTS)
@@ -101,7 +95,6 @@ def lb(subjects):
 
 
 def vitals(rows):
-    """`rows` subjects with a height in cm and a weight in kg, for BMI."""
     number = pl.col("n")
     return pl.DataFrame({"n": pl.int_range(1, rows + 1, eager=True)}).select(
         pl.lit(STUDY).alias("STUDYID"),
@@ -114,7 +107,6 @@ def vitals(rows):
 
 
 def write(frame, path):
-    """Write `frame` to `path` as Parquet, creating its directory."""
     path.parent.mkdir(parents=True, exist_ok=True)
     frame.write_parquet(path)
     return path

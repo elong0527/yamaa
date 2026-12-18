@@ -28,8 +28,8 @@ def public_cases(checkout=ROOT):
         raw = read(path)
         if isinstance(raw, list):
             continue
-        # Objects in this directory are complete truth. A malformed report
-        # must fail rather than disappearing from discovered qualification.
+        # A malformed report must fail rather than disappearing from
+        # discovered qualification.
         report = reports.parse_report(json.dumps(raw))
         if report.example != path.stem:
             raise ValueError("authored report filename/example differs: " + path.name)
@@ -290,12 +290,7 @@ HOSTS = ("python", "r")
 
 
 def cli_run(directory, revision, owners):
-    """The command line's conformance run, bound to the installed owners.
-
-    It names this revision and the owners' Actions run, its binary prints the
-    owners' core version, and its own comparison with the expected files
-    passed every benchmark that the command line runs.
-    """
+    """The command line's conformance run, bound to the installed owners."""
     run = read(directory / "observed" / "run.json")
     inventory = read(directory / "inventory.json")
     if run.get("runtime") != "cli" or run.get("source_revision") != revision:

@@ -56,9 +56,6 @@ TAG = "yamaa-v1.0.0"
 
 
 class Repository(support.Repository):
-    """A git repository holding the core registry, a rule file, the release
-    identity and an empty exception list."""
-
     def __init__(self, root):
         super().__init__(root)
         self.write(REGISTRY, SOURCE)
@@ -73,14 +70,12 @@ class Repository(support.Repository):
         super().tag(name)
 
     def changes(self, compare, tag=TAG):
-        """`(manifest, element, what, breaking)` of each change since the tag."""
         return [
             (change.manifest, change.element, change.what, change.breaking)
             for change in compare(Tree(self.root, tag), Tree(self.root))
         ]
 
     def check(self):
-        """Run the check with this module's comparer alone."""
         output = io.StringIO()
         with (
             mock.patch.object(STABILITY, "COMPARERS", (SOURCES.__name__,)),

@@ -106,7 +106,6 @@ class RepositoryCatalog(unittest.TestCase):
             self.assertEqual(status, 0)
             evidence = json.loads(output.read_text(encoding="utf-8"))["evidence"]
         self.assertEqual(evidence["package_form"], "binary")
-        # The installed-checks command passes the form through.
         with (
             tempfile.TemporaryDirectory() as directory,
             patch.object(installed.subprocess, "run") as run,

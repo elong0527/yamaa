@@ -25,18 +25,12 @@ HERE = Path(__file__).resolve().parent
 
 BENCHMARKS = ROOT / "benchmarks"
 DESTINATION = ROOT / "docs/benchmark"
-# The gallery's prose is authored as a documentation page, beside the other
-# articles, rather than as a template buried with the generator: whoever
-# writes the overview edits it where the rest of the documentation lives. It
-# carries substitution placeholders, so MkDocs cannot render it on its own and
-# `exclude_docs` in mkdocs.yml keeps it out of the built site; the generated
-# docs/benchmark/index.md is the page readers see.
+# The gallery's prose carries substitution placeholders, so MkDocs cannot
+# render it on its own and `exclude_docs` in mkdocs.yml keeps it out of the
+# built site; the generated docs/benchmark/index.md is the page readers see.
 OVERVIEW = ROOT / "docs/articles/benchmark.md"
 # The review page is authored the same way, and only its status is generated.
 REVIEW_PAGE = ROOT / "docs/articles/benchmark-review.md"
-# The agent evaluation keeps each benchmark's prompts and its reference
-# solutions written without yamaa, keyed by benchmark directory name. The
-# dashboard shows them as assessment materials beside the comments.
 HARBOR = ROOT / "evaluations/harbor"
 # Most rules first, as evaluations/harbor/prompts/README.md defines the tiers.
 PROMPT_TIERS = (
@@ -46,23 +40,18 @@ PROMPT_TIERS = (
 )
 SOLUTION_FILES = ("result.R", "result.py", "result.sas")
 REPOSITORY = "https://github.com/elong0527/yamaa"
-# A review is a short survey, as on the Pilot 7 dashboards: fixed choices and
-# one free-text box. Submitting opens GitHub's new-discussion composer with the
-# answers filled in, so the static page holds no credentials; the reviewer
-# still selects Start discussion. Each review is its own discussion in the
-# General category, because only maintainers can start one in Comments, an
-# announcement category. A reviewer who agrees with every question approves the
-# benchmark, and a disagreement needs a comment.
+# Submitting opens GitHub's new-discussion composer with the answers filled
+# in, so the static page holds no credentials. Each review is its own
+# discussion in the General category, because only maintainers can start one
+# in Comments, an announcement category.
 REVIEW_URL = REPOSITORY + "/discussions/new?category=general"
 AGREEMENT = ("Agree", "Disagree")
 # A benchmark that declares review concerns in benchmark.yaml asks a third
 # question, the AI-assisted review.
 QUESTION_COUNTS = {2: ("two", "both", "either"), 3: ("three", "all three", "any")}
-# Submitting or skipping a review leaves for the queue page, which holds the
-# order and sends the reviewer on. It walks these gallery groups, so one dataset
-# type is reviewed together. Nobody assigns benchmarks, so the page spreads
-# reviewers itself. The form marks each benchmark done in the browser under this
-# key, and the queue page reads the same key.
+# The queue page walks these gallery groups, so one dataset type is reviewed
+# together. The form marks each benchmark done in the browser under this key,
+# and the queue page reads the same key.
 REVIEW_GROUPS = ("sdtm", "adam")
 REVIEW_QUEUE_URL = "review/next/"
 REVIEW_DONE_KEY = "yamaa-benchmark-reviewed:"
@@ -102,8 +91,6 @@ def benchmark_has_spec(benchmark):
 
 
 def linked_specs(spec):
-    """Return the files a spec names as its parent, as the fragments it
-    includes, or as input producers."""
     if not isinstance(spec, dict):
         return []
     parent = spec.get("parent")
@@ -196,10 +183,9 @@ def render_readme(text, source_url):
 
 
 def render_markdown_tokens(markdown, tokens, source_url):
-    """Render parsed Markdown with its links resolved against `source_url`.
-
-    Relative links and images point at the source folder on GitHub, and images
-    show as links, so a page never fetches anything when opened from disk.
+    """Relative links and images point at the source folder on GitHub, and
+    images show as links, so a page never fetches anything when opened from
+    disk.
     """
     for token in tokens:
         for child in token.children or []:
@@ -218,7 +204,6 @@ def render_markdown_tokens(markdown, tokens, source_url):
                     and not target.startswith(("#", "/"))
                 ):
                     child.attrSet(attribute, source_url + "/" + target)
-            # Keep generated pages self-contained: show image references as links.
             if child.type == "image":
                 child.type = "html_inline"
                 child.content = f'<a href="{escape(child.attrGet("src"))}">{escape(child.content or "Image")}</a>'
@@ -253,7 +238,6 @@ def fixture_files(directory):
 
 
 def read_csv(path):
-    # Decode for display without changing field values.
     with path.open(encoding="utf-8-sig", newline="") as stream:
         rows = list(csv.reader(stream, strict=True))
     if not rows:
@@ -307,8 +291,7 @@ def render_files(paths, group, benchmark, derived, labels):
     panes, widths, subjects = [], [], set()
     row_count = 0
     for index, path in enumerate(paths):
-        # Transport bytes are available in the source repository; the CSV
-        # companion is the reviewable data, so do not spend a pane on .xpt.
+        # The CSV companion is the reviewable data, so do not spend a pane on .xpt.
         if path.suffix.lower() == ".xpt":
             continue
         pane_id = f"{group}-file-{index}"
@@ -402,9 +385,7 @@ def render_files(paths, group, benchmark, derived, labels):
 
 
 def render_failure_section(error_path, edit_url):
-    """Render the expected-failure panel for a benchmark the run must reject.
-
-    The definition list carries only the stable facts; the full assertion,
+    """The definition list carries only the stable facts; the full assertion,
     including spec paths, lives in the collapsed raw YAML below it.
     """
     raw = error_path.read_text(encoding="utf-8")
@@ -455,7 +436,6 @@ def highlight_yaml(line):
 
 
 def describe_benchmark(benchmark):
-    """Return the README title and authored dataset type for the gallery."""
     source_url = REPOSITORY + "/blob/main/benchmarks/" + quote(benchmark.name)
     readme_path = benchmark / "README.md"
     readme_text = readme_path.read_text(encoding="utf-8")
@@ -477,12 +457,8 @@ def review_done_key():
 
 
 def render_review_form(name, questions, comment_hint, source_url):
-    """The survey: one fieldset per question, then a free-text box. The script
-    reads the labels, prompts and choices back from these elements to write
-    the discussion body, so each question is declared once. A question about
-    something the page shows elsewhere links to it; the AI-assisted review
-    lists its concerns under its prompt instead, with links resolved as the
-    README's are."""
+    """The script reads the labels, prompts and choices back from these
+    elements to write the discussion body, so each question is declared once."""
     discussions_url = (
         REPOSITORY + "/discussions?discussions_q=" + quote(f'"{name}" in:title')
     )
@@ -566,7 +542,6 @@ def benchmark_group(name):
 
 
 def render_groups(names):
-    """Count the same gallery groups used by the listing and jump links."""
     counts = {}
     for name in names:
         family = benchmark_group(name)
@@ -582,16 +557,13 @@ def render_groups(names):
 def curated_links(template_text):
     """Return the benchmark names the overview hand-picks.
 
-    The overview names a reading path. Those links outlive the directories
-    they point at unless something checks them, so `main` compares them
-    against the suite and a rename breaks the build instead of shipping a
-    dead link.
+    `main` compares them against the suite, so a rename breaks the build
+    instead of shipping a dead link.
     """
     return sorted(set(re.findall(r"\]\(([a-z0-9-]+)\.html\)", template_text)))
 
 
 def gallery_families(entries):
-    """Sort the entries into the gallery's groups, then its dataset types."""
     families = {key: {} for key in GROUP_NOTES}
     for name, title, category in entries:
         families[benchmark_group(name)].setdefault(category, []).append((name, title))
@@ -610,10 +582,6 @@ def review_queue(entries):
 
 
 def render_review_queue(entries, saved):
-    """The page that sends a reviewer to their next benchmark. It lists every
-    benchmark under review, the list a reviewer's place is a share of, and the
-    ones still short of the reviews that settle them, which the walk offers,
-    each with the reviewers it already has in this round, whom it skips."""
     names = review_queue(entries)
     reviews = saved["reviews"] if saved else []
     counted = review_status.tally(names, reviews)
@@ -645,10 +613,9 @@ def review_script(name):
 
 
 def render_review_status(entries, saved):
-    """The Status section of the review page, from the saved reviews. Each
-    reviewer's decision shows as soon as it is published, so the people running
-    the review can align on a disagreement without waiting for the benchmark to
-    settle."""
+    """Each reviewer's decision shows as soon as it is published, so the people
+    running the review can align on a disagreement without waiting for the
+    benchmark to settle."""
     if saved is None:
         return "Status is not available in this build."
     names = review_queue(entries)
@@ -706,9 +673,7 @@ def ordinal(number):
 def render_review_table(counted, skipped, categories):
     """Each benchmark's status, in HTML so `review-status.js` can filter it to
     the benchmarks reviewers need to align on. Each filter is named after a data
-    attribute of the rows, and offers the values the rows can hold. Each
-    decision links to its review, and Skips counts the reviewers who could not
-    judge the benchmark."""
+    attribute of the rows, and offers the values the rows can hold."""
     # A decision column for each review a benchmark needs, and one more for
     # each review past that, since a later decision can still mean rework.
     width = max(
@@ -788,10 +753,7 @@ def render_review_table(counted, skipped, categories):
 
 
 def render_reviewers(names, saved):
-    """Each reviewer of the benchmarks in `names`, with what they contributed in
-    every round: the benchmarks they reviewed, and their reviews by decision. A
-    review again after rework is one more review, not one more benchmark. The
-    reviewer with the most benchmarks comes first."""
+    """A review again after rework is one more review, not one more benchmark."""
     if saved is None:
         return "Reviewers are not available in this build."
     made = {}
@@ -829,8 +791,6 @@ def render_reviewers(names, saved):
 
 
 def render_review_page(entries, saved):
-    """The page that says what the review is for, who reviews, and how far it
-    has come."""
     names = review_queue(entries)
     template = Template(REVIEW_PAGE.read_text(encoding="utf-8"))
     result = template.substitute(
@@ -844,20 +804,9 @@ def render_review_page(entries, saved):
 def render_index(entries):
     """Render the gallery page linking every generated dashboard.
 
-    The page is Markdown, so MkDocs renders it inside the documentation site
-    with the same header, navigation, search, and palette as every other page;
-    only the dashboards themselves stay self-contained. Headings are Markdown
-    so they reach the table of contents, and the lists are written as HTML so
-    a title is escaped exactly once and the stylesheet can lay them out.
-
-    The overview table, jump links and listing share the same group order.
-    Each subsection holds one dataset type from the benchmark metadata,
-    including schema examples and specifications that must be rejected.
-
-    The overview above the listing is authored at `docs/articles/benchmark.md`
-    and reaches the reader on the same page as the benchmarks it describes.
-    Its totals are substituted from the directories rather than typed, and its
-    curated links are checked against the suite, so neither can go stale.
+    Headings are Markdown so they reach the table of contents, and the lists
+    are written as HTML so a title is escaped exactly once and the stylesheet
+    can lay them out.
     """
     families = gallery_families(entries)
     blocks, jumps = [], []
@@ -943,7 +892,6 @@ def benchmark_code(benchmark):
             if entry["environment"] is None:
                 opened = f"{spec}({json.dumps(entry['specification'])})"
             else:
-                # A project opens its listed specification by its domain name.
                 name = specification_name(benchmark / entry["specification"])
                 opened = (
                     f"{project}({json.dumps(entry['environment'])})"
@@ -956,12 +904,10 @@ def benchmark_code(benchmark):
 
 
 def slugify(text):
-    """An HTML id fragment: lower case, other characters run together as one hyphen."""
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
 def render_file_document(document_id, title, line_count, body, edit_url=None):
-    """One file in a material pane: its name, Edit link, and line count over its body."""
     edit = f'<a class="edit-button" href="{edit_url}">Edit</a>' if edit_url else ""
     return (
         f'<div class="material-document material-file" id="{document_id}" data-filename="{escape(title)}">'
@@ -971,7 +917,6 @@ def render_file_document(document_id, title, line_count, body, edit_url=None):
 
 
 def render_code_document(path, slug, title, edit_url=None):
-    """A code file with numbered lines, each one linkable as #code-<slug>-line-<n>."""
     return render_code_text(path.read_text(encoding="utf-8"), slug, title, edit_url)
 
 
@@ -990,11 +935,6 @@ def render_code_text(text, slug, title, edit_url=None):
 
 
 def render_prompt_document(path, tier, title, edit_url, source_url, text=None):
-    """A prompt reads as the request it is; the Edit link opens the raw file.
-
-    It renders under the README's rules: no raw HTML, links resolved against
-    the prompt's folder, and images shown as links.
-    """
     text = path.read_text(encoding="utf-8") if text is None else text
     markdown = MarkdownIt("commonmark", {"html": False}).enable("table")
     body = render_markdown_tokens(markdown, markdown.parse(text), source_url)
@@ -1008,11 +948,7 @@ def render_prompt_document(path, tier, title, edit_url, source_url, text=None):
 
 
 def render_material_pane(key, title, provenance, picker_label, documents):
-    """One tab's pane: a toolbar naming where it comes from over its documents.
-
-    `documents` is a list of (picker label, document id, document HTML); a
-    picker appears when there is more than one to choose from.
-    """
+    """`documents` is a list of (picker label, document id, document HTML)."""
     picker = ""
     if len(documents) > 1:
         options = "".join(
@@ -1033,10 +969,6 @@ def render_material_pane(key, title, provenance, picker_label, documents):
 
 
 def project_codelists(benchmark):
-    """The codelists a benchmark's root project file declares, or None.
-
-    A codelist source is inline or a path relative to the project file.
-    """
     candidate = benchmark / "project.yaml"
     if not candidate.is_file():
         return None
@@ -1057,13 +989,6 @@ def project_codelists(benchmark):
 
 
 def render_materials(benchmark, spec, document, code_snippets, edit_base):
-    """Tabs and panes for the assessment materials shown beside Comments.
-
-    None of them is under review: the mapping spec is generated from the YAML,
-    the yamaa code only runs it, and the prompts and the solutions written
-    without yamaa exist to run and score agent evaluations. A material a
-    benchmark lacks has no tab.
-    """
     materials = []
     sheets = mapping_doc.render_mapping_sheets(spec, document)
     if sheets:
@@ -1186,7 +1111,6 @@ def render_materials(benchmark, spec, document, code_snippets, edit_base):
 
 
 def render_benchmark(benchmark, previous=None, next=None):
-    """One benchmark's self-contained dashboard page, as ASCII bytes."""
     source_url = REPOSITORY + "/blob/main/benchmarks/" + quote(benchmark.name)
     edit_base = REPOSITORY + "/edit/main/benchmarks/" + quote(benchmark.name)
     readme_edit_url = edit_base + "/README.md"
@@ -1206,7 +1130,6 @@ def render_benchmark(benchmark, previous=None, next=None):
     )
     title, readme = render_readme(readme_text, source_url)
     spec_text = spec_path.read_text(encoding="utf-8")
-    # Parse metadata for labels and visual emphasis only; this does not execute the spec.
     spec = yaml.load(spec_text, Loader=UniqueKeyLoader)
     spec = spec if isinstance(spec, dict) else {}
     # A producer kept beside the entry publishes an expected artifact of its
@@ -1304,10 +1227,6 @@ def render_benchmark(benchmark, previous=None, next=None):
             metrics.append((len(outputs), "expected files", ""))
             output_caption = "Expected artifacts"
 
-    # What reviewers are asked to challenge, the task included: a short survey
-    # on the use case, the data structures and any concerns an AI-assisted review
-    # raised, where agreeing with every question approves the benchmark.
-    # Everything in the tabs beside Your review is background.
     if is_failure:
         questions = (
             (
@@ -1480,13 +1399,11 @@ def render_benchmark(benchmark, previous=None, next=None):
         script=(HERE / "dashboard.js").read_text(encoding="utf-8"),
         review_script=review_script("review-form.js"),
     )
-    # Stable bytes across machines, locales, time zones, and checkout locations.
-    # Character references also keep generated pages compatible with repository ASCII lint.
+    # Character references keep generated pages compatible with repository ASCII lint.
     return result.encode("ascii", "xmlcharrefreplace")
 
 
 def saved_reviews(output_dir):
-    """The reviews saved beside the page, or None when a build has none."""
     path = output_dir / "review" / review_status.DESTINATION.name
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
 

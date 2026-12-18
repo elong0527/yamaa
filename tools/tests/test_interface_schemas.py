@@ -1,8 +1,6 @@
 """The interface stability check's file-type schemas and grammars (#3030
-P-STAB-1, manifest 1): one test per kind of break against a release tag in a
-temporary repository, then additions, new and missing manifests, and this
-repository compared with itself. Nothing here reads the network or this
-repository's tags."""
+P-STAB-1, manifest 1), against a release tag in a temporary repository.
+Nothing here reads the network or this repository's tags."""
 
 import contextlib
 import copy
@@ -180,9 +178,6 @@ def save_json(root, path, document):
 
 
 class Repository(support.Repository):
-    """A git repository whose tag yamaa-v1.0.0 holds a JSON Schema, both
-    grammars and an empty exception list; the working tree starts the same."""
-
     def __init__(self, root, document=DOCUMENT):
         super().__init__(root)
         save_json(root, SCHEMA, document)
@@ -204,8 +199,6 @@ class Repository(support.Repository):
         write(self.root, path, yaml.safe_dump(document, sort_keys=False))
 
     def changes(self):
-        """Each change against the tag as (element, what, breaking), by
-        manifest."""
         changes = {}
         for change in SCHEMAS.compare(Tree(self.root, TAG), Tree(self.root)):
             changes.setdefault(change.manifest, []).append(
@@ -221,8 +214,6 @@ class Temporary(unittest.TestCase):
         self.directory = Path(directory.name)
 
     def repository(self, document=DOCUMENT, *, name="repo"):
-        """The repository, then its working tree's JSON Schema to edit and
-        save: the document, its named types and the fields of thing_class."""
         repo = Repository(self.directory / name, document)
         document = repo.document()
         definitions = document["$defs"]
@@ -341,8 +332,6 @@ class Inventories(Temporary):
 
 
 class Breaks(Temporary):
-    """One test per kind of break, each with the additions beside it."""
-
     def test_a_removed_or_renamed_field_or_class_breaks(self):
         repo, document, definitions, fields = self.repository()
         del fields["values"]
@@ -904,7 +893,6 @@ class Manifests(Temporary):
 
 
 def run_check(root):
-    """Run the check with this comparer alone, as the release at `root`."""
     output = io.StringIO()
     with (
         mock.patch.object(STABILITY, "COMPARERS", (SCHEMAS.__name__,)),

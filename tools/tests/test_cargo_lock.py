@@ -14,7 +14,7 @@ from tools.staging import engine_bundle
 
 
 def archive(path, entries, mode="w:gz"):
-    """Write (name, payload) entries; a str payload is a link's target."""
+    """A str payload is a link's target."""
     with tarfile.open(path, mode) as output:
         for name, value in entries:
             member = tarfile.TarInfo(name)
@@ -28,7 +28,6 @@ def archive(path, entries, mode="w:gz"):
 
 
 def packed(entries):
-    """The bytes of an xz tar of (name, payload) entries, as archive() writes."""
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "vendor.tar.xz"
         archive(path, entries, "w:xz")
@@ -93,7 +92,6 @@ class BundleArchiveTests(unittest.TestCase):
         ("yamaa-core", "0.5.0", False, []),
         ("parser", "1.0.0", True, []),
     ]
-    # The boundary crate, which both bindings depend on.
     BOUNDARY = [("yamaa-boundary", "0.5.0", False, [])]
     BINDINGS = {
         "python": [
@@ -105,7 +103,6 @@ class BundleArchiveTests(unittest.TestCase):
             ("yamaa-r", "0.5.0", False, ["extendr", "yamaa", "yamaa-boundary"]),
         ],
     }
-    # Each host's vendored crates, by directory, with their files.
     CRATES = {
         "python": {
             "parser-1.0.0": {"Cargo.toml": b""},
@@ -146,19 +143,16 @@ class BundleArchiveTests(unittest.TestCase):
             self.ENGINE + self.BOUNDARY + self.BINDINGS["python"] + self.BINDINGS["r"]
         )
         (self.workspace / "Cargo.lock").write_text(self.canonical)
-        # One selftest case, whose files each bundle stages in the facade.
         case = self.root / "benchmarks/case-one"
         (case / "expected").mkdir(parents=True)
         (case / "spec.yaml").write_text("domain: TEST\n")
         (case / "expected/out.csv").write_text("A\n1\n")
         (case / "README.md").write_text("prose\n")
         (self.root / "benchmarks/selftest.yaml").write_text("cases: [case-one]\n")
-        # The schema copies that the adapters embed, which each bundle carries.
         schema = self.workspace / "crates/yamaa-adapters/schema"
         (schema / "json").mkdir(parents=True)
         (schema / "schema_spec.yaml").write_text('version: "1.0"\n')
         (schema / "json/spec.schema.json").write_text("{}\n")
-        # And the closed Parquet profile that the adapters' reader embeds.
         profile = self.workspace / "crates/yamaa-adapters/profile"
         profile.mkdir()
         (profile / "parquet.toml").write_text("[levels]\n")
@@ -177,9 +171,7 @@ class BundleArchiveTests(unittest.TestCase):
         return files
 
     def entries(self, host, vendored=None, links=()):
-        """A host's source archive files: its bundle and a package file.
-
-        `links` are (name, target) links among the vendored crates."""
+        """A host's source archive files: its bundle and a package file."""
         layout = guard.LAYOUTS[host]
         entries = dict(guard.bundle_files(host, self.workspace))
         entries[layout.workspace + "Cargo.lock"] = lock_text(
@@ -239,7 +231,6 @@ class BundleArchiveTests(unittest.TestCase):
                     [staged + "expected/out.csv", staged + "spec.yaml"],
                 )
                 self.assertEqual(entries[staged + "expected/out.csv"], b"A\n1\n")
-                # And the schema copies in the adapters crate, with their bytes.
                 copies = layout.workspace + "crates/yamaa-adapters/schema/"
                 self.assertEqual(
                     {
@@ -438,7 +429,6 @@ class BundleArchiveTests(unittest.TestCase):
                 "schema/json/spec.schema.json differs from the checkout",
             ),
             ("src/rust/vendor-config.toml", b"[source]\n", "differs from the"),
-            # The Python bundle's manifest, with the wheels' stripping profile.
             (
                 "src/rust/Cargo.toml",
                 engine_bundle.workspace_manifest("python", self.workspace).encode(),
@@ -552,7 +542,6 @@ class BundleArchiveTests(unittest.TestCase):
 
 
 DIST = '\n[profile.dist]\ninherits = "release"\nstrip = "symbols"\n'
-# A stripping profile other than the wheels' one, which the R bundle keeps.
 SMALL = '\n[profile.small]\ninherits = "release"\nstrip = "symbols"\n'
 
 
@@ -672,7 +661,6 @@ class RLinkStepTests(unittest.TestCase):
             "# Link the target.\n"
             "\t# strip $(SHLIB)\n"
             "\tln -s target link\n"
-            # Other tools' commands that strip nothing.
             "\tinstall -d dir && ln -s target dir/link\n"
             "\tobjcopy -O binary $(SHLIB) yamaa.bin\n",
         )
@@ -683,7 +671,6 @@ class RLinkStepTests(unittest.TestCase):
             # A command in a recipe: strip, or R's own $(STRIP_SHARED_LIB).
             (recipe + "strip --strip-debug $(SHLIB)\n", "a recipe runs strip;"),
             (recipe + "$(STRIP_SHARED_LIB) $(SHLIB)\n", "a recipe runs $(STRIP_"),
-            # An option in PKG_LIBS or PKG_LDFLAGS, or in a variable they read.
             ("PKG_LIBS = $(RUST_LIB) -s\n", "-s strips"),
             ('PKG_LIBS = "$(RUST_LIB)" "-s"\n', "-s strips"),
             ("PKG_LIBS = $(RUST_LIB) -Wl,-s\n", "-Wl,-s strips"),
@@ -697,7 +684,6 @@ class RLinkStepTests(unittest.TestCase):
             # make's $(strip ...) is admitted, but not an option inside it.
             ("PKG_LIBS = $(strip -s)\n", "-s strips"),
             ("PKG_LIBS = $(strip -Wl,-s)\n", "-Wl,-s strips"),
-            # An option among a make function's arguments, or in quotes.
             ("PKG_LIBS = $(if $(DEBUG),,-s)\n", "$(DEBUG),,-s strips"),
             ("PKG_LIBS = $(if $(DEBUG),,-Wl,-x)\n", "$(DEBUG),,-Wl,-x strips"),
             ('PKG_LIBS = $(strip "-s")\n', "-s strips"),
@@ -705,7 +691,6 @@ class RLinkStepTests(unittest.TestCase):
             ('PKG_LIBS = -Wl,"-s"\n', "-Wl,-s strips"),
             # A linker option strips whatever a recipe links too.
             (recipe + "$(SHLIB_LINK) -o $(SHLIB) -Wl,-s\n", "a recipe runs -Wl,-s;"),
-            # Recipe tools that strip without the word strip.
             (recipe + "objcopy -g $(SHLIB)\n", "a recipe runs objcopy -g;"),
             (recipe + "$(OBJCOPY) -S $(SHLIB)\n", "a recipe runs $(OBJCOPY) -S;"),
             (
@@ -820,7 +805,6 @@ class RLinkStepTests(unittest.TestCase):
                 recipe + "time nohup nice command install -s $(SHLIB) yamaa.so\n",
                 "a recipe runs install -s;",
             ),
-            # One or more assignments, also after a launcher.
             (
                 recipe + "FOO=1 BAR= install -s $(SHLIB) yamaa.so\n",
                 "a recipe runs install -s;",
@@ -829,7 +813,6 @@ class RLinkStepTests(unittest.TestCase):
                 recipe + "env LC_ALL=C objcopy -x $(SHLIB)\n",
                 "a recipe runs objcopy -x;",
             ),
-            # Each shell keyword that a command follows.
             (
                 recipe + "if objcopy -g $(SHLIB); then :; fi\n",
                 "a recipe runs objcopy -g;",
@@ -872,8 +855,6 @@ class RLinkStepTests(unittest.TestCase):
                     ValueError, "^" + re.escape(f"src/Makevars.in: {problem}")
                 ):
                     guard.check_r_link("src/Makevars.in", text)
-        # The same words before another command, or before these tools without
-        # their strip options, are admitted.
         guard.check_r_link(
             "src/Makevars.in",
             recipe + "env FOO=1 ln -s target link\n"

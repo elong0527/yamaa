@@ -453,7 +453,6 @@ class TestClosedGrammarContracts(unittest.TestCase):
         cls.root = ROOT
 
     def contract_root(self, temp_dir, **replacements):
-        """Copy the grammars and rules into a root, applying replacements."""
         root = Path(temp_dir)
         shutil.copytree(self.root / "yaml" / "grammar", root / "yaml" / "grammar")
         shutil.copytree(self.root / "rules", root / "rules")
@@ -463,8 +462,6 @@ class TestClosedGrammarContracts(unittest.TestCase):
             self.assertIn(old, text)
             path.write_text(text.replace(old, new, 1))
         return root
-
-    # -- the grammar is one source -----------------------------------------
 
     def test_every_contract_has_valid_structure(self):
         self.assertEqual(OWNER_GRAMMAR_CHECKS.validate_grammar_contracts(self.root), [])
@@ -535,10 +532,6 @@ class TestClosedGrammarContracts(unittest.TestCase):
         self.assertIn("rules/text.md", errors[0])
         self.assertIn("the grammar block is not the one", errors[0])
 
-    # -- the vocabulary is one source --------------------------------------
-
-    # -- the file is machine-checkable -------------------------------------
-
     def test_a_production_may_not_name_an_undefined_symbol(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = self.contract_root(
@@ -570,8 +563,6 @@ class TestClosedGrammarContracts(unittest.TestCase):
             errors = OWNER_GRAMMAR_CHECKS.validate_grammar_contract(root, "expression")
         self.assertEqual(len(errors), 1)
         self.assertIn("defines no 'digits' to import", errors[0])
-
-    # -- each case is read in a declared context ----------------------------
 
     def test_the_expression_contexts_are_closed(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -726,8 +717,6 @@ class TestClosedGrammarContracts(unittest.TestCase):
         self.assertEqual(len(errors), len(OWNER_GRAMMAR_CHECKS.GRAMMAR_CONTRACTS))
         for error in errors:
             self.assertIn("missing machine-readable grammar", error)
-
-    # -- the R parser reads the same files ----------------------------------
 
     def test_the_r_runner_reads_the_same_contracts(self):
         stager = self.root / "tools" / "staging" / "stage_grammar_inputs.py"

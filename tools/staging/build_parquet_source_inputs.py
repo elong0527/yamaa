@@ -11,9 +11,6 @@ written here as an Arrow IPC message. No expected output is read or written;
 the suites specify their own values and findings. The Rust tests write the
 same inputs, among others, at test time
 (rust/crates/yamaa-application/tests/support/parquet_files.rs).
-
-Run explicitly to inspect the inputs:
-python -m tools.staging.build_parquet_source_inputs <new directory>
 """
 
 import argparse
@@ -93,7 +90,6 @@ class _Fields:
         return self
 
     def list(self, field, kind, items):
-        """A list of encoded elements of wire type `kind`."""
         self._header(field, 9)
         if len(items) < 15:
             self._bytes.append(len(items) << 4 | kind)
@@ -112,12 +108,10 @@ class _Fields:
 
 
 def _logical(member, value=None):
-    """A union holding `member`, of struct `value`."""
     return _Fields().struct(member, value or _Fields())
 
 
 def _timestamp(adjusted, unit):
-    """A TIMESTAMP logical type, adjusted to UTC or not, of TimeUnit `unit`."""
     value = _Fields().boolean(1, adjusted).struct(2, _logical(unit))
     return _logical(TIMESTAMP, value)
 
@@ -134,7 +128,6 @@ def _element(
     precision=None,
     logical=None,
 ):
-    """A SchemaElement."""
     element = _Fields()
     if physical is not None:
         element.i32(1, physical)
@@ -156,7 +149,6 @@ Leaf = namedtuple("Leaf", "path physical values definitions defined repetitions"
 
 
 def _flat(name, physical, values, repetition=OPTIONAL, **annotation):
-    """A leaf column of `values`, each None where missing."""
     element = _element(name, repetition, physical=physical, **annotation)
     present = [value for value in values if value is not None]
     if repetition == REQUIRED:
@@ -166,7 +158,6 @@ def _flat(name, physical, values, repetition=OPTIONAL, **annotation):
 
 
 def _text(name, values):
-    """A UTF8 STRING column of `values`, each None where missing."""
     values = [None if value is None else value.encode() for value in values]
     logical = _logical(STRING)
     return _flat(name, BYTE_ARRAY, values, converted=UTF8, logical=logical)
@@ -177,7 +168,6 @@ def _integer(name, value=1):
 
 
 def _group(name, children, logical=None):
-    """An OPTIONAL group of one present row holding `children`."""
     elements = [_element(name, OPTIONAL, children=len(children), logical=logical)]
     leaves = []
     for child_elements, child_leaves in children:
@@ -272,8 +262,6 @@ def _plain(physical, values):
 
 
 def _file(columns, rows, schema=None):
-    """One row group of `rows` rows of `columns`, each leaf in one page,
-    with the embedded Arrow schema `schema` if one is given."""
     elements, leaves = [], []
     for column_elements, column_leaves in columns:
         elements += column_elements
@@ -357,7 +345,6 @@ class _Flatbuffer:
         return at
 
     def vector(self, writers):
-        """A vector of offsets to the objects that `writers` write after it."""
         self._pad(4)
         at = len(self.data)
         self.data += struct.pack("<I", len(writers)) + bytes(4 * len(writers))
@@ -418,8 +405,6 @@ def _arrow_schema(name):
 
 
 def _ordered_sum():
-    """The original ordered-sum source in a Parquet container: text fields,
-    and the LBSTRESN result as a double."""
     original = ROOT / "benchmarks/adam-adlb-ordered-sum/input/lb.csv"
     with original.open(newline="", encoding="ascii") as stream:
         rows = list(csv.DictReader(stream))
@@ -435,7 +420,6 @@ def _ordered_sum():
 
 
 def inputs():
-    """Each input's name and bytes."""
     # A string payload that is not UTF-8, after a field the closed mapping
     # refuses or that holds a fractional second.
     invalid = _flat(

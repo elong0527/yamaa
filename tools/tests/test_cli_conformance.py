@@ -54,7 +54,6 @@ document = {
 sys.stdout.write(json.dumps(document) + "\\n")
 sys.exit(1)
 """
-# Runs every command and prints JSON that is no result document.
 NULL = """import sys
 if sys.argv[1:] == ["--version"]:
     sys.stdout.write("yamaa 0.0.0\\n")
@@ -62,8 +61,6 @@ if sys.argv[1:] == ["--version"]:
 sys.stdout.write("null\\n")
 sys.exit(0)
 """
-# Refuses every command as a usage error, with exit status 2: the command
-# could not run as asked.
 USAGE = """import sys
 if sys.argv[1:] == ["--version"]:
     sys.stdout.write("yamaa 0.0.0\\n")
@@ -71,7 +68,6 @@ if sys.argv[1:] == ["--version"]:
 sys.stderr.write("yamaa: run: missing PATH\\nrun 'yamaa --help' for usage\\n")
 sys.exit(2)
 """
-# Runs every command but prints text, not the JSON document asked for.
 TEXT = """import sys
 if sys.argv[1:] == ["--version"]:
     sys.stdout.write("yamaa 0.0.0\\n")
@@ -167,8 +163,6 @@ class CommandLineRunner(unittest.TestCase):
                 "error": None,
             },
         )
-        # A call with a project runs in its staged case and asks for JSON,
-        # whose document the record keeps in place of the standard output.
         [call] = self.record(output, "project")["calls"]
         case = output / "work/project"
         document = call["document"]
@@ -197,7 +191,6 @@ class CommandLineRunner(unittest.TestCase):
         self.assertTrue((case / "spec.yaml").is_file())
         self.assertFalse((case / "expected").exists())
         self.assertFalse((case / "benchmark.yaml").exists())
-        # A call without a project runs its specification in its own case.
         [call] = self.record(output, "plain")["calls"]
         self.assertEqual(call["arguments"], ["run", "spec.yaml"])
         document = call["document"]
@@ -250,10 +243,6 @@ class CommandLineRunner(unittest.TestCase):
         self.assertIn("output must be a fresh directory", result.stderr)
 
 
-# Runs every call, saves the specification's declared output, here the one
-# row `ROW`, and prints one result document naming what it was asked, the
-# file it read and the absolute path it saved, as a binary that reads 1.x
-# files does.
 SAVING = """import json, os, sys
 arguments = sys.argv[1:]
 if arguments == ["--version"]:
@@ -279,7 +268,6 @@ class CopiedCorpus(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name).resolve()
-        # A corpus of two benchmarks, whose expected output has the row 1.
         self.source = self.root / "source"
         for name in ("plain", "project"):
             (self.source / name / "expected").mkdir(parents=True)
@@ -299,13 +287,10 @@ class CopiedCorpus(unittest.TestCase):
         return binary
 
     def command(self, arguments):
-        """Run the command quietly; return its exit status."""
         with contextlib.redirect_stdout(io.StringIO()):
             return cli_conformance.main(arguments)
 
     def run_corpus(self, row, evidence=()):
-        """Run the command over the two benchmarks with a binary that saves
-        the row `row`; return its exit status and its output directory."""
         output = self.root / "output"
         status = self.command(
             [
@@ -346,7 +331,6 @@ class CopiedCorpus(unittest.TestCase):
         self.assertEqual(
             (run["source_revision"], run["evidence"]), ("test", "unit-run")
         )
-        # The comparator judged both runs against the expected files.
         inventory = json.loads((output / "inventory.json").read_text())
         self.assertEqual(
             {

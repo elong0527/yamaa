@@ -10,7 +10,6 @@ from tools.tests import support
 
 
 def selection(repository="full", **enabled):
-    """An authored expected decision, with every unmentioned flag disabled."""
     return {
         "repository": repository,
         "rust": False,
@@ -135,8 +134,8 @@ class AffectedLanes(unittest.TestCase):
                 )
 
     def test_an_unknown_event_cannot_silently_skip_qualification(self):
-        # ci.yml has no push trigger since release branches were dropped
-        # (#5240), so a push is as unknown as any other event.
+        # ci.yml has no push trigger (#5240), so a push is as unknown as any
+        # other event.
         for event in ("push", "unexpected"):
             with (
                 self.subTest(event=event),

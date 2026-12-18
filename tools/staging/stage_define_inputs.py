@@ -56,12 +56,7 @@ def stage_project(case: Path, target: Path, written: str):
 def stage_benchmarks(destination: Path):
     """Stage every benchmark declaring a Define call, with a JSON manifest.
 
-    Each case keeps its specifications, its project file, each parent
-    project file and the codelist files, analysis results files and section
-    specifications each lists, at their paths from the case, and its
-    independent ``expected/`` truth; the published tables are the expected
-    ones. The manifest carries the call and the expected error so hosts read
-    no YAML.
+    The manifest carries the call and the expected error so hosts read no YAML.
     """
     destination.mkdir()
     cases = []
@@ -104,9 +99,7 @@ def stage_benchmarks(destination: Path):
 
 def stage(destination: Path):
     destination.mkdir()
-    # The installed Define tests validate against the vendored CDISC schemas;
-    # they ship with the test fixtures since the reference submission package
-    # is not part of the current API.
+    # The installed Define tests validate against the vendored CDISC schemas.
     shutil.copytree(ROOT / "rust/tests/schemas", destination / "schemas")
     for name in CASES:
         original = ROOT / "benchmarks" / name

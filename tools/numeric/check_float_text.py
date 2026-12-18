@@ -13,7 +13,6 @@ from tools.paths import WORKSPACE
 
 
 def main():
-    """Replay the deterministic Rust sample and fail on any differing digit or sign."""
     output = subprocess.check_output(
         [
             "cargo",

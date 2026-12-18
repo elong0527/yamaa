@@ -66,7 +66,6 @@ def derive(lb, adsl):
         on=["STUDYID", "USUBJID"],
         how="left",
     ).with_columns(ADT=pl.col("LBDTC"))
-    # Baseline: the latest record on or before treatment start with a value.
     eligible = (pl.col("ADT") <= pl.col("TRTSDT")) & pl.col("AVAL").is_not_null()
     latest = pl.when(eligible).then(pl.col("ADT")).max().over(GROUP)
     rows = rows.with_columns(

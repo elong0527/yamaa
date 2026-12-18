@@ -88,7 +88,6 @@ class SourceReadObservation(Observation):
 
 
 def _expected_parquet(payload):
-    """Read committed artifact truth independently; this is no source-profile evaluator."""
     # Keep the read within this held-file boundary: the dataset reader can leave
     # Python-backed I/O running during interpreter shutdown on PyArrow 23.
     table = pq.ParquetFile(pa.BufferReader(payload)).read(use_threads=False)
@@ -115,28 +114,21 @@ class _FrozenModel(BaseModel):
 
 
 class ArtifactObservation(_FrozenModel):
-    """One published artifact exactly as the run rendered it."""
-
     name: str = Field(min_length=1)
     profile: Literal["csv", "parquet"]
     columns: tuple[str, ...]
     types: tuple[str, ...]
     row_count: int = Field(ge=0)
     # The CSV profile contract's complete bytes split on the U+000A terminator
-    # CSV-1 writes. A missing value and a quoted empty string render
-    # differently and are kept apart here; `content` below decides equality
-    # so that a newline inside a quoted field cannot make this split the
-    # deciding view. A parquet artifact carries one JSON document per
-    # record instead: PARQUET-4 denies parquet a byte guarantee, so its
-    # comparison runs over what the bytes read back as, and JSON keeps a
-    # missing value null rather than the empty string.
+    # CSV-1 writes; `content` below decides equality so that a newline inside
+    # a quoted field cannot make this split the deciding view. A parquet
+    # artifact carries one JSON document per record instead.
     records: tuple[str, ...]
     byte_length: int = Field(ge=0)
     # The rendered text of a CSV artifact, which is what a comparison
     # decides on: carrying it is what lets equality be the bytes themselves
     # rather than two identities that are only believed to stand for them.
-    # A parquet artifact carries the empty string: its comparison is the
-    # logical one `records` above encodes, never the bytes.
+    # A parquet artifact carries the empty string.
     content: str = ""
 
 
@@ -161,8 +153,6 @@ class SourceSpanObservation(_FrozenModel):
 
 
 class DiagnosticObservation(_FrozenModel):
-    """One structured failure in the shape the committed contracts use."""
-
     phase: str = Field(min_length=1)
     condition: str = Field(min_length=1)
     spec_paths: tuple[str, ...] = Field(min_length=1)
@@ -184,8 +174,6 @@ class DiagnosticObservation(_FrozenModel):
 
 
 class UnsupportedObservation(_FrozenModel):
-    """One valid declaration this engine does not execute yet."""
-
     operation: str = Field(min_length=1)
     spec_path: str = Field(min_length=1)
 
@@ -207,8 +195,6 @@ class NodeObservation(_FrozenModel):
 
 
 class ExampleReport(_FrozenModel):
-    """What one runtime observed running one example, and nothing more."""
-
     report_version: Literal["0.3.0-draft"] = REPORT_VERSION
     runtime: Literal["python", "r"] = RUNTIME
     backend: Literal["python", "rust"] = BACKEND
@@ -232,8 +218,6 @@ class ExampleReport(_FrozenModel):
 
 
 class ComparisonFinding(_FrozenModel):
-    """One difference between what an example committed and what ran."""
-
     kind: str = Field(min_length=1)
     detail: str = Field(min_length=1)
     expected: JsonValue = None
@@ -241,8 +225,6 @@ class ComparisonFinding(_FrozenModel):
 
 
 class ComparisonVerdict(_FrozenModel):
-    """Whether one report satisfies the artifacts its example committed."""
-
     example: str = Field(min_length=1)
     runtime: Literal["python", "r"] = RUNTIME
     backend: Literal["python", "rust"] = BACKEND
@@ -256,7 +238,6 @@ class ConformanceError(ValueError):
 
 
 def _records(payload: bytes) -> tuple[str, ...]:
-    """Split CSV profile bytes on the U+000A terminator written after each record."""
     text = payload.decode("utf-8")
     text = text.removesuffix("\n")
     return tuple(text.split("\n")) if text else ()
@@ -266,21 +247,17 @@ def _parquet_records(frame: pl.DataFrame) -> tuple[str, ...]:
     """Render one parquet artifact's logical content as canonical records.
 
     PARQUET-4 denies parquet a byte guarantee and requires the comparison to
-    run over what the bytes read back as: the same field names in
-    the same order, the same logical types, the same rows in the same order,
-    the same nulls, and the same values. One JSON document per record keeps
+    run over what the bytes read back as. One JSON document per record keeps
     every value distinct from its text rendering: a missing value is null
     rather than the empty string, and a float renders through repr, the
     shortest text its bits round-trip through, so bit-identical DOUBLEs
-    compare equal and only then. The logical types ride alongside rather
-    than inside the records, compared field for field.
+    compare equal and only then.
     """
 
     def canonical(value: object) -> JsonValue:
         if value is None:
             return None
         if isinstance(value, float):
-            # json.dumps renders floats with repr: shortest round-trip text.
             return value
         if isinstance(value, (datetime.date, datetime.datetime, datetime.time)):
             return value.isoformat()
@@ -310,7 +287,6 @@ def _finding(
 
 
 def expected_kind(example: str | Path) -> Literal["positive", "negative"]:
-    """Say which committed artifact an example is judged against."""
     contract = Path(example) / EXPECTED_DIR / ERROR_CONTRACT
     return "negative" if contract.is_file() else "positive"
 
@@ -319,7 +295,6 @@ def _record_findings(
     observation: ArtifactObservation,
     committed: tuple[str, ...],
 ) -> list[ComparisonFinding]:
-    """Say where one artifact's records first differ from the committed ones."""
     produced = observation.records
     findings: list[ComparisonFinding] = []
     if committed and produced and committed[0] != produced[0]:
@@ -357,15 +332,9 @@ def _artifact_findings(
     observation: ArtifactObservation,
     payload: bytes,
 ) -> tuple[ComparisonFinding, ...]:
-    """Compare one artifact, then say where it first differs.
-
-    A CSV artifact compares byte for byte under the csv profile's byte
-    guarantee; when the records agree but the bytes do not, the bytes decide.
-    A parquet artifact has no byte guarantee, so its comparison is the
-    logical one PARQUET-4 requires: the committed bytes are read back
-    through the closed parquet profile and compared on field names in order,
-    logical types, row order, nulls, and values, never as bytes.
-    """
+    """A CSV artifact compares byte for byte under the csv profile's byte
+    guarantee. A parquet artifact has no byte guarantee, so its comparison is
+    the logical one PARQUET-4 requires."""
     if observation.profile == "parquet":
         frame, committed_types = _expected_parquet(payload)
         findings: list[ComparisonFinding] = []
@@ -556,10 +525,9 @@ def compare_example(
 ) -> ComparisonVerdict:
     """Judge one finished report against the artifacts its example committed.
 
-    This is the only half that reads `expected/`, and it reads a report
-    rather than an engine. Nothing here normalizes: column order, record
-    order, a missing value, and a quoted empty string are compared as
-    rendered, and the artifact verdict is the complete bytes.
+    Nothing here normalizes: column order, record order, a missing value,
+    and a quoted empty string are compared as rendered, and the artifact
+    verdict is the complete bytes.
 
     COLUMN-14 requires a run to report every declared handler path. The counts
     themselves become a comparison only when a caller states them, because
@@ -727,5 +695,4 @@ def parse_report(text: str) -> ExampleReport:
 
 
 def read_report(path: str | Path) -> ExampleReport:
-    """Read this exact complete protocol; never silently upgrade missing observations."""
     return parse_report(Path(path).read_text(encoding="utf-8"))

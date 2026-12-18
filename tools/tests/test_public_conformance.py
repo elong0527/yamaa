@@ -32,8 +32,7 @@ METADATA = "lifecycle: draft\nstandard: TEST\ndomain: TEST\n"
 
 @functools.cache
 def corpus_plan():
-    """The plan of this repository's benchmarks, made once for the tests that
-    read it; none of them changes it."""
+    """Made once for the tests that read it; none of them changes it."""
     return judge.plan(ROOT / "benchmarks")
 
 
@@ -107,7 +106,6 @@ class PublicConformance(unittest.TestCase):
         self.example = judge.plan(self.fixtures)["examples"][0]
 
     def saved(self, *names):
-        """The build's save wrote `names` in this order beside the candidate."""
         self.build["paths"] = list(names)
 
     def verdict(self):
@@ -370,8 +368,6 @@ class PublicConformance(unittest.TestCase):
                 named_output(output, written)
 
     def test_retired_adapter_csv_mutations_cannot_pass_public_conformance(self):
-        # Preserve the independent corruption controls from the retired
-        # adapters/test_conformance.py: cell, header, row order and row count.
         # Mutating either saved output or expected truth must fail even when
         # the separately observed public table is otherwise unchanged.
         truth = self.case / "expected/result.csv"
@@ -492,9 +488,9 @@ class PublicConformance(unittest.TestCase):
             "rule": "COLUMN-6",
             "context": {"cycle": ["A", "B", "A"]},
         }
-        # Original c7b88a4f reports this independent forward reference beside
-        # the cycle in negative-adlb-computed-param. A partial error contract
-        # cannot stand in for exhaustive independently authored report truth.
+        # This independent forward reference is reported beside the cycle in
+        # negative-adlb-computed-param. A partial error contract cannot stand
+        # in for exhaustive independently authored report truth.
         independent = {
             "phase": "validation",
             "condition": "forward_reference",
@@ -725,9 +721,8 @@ class PublicConformance(unittest.TestCase):
         import pyarrow as pa
         import pyarrow.parquet as pq
 
-        # Retain the retired TestParquetGolden primary and its AGE=99,
-        # renamed-column, float-type and empty-table probes, and apply the
-        # same probes, COUNT=2 included, to an independently written report.
+        # The primary's AGE=99, renamed-column, float-type and empty-table
+        # probes apply, COUNT=2 included, to an independently written report.
         primary_truth = ROOT / "benchmarks/schema-parquet/expected/adsl.parquet"
         (self.case / "spec.yaml").write_text(
             'yamaa: "1.0"\ntype: spec\n'
@@ -1569,7 +1564,6 @@ class CommandLineJudgement(unittest.TestCase):
         self.assertIn(finding, result["findings"])
 
     def fail_negative(self):
-        """Make the benchmark a negative whose one run failed as expected."""
         (self.case / "expected/result.csv").unlink()
         (self.work / "result.csv").unlink()
         (self.case / "expected/error.yaml").write_text(

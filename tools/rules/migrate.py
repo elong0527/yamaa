@@ -1,14 +1,7 @@
 """Summarize the card language a pull request changes, for review.
 
 A change to a card's title or statement changes the language and needs the
-maintainer's approval (``rules/README.md``). One subcommand:
-
-``statements --base REF``
-    List the cards whose title or statement was added, changed or removed
-    since ``REF``: the language a reviewer approves.
-
-For example: ``python -m tools.rules.migrate statements --base
-origin/main``.
+maintainer's approval (``rules/README.md``).
 """
 
 import argparse
@@ -31,7 +24,6 @@ def _card_block(card):
 
 
 def statement_report(base, current, ref):
-    """Markdown listing every card title and statement changed since ``ref``."""
     before = {}
     for card in base.all_cards():
         before.setdefault(card.id, card)

@@ -1,12 +1,8 @@
 """The one reader of Rust source that the repository's tools share.
 
-``rust_tokens`` finds every comment, character literal and string literal of
-Rust source, as the Rust reference's lexical grammar defines them: line and
-nested block comments, character and byte literals with their escapes, and
-plain, byte, C and raw strings. The guards under ``tools/validation`` and the
-generators under ``tools/packaging`` all read Rust through it, so a bracket
-or a comment marker inside a literal never counts as code in one tool and as
-text in another.
+The guards under ``tools/validation`` and the generators under
+``tools/packaging`` all read Rust through it, so a bracket or a comment marker
+inside a literal never counts as code in one tool and as text in another.
 """
 
 import re
@@ -27,7 +23,6 @@ ESCAPES = {
 
 
 def decode_rust_string(source: str) -> str:
-    """Decode ordinary Rust escapes without changing unescaped Unicode."""
     result = []
     offset = 0
     while offset < len(source):
@@ -97,7 +92,6 @@ def literal(source: str, offset: int) -> tuple[str, int, str | None] | None:
 
 
 def literal_end(source: str, offset: int) -> int | None:
-    """The offset just past the literal that starts at ``offset``, else None."""
     if source[offset] not in LITERAL_STARTS:
         return None
     found = literal(source, offset)
@@ -167,7 +161,6 @@ def blank(source: str, tokens: list, kinds: set[str]) -> str:
 
 
 def strip_comments(source: str) -> str:
-    """The source with its comments spaced out and its literals kept."""
     return blank(source, list(rust_tokens(source)), {"comment"})
 
 
@@ -178,10 +171,7 @@ def strip_literals(source: str) -> str:
 
 
 def balanced(code: str, start: int, opening: str, closing: str) -> int | None:
-    """The offset just past the bracket that closes the one at ``start``.
-
-    A literal in ``code`` is skipped whole, so its brackets never count.
-    """
+    """A literal in ``code`` is skipped whole, so its brackets never count."""
     depth = 0
     index = start
     while index < len(code):
@@ -202,7 +192,6 @@ def balanced(code: str, start: int, opening: str, closing: str) -> int | None:
 
 
 def closed(code: str, start: int, opening: str, closing: str) -> int:
-    """As ``balanced``, for a reader that refuses an unclosed bracket."""
     end = balanced(code, start, opening, closing)
     if end is None:
         raise ValueError(f"unclosed {opening!r} in Rust source")
@@ -237,8 +226,7 @@ def cfg_test_items(code: str) -> list[tuple[int, int]]:
     """The offsets of every item that a test gate compiles for tests only.
 
     ``code`` is Rust source with its comments and literals spaced out, so only
-    real brackets count. A gated item follows its attributes and ends at its
-    closing brace or, without a body, at its semicolon.
+    real brackets count.
     """
     regions = []
     offset = 0

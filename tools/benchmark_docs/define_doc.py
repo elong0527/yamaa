@@ -1,10 +1,8 @@
 """Render authored Define-XML metadata as resolved tables for human review.
 
 The tables take the columns of the CDISC Define-XML 2.1 stylesheet
-(define2-1.xsl), so a reviewer reads the document as a submission's define.xml
-reads in a browser: the datasets with their keys, then each dataset's
-variables. As there, a Role column appears only for a dataset whose variables
-declare roles.
+(define2-1.xsl). As there, a Role column appears only for a dataset whose
+variables declare roles.
 """
 
 import html
@@ -344,8 +342,6 @@ def render_define(text, prefix):
     """Return a readable Define-XML view, or None for other/malformed XML.
 
     Read the authored XML only: no stylesheet, external entity or engine runs.
-    The caller keeps the original source available, including metadata outside
-    the resolved variable and value-level tables.
     """
     try:
         root = ET.fromstring(text)

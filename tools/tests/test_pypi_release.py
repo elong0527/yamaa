@@ -22,7 +22,6 @@ FILES = "https://files.pythonhosted.org/packages/0a/1b/"
 
 
 def example_name(asset, identity):
-    """A file name the asset can have, with an example platform version."""
     return (
         asset.file.replace("<Python version>", identity.python)
         .replace("<R version>", identity.r)
@@ -38,7 +37,6 @@ def release(identity):
 
 
 def packages(identity):
-    """The Python packages of the release, which PyPI receives."""
     files = release(identity)
     return {
         name: files[name]
@@ -53,11 +51,8 @@ def packages(identity):
 class Services:
     """A GitHub release and a PyPI version, answering as gh and PyPI answer.
 
-    `assets` maps each release asset's name to its bytes; `served` maps each
-    file that PyPI lists for the version to its bytes, or is None when PyPI
-    has no such version. Both services list digests that are wrong for every
-    file, which the check never reads. A request that neither service answers
-    fails the test.
+    `served` is None when PyPI has no such version. Both services list digests
+    that are wrong for every file, which the check never reads.
     """
 
     def __init__(self, identity, assets, served):
@@ -148,8 +143,6 @@ class PypiComparison(unittest.TestCase):
         sdist = list(expected)[-1]
         without_sdist = {name: expected[name] for name in list(expected)[:-1]}
         other_wheel = f"yamaa-{CANDIDATE.python}-cp313-abi3-win_amd64.whl"
-        # The R packages, the command-line archives and the conformance
-        # archive, which PyPI does not receive.
         others = sorted(set(release(CANDIDATE)) - set(expected))
         self.assertEqual(
             len(others),

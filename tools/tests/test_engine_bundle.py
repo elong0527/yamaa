@@ -16,7 +16,6 @@ from tools.staging import engine_bundle as bundle
 from tools.tests import support
 
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
-# Where each bundle stages the selftest cases that the facade embeds.
 SELFTEST = "crates/yamaa/selftest/"
 
 
@@ -264,7 +263,6 @@ class SourceTests(unittest.TestCase):
                 with self.subTest(text=text):
                     with self.assertRaisesRegex(ValueError, message):
                         bundle.workspace_manifest("r", workspace)
-                    # The Python bundle keeps the profiles as they are written.
                     bundle.workspace_manifest("python", workspace)
 
     def test_member_manifests_leave_out_their_dev_dependencies_as_one_block(self):
@@ -374,8 +372,6 @@ class SourceTests(unittest.TestCase):
                     "profile/parquet.toml",
                 ],
             )
-            # Only the YAML modules and JSON Schemas that the table embeds,
-            # and the profile's TOML data.
             for name, refusal in (
                 ("schema/schema_spec.yaml~", "unreviewed embedded schema file"),
                 ("profile/parquet.json", "unreviewed embedded profile file"),
@@ -634,7 +630,6 @@ class StagingTests(unittest.TestCase):
             # `cargo package --list` creates no target directory in the stage.
             target = Path(options["env"]["CARGO_TARGET_DIR"])
             self.assertFalse(target.is_relative_to(options["cwd"]))
-            # A second build never overwrites the first archive.
             with self.assertRaises(FileExistsError):
                 bundle.python_archive(output)
 

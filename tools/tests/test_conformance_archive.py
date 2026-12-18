@@ -58,8 +58,6 @@ class Archives(unittest.TestCase):
         return archives.write(self.root / "out", self.root)
 
     def rewrite(self, path, change):
-        """Rewrite an archive's entries through `change`, which takes and returns
-        a list of (ZipInfo, payload)."""
         with zipfile.ZipFile(path) as source:
             entries = [(entry, source.read(entry)) for entry in source.infolist()]
         with zipfile.ZipFile(path, "w") as target:

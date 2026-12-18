@@ -22,7 +22,6 @@ ENTRY = f"{DECLARED.as_posix()}: allowed to cite D-next until #4844"
 
 
 def cited(path, line=3):
-    """The check's finding on the citation at `line` of `path`."""
     return (
         f"{path.as_posix()}:{line}: cites D-next, a decision the log has not numbered"
     )
@@ -35,8 +34,6 @@ class ReleasedNotes(unittest.TestCase):
         self.directory = directory.name
 
     def tree(self, files, release='version = "0.9.0"\n'):
-        """A fresh repository root that declares `release` and holds `files`,
-        a path to its text each."""
         root = Path(tempfile.mkdtemp(dir=self.directory))
         for path, text in {DECLARATION: release, **files}.items():
             write(root, path, text)

@@ -6,8 +6,7 @@ A run's output and its declared run report are the compared tables, and a
 successful build's save() returns the absolute paths of those declared files in
 publication order, the report first (D38, OUTPUT-10). The runners record each
 path relative to the case's root, so every lane's records read the same on
-every machine, container and operating system. R holds a declared integer as a
-plain double, which must equal that integer exactly. The command line's records
+every machine, container and operating system. The command line's records
 hold no typed view, so the files its runs saved and the issues they printed
 are judged by the same criteria.
 """
@@ -40,8 +39,6 @@ RESOLVED_REASON = "reference-only resolved specification until cutover (#1973.14
 REPORT_INTS = {"COUNT", "TOTAL"}
 # R doubles hold every integer up to this magnitude exactly.
 EXACT_DOUBLE = 2**53
-# Why the command line runs no benchmark whose project supplies project
-# functions: the binary cannot call Python or R code (#3030 section 2.3).
 CLI_FUNCTION_EXCLUSION = (
     "the command line's conformance runs start no interpreter worker, so a "
     "specification that calls a project function fails before it reads data "
@@ -133,7 +130,6 @@ def cli_plan(case, entries, excluded):
 
 
 def json_round_trippable(value):
-    """True when a parsed document survives JSON serialization unchanged."""
     if value is None or isinstance(value, (str, bool, int)):
         return True
     if isinstance(value, float):
@@ -149,9 +145,7 @@ def json_round_trippable(value):
 
 
 def reads_a_field_or_literal(derivation):
-    """Whether a derivation reads one qualified input field or is a literal.
-
-    An expression field holds grammar text, where a bare name is a reference
+    """An expression field holds grammar text, where a bare name is a reference
     and quoted text a literal, or a YAML number, Boolean or null literal
     (EXPR-5).
     """
@@ -166,8 +160,7 @@ def key_order_texts(document):
 
     Eligible documents have no `rows`, `parent` or `include`, at least two keys,
     and every key column reading one input field or a literal, so key columns
-    may be declared in any order (COLUMN-5, OUTPUT-1, OUTPUT-2). The texts
-    keep the document's header.
+    may be declared in any order (COLUMN-5, OUTPUT-1, OUTPUT-2).
     """
     if (
         not isinstance(document, dict)
@@ -401,8 +394,7 @@ def declarations(path, active=()):
 
 def chain(path, active=()):
     """The layers of the composition whose entry is `path`, each as its path
-    and data, in contribution order: at each layer its parent chain, then the
-    fragments it includes, in order, then the layer itself (LAYER-3)."""
+    and data, in contribution order (LAYER-3)."""
     if path.resolve() in active:
         raise ValueError("cyclic declarations")
     data = load_yaml(path)
@@ -685,10 +677,6 @@ def unordered_report(tables):
 
 
 def build_difference(reference, variant, unordered_report_rows=False):
-    """None when two builds are metamorphically equal, else the difference.
-
-    A key-order variant compares its run report's rows without their order.
-    """
     reference_issues, variant_issues = reference["issues"], variant["issues"]
     if not reference_issues and not variant_issues:
         tables = reference["tables"], variant["tables"]
@@ -716,9 +704,7 @@ def build_difference(reference, variant, unordered_report_rows=False):
 
 
 def judge_metamorphic(example, runtime, record, expectations):
-    """Compare an example's variant builds against their reference builds.
-
-    Records written before the metamorphic checks existed carry no
+    """Records written before the metamorphic checks existed carry no
     "variants" list; those are reported as not judged rather than failed.
     """
     outcome = {
@@ -841,8 +827,7 @@ def judge_repeats(builds):
     It must say so in its private observations, reproduce the first run's
     issues, typed public tables, save outcome and saved paths, and leave every
     saved file byte for byte as the first run saved it, so the saved bytes
-    judged against the authored truth below are both runs' bytes. A finding
-    names the first differing value or the changed files.
+    judged against the authored truth below are both runs' bytes.
     """
     findings = []
     for build in builds:
@@ -897,9 +882,6 @@ def declared_paths(specification, output):
 
 
 def uncompared_truth(example, case):
-    """The expected files that no domain runner's record is compared with,
-    each with its reason: a resolved specification, and a Define benchmark's
-    documents and its expected Define failure."""
     entries = []
     if (case / "expected/spec_resolved.yaml").exists():
         entries.append({"artifact": "spec_resolved.yaml", "reason": RESOLVED_REASON})
@@ -958,9 +940,6 @@ def missing_validation_paths(want, issues):
 
 
 def saved_file_findings(truth, candidate, declared, expected_types, expected):
-    """What differs between one saved file and its independent truth: CSV
-    bytes compare exactly; Parquet compares its logical schema, then its
-    logical table, `expected`."""
     if not candidate.is_file():
         return [f"save did not publish {declared}"]
     if truth.suffix == ".csv" and candidate.read_bytes() != truth.read_bytes():
@@ -1065,9 +1044,6 @@ def compare_example(example, runtime, record, fixtures, observed, expectations=N
                 }
             )
         if want.get("phase") == "validation":
-            # expected/error.yaml is independent diagnostic truth. Keep the
-            # complete-path controls here, against observations from actual
-            # installed public hosts.
             missing = missing_validation_paths(want, issues)
             if missing:
                 result["findings"].append({"missing_validation_paths": missing})
@@ -1158,8 +1134,7 @@ def compare_example(example, runtime, record, fixtures, observed, expectations=N
 
 def cli_unexpected_saves(case, observed, call):
     """What a failed command-line run saved besides its declared report, the
-    one file a failed run writes (PROJECT-12): each other path it lists, and
-    its declared output when that file exists in the staged case."""
+    one file a failed run writes (PROJECT-12)."""
     specification = call["specification"]
     try:
         _, output = declarations(case / specification)
@@ -1178,13 +1153,7 @@ def compare_cli_example(example, record, fixtures, observed):
 
     The command line holds no typed host view and runs each call once, with
     no metamorphic variant, so the files its runs saved and the issues they
-    printed are judged, by the criteria the hosts' records meet. Each run of
-    a positive, and each domain build of a Define benchmark, exits 0 with
-    the status `succeeded`, reports no issue and saves its declared report,
-    then its output, whose bytes match the expected files: CSV exactly,
-    Parquet logically. Each run of a negative exits 1, the first issue
-    matches `expected/error.yaml`, and no run saves more than the report
-    that a failed run writes (PROJECT-12).
+    printed are judged, by the criteria the hosts' records meet.
     """
     result = {
         "example": example["name"],
@@ -1333,7 +1302,6 @@ def compare(fixtures, observed, output):
     runtime = meta["runtime"]
 
     def excluded(example):
-        """Why this runtime runs no part of `example`, or None."""
         return example["cli"]["excluded"] if runtime == "cli" else example["excluded"]
 
     payload = plan(fixtures)

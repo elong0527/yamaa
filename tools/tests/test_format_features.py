@@ -6,7 +6,6 @@ from unittest import mock
 
 from tools.ci import format_features
 
-# The packages and linked symbols each selection must show.
 PACKAGES = {
     "none": "yamaa\nyamaa-adapters\nyamaa-core\n",
     "yaml-parquet": (

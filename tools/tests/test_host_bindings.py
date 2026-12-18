@@ -2,9 +2,7 @@
 
 The bindings have no Rust tests; the installed Python suites and the R package
 check test them. Building them compiles PyO3 and extendr, whose builds need
-Python and R. So the workspace tests leave both out, the workspace Clippy
-leaves out the R binding, and `make test-r`, which runs where R is installed,
-lints it instead.
+Python and R.
 """
 
 import tomllib
@@ -17,7 +15,6 @@ from tools.tests import support
 
 
 def members():
-    """Map each workspace member's package name to its directory and manifest."""
     workspace = tomllib.loads((WORKSPACE / "Cargo.toml").read_text(encoding="utf-8"))
     found = {}
     for member in workspace["workspace"]["members"]:
@@ -28,7 +25,6 @@ def members():
 
 
 def repository_commands(command):
-    """The commands that `python -m tools.commands.repository <command>` runs."""
     commands = []
     with (
         mock.patch.object(
@@ -41,7 +37,6 @@ def repository_commands(command):
 
 
 def recipe(target):
-    """The recipe lines of a target in the root Makefile."""
     lines = (ROOT / "Makefile").read_text(encoding="utf-8").splitlines()
     body = []
     for line in lines[lines.index(f"{target}:") + 1 :]:

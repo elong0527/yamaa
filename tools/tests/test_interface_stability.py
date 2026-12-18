@@ -61,9 +61,6 @@ def run_check(root):
 
 
 class Repository(support.Repository):
-    """A git repository holding the three line manifests, the release identity
-    and an empty exception list."""
-
     def __init__(self, root):
         super().__init__(root)
         self.write(LINES.CONDITIONS, CONDITIONS)
@@ -202,7 +199,6 @@ class Baseline(Temporary):
             "release tags into this shallow clone with git fetch",
             output,
         )
-        # test_equivalence_workflow covers CI's full-history checkout.
         # The checker also works when a shallow clone fetches only the tags.
         git(clone, "fetch", "--tags", "origin")
         self.assertEqual(git(clone, "rev-parse", "--is-shallow-repository"), "true")
@@ -300,8 +296,6 @@ class Exceptions(Temporary):
 
 
 class LineManifests(Temporary):
-    """Each comparer, between two working trees."""
-
     def changes(self, path, before, after):
         trees = []
         for name, text in (("before", before), ("after", after)):

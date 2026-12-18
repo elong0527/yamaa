@@ -224,7 +224,6 @@ WINDOWS_OPTIONS = frozenset(
         ("target_vendor", "pc"),
     }
 )
-# The platforms of the test standard library's sources.
 PLATFORMS = (
     notices.Platform(LINUX, LINUX_OPTIONS),
     notices.Platform(WINDOWS, WINDOWS_OPTIONS),
@@ -1128,8 +1127,6 @@ class LockedClosure(unittest.TestCase):
         return {self.graph.packages[identity]["name"] for identity in identities}
 
     def built(self):
-        """The graph's metadata and each host's closure, which check() and
-        write() take."""
         return self.graph.metadata(), self.graph.closures()
 
     def test_the_notices_list_the_crates_linked_on_any_target(self):

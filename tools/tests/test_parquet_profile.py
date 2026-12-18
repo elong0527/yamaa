@@ -30,7 +30,6 @@ class ParquetProfileTests(unittest.TestCase):
         path.write_text(text.replace(old, new), encoding="utf-8")
 
     def line(self, text):
-        """The line number of the card file line that holds ``text``."""
         lines = (self.root / CARDS).read_text(encoding="utf-8").splitlines()
         return next(number for number, item in enumerate(lines, 1) if text in item)
 

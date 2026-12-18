@@ -3,19 +3,8 @@
 The pane is generated from the benchmark's spec.yaml and, when present, the
 codelists of its study environment, as a familiar Excel specification: one row
 per output column. The header layout follows the sponsor's SDTM and ADaM
-variable sheets, so a reviewer reads the derived spec in the same shape they
-author it. Rendering is deterministic: unchanged inputs produce identical HTML.
-
-Values come from each column's `submission:` block when present -- `core`,
-`length`, `codelist`, `data_type`, `origin.type`, `method`, `comment` -- and from
-the study environment's codelists. The derivation supplies a plain-language
-conversion rule and a Define-XML 2.1 origin classification (Assigned,
-Collected, Derived, Not Available, Other, Predecessor, Protocol).
-
-An expression field holds grammar text (EXPR-5, #3030 D18), which
-`expression_node` reads into the node its describer reads, and YAML null is
-the missing value, so a written handler is declared whatever it holds
-(`declared`).
+variable sheets. Rendering is deterministic: unchanged inputs produce identical
+HTML.
 
 This file is ASCII-only to satisfy the repository source lint; arrows and
 other non-ASCII glyphs are emitted as HTML character references.
@@ -26,19 +15,11 @@ import re
 
 from tools import surface
 
-# ASCII escape sequences keep this file ASCII-clean for the repository source
-# lint; the dashboard's final encode("ascii", "xmlcharrefreplace") turns them
-# into HTML character references.
 ARROW = "\u2192"
 
-# Sentence templates: one plain-language mapping rule per derivation shape.
-#
-# A reviewer reads the value a column ends up holding, not the pipeline that
-# produced it. A reference into an `intermediates:` lookup is therefore
-# resolved in place: the sentence names the donor record -- its dataset, join
-# key, range, filter, ordering, and no-match value -- and never prints the
-# intermediate's id, which is an internal handle with no counterpart in a
-# sponsor's Excel specification.
+# A reference into an `intermediates:` lookup is resolved in place: the
+# sentence names the donor record and never prints the intermediate's id, which
+# is an internal handle with no counterpart in a sponsor's Excel specification.
 
 # A lookup whose donor record is itself selected through another lookup would
 # nest without bound; two levels is as deep as a readable sentence goes, and
@@ -56,10 +37,8 @@ REFERENCE_PATTERN = re.compile(
 class SpecContext:
     """The lookups a derivation is read against.
 
-    Built once per spec so each describer can resolve an
-    `INTERMEDIATE.COLUMN` reference without threading the whole spec through
-    every call. Describers called without one -- on a bare node, as the tests
-    do -- leave such references exactly as the spec writes them.
+    Describers called without one -- on a bare node, as the tests do -- leave
+    `INTERMEDIATE.COLUMN` references exactly as the spec writes them.
     """
 
     def __init__(self, spec=None):
@@ -70,8 +49,6 @@ class SpecContext:
             for item in (intermediates if isinstance(intermediates, list) else [])
             if isinstance(item, dict) and item.get("id")
         }
-        # Columns a `rows:` template fills, which carry no derivation of
-        # their own on the variable sheet.
         self.row_template_columns = {
             str(name)
             for template in (spec.get("rows") or [])
@@ -107,9 +84,7 @@ def expression_node(value):
 
     An expression field holds grammar text, where a bare name is a reference
     and quoted text a literal, or a YAML number, Boolean or null literal
-    (EXPR-5, #3030 D18). A reference reads as its name, a literal as
-    `{literal: X}`, a formula as `{compute: {expr: E}}` and an operation as
-    its mapping.
+    (EXPR-5, #3030 D18).
     """
     kind, payload = surface.expression(value)
     if kind == "literal":
@@ -120,18 +95,12 @@ def expression_node(value):
 
 
 def literal_text(value):
-    """A declared literal as a reviewer reads it; the missing value is a blank cell.
-
-    The literal is a value field's value or the `{literal: X}` node that
-    `expression_node` reads; YAML null is the missing value (COLUMN-10).
-    """
     if isinstance(value, dict) and set(value) == {"literal"}:
         value = value["literal"]
     return "blank" if value is None else '"' + str(value) + '"'
 
 
 def missing_answer(value):
-    """Whether a declared handler answers with the missing value."""
     return value is None or (
         isinstance(value, dict)
         and set(value) == {"literal"}
@@ -140,9 +109,8 @@ def missing_answer(value):
 
 
 def declared(node, field):
-    """Whether a handler or substitute field is declared: YAML null is the
-    missing value, so a written field is declared whatever it holds (#3030
-    D18)."""
+    """YAML null is the missing value, so a written field is declared whatever
+    it holds (#3030 D18)."""
     return isinstance(node, dict) and field in node
 
 
@@ -156,8 +124,6 @@ def join_and(parts):
 
 
 def listed(lead, parts):
-    """'<lead> A and B'; items carrying their own commas are separated by
-    semicolons after a colon instead, so the reader sees where each one ends."""
     parts = [str(p) for p in parts if str(p)]
     if any("," in p for p in parts):
         return lead + ": " + "; ".join(parts)
@@ -169,18 +135,15 @@ def join_then(parts):
 
 
 def sentence(text):
-    """One rule, punctuated once."""
     text = str(text).strip()
     return text if text.endswith(".") else text + "."
 
 
 def clause(text):
-    """A described expression reused mid-sentence, with its full stop dropped."""
     return str(text).rstrip(".")
 
 
 def order_terms(terms):
-    """Ordering terms; direction and null placement stated only when declared."""
     out = []
     for term in terms or []:
         if isinstance(term, dict):
@@ -196,22 +159,17 @@ def order_terms(terms):
 
 
 def split_reference(text):
-    """('MEDDRA_CODING', 'PTNAME') for a qualified reference, else (None, text)."""
     if isinstance(text, str) and "." in text:
         head, _, tail = text.partition(".")
         return head, tail
     return None, text
 
 
-# --- Lookups rendered as the donor record they select ----------------------
-
-
 def between_clause(between):
     """A range match with its declared open or closed endpoints (LOOKUP-9).
 
     A bound is a field of the matched record. One named like the current
-    row's value says so, or "ADT is ADT or more" reads as a tautology. A
-    record missing a stated bound never matches, and the clause says that too.
+    row's value says so, or "ADT is ADT or more" reads as a tautology.
     """
     value = str(between.get("value", ""))
     _, name = split_reference(value)
@@ -233,7 +191,6 @@ def between_clause(between):
 
 
 def range_clause(value, lower, upper, closed):
-    """'where <value> ...' for the endpoints and closure stated."""
     lower_clause = (
         value
         + " is "
@@ -262,7 +219,6 @@ def range_clause(value, lower, upper, closed):
 
 
 def match_clauses(node, ctx=None, depth=0):
-    """Join key, range, and filter conditions selecting the donor records."""
     clauses = []
     key = node.get("key")
     if isinstance(key, dict):
@@ -308,7 +264,6 @@ KEY_VALUE_PHRASES = {
 
 
 def match_value(value, ctx=None, depth=0):
-    """The current-row side of one join key: a variable, or a computed value."""
     value = expression_node(value)
     if not isinstance(value, dict):
         return describe_variable(value, ctx, depth)
@@ -321,15 +276,10 @@ def match_value(value, ctx=None, depth=0):
 
 
 def no_match_phrase(lookup, depth=0):
-    """What an unmatched row yields, as a trailing clause.
-
-    A sponsor's variable sheet is written in sentences, so this is worded as
-    one rather than bracketed like a code comment. `require_match: true` makes
-    an unmatched row fatal (LOOKUP-24), which is the reviewable fact; without
-    it the declared absence answer, `absent`, answers, or a blank when none
-    is declared. A lookup reached through another lookup answers in the
-    shorter form, so its clause cannot be mistaken for the outer lookup's own
-    answer at the end of the sentence.
+    """`require_match: true` makes an unmatched row fatal (LOOKUP-24). A lookup
+    reached through another lookup answers in the shorter form, so its clause
+    cannot be mistaken for the outer lookup's own answer at the end of the
+    sentence.
     """
     if isinstance(lookup, dict) and lookup.get("require_match") is True:
         return (
@@ -344,11 +294,9 @@ def no_match_phrase(lookup, depth=0):
 
 
 def record_phrase(lookup, column=None, ctx=None, depth=0):
-    """The donor record a lookup selects, named by its dataset.
-
-    `column`, when it is one of the lookup's own `derivations`, is explained in
-    place so the reviewer sees where a value with no stored counterpart in the
-    donor dataset comes from.
+    """`column`, when it is one of the lookup's own `derivations`, is explained
+    in place so the reviewer sees where a value with no stored counterpart in
+    the donor dataset comes from.
     """
     dataset = str(lookup.get("dataset") or "")
     keep = lookup.get("keep")
@@ -375,7 +323,6 @@ def record_phrase(lookup, column=None, ctx=None, depth=0):
 
 
 def describe_variable(variable, ctx=None, depth=0):
-    """One variable slot, with a lookup reference resolved to its donor record."""
     if not isinstance(variable, str):
         return str(variable)
     head, tail = split_reference(variable)
@@ -402,12 +349,7 @@ def variable_name(variable, ctx=None):
 
 
 def value_phrase(derivation, ctx=None, depth=0):
-    """A derivation as a noun phrase, for reuse inside a larger sentence.
-
-    A describer writes a standalone rule ("Take QVAL from ..."), which reads
-    wrong after "where ENDPOINT is"; the leading capital is what marks it as a
-    sentence, so dropping it is all the repair needed.
-    """
+    """A derivation as a noun phrase, for reuse inside a larger sentence."""
     derivation = expression_node(derivation)
     if isinstance(derivation, str):
         return describe_variable(derivation, ctx, depth)
@@ -416,9 +358,7 @@ def value_phrase(derivation, ctx=None, depth=0):
 
 
 def describe_expression_text(text, ctx=None, depth=0):
-    """A predicate or formula with its lookup references made readable.
-
-    Spelling a donor record out where the reference sits would bury the
+    """Spelling a donor record out where the reference sits would bury the
     condition, so the reference keeps only its column name and the record it
     came from is named once, after the expression.
     """
@@ -452,7 +392,6 @@ REQUIRED_RECORD = "; a row with no matching record is an error"
 
 
 def describe_reference(variable, ctx=None, depth=0):
-    """A column that is one value copied in, from this row or another dataset."""
     head, tail = split_reference(variable)
     lookup = context(ctx).lookup(head) if head else None
     if lookup is None:
@@ -470,7 +409,6 @@ def describe_reference(variable, ctx=None, depth=0):
 
 
 def describe_window(window, ctx=None, depth=0):
-    """A window clause: a named window, or its partition and ordering inline."""
     if isinstance(window, str):
         return "using window " + window
     if not isinstance(window, dict):
@@ -493,9 +431,7 @@ def with_window(text, node, ctx=None, depth=0):
 
 
 def handler_phrase(node, field, label, restated=False):
-    """'; missing input -> "X"' for one declared handler, or nothing.
-
-    `restated` marks a handler whose omission already gives the missing value
+    """`restated` marks a handler whose omission already gives the missing value
     (COLUMN-10): a declared missing answer there restates the default
     (P-HND-3), so the sheet does not state it.
     """
@@ -506,13 +442,6 @@ def handler_phrase(node, field, label, restated=False):
     return "; " + label + " " + ARROW + " " + literal_text(node[field])
 
 
-# --- One describer per derivation shape ------------------------------------
-
-
-# A column can reach the variable sheet with no derivation of its own: a
-# `rows:` template supplies it per constructed row, or an inherited parent
-# layer does. Either way the cell says where to look instead of printing
-# Python's "None".
 ROW_TEMPLATE_RULE = "Set per constructed row; see the Row construction sheet."
 INHERITED_RULE = "No derivation in this specification; inherited from its parent."
 
@@ -528,7 +457,6 @@ def describe_literal(value):
 
 
 def describe_source(src, ctx=None, depth=0):
-    """A `source:` binding: the variable, plus any record selection it declares."""
     if isinstance(src, str):
         return describe_reference(src, ctx, depth)
     variable = src.get("variable")
@@ -568,10 +496,8 @@ def describe_source(src, ctx=None, depth=0):
 def describe_mapping(mapping, ctx=None, depth=0):
     dictionary = mapping.get("dict", {})
     if isinstance(dictionary, str):
-        # A dictionary kept in a project file is named rather than inlined.
         rule = " using the dictionary in " + dictionary
     else:
-        # A null entry recodes to missing.
         rule = ": " + ", ".join(
             '"' + str(k) + '" ' + ARROW + " " + literal_text(v)
             for k, v in dictionary.items()
@@ -595,7 +521,6 @@ def describe_decode(decode, ctx=None, depth=0):
 
 
 def mapped_source(node, ctx=None, depth=0):
-    """The variable a `mapping` or a `decode` reads, with its filter."""
     src = node.get("source", {})
     if isinstance(src, str):
         var, filt = src, None
@@ -607,8 +532,6 @@ def mapped_source(node, ctx=None, depth=0):
 
 
 def mapped_answers(node):
-    """What a missing and an unlisted value of a `mapping` or a `decode`
-    yield, as one clause when they agree."""
     absent = describe_mapping_handler(node, "missing")
     unlisted = describe_mapping_handler(node, "unmapped")
     if absent == unlisted:
@@ -617,10 +540,8 @@ def mapped_answers(node):
 
 
 def describe_mapping_handler(mapping, handler):
-    """What one mapping event yields: a literal, missing, or an error.
-
-    Each event has its own handler. An omitted `missing` gives the missing
-    value and an omitted `unmapped` fails (COLUMN-10).
+    """An omitted `missing` gives the missing value and an omitted `unmapped`
+    fails (COLUMN-10).
     """
     if not declared(mapping, handler):
         return "stay missing" if handler == "missing" else "are errors"
@@ -631,7 +552,6 @@ def describe_mapping_handler(mapping, handler):
 
 
 def describe_case(branches, ctx=None, depth=0):
-    """A branch ladder; an `otherwise:` branch carries the value in its own key."""
     parts = []
     has_otherwise = False
     for branch in branches or []:
@@ -655,7 +575,6 @@ def describe_case(branches, ctx=None, depth=0):
 
 
 def describe_case_result(result, ctx=None, depth=0):
-    """A branch result: a literal, or a nested expression described in place."""
     result = expression_node(result)
     if isinstance(result, dict):
         if "literal" in result:
@@ -665,7 +584,6 @@ def describe_case_result(result, ctx=None, depth=0):
 
 
 def describe_flag(node, ctx=None, depth=0):
-    """`flag` is the one-branch `case` that yields a flag value (EXPR-8)."""
     if not isinstance(node, dict):
         return (
             '"Y" when '
@@ -710,9 +628,7 @@ def describe_extreme(node, word, ctx=None, depth=0):
 
 
 def describe_aggregate(node, ctx=None, depth=0):
-    """A summary over donor records, with the records it summarises named."""
     if not isinstance(node, dict):
-        # A lone formula is the shorthand for {expr: ...}.
         node = {"expr": node}
     text = "Aggregate " + describe_expression_text(node.get("expr"), ctx, depth)
     clauses = []
@@ -720,7 +636,6 @@ def describe_aggregate(node, ctx=None, depth=0):
     if groups:
         clauses.append("grouped by " + ", ".join(str(g) for g in groups))
     clauses.extend(match_clauses(node, ctx, depth))
-    # `derivations` maps each binding's name to its type and derivation.
     derive = [
         {"name": name, **binding}
         for name, binding in (node.get("derivations") or {}).items()
@@ -740,7 +655,6 @@ def describe_aggregate(node, ctx=None, depth=0):
 
 
 def describe_odm(node):
-    """One collected item read from the row's ODM scope."""
     if isinstance(node, str):
         node = {"item": node}
     if not isinstance(node, dict):
@@ -806,8 +720,6 @@ def is_datetime(node):
 
 
 def describe_diff(node, ctx=None, depth=0):
-    """Whole calendar units between two dates, or the elapsed time between
-    two datetimes."""
     unit = str(node.get("unit", ""))
     start = describe_variable(node.get("start"), ctx, depth)
     end = describe_variable(node.get("end"), ctx, depth)
@@ -837,9 +749,7 @@ def describe_diff(node, ctx=None, depth=0):
 
 
 def describe_shift(node, ctx=None, depth=0):
-    """A date moved by whole days, or a datetime by an elapsed amount.
-
-    Worded as the value the column holds, so it reads the same as a rule and
+    """Worded as the value the column holds, so it reads the same as a rule and
     inside a case branch.
     """
     if is_datetime(node):
@@ -907,7 +817,6 @@ DATE_FORM_SPELLINGS = {
 
 
 def describe_date_text(node, ctx=None, depth=0):
-    """Text in one of the declared spellings read as ISO 8601 date text."""
     forms = node.get("forms")
     spellings = [
         DATE_FORM_SPELLINGS.get(str(form), str(form))
@@ -942,8 +851,7 @@ DATE_PARTS = ("year", "month", "day", "hour", "minute", "second")
 
 
 def describe_dtc(node, ctx=None, depth=0):
-    """Collected date parts written as ISO 8601 text, cut at the first blank,
-    or with placeholders after the last collected part (TIME-19)."""
+    """Collected date parts written as ISO 8601 text (TIME-19)."""
     parts = ", ".join(
         part + " " + describe_variable(node.get(part), ctx, depth)
         for part in DATE_PARTS
@@ -978,7 +886,6 @@ def describe_to_time(node, ctx=None, depth=0):
 
 
 def describe_duration_text(node, ctx=None, depth=0):
-    """A number of elapsed units written as ISO 8601 duration text."""
     return sentence(
         "Write "
         + describe_variable(node.get("source"), ctx, depth)
@@ -989,7 +896,6 @@ def describe_duration_text(node, ctx=None, depth=0):
 
 
 def describe_calendar_duration(node, ctx=None, depth=0):
-    """The years, months and days between two dates as ISO 8601 text."""
     start = describe_variable(node.get("start"), ctx, depth)
     end = describe_variable(node.get("end"), ctx, depth)
     return sentence(
@@ -1005,15 +911,12 @@ def describe_calendar_duration(node, ctx=None, depth=0):
 
 
 def invalid_text_phrase(node, ctx=None):
-    """What text that is not a date yields; with no handler it is fatal."""
     if "invalid" in node:
         return handler_phrase(node, "invalid", "invalid text")
     return "; invalid text is an error"
 
 
-# The collected precision words, finest first. A date's precision stops at
-# day; "none" belongs to a value taken whole from an imputation fallback and
-# to text whose year is unknown, such as --03-15 (TIME-7).
+# The collected precision words (TIME-7).
 PRECISION_WORDS = {
     "date": (
         '"day" for a complete date, "month" for a year and month, "year" for '
@@ -1051,11 +954,6 @@ UNCOMPLETED_SOURCES = {
 
 
 def describe_impute(node, ctx=None, depth=0):
-    """Truncated collected text completed to the declared type.
-
-    A bound moves only what imputation supplied, so one outside the collected
-    period is ignored, and not_after wins when the two bounds cross.
-    """
     kind = "datetime" if is_datetime(node) else "date"
     text = (
         "Impute incomplete "
@@ -1379,8 +1277,8 @@ def describe_baseline_flag(node, ctx=None, depth=0):
     )
 
 
-# Shape name -> describer. A shape absent here renders its YAML, which is the
-# signal that a new expression needs a sentence.
+# A shape absent here renders its YAML, which is the signal that a new
+# expression needs a sentence.
 DERIVATION_DESCRIBERS = {
     "literal": lambda n, c, d: describe_literal(n),
     "source": describe_source,
@@ -1428,7 +1326,6 @@ DERIVATION_DESCRIBERS = {
 
 
 def describe_derivation(derivation, ctx=None, depth=0):
-    """Plain-language mapping rule for one column-level derivation."""
     derivation = expression_node(derivation)
     if isinstance(derivation, str):
         return describe_reference(derivation, ctx, depth)
@@ -1520,15 +1417,13 @@ def classify_origin(derivation, input_names, ctx=None, adam=False):
 
 
 def submission(col):
-    """The column's `submission:` block, or an empty mapping."""
     block = col.get("submission")
     return block if isinstance(block, dict) else {}
 
 
 # Every ADaM dataset name starts with "AD", but so could a future SDTM
-# custom domain -- the prefix alone is not a classifier. Keep an explicit
-# registry of the ADaM datasets the corpus uses; an AD-prefixed name that
-# is not registered fails loudly instead of silently picking the wrong
+# custom domain -- the prefix alone is not a classifier. An AD-prefixed name
+# that is not registered fails loudly instead of silently picking the wrong
 # sheet headers.
 ADAM_DATASETS = frozenset(
     {
@@ -1561,14 +1456,6 @@ ADAM_DATASETS = frozenset(
 
 
 def is_adam(spec):
-    """True when the spec's domain is a registered ADaM dataset.
-
-    Classification is an exact lookup, not the "AD" prefix: a future SDTM
-    custom domain starting with "AD" (or a new ADaM dataset) must not
-    silently render the wrong sheet headers. An AD-prefixed name outside
-    the registry raises, so the new domain gets registered -- or the
-    domain fixed -- explicitly.
-    """
     domain = str(spec.get("domain") or "").upper()
     if domain in ADAM_DATASETS:
         return True
@@ -1581,11 +1468,7 @@ def is_adam(spec):
 
 
 def type_label(col_type, adam):
-    """Standard-specific rendering of a yamaa type.
-
-    SDTM writes Char / Num; ADaM writes character / numeric. SDTM dates are
-    ISO 8601 character values; ADaM dates are numeric.
-    """
+    """SDTM dates are ISO 8601 character values; ADaM dates are numeric."""
     text = str(col_type or "")
     numeric = text in ("int", "float")
     date = text in ("date", "datetime")
@@ -1631,13 +1514,11 @@ TEMPORAL_SUBMISSION_TYPES = frozenset(
 
 
 def resolved_data_type(col):
-    """Submission data type, including the default from the column type."""
     declared = submission(col).get("data_type")
     if isinstance(declared, str) and declared:
         return declared
     # A non-string `type` (a list where the type name belongs) is unhashable,
-    # so the mapping lookup itself would raise TypeError; it names no known
-    # type, so it resolves to no submission type.
+    # so the mapping lookup itself would raise TypeError.
     col_type = col.get("type")
     if not isinstance(col_type, str):
         return ""
@@ -1645,11 +1526,10 @@ def resolved_data_type(col):
 
 
 def controlled_terms(col, code_by_var, definitions):
-    """The named terminology, permitted values, or ISO 8601 format."""
     code = submission(col).get("codelist")
     if code:
-        # A codelist id is a string; an unhashable value cannot be looked
-        # up, so it renders as written, like an unknown id below.
+        # An unhashable value cannot be looked up, so it renders as written,
+        # like an unknown id below.
         if not isinstance(code, str):
             return str(code)
         definition = definitions.get(code)
@@ -1671,7 +1551,6 @@ def controlled_terms(col, code_by_var, definitions):
 
 
 def conversion_definition(col, ctx=None):
-    """The authored `submission.method`, else the derivation in plain language."""
     method = submission(col).get("method")
     if method:
         return str(method)
@@ -1686,7 +1565,6 @@ def define_comment(col):
 
 
 def allowed_value_codelists(columns):
-    """Fallback terminology when a benchmark declares no codelists."""
     out = []
     for col in columns:
         checks = col.get("verifications") or []
@@ -1703,7 +1581,6 @@ def allowed_value_codelists(columns):
 
 
 def document_codelists(define):
-    """The study environment's codelists in declaration order."""
     if not isinstance(define, dict):
         return []
     codelists = define.get("codelists")
@@ -1715,7 +1592,6 @@ def document_codelists(define):
 
 
 def document_codelist_rows(definitions):
-    """One row per declared value, or one row for an external codelist."""
     rows = []
     for definition in definitions:
         external = definition.get("external")
@@ -1761,7 +1637,6 @@ def describe_row_template_derivation(derivation, ctx=None):
     return str(derivation)
 
 
-# Variable-sheet header layouts, following the sponsor's Excel specifications.
 SDTM_HEADERS = [
     "Variable Name",
     "Variable Label",
@@ -1797,11 +1672,8 @@ REVISION_HISTORY_HEADERS = [
 ]
 
 # The Mapping spec is generated, never authored, so its revision history
-# tracks the renderer rather than the benchmark's spec.yaml: an unchanged spec
-# can still read differently after a wording change, and a reviewer who signed
-# off on the earlier wording needs to see that it moved. Newest first; add an
-# entry whenever a change alters the text of a rendered cell. Reviewer and
-# Sign-off stay empty -- those are the reviewer's to fill, not the build's.
+# tracks the renderer rather than the benchmark's spec.yaml. Newest first; add
+# an entry whenever a change alters the text of a rendered cell.
 RENDERER_REVISIONS = [
     (
         "1.8",
@@ -1878,7 +1750,6 @@ RENDERER_AUTHOR = "yamaa docs build"
 
 
 def revision_history_rows():
-    """The renderer's own history, identical across benchmarks by design."""
     return [
         [version, date, RENDERER_AUTHOR, description, "", ""]
         for version, date, description in RENDERER_REVISIONS
@@ -1886,15 +1757,12 @@ def revision_history_rows():
 
 
 def sdtm_variable_type(spec):
-    """The Variable Type cell distinguishes a parent SDTM domain from its
-    supplemental qualifier (SUPP--) dataset."""
     return "SUPP" if str(spec.get("domain", "")).upper().startswith("SUPP") else "SDTM"
 
 
 def mapping_row(
     col, index, spec, adam, input_names, code_by_var, definitions, ctx=None
 ):
-    """One variable-sheet row in the standard's column order."""
     name = col.get("name", "")
     label = col.get("label", "")
     sub = submission(col)
@@ -1939,16 +1807,9 @@ def mapping_row(
 
 
 def mapping_sheets(spec, define=None):
-    """Sheet models: list of (tab id, tab label, headers, rows)."""
     spec = spec if isinstance(spec, dict) else {}
-    # A field written with no value parses as None, not as an absent key, so
-    # a bare .get(..., []) default does not apply to it; the other fields in
-    # this function (and SpecContext above) already guard with `or` /
-    # isinstance, and a malformed field must render an empty sheet instead
-    # of crashing the whole dashboard build with a TypeError/KeyError.
-    # Only a list is a valid `columns` value: a truthy scalar (a count or a
-    # flag written where the list belongs) is not iterable, so the `or []`
-    # guard alone still let it escape as a TypeError.
+    # A malformed field must render an empty sheet instead of crashing the
+    # whole dashboard build with a TypeError/KeyError.
     raw_columns = spec.get("columns")
     columns = (
         [c for c in raw_columns if isinstance(c, dict)]
@@ -1956,9 +1817,7 @@ def mapping_sheets(spec, define=None):
         else []
     )
     # Normalize `rows` before SpecContext reads it: a scalar `rows` value
-    # would otherwise raise TypeError inside SpecContext before the sheet
-    # filter below ever runs, and a non-mapping `derivations` value would
-    # abort row construction when it is read with .get().
+    # would otherwise raise TypeError inside SpecContext.
     raw_rows = spec.get("rows")
     rows_spec = (
         [
@@ -1993,10 +1852,6 @@ def mapping_sheets(spec, define=None):
         ]
     )
     output_set = set(output_names)
-    # A column name is an identifier, so a non-string `name` (a list or a
-    # mapping where the identifier belongs) can never match the declared
-    # output; testing it against the set would raise TypeError on the
-    # unhashable value instead of omitting the column.
     shown = [
         c
         for c in columns

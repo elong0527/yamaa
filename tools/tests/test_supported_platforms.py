@@ -16,7 +16,6 @@ LINUX, MACOS = "Linux x86_64", "macOS arm64"
 WHEEL, SOURCE = platforms.WHEEL, platforms.PYTHON_SOURCE
 R_SOURCE, R_BINARY, CLI = platforms.R_SOURCE, platforms.R_BINARY, platforms.CLI
 
-# An invented table of two platforms.
 TABLE = (
     "| Platform | Python wheel | Python source archive | R source package "
     "| R binary package | Command-line binary |",
@@ -81,7 +80,6 @@ def page(*table):
 
 
 def edited(platform, column, text, table=TABLE):
-    """`table` with the cell of `platform` under `column` replaced by `text`."""
     index = platforms.HEADER.index(column)
     rows = []
     for line in table:

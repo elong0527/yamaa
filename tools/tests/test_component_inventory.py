@@ -74,7 +74,6 @@ class Workspace:
 
 
 def workspace(root):
-    """The engine crates, the vendored parser and ReadStat, pyo3 and zstd-sys."""
     checkout = Workspace(root)
     checkout.crate(
         "yamaa-core", "0.5.0", "MIT AND Unicode-3.0", "crates/yamaa-core", True
@@ -113,8 +112,6 @@ def workspace(root):
 
 
 def notice_text(*crates):
-    """A LICENSE-THIRD-PARTY.txt whose crate section lists the crates; its
-    standard library section lists a crate of its own."""
     entries = "".join(
         f"Crate: {name} {version}\n    License: MIT\n\n" for name, version in crates
     )
@@ -313,8 +310,6 @@ class ComponentsTest(Checkout):
             self.assertIn(target, added.purpose)
         self.assertIn(notices.MUSL_NOTICE, added.purpose)
         self.assertNotIn("apple", added.purpose)
-        # Another pinned toolchain stops the row until musl is reviewed, and
-        # only the pinned toolchain's packages link it.
         with self.assertRaisesRegex(ValueError, "the musl notice was reviewed for"):
             inventory.components(
                 self.checkout.kept(), self.checkout.metadata(), PURPOSES, "1.2.3", True
@@ -583,7 +578,6 @@ class CheckTest(Checkout):
         code, _, errors = self.run_main()
         self.assertEqual((code, errors), (1, f"{unlisted}\n{inventory.NOTICE_HINT}\n"))
         self.assertIn("generate_third_party_notices --write", inventory.NOTICE_HINT)
-        # A stale inventory as well gets both hints, the inventory's first.
         self.paths["r"].write_text(self.generated["python"], encoding="utf-8")
         code, _, errors = self.run_main()
         lines = errors.splitlines()
@@ -686,7 +680,6 @@ class NoticeTest(Checkout):
                 "python/COMPONENTS.tsv marks as linked",
             ],
         )
-        # A release that the inventory does not list is still not linked.
         self.write_notices(("pyo3", "0.25.0"), self.PARSER, self.ZSTD)
         self.assertEqual(
             inventory.notice_problems(generated, metadata)[0],

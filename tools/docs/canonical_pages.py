@@ -19,7 +19,6 @@ from tools.docs.pages import CANONICAL, GENERATED
 
 
 def leaves_docs(page, path):
-    """Whether a relative link on a docs page resolves outside docs/."""
     target = posixpath.normpath(posixpath.join(posixpath.dirname(page), path))
     return target == ".." or target.startswith("../")
 
@@ -66,7 +65,6 @@ class RepositoryLinksExtension(Extension):
 
 
 def rule_references(root):
-    """Render the generated rule reference pages from their sources."""
     from tools.validation.generate_rule_reference import generated
 
     try:

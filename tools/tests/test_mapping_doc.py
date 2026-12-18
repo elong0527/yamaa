@@ -21,7 +21,6 @@ def load_project_codelists(name):
 
 
 def rendered_tables(spec):
-    """Every sheet's table HTML, joined, for assertions across sheets."""
     return "".join(table for _, _, table in mapping_doc.render_mapping_sheets(spec))
 
 
@@ -438,8 +437,7 @@ class SheetStructureTests(unittest.TestCase):
     def test_malformed_spec_fields_render_empty_sheets_instead_of_crashing(self):
         # A field written with no value parses as None, not as an absent
         # key; a column without a name and a non-mapping row template are
-        # the same kind of authoring error. Each used to escape as a
-        # TypeError/KeyError/AttributeError and abort the dashboard build.
+        # the same kind of authoring error.
         base = load_spec("sdtm-dm-basic")
         for spec in (
             {**base, "columns": None},
@@ -514,7 +512,6 @@ def spec_sheets(path):
 
 @functools.cache
 def method_column(name):
-    """The Conversion Definition / Computational Method cell, by variable name."""
     spec, sheets = spec_sheets(BENCHMARKS / name / "spec.yaml")
     [(headers, rows)] = [
         (headers, rows) for tab_id, _, headers, rows in sheets if tab_id == "mapping"

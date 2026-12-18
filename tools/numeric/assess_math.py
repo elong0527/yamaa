@@ -1,11 +1,9 @@
 """Characterize candidate libm functions; a successful run never means parity.
 
 Exact mismatches are reported, not tolerated or promoted into expected fixtures.
-The public compiler uses the approved PortableLibmV1 policy. This finite sample
-reports observations of that implementation without establishing complete accuracy.
 Only finite EXP inputs, positive LN inputs and positive POWER bases are sampled;
 domain diagnostics, decimal rounding and completed-result formatting need separate
-qualification. Python math calls mirror the numeric reference's promoted inputs.
+qualification.
 """
 
 import argparse
@@ -22,7 +20,6 @@ FUNCTIONS = ("EXP", "LN", "POWER")
 
 
 def decode(bits):
-    """Decode an exact binary64 spelling without decimal text conversion."""
     return struct.unpack(">d", bytes.fromhex(bits))[0]
 
 
@@ -32,7 +29,6 @@ def normalized_bits(value):
 
 
 def reference(name, left, right):
-    """Apply Python's math primitive on the probe's restricted valid input domain."""
     if not math.isfinite(left) or not math.isfinite(right):
         raise ValueError("probe inputs must be finite")
     if name in ("LN", "POWER") and left <= 0:
@@ -126,7 +122,6 @@ def assess(lines):
 
 
 def main():
-    """Write observations separately from expected truth and print the capability gate."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()

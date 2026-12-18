@@ -52,8 +52,6 @@ class RuleCheckTests(unittest.TestCase):
             result.stdout.splitlines(),
         )
 
-    # -- the index ------------------------------------------------------------
-
     def test_index_needs_its_rule_files_table(self):
         self.replace("rules/README.md", "## Rule files", "## Files")
         self.assertEqual(
@@ -133,8 +131,6 @@ class RuleCheckTests(unittest.TestCase):
         )
         self.assert_error("rules/README.md: no principles")
 
-    # -- rule files -----------------------------------------------------------
-
     def test_a_rule_file_holds_cards(self):
         self.write("rules/values/empty.md", "# Empty\n\nNothing.\n")
         self.replace(
@@ -160,8 +156,6 @@ class RuleCheckTests(unittest.TestCase):
         self.assert_error(
             "rules/inheritance.md:10: '### Overview' is not a card heading ('### PREFIX-N. Title')"
         )
-
-    # -- cards ----------------------------------------------------------------
 
     def test_card_anchor_number_prefix_heading_and_title(self):
         self.replace("rules/inheritance.md", '<a id="layer-1"></a>\n\n', "")
@@ -365,8 +359,6 @@ class RuleCheckTests(unittest.TestCase):
             errors,
         )
 
-    # -- citations ------------------------------------------------------------
-
     def test_citations_resolve_repository_wide(self):
         self.write("yaml/schema_notes.yaml", "# See LAYER-99.\nnotes: {}\n")
         self.write("rust/crates/core/src/lib.rs", 'const R: &str = "LAYER-7";\n')
@@ -427,8 +419,6 @@ class RuleCheckTests(unittest.TestCase):
                 else:
                     self.assertIn(expected, "\n".join(errors))
 
-    # -- links ----------------------------------------------------------------
-
     def test_links_name_existing_files_and_anchors(self):
         self.replace(
             "rules/inheritance.md",
@@ -487,8 +477,6 @@ class RuleCheckTests(unittest.TestCase):
             ],
         )
 
-    # -- schemas --------------------------------------------------------------
-
     def test_schema_descriptions_cite_rules_that_resolve(self):
         schema = "yaml/schema_shared.yaml"
         self.write(
@@ -531,8 +519,6 @@ class RuleCheckTests(unittest.TestCase):
         )
         self.write(schema, 'version: "1.0"\nversion: "1.0"\n')
         self.assert_error("schema_shared.yaml: invalid schema source")
-
-    # -- the repository -------------------------------------------------------
 
     def test_the_repository_passes(self):
         self.assertEqual(check(ROOT).errors, [])

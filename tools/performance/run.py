@@ -6,9 +6,6 @@ For each case and size it generates the inputs (generate.py), copies them
 into one directory per engine, since a run refuses symlinked inputs (FILE-8),
 and runs each engine as its own process. An engine's first output is checked
 equal to yamaa's, sorted by the case's keys, before any of its times count.
-It reports the median wall time of the runs (3, or 1 at 7.2M rows and over),
-the peak resident memory from wait4, the output's rows and file size, and
-yamaa's own phase table from `--verbose`.
 """
 
 import argparse
@@ -49,12 +46,9 @@ LB_KEYS = ("STUDYID", "USUBJID", "LBTESTCD", "LBDTC")
 
 @dataclasses.dataclass(frozen=True)
 class Engine:
-    """One program that builds a case's output from its staged inputs."""
-
     name: str
     # The command, given the run directory and the options.
     command: object
-    # Extra environment variables of the command.
     environment: tuple = ()
     # The case files staged beside the inputs, relative to cases/<case>/.
     files: tuple = ()
@@ -64,8 +58,7 @@ class Engine:
 
 @dataclasses.dataclass(frozen=True)
 class Case:
-    """One case: its inputs at a size, its output and keys, its engines; the
-    first engine is yamaa, the reference the others are checked against."""
+    """The first engine is yamaa, the reference the others are checked against."""
 
     name: str
     inputs: object
@@ -217,7 +210,6 @@ def rows_of(size):
 
 
 def label(rows):
-    """A row count as the table writes it: 18k, 1.8M, 7.2M."""
     for factor, suffix in ((1_000_000, "M"), (1_000, "k")):
         if rows >= factor:
             return f"{rows / factor:.4g}{suffix}"
@@ -225,8 +217,7 @@ def label(rows):
 
 
 def inputs(case, rows, work):
-    """Generate the case's inputs at `rows`, once per work directory; the
-    generator is deterministic, so a directory once written stays valid."""
+    """The generator is deterministic, so a directory once written stays valid."""
     directory = work / "data" / f"{case.name}-{rows}"
     files = case.inputs(rows)
     if not all((directory / name).is_file() for name in files):
@@ -240,7 +231,6 @@ def inputs(case, rows, work):
 
 
 def stage(case, engine, data, directory):
-    """A fresh run directory with copies of the inputs and the case files."""
     shutil.rmtree(directory, ignore_errors=True)
     (directory / "input").mkdir(parents=True)
     for source in data.iterdir():
@@ -260,8 +250,6 @@ class Measure:
 
 
 def measure(command, directory, environment):
-    """Run `command` in `directory` through launch.py; its wall time, peak
-    RSS, exit status and standard error."""
     result = directory / "measure.txt"
     result.unlink(missing_ok=True)
     with (
@@ -295,7 +283,6 @@ def measure(command, directory, environment):
 
 
 def phases(stderr):
-    """yamaa's phase table from `--verbose` standard error: phase -> ms."""
     table = {}
     lines = stderr.splitlines()
     for index, line in enumerate(lines):
@@ -313,8 +300,6 @@ def phases(stderr):
 
 
 def difference(case, reference, candidate):
-    """None when `candidate` holds `reference`'s rows, sorted by the case's
-    keys, with every value equal; otherwise what differs."""
     expected = pl.read_parquet(reference)
     try:
         actual = pl.read_parquet(candidate)
@@ -344,7 +329,6 @@ class Result:
 
 
 def run_case(case, rows, engines, options):
-    """Every selected engine of `case` at `rows`; one Result each."""
     data = inputs(case, rows, options.work)
     repeat = options.repeat or (1 if rows >= SINGLE_RUN_ROWS else 3)
     results = []
@@ -406,8 +390,6 @@ def _megabytes(count):
 
 
 def report(results):
-    """The results as two markdown tables: times and memory, then yamaa's
-    phases."""
     lines = [
         "| case | input rows | engine | output rows | wall s | peak RSS | output file |",
         "|---|---|---|---|---|---|---|",
@@ -453,7 +435,6 @@ def _output(command):
 
 
 def header(options):
-    """What the numbers were measured on: revision, builds, tools, machine."""
     revision = _output(["git", "-C", str(ROOT), "rev-parse", "--short=9", "HEAD"])
     changed = _output(
         ["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"]

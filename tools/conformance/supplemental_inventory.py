@@ -21,7 +21,6 @@ from tools import git
 
 
 def _path(root, name):
-    """Resolve a repository-relative identity without allowing it to escape."""
     if not isinstance(name, str) or not name or Path(name).is_absolute():
         raise ValueError(f"invalid relative path: {name!r}")
     path = (root / name).resolve()
@@ -102,7 +101,6 @@ def require_native_consumer(source, name):
         return ".".join(parts)
 
     def globals_package(node):
-        """Read ``__package__`` from a literal ``__import__`` globals dict."""
         if not isinstance(node, ast.Dict):
             return None
         for key, value in zip(node.keys, node.values, strict=True):
@@ -153,7 +151,6 @@ def require_native_consumer(source, name):
         index += 1
 
     import_names = ("import_module", "__import__")
-    # Local name -> canonical dynamic-import function it is bound to.
     imports = {
         alias.asname or alias.name: alias.name
         for current in trees
@@ -192,11 +189,9 @@ def require_native_consumer(source, name):
             return None
         return None
 
-    # Names assigned a dynamic-import function (directly, via getattr, or
-    # via a __dict__ subscript) are themselves dynamic-import functions.
-    # Names assigned the saved ``builtins.__import__`` itself are also
-    # recorded as guard aliases: the installed suites save it to delegate
-    # to from their own runtime import guard (see is_guard_delegation).
+    # Names assigned the saved ``builtins.__import__`` itself are recorded as
+    # guard aliases: the installed suites save it to delegate to from their
+    # own runtime import guard.
     guard_aliases = {
         target.id
         for current in trees
@@ -398,9 +393,7 @@ SUPPORT_ROLES = ("input", "documentation", "license")
 
 
 def _default_role(name):
-    """Derive a support file's role from its name.
-
-    A LICENSE file covers the third-party fixtures beside it and is staged
+    """A LICENSE file covers the third-party fixtures beside it and is staged
     with them; other prose documents ownership and stays behind.
     """
     path = Path(name)
@@ -410,7 +403,6 @@ def _default_role(name):
 
 
 def _derived_suite_id(runtime, path):
-    """Derive a suite identity from its file name; overrides stay exceptional."""
     name = Path(path).name
     if runtime == "python":
         stem = name.removesuffix(".py").removeprefix("installed_")
@@ -573,7 +565,6 @@ def host_fixture_files(catalog):
 
 
 def installed_metadata(runtime, staged_root):
-    """Read versions and location from the actual installed host before its probes."""
     if runtime == "python":
         code = """
 import importlib.metadata as metadata

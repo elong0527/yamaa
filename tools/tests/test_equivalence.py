@@ -59,7 +59,6 @@ class GateRun:
             equivalence.main(list(argv))
 
     def steps(self):
-        """Each step that the run asked for after its plan, with its arguments."""
         return {
             "compared": self.compared,
             "commands": list(self.subprocess.call_args_list),

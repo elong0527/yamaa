@@ -1,9 +1,7 @@
-"""The helpers that the repository-tool tests share: scratch files, scratch git
-repositories, the repository's own YAML and a command run in-process.
+"""The helpers that the repository-tool tests share.
 
 A helper here builds or reads and asserts nothing; the second test file that
-needs a helper moves it here. `rules_fixture.py` keeps the rule tests'
-fixture repository.
+needs a helper moves it here.
 """
 
 import contextlib
@@ -16,8 +14,7 @@ from tools.packaging import release_identity
 from tools.paths import ROOT
 from tools.validation._repository_yaml import UniqueKeyLoader
 
-# The configuration every scratch repository carries: one committer, and no
-# signing, so a developer's own git configuration changes nothing a test
+# No signing, so a developer's own git configuration changes nothing a test
 # commits or tags, nor what the tools under test commit in it.
 GIT_CONFIG = """\
 [user]
@@ -31,8 +28,6 @@ GIT_CONFIG = """\
 
 
 def write(root, relative, data):
-    """Write text, as UTF-8, or bytes at `root / relative`, creating its
-    parent directories; return the path."""
     path = Path(root) / relative
     path.parent.mkdir(parents=True, exist_ok=True)
     if isinstance(data, bytes):
@@ -43,8 +38,6 @@ def write(root, relative, data):
 
 
 def git(root, *arguments):
-    """Run git in `root` and return its standard output, without the trailing
-    newline; a failing command raises CalledProcessError."""
     return subprocess.run(
         ["git", "-C", str(root), *arguments],
         check=True,
@@ -54,8 +47,6 @@ def git(root, *arguments):
 
 
 def init(root):
-    """Make `root`, created when missing, an empty git repository on branch
-    main with the scratch configuration; return it."""
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
     git(root, "init", "-q", "-b", "main")
@@ -65,9 +56,6 @@ def init(root):
 
 
 class Repository:
-    """A scratch git repository whose files a test writes, commits and tags
-    as a release."""
-
     def __init__(self, root):
         self.root = init(root)
 
@@ -75,7 +63,6 @@ class Repository:
         return write(self.root, path, data)
 
     def edit(self, path, old, new):
-        """Replace the one occurrence of `old` in a file."""
         text = (self.root / path).read_text(encoding="utf-8")
         if text.count(old) != 1:
             raise ValueError(f"{path} holds {old!r} {text.count(old)} times")
@@ -85,7 +72,6 @@ class Repository:
         (self.root / path).unlink()
 
     def release(self, version, candidate=None):
-        """Declare the release the tree prepares."""
         self.write(
             release_identity.DECLARATION,
             f'version = "{version}"\n'
@@ -97,7 +83,6 @@ class Repository:
         git(self.root, "commit", "-q", "--allow-empty", "-m", message)
 
     def tag(self, name):
-        """Commit the tree as the release the tag names, and tag it."""
         identity = release_identity.from_tag(name)
         self.release(identity.version, identity.candidate)
         self.commit(name)
@@ -111,13 +96,10 @@ def load_yaml(path):
 
 
 def workflow(name):
-    """One workflow of `.github/workflows`, by file name."""
     return load_yaml(Path(".github/workflows") / name)
 
 
 def run_main(main, *arguments):
-    """Run a command's `main(argv)` in-process; return its exit status, with
-    success as 0, and what it printed to standard output and error."""
     output, errors = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
         try:

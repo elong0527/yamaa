@@ -24,7 +24,6 @@ LIST_VIEW, LARGE_LIST_VIEW = (
     if int(pa.__version__.split(".")[0]) >= 25
     else ("list<element: int64>", "list<element: int64>")
 )
-# Each input's fields as pyarrow reads them, and its rows where they decode.
 EXPECTED = {
     "text": ([("I", "int64"), ("S", "string")], [(1, ""), (2, "X")]),
     "empty-name": ([("", "int64")], [(1,)]),

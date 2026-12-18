@@ -320,7 +320,6 @@ class CoherentRelease(ReleaseTree):
             missing_python_readme,
         ):
             with self.subTest(mutation=mutate.__name__):
-                # Rebuild a pristine copy for each mutation.
                 self.setUp()
                 mutate(self.root)
                 self.assertNotEqual(checker.violations(self.root), [])
@@ -576,7 +575,6 @@ class CandidateRelease(ReleaseTree):
             ("1.0.0b2", "1.0.0-beta.2", "1.0.0"),
         ]:
             with self.subTest(python=python, cargo=cargo, r=r):
-                # A fresh copy of the tree, declared as candidate 2.
                 super().setUp()
                 self.declare('version = "1.0.0"\ncandidate = 2\n')
                 self.spell(python, cargo, r)

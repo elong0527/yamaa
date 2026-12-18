@@ -79,14 +79,12 @@ def evaluate(expression, context):
 
 
 def expand(template, context):
-    """Fill a job or artifact name with one matrix lane's values."""
     return EXPRESSION.sub(
         lambda match: str(evaluate(match.group(1), context)), template
     )
 
 
 def native_run_jobs():
-    """Map each job a native run lists to its steps and artifact names."""
     workflow = support.workflow("native.yml")
     jobs = {}
     for job_id, job in workflow["jobs"].items():
@@ -235,7 +233,6 @@ class NativeWorkflowContract(unittest.TestCase):
                 steps = self.jobs[job]["definitions"]
                 removal = 'rm "${RUNNER_TEMP}"/native-dist/*.tar.gz'
                 [step] = [step for step in steps if step.get("run") == removal]
-                # After the distribution checks, before the upload.
                 names = [item.get("name") for item in steps]
                 self.assertLess(
                     names.index("Check Python distribution contents"),
@@ -440,7 +437,6 @@ class NativeWorkflowContract(unittest.TestCase):
         )
 
     def offline_source_jobs(self):
-        """List each offline source lane's job name with its host."""
         return [
             (f"native-offline-source ({platform}, {host})", host)
             for platform in self.coverage["offline_source"]["os"]
@@ -448,7 +444,6 @@ class NativeWorkflowContract(unittest.TestCase):
         ]
 
     def offline_toolchain_jobs(self):
-        """List each offline toolchain lane's job name with its host."""
         return [
             (f"native-offline-toolchain ({platform}, {host})", host)
             for platform in self.coverage["offline_toolchain"]["os"]
@@ -456,7 +451,6 @@ class NativeWorkflowContract(unittest.TestCase):
         ]
 
     def offline_wheel_jobs(self):
-        """List each offline wheel lane's job name with its host, always python."""
         return [
             (f"native-offline-wheel ({platform}, {version})", "python")
             for platform in self.coverage["offline_wheel"]["os"]
@@ -557,10 +551,6 @@ class NativeWorkflowContract(unittest.TestCase):
         )
 
     def assert_verifies_the_minimum_rust_installer(self, run):
-        """Check that a script downloads the standalone installer archive of
-        the workspace's rust-version for the runner's target, and that gpg
-        checks the signature beside it, with a keyring that holds the
-        committed Rust signing key alone, before the archive is unpacked."""
         self.assertIn("from tools.ci.toolchain import minimum", run)
         self.assertIn('target="$(uname -m)-unknown-linux-gnu"', run)
         self.assertIn('installer="rust-${version}-${target}.tar.xz"', run)
@@ -600,7 +590,6 @@ class NativeWorkflowContract(unittest.TestCase):
                         "Install Rust from its standalone installer without a network"
                     ),
                 )
-        # Every lane runs the same script.
         self.assertEqual(len(scripts), 1)
 
     def test_offline_toolchain_lanes_build_with_the_standalone_rust_alone(self):
@@ -619,7 +608,6 @@ class NativeWorkflowContract(unittest.TestCase):
         for job, host in self.offline_toolchain_jobs():
             steps = {step.get("name"): step for step in self.jobs[job]["definitions"]}
             toolchain, build, _, conformance = required[job]
-            # Each command on one line, with single spaces.
             installation, compilation = (
                 " ".join(steps[name]["run"].replace("\\\n", " ").split())
                 for name in (toolchain, build)
@@ -720,7 +708,6 @@ class NativeWorkflowContract(unittest.TestCase):
                 for step in steps
                 if step.get("uses", "").split("@")[0] == "actions/setup-python"
             ]
-            # Each command on one line, with single spaces.
             collection, installation = (
                 " ".join(step["run"].replace("\\\n", " ").split())
                 for step in (collect, install)
@@ -919,7 +906,6 @@ class NativeWorkflowContract(unittest.TestCase):
                 )
 
     def cohort_commands(self):
-        """List the comparisons that the cohort job runs, without running them."""
         commands = []
         with patch.object(
             native.subprocess,
@@ -966,7 +952,6 @@ class NativeWorkflowContract(unittest.TestCase):
             native.compare_cohorts(coverage, ROOT, "a" * 40)
 
     def r_binary_lanes(self):
-        """List each R binary lane's platform and R version."""
         return list(
             itertools.product(
                 self.coverage["r_binary"]["os"], self.coverage["r_binary"]["r"]
@@ -974,7 +959,6 @@ class NativeWorkflowContract(unittest.TestCase):
         )
 
     def setup_r(self, job):
-        """Return the one setup-r step of a native job."""
         [step] = [
             step
             for step in self.jobs[job]["definitions"]
@@ -1472,7 +1456,6 @@ class NativeWorkflowContract(unittest.TestCase):
         install = steps["Install the minimum Rust from its standalone installer"]["run"]
         confirm = steps["Confirm that the build used the minimum Rust"]["run"]
         self.assert_verifies_the_minimum_rust_installer(install)
-        # Each command on one line, with single spaces.
         installation = " ".join(install.replace("\\\n", " ").split())
         self.assertIn(
             '"rust-${version}-${target}/install.sh" --prefix=/opt/rust '
@@ -1534,7 +1517,6 @@ class NativeWorkflowContract(unittest.TestCase):
         )
 
     def cli_lanes(self):
-        """List each command-line lane's platform and Rust target."""
         return [
             (lane["os"], lane["target"]) for lane in self.coverage["cli"]["include"]
         ]
@@ -1935,7 +1917,6 @@ class NativeWorkflowContract(unittest.TestCase):
             native.compare_cohorts(coverage, ROOT, "a" * 40)
 
     def share_lanes(self):
-        """List each share lane's platform and route."""
         return list(
             itertools.product(
                 self.coverage["share"]["os"], self.coverage["share"]["route"]
@@ -2034,7 +2015,6 @@ class NativeWorkflowContract(unittest.TestCase):
                 self.assertEqual(
                     expand(conformance["env"]["ROUTE"], details["context"]), route
                 )
-                # A branch for each route that native.py declares.
                 for each in self.coverage["share"]["route"]:
                     self.assertEqual(script.count(f"$env:ROUTE -eq '{each}'"), 1)
                 self.assertIn(r"$root = '\\localhost\yamaa-share\'", script)

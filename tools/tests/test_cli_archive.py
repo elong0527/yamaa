@@ -98,7 +98,6 @@ class Archives(unittest.TestCase):
             "LICENSE-THIRD-PARTY.txt": b"Crate: arrow 55.2.0\n",
             "COMPONENTS.tsv": b"name\narrow\t55.2.0\nrust-std\t1.99.1\n",
         }
-        # musl's notice, which only the archives for the musl targets carry.
         self.musl = {"LICENSE-MUSL.txt": b"musl 1.2.5\nMIT\n"}
         # The Python packages' own notices, which the command line does not
         # carry.
@@ -117,7 +116,6 @@ class Archives(unittest.TestCase):
         self.identity = Identity("1.0.0", 1)
 
     def notices(self, target):
-        """The notices of the target's archive, by name."""
         if target.endswith("-linux-musl"):
             return {**self.expected, **self.musl}
         return self.expected
@@ -129,8 +127,6 @@ class Archives(unittest.TestCase):
         return archives.write(target, binary, self.root / "out", self.root)
 
     def rewrite(self, path, change):
-        """Rewrite an archive's entries through `change`, which takes and returns
-        a list of (ZipInfo, payload)."""
         with zipfile.ZipFile(path) as source:
             entries = [(entry, source.read(entry)) for entry in source.infolist()]
         with zipfile.ZipFile(path, "w") as target:

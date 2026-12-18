@@ -230,8 +230,7 @@ class PublicPortableMath(unittest.TestCase):
         )
 
     def test_adjacent_declared_values_retain_both_downstream_controls(self):
-        # These authored controls were already exercised through the current
-        # public engine. Both values are source data, independent of EXP output.
+        # Both values are source data, independent of EXP output.
         for value_bits, above, rounded_bits, csv in (
             (
                 "4005bf0a8b145769",

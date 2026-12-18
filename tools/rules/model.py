@@ -1,9 +1,7 @@
 """One reading of the rule files, shared by every repository tool.
 
 Rule files are ``rules/**/*.md`` except the index (``rules/README.md``), the
-informative glossary and the reference pages the docs build generates. A rule
-file holds cards headed ``### PREFIX-N. Title``. The index opens with the
-principles and lists every rule file with its prefix in the Rule files table.
+informative glossary and the reference pages the docs build generates.
 
 Parsing never fails on malformed rules. :mod:`tools.rules.check` reports what
 is malformed; other tools read the identities they need.
@@ -19,7 +17,6 @@ from pathlib import Path
 from tools.git import GitError, Tree
 
 METADATA_LABELS = ("Fails", "Evidence")
-# Rules-relative pages under rules/ that hold no rules.
 INDEX = "README.md"
 INFORMATIVE = frozenset({"reference/glossary.md"})
 # Rendered from rules/ and yaml/ on every docs build; never committed.
@@ -27,7 +24,6 @@ RULE_INDEX = "reference/rule-index.md"
 SCHEMA_FIELDS = "reference/schema-fields.md"
 RULES_SUMMARY = "reference/rules-summary.md"
 GENERATED_PAGES = (RULE_INDEX, SCHEMA_FIELDS, RULES_SUMMARY)
-# Directories that hold build output, environments or caches, never sources.
 SKIPPED_DIRECTORIES = frozenset(
     {
         ".build",
@@ -83,9 +79,6 @@ ATTRIBUTE_ID = re.compile(r"\s*\{[^{}]*#(?P<anchor>[\w-]+)[^{}]*\}\s*$")
 
 class RuleSourceError(ValueError):
     """A rule source that cannot be read, such as an unknown Git revision."""
-
-
-# -- markdown -----------------------------------------------------------------
 
 
 def prose_lines(text, *, code=False):
@@ -150,9 +143,7 @@ def _blank_comments(line, open_comment):
 
 @dataclass(frozen=True)
 class Link:
-    """One inline link or reference definition, located in its source line.
-
-    ``start``/``end`` span the whole link, ``text_*`` its text and
+    """``start``/``end`` span the whole link, ``text_*`` its text and
     ``target_*`` its target as written, angle brackets included.
     """
 
@@ -168,7 +159,6 @@ class Link:
 
     @property
     def path(self):
-        """The link target without its fragment or query."""
         return self.target.split("#", 1)[0].split("?", 1)[0]
 
     @property
@@ -221,7 +211,6 @@ def markdown_links(text):
 
 
 def heading_text(text):
-    """The text a heading renders, without its markup."""
     text = ATTRIBUTE_ID.sub("", text)
     text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text)
     text = re.sub(r"<[^>]+>", "", text).replace("`", "")
@@ -275,11 +264,7 @@ def anchors(text):
 
 
 def words(text):
-    """Count the words a paragraph renders; a link counts as its text."""
     return len(LINK.sub(lambda match: match["text"], text).split())
-
-
-# -- rule files ---------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -291,10 +276,7 @@ class Heading:
 
 @dataclass(frozen=True)
 class Metadata:
-    """One ``Fails:`` or ``Evidence:`` entry of a card.
-
-    An entry may wrap; ``line`` and ``end`` are its first and last lines.
-    """
+    """An entry may wrap; ``line`` and ``end`` are its first and last lines."""
 
     label: str
     value: str
@@ -303,13 +285,11 @@ class Metadata:
 
     @property
     def items(self):
-        """Comma-separated items as written, without the final period."""
         value = self.value.strip().removesuffix(".")
         return tuple(item.strip() for item in value.split(",")) if value else ()
 
     @property
     def names(self):
-        """Items with one enclosing code span removed."""
         return tuple(
             item[1:-1] if len(item) > 1 and item[0] == item[-1] == "`" else item
             for item in self.items
@@ -364,8 +344,6 @@ class RuleFile:
 
 @dataclass(frozen=True)
 class Listing:
-    """One row of the index's Rule files table."""
-
     path: str
     title: str
     prefix: str
@@ -382,7 +360,6 @@ class Principle:
 
 
 def is_rule_file(relative):
-    """Whether a rules-relative markdown path holds rules."""
     return (
         relative.endswith(".md")
         and relative != INDEX
@@ -392,7 +369,6 @@ def is_rule_file(relative):
 
 
 def _previous_anchor(lines, index):
-    """The anchor on the nearest non-blank line above ``index``, if any."""
     index -= 1
     while index >= 0 and not lines[index].strip():
         index -= 1
@@ -403,7 +379,6 @@ def _previous_anchor(lines, index):
 
 
 def _blocks(raw, start, end):
-    """Split lines into paragraphs: runs of lines that are not blank."""
     blocks = []
     index = start
     while index < end:
@@ -483,7 +458,6 @@ def _parse_card(path, raw, masked, heading_index, end, topic):
 
 
 def parse_file(path, text):
-    """Parse one rule file's cards."""
     raw = text.splitlines()
     masked = prose_lines(text, code=True)
     front = FRONT_MATTER.match(text)
@@ -531,11 +505,7 @@ def parse_file(path, text):
     )
 
 
-# -- the index ----------------------------------------------------------------
-
-
 def _section(lines, title):
-    """Line indexes of a ``## title`` section's body, or None."""
     start = next(
         (index for index, line in enumerate(lines) if line.strip() == f"## {title}"),
         None,
@@ -554,7 +524,6 @@ def _section(lines, title):
 
 
 def table_cells(line):
-    """The stripped cells of one Markdown table row."""
     return [cell.strip() for cell in line.strip().strip("|").split("|")]
 
 
@@ -617,7 +586,6 @@ def parse_listing(text):
 
 
 def parse_principles(text):
-    """Read the principles: bold ``**Pn. Title.**`` paragraphs of the index."""
     raw = text.splitlines()
     lines = prose_lines(text, code=True)
     body = _section(lines, "Principles")
@@ -638,12 +606,7 @@ def parse_principles(text):
     return principles
 
 
-# -- the rule set -------------------------------------------------------------
-
-
 class RuleSet:
-    """Every rule file, the index listing and principles, and ID resolution."""
-
     def __init__(self, files, readme=None):
         self.files = files
         self.readme = readme
@@ -673,40 +636,33 @@ class RuleSet:
         return [card for item in self.files.values() for card in item.cards]
 
     def ordered_files(self):
-        """Rule files in index order, then any unlisted file by path."""
         listed = [row.path for row in self.listing or () if row.path in self.files]
         return [self.files[path] for path in dict.fromkeys(listed)] + [
             self.files[path] for path in sorted(self.files) if path not in listed
         ]
 
     def identifiers(self):
-        """Every ID a citation may name: the card IDs."""
         return set(self.cards)
 
     def resolve(self, identifier):
-        """The card an ID names, or None."""
         return self.cards.get(identifier)
 
     def location(self, identifier):
-        """The rules-relative file and anchor that define an ID, or None."""
         card = self.resolve(identifier)
         return None if card is None else (card.file, card.id.lower())
 
     def citations(self, text):
-        """Yield ``(line, column, id)`` for every rule ID cited in a text."""
         for number, line in enumerate(text.splitlines(), 1):
             for match in self.citation.finditer(line):
                 yield number, match.start(), match[0]
 
 
 def parse(texts, readme=None):
-    """Build a rule set from rules-relative paths and their texts."""
     files = {path: parse_file(path, texts[path]) for path in sorted(texts)}
     return RuleSet(files, readme)
 
 
 def load(root):
-    """Read the rule files of a checkout."""
     directory = Path(root) / "rules"
     texts = {}
     if directory.is_dir():
@@ -719,7 +675,6 @@ def load(root):
 
 
 def load_ref(root, ref):
-    """Read the rule files of a Git revision."""
     tree = Tree(root, ref)
     texts = {}
     readme = None

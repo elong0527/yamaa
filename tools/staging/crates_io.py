@@ -1,12 +1,10 @@
 """Stage the crates that crates.io receives, and package them as it would.
 
-crates.io receives six crates (#5522): `yamaa`, the facade, which is the
-supported Rust interface; the three engine crates it is built from,
-yamaa-core, yamaa-adapters and yamaa-application, which keep no interface
-from one release to the next and which the facade requires at its own exact
-version; yamaa-cli, the command line; and yamaa-saphyr-parser, the vendored
-YAML parser, which yamaa-adapters requires by its own name. A crate says in
-its manifest that it is published, with `publish = ["crates-io"]`. The host
+crates.io receives six crates (#5522): `yamaa`, the facade; the three engine
+crates it is built from, yamaa-core, yamaa-adapters and yamaa-application,
+which the facade requires at its own exact version; yamaa-cli, the command
+line; and yamaa-saphyr-parser, the vendored YAML parser. A crate says in its
+manifest that it is published, with `publish = ["crates-io"]`. The host
 bindings and the boundary crate they negotiate through are not published.
 
 The crates are packaged from the command line's bundle
@@ -71,10 +69,8 @@ from tools.packaging import release_identity
 from tools.paths import ROOT, WORKSPACE
 from tools.staging import engine_bundle
 
-# The bundle the crates are packaged from: the engine crates and the command
-# line, with the vendored crates.
+# The bundle the crates are packaged from.
 HOST = "cli"
-# What a published crate's manifest declares for `publish`.
 REGISTRY = ["crates-io"]
 # What a published crate declares besides: crates.io refuses a crate without
 # a description or a license, and the others are what its page links to.
@@ -137,8 +133,6 @@ def manifests(workspace=WORKSPACE):
 
 
 def published(workspace=WORKSPACE):
-    """The names of the crates that crates.io receives: the members of the
-    command line's bundle and the vendored crates."""
     vendored = [
         name
         for name, (directory, _) in manifests(workspace).items()
@@ -195,8 +189,6 @@ def declaration_errors(workspace=WORKSPACE):
 
 
 def additions(workspace=WORKSPACE):
-    """Yield (path in the staged workspace, checkout file) for each file that
-    a member's registry package carries and the bundle does not."""
     crates = manifests(workspace)
     marker, source = UNICODE
     for member in engine_bundle.members(HOST):
@@ -210,8 +202,6 @@ def additions(workspace=WORKSPACE):
 
 
 def staged_files(workspace=WORKSPACE):
-    """The checkout files that the stage copies: the bundle's sources and the
-    additions."""
     return [
         path
         for _, path in (*engine_bundle.sources(HOST, workspace), *additions(workspace))
@@ -219,9 +209,7 @@ def staged_files(workspace=WORKSPACE):
 
 
 def outside_checkouts(destination: Path):
-    """Refuse a directory inside a git checkout for the staged workspace.
-
-    Cargo looks for a repository above the workspace it packages. Inside one
+    """Cargo looks for a repository above the workspace it packages. Inside one
     it takes the staged files for uncommitted changes of that repository,
     which it refuses, and reads its ignore rules for them, which could keep a
     staged file out of a package.
@@ -278,9 +266,6 @@ def workspace_manifest(workspace=WORKSPACE):
 
 
 def stage(destination: Path, workspace=WORKSPACE):
-    """Write the workspace that crates.io's packages are made from to a new
-    directory: the command line's bundle with its verified trimmed lock, the
-    additions, and the manifest that makes the vendored crates members."""
     errors = declaration_errors(workspace)
     if errors:
         raise ValueError("\n".join(errors))
@@ -355,7 +340,6 @@ def release_vendored(staged: Path):
 
 
 def crate_files(workspace: Path):
-    """The names of the `.crate` files of a staged workspace's crates."""
     return sorted(
         f"{name}-{package['version']}.crate"
         for name, (_, package) in manifests(workspace).items()
@@ -429,8 +413,6 @@ def package(destination: Path, verify=True, workspace=WORKSPACE):
 
 
 def _git(root: Path, *arguments):
-    """What `git` prints for `arguments` in the checkout at `root`, or None
-    when it fails."""
     done = subprocess.run(
         ["git", "-C", str(root), *arguments],
         capture_output=True,
@@ -493,11 +475,6 @@ def upload_errors(root=ROOT):
 
 
 def publish(exclude=(), dry_run=False, verify=True, root=ROOT):
-    """Stage the crates of the checkout at `root` in a scratch directory and
-    let Cargo publish them, without the published crates that `exclude`
-    names. A dry run uploads nothing and takes any tree; an upload takes
-    only the release itself, and always builds each crate from its package.
-    Cargo gets no option that could name another workspace."""
     workspace = root / "rust"
     errors = [] if dry_run else upload_errors(root)
     if not dry_run and not verify:

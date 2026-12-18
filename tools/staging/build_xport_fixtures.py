@@ -3,14 +3,12 @@
 This fixture writer does not import or invoke ReadStat or the yamaa reader.
 The accompanying literal expected tables are the independent test oracle.
 
-It also writes the transport input of the benchmark `schema-source-xpt`
-(`benchmark_input`), which every package ships as a selftest case: one member
-as SAS writes it, with labels, display formats and header times, encoded from
-the literal table below by the repository's transport oracle
-(`tools/conformance/xpt_oracle.py`). The benchmark's expected output is
+It also writes the transport input of the benchmark `schema-source-xpt`,
+which every package ships as a selftest case, encoded from the literal table
+below by the repository's transport oracle. The benchmark's expected output is
 authored by hand from the same table and the rules, never read from a reader.
-The input of `negative-xpt-character-as-int` (`negative_input`) is encoded
-the same way, and its expected error is authored from the rules.
+The input of `negative-xpt-character-as-int` is encoded the same way, and its
+expected error is authored from the rules.
 """
 
 import datetime
@@ -75,13 +73,12 @@ def xport(version, rows, columns):
 
 # schema-source-xpt's input: subject-level data in Windows-1252 text. Each
 # character field is wider than its values, so they are stored blank padded,
-# and TRT01A is blanks for the subject never treated. A numeric None is the
-# ordinary SAS missing value. TRTSDT counts days and TRTSDTM seconds from
-# 1960-01-01. An IBM double's leading hexadecimal digit holds one to four
-# significant bits, so its fraction is aligned differently in binary64; the
-# values give each alignment: AGE 24 (0x18), 52 (0x34) and 67 (0x43), and
-# HEIGHTBL (0xA...), whose 165.2 binary64 holds only approximately, so the
-# stored value must come back bit for bit.
+# and TRT01A is blanks for the subject never treated. An IBM double's
+# leading hexadecimal digit holds one to four significant bits, so its
+# fraction is aligned differently in binary64; the values give each
+# alignment: AGE 24 (0x18), 52 (0x34) and 67 (0x43), and HEIGHTBL (0xA...),
+# whose 165.2 binary64 holds only approximately, so the stored value must
+# come back bit for bit.
 BENCHMARK_CREATED = datetime.datetime(2025, 3, 10, 12, 0, 0)
 BENCHMARK_VARIABLES = [
     Variable("STUDYID", "Study Identifier", True, width=8),
@@ -126,7 +123,6 @@ BENCHMARK_ROWS = [
 
 
 def benchmark_input():
-    """The bytes of schema-source-xpt's transport input, from the table above."""
     return encode(
         "ADSL_RAW",
         "Subject-Level Raw Data",
@@ -154,7 +150,6 @@ NEGATIVE_ROWS = [
 
 
 def negative_input():
-    """The bytes of negative-xpt-character-as-int's input, from the table above."""
     return encode(
         "AE_RAW",
         "Adverse Events Raw Data",

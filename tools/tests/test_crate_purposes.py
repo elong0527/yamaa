@@ -24,8 +24,6 @@ PURPOSES = {
     "extendr-api": "the R binding's interface to R",
     "cc": "build script: compiles the bundled C sources",
 }
-# The scoped crates that each engine crate depends on unconditionally, and
-# the reasons for them.
 DEPENDENCIES = {
     "yamaa": {"arrow-array"},
     "yamaa-adapters": {"arrow-array", "serde_json"},
@@ -43,7 +41,6 @@ SCOPES = "#3030 section 2.9 scopes"
 
 
 def no_reason(crate, name):
-    """The message for an unconditional dependency without a reason."""
     return (
         f"{LABEL}: no reason why {crate} depends on {name} unconditionally, "
         f"although {SCOPES} {name} to the features or adapters that need it"
@@ -266,7 +263,6 @@ class DeclaredTest(unittest.TestCase):
 
 class MainTest(unittest.TestCase):
     def main(self, read=PURPOSES, reasons=REASONS):
-        """Run main over the fixtures; its exit code, stdout and stderr lines."""
         output, errors = io.StringIO(), io.StringIO()
         code = 0
         with (
