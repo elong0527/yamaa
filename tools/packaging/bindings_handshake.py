@@ -3,15 +3,10 @@
 ``rust/interface/bindings.yaml`` (format 2) declares the interface handshake
 of both hosts under ``handshake`` (``rust/interface/README.md``, "Version and
 feature handshake"). ``tools/packaging/generate_bindings.py`` validates the
-section here and renders, through this module:
-
-- the head of ``python/src/yamaa/__init__.py``: ``InterfaceError``, a subclass
-  of ``ImportError``, the request, one message template per reason, and the
-  negotiation that runs right after ``_native`` is imported, before any other
-  native call;
-- the end of ``R/yamaa/R/native-bindings.R``: the request, the templates,
-  the ``yamaa_interface_error`` condition, the negotiation and the ``.onLoad``
-  that runs it.
+section here and renders, through this module, the head of
+``python/src/yamaa/__init__.py``, whose negotiation runs right after
+``_native`` is imported, before any other native call, and the end of
+``R/yamaa/R/native-bindings.R``, with the ``.onLoad`` that runs it.
 
 The request's version is ``yamaa_boundary::BOUNDARY_VERSION``, read from the
 boundary crate's source, so no second copy of the number exists. Every
@@ -19,10 +14,9 @@ identifier the section names is one of the crate's ``CAPABILITIES`` or
 ``FORMATS``, and its optional identifiers are exactly the formats, each with
 the Cargo feature that compiles it.
 
-The section also owns the gate: every native function that a binding
-registers must reach the boundary's gate (``GATE.pass()``), directly or
-through the binding's own functions, apart from the handshake itself and the
-informational core version. ``check_gate`` reads the binding sources and
+Every native function that a binding registers must reach the boundary's gate
+(``GATE.pass()``), directly or through the binding's own functions, apart from
+the handshake itself and the informational core version. ``check_gate``
 refuses an export that does not, so a new export cannot skip negotiation.
 """
 
@@ -60,7 +54,6 @@ _GATE = re.compile(r"\bGATE\s*\.\s*pass\s*\(")
 
 
 def boundary_version():
-    """The boundary version that yamaa-boundary's lib.rs declares."""
     source = BOUNDARY.read_text(encoding="utf-8")
     match = re.search(r"pub const BOUNDARY_VERSION: u32 = ([1-9][0-9]*);", source)
     if match is None:
@@ -177,7 +170,6 @@ def _py_items(key, items, indent):
 
 
 def python_lines(definition):
-    """The handshake block of the generated Python module."""
     handshake = definition["handshake"]
     version, required, optional = _request(handshake)
     error = handshake["python_error"]
@@ -257,7 +249,6 @@ def _r_text(items):
 
 
 def r_lines(definition):
-    """The handshake block of the generated R native wrappers."""
     handshake = definition["handshake"]
     version, required, optional = _request(handshake)
     messages = list(handshake["messages"].items())
@@ -326,10 +317,8 @@ def free_functions(paths):
     names its body calls, and whether it calls the boundary's gate.
 
     Functions of one name in several modules count as one, which reaches the
-    gate when any of them does; a call is matched by name, not resolved. This
-    check catches an export that forgets the gate. The installed interface suites prove the rest at run time: they
-    enumerate every registered function of a native module loaded alone and
-    require each to refuse before negotiation.
+    gate when any of them does; a call is matched by name, not resolved. The
+    installed interface suites prove the rest at run time.
     """
     functions = {}
     for path in paths:
@@ -354,8 +343,6 @@ def free_functions(paths):
 
 
 def check_gate(host, registered, exempt, functions):
-    """Refuse a registered native function of `host` that does not reach the
-    gate, directly or through the binding's own functions."""
     reached = {name for name, (_, gated) in functions.items() if gated}
     if not reached:
         raise ValueError(f"the {host} binding has no function that passes the gate")

@@ -28,8 +28,7 @@ from tools.paths import ROOT
 # GitHub refuses a release body longer than this many characters.
 RELEASE_BODY_LIMIT = 125_000
 # A native run qualifies a release only on main: weekly, or dispatched at a
-# candidate or release cut (D233 on #3673). native.yml has these triggers
-# alone (test_native_workflow).
+# candidate or release cut (D233 on #3673).
 QUALIFYING_EVENTS = frozenset({"schedule", "workflow_dispatch"})
 
 
@@ -51,7 +50,6 @@ def positive_integer(value):
 
 
 def github_time(value, subject):
-    """Parse a GitHub API timestamp, which is UTC to the second."""
     require(
         isinstance(value, str)
         and re.fullmatch(
@@ -63,9 +61,7 @@ def github_time(value, subject):
 
 
 def prepared_release(root, tag):
-    """Return the release identity the tree prepares, which `tag` must name.
-
-    A rehearsal passes no tag. A candidate tag on a final release, or a final
+    """A rehearsal passes no tag. A candidate tag on a final release, or a final
     release tag on a candidate, is refused here, before any request or
     download.
     """
@@ -114,7 +110,6 @@ def candidate_notes(identity):
 
 
 def reaches(root, revision, descendant="HEAD"):
-    """Whether `revision` names a commit that `descendant` contains."""
     return (
         subprocess.run(
             [
@@ -157,7 +152,6 @@ def tagged_revision(root, tag):
 
 
 def checked_out_revision(root):
-    """Return the commit a rehearsal selects for: the checkout, on main."""
     revision = git.git(root, "rev-parse", "--verify", "HEAD^{commit}").decode().strip()
     require_main_ancestry(root, revision, "checked-out commit")
     return revision
@@ -167,9 +161,7 @@ TRAILER = re.compile(r"([A-Za-z0-9][A-Za-z0-9-]*)[ \t]*:(.*)")
 
 
 def qualified_run(root, tag):
-    """Return the native run id that the release tag's message names.
-
-    The tag is annotated, and its message ends with a trailer paragraph:
+    """The tag is annotated, and its message ends with a trailer paragraph:
     after a blank line, only `Key: value` lines, with exactly one
     `Qualified-Run: <run id>`. Keys compare without case, as in Git.
     """
@@ -243,9 +235,7 @@ def run_coverage(run, repository, revision):
 
 
 def required_jobs(coverage):
-    """Map each native job a release requires to the steps it must complete.
-
-    These names, and the artifacts that `release_assets` declares, are the
+    """These names, and the artifacts that `release_assets` declares, are the
     only copy: `tools/tests/test_native_workflow.py` checks them against
     native.yml.
     """
@@ -272,18 +262,13 @@ def required_jobs(coverage):
             "Report installed Python public benchmark conformance",
             "Qualify the installed package outside checkout",
         )
-    # Each Linux wheel, installed on glibc 2.28.
     for platform in coverage["glibc"]["os"]:
         jobs[f"native-glibc ({platform})"] = (
             "Install the wheel",
             "Report installed Python public benchmark conformance",
             "Qualify the installed package outside checkout",
         )
-    # The source platform builds the R source archive once; every R lane
-    # installs it.
     jobs[f"native-r-dist ({native.SOURCE_PLATFORM})"] = ("Build R source package",)
-    # The source platform also builds the conformance archive once, with
-    # the writer that checks it against the checkout.
     jobs[f"native-conformance ({native.SOURCE_PLATFORM})"] = (
         "Build the conformance archive",
     )
@@ -294,14 +279,12 @@ def required_jobs(coverage):
             "Run installed R supplemental suites outside checkout",
             "Check R source package outside checkout",
         )
-    # CRAN's incoming checks of the R source archive a release publishes.
     for platform in coverage["cran"]["os"]:
         for version in coverage["cran"]["r"]:
             jobs[f"native-cran ({platform}, R {version})"] = (
                 "Check the R source package as CRAN does",
                 "Confirm that the build used the minimum Rust",
             )
-    # The same check with none of the suggested packages installed.
     for platform in coverage["cran_no_suggests"]["os"]:
         for version in coverage["cran_no_suggests"]["r"]:
             jobs[f"native-cran ({platform}, R {version}, no Suggests)"] = (
@@ -309,14 +292,12 @@ def required_jobs(coverage):
                 "Check the R source package as CRAN does",
                 "Confirm that the build used the minimum Rust",
             )
-    # The same check with the PDF and HTML manuals built and validated.
     for platform in coverage["cran_manual"]["os"]:
         for version in coverage["cran_manual"]["r"]:
             jobs[f"native-cran ({platform}, R {version}, manual)"] = (
                 "Check the R source package as CRAN does",
                 "Confirm that the build used the minimum Rust",
             )
-    # The same check with the Rust of CRAN's Windows check.
     for platform in coverage["cran_rust"]["os"]:
         for version in coverage["cran_rust"]["r"]:
             for rust in coverage["cran_rust"]["rust"]:
@@ -326,9 +307,6 @@ def required_jobs(coverage):
                 )
     for platform in coverage["cran_container"]["platform"]:
         jobs[f"native-cran ({platform})"] = ("Check the R source package as CRAN does",)
-    # Each source archive that a release publishes, built and installed with
-    # the network disabled on every platform, where the installed package
-    # passes its selftest and then runs the conformance corpus.
     offline_steps = {
         "python": (
             "Install the Python source archive without a network",
@@ -347,9 +325,6 @@ def required_jobs(coverage):
                 "Run the installed package's selftest",
                 conformance,
             )
-    # The offline toolchain route on Linux: the minimum Rust, installed from
-    # its standalone installer with no rustup and no network, then each
-    # published source archive built and installed with it as above.
     for platform in coverage["offline_toolchain"]["os"]:
         for host in coverage["offline_toolchain"]["host"]:
             install, conformance = offline_steps[host]
@@ -359,19 +334,12 @@ def required_jobs(coverage):
                 "Run the installed package's selftest",
                 conformance,
             )
-    # Each wheel that a release publishes, installed from local files alone
-    # with the network disabled, with the oldest and the newest supported
-    # CPython, where the installed package passes its selftest.
     for platform in coverage["offline_wheel"]["os"]:
         for version in coverage["offline_wheel"]["python"]:
             jobs[f"native-offline-wheel ({platform}, {version})"] = (
                 "Install the wheel without a network",
                 "Run the installed package's selftest",
             )
-    # Each R binary package that a release publishes, built from the R source
-    # archive that it publishes, then installed on a runner with no Rust, no
-    # Rtools and no network, where it passes its selftest and runs the
-    # conformance corpus and the installed R suites.
     for platform in coverage["r_binary"]["os"]:
         for version in coverage["r_binary"]["r"]:
             jobs[f"native-r-binary ({platform}, R {version})"] = (
@@ -385,10 +353,6 @@ def required_jobs(coverage):
                 "Report installed R public benchmark conformance",
                 "Run installed R supplemental suites outside checkout",
             )
-    # Each command-line archive that a release publishes, built on a runner
-    # of its target's platform, then unpacked on a fresh one with the network
-    # disabled, where the binary prints its version, passes its selftest and
-    # runs the conformance corpus, still without a network.
     for lane in coverage["cli"]["include"]:
         label = f"({lane['os']}, {lane['target']})"
         jobs[f"native-cli {label}"] = (
@@ -401,8 +365,6 @@ def required_jobs(coverage):
             "Run the command-line selftest",
             "Report command-line public benchmark conformance",
         )
-    # Windows network shares: the installed wheel runs the conformance corpus
-    # on an SMB share of the runner's own, through the route of each lane.
     for platform in coverage["share"]["os"]:
         for route in coverage["share"]["route"]:
             jobs[f"native-share ({platform}, {route})"] = (
@@ -450,9 +412,7 @@ def validate_jobs(jobs, coverage, run):
 
 
 def select_artifacts(artifacts, coverage, run, repository, jobs):
-    """Select the artifact each producing job uploaded for the qualifying attempt.
-
-    `jobs` maps names to the qualifying attempt's jobs. Artifacts carry no
+    """`jobs` maps names to the qualifying attempt's jobs. Artifacts carry no
     attempt number, and a re-run keeps every earlier attempt's artifacts on
     the run, so a name can appear once per attempt. The qualifying attempt
     lists each job with the start and completion of the execution it counts:
@@ -529,11 +489,8 @@ def archive_payloads(path):
 
 
 def check_package(asset, path, identity, root):
-    """Check one release file's own name, version and notices."""
     if asset.kind == "conformance":
-        # Exactly the committed grammars, evaluation set and project
-        # license, unchanged from the checkout. It is built from no crate,
-        # so it carries no package notices.
+        # It is built from no crate, so it carries no package notices.
         conformance_archive.check(path, root)
         return
     payloads = archive_payloads(path)
@@ -565,20 +522,14 @@ def check_package(asset, path, identity, root):
                 f"R binary package was not built with {asset.built}",
             )
     elif asset.kind == "cli":
-        # Exactly the executable of the archive's target and the notices, each
-        # with its mode.
         cli_archive.check(path, root)
     else:
         raise ValueError(f"{asset.title}: no content check for {asset.kind} assets")
-    # Each package carries the project license and every notice at its own
-    # location, unchanged from the checkout.
     check_package_notices.check_archive(path, root)
 
 
 def downloaded_assets(destination, selected, identity, root, assets):
-    """Return the release files in declaration order, each checked.
-
-    Every downloaded artifact must hold exactly the assets declared in it, so
+    """Every downloaded artifact must hold exactly the assets declared in it, so
     a missing, ambiguous or undeclared file fails the selection.
     """
     found = {}
@@ -661,9 +612,7 @@ def download_artifact(repository, artifact, destination):
 
 
 def select_release(root, repository_name, tag, destination, run_id=None):
-    """Select, download and check the release assets of one native run.
-
-    A release passes its tag, whose Qualified-Run trailer names the run. A
+    """A release passes its tag, whose Qualified-Run trailer names the run. A
     rehearsal passes no tag and the run id instead: it selects for the
     checkout and does not look for an existing release. Neither publishes.
     """
@@ -740,7 +689,6 @@ def select_release(root, repository_name, tag, destination, run_id=None):
 
 
 def download_chooser(identity, repository, pairs):
-    """Group the selected file names into downloads for each kind of user."""
     site = f"https://github.com/{repository}"
     groups = (
         (
@@ -789,12 +737,8 @@ def download_chooser(identity, repository, pairs):
 
 
 def release_notes(root, identity, repository, run, selected, pairs=None):
-    """Compose the release body from the committed notes and the native run.
-
-    A candidate's body first says that it is a candidate, where feedback goes
-    and what changed since the previous candidate. Qualified asset/path pairs
-    add the download chooser; before downloading, the notes alone are checked
-    against the body limit.
+    """Qualified asset/path pairs add the download chooser; before downloading,
+    the notes alone are checked against the body limit.
     """
     notes = (root / f"docs/releases/{identity.version}.md").read_text(encoding="utf-8")
     notes = notes.rstrip("\n")
@@ -821,7 +765,6 @@ def release_notes(root, identity, repository, run, selected, pairs=None):
 
 
 def candidate_introduction(root, identity, repository):
-    """Say what a candidate is, where feedback goes and what changed in it."""
     changes = (root / candidate_notes(identity)).read_text(encoding="utf-8").strip()
     require(changes, f"candidate notes are empty: {candidate_notes(identity)}")
     site = f"https://github.com/{repository}"

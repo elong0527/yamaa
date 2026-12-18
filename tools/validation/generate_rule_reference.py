@@ -2,8 +2,7 @@
 
 The pages are views of ``rules/`` and ``yaml/`` rendered on every docs build;
 they add no semantics. Their relative links resolve from
-``rules/reference/`` and become repository links on the site. The schema
-fields page reads the schema files, ``yaml/schema*.yaml``.
+``rules/reference/``.
 """
 
 import argparse
@@ -66,7 +65,6 @@ def cell(value):
 
 
 def table_text(text):
-    """Markdown prose as one table cell."""
     return " ".join(text.split()).replace("|", "\\|")
 
 
@@ -77,7 +75,6 @@ def page_link(path, fragment=""):
 
 
 def rule_link(rules, identifier):
-    """Link to the card an ID names."""
     rule = rules.resolve(identifier)
     return f"[{rule.id}]({page_link(rule.file, rule.id.lower())})"
 
@@ -99,7 +96,6 @@ def rebase(text, source):
 
 
 def contract_cell(rules, source, value):
-    """The schema field table's Contract cell for one description."""
     cited = description_rules(source, value, rules)
     if POINTER.fullmatch(value):
         return rule_link(rules, cited[0])
@@ -109,7 +105,6 @@ def contract_cell(rules, source, value):
 
 
 def schema_fields(root, rules):
-    """The schema files: each field's shape, kind and default."""
     lines = [
         "# Schema fields",
         "",
@@ -269,15 +264,13 @@ def main():
     for path, text in references.items():
         if args.check:
             # The references are generated at docs build time and are not
-            # committed; an absent file is current by construction. A file
-            # materialized by a local build must still match its sources.
+            # committed; an absent file is current by construction.
             if path.exists():
                 try:
                     current = path.read_text(encoding="ascii")
                 except UnicodeDecodeError:
                     # The generated text is pure ASCII, so a materialized
-                    # reference with non-ASCII bytes is stale by definition;
-                    # report it instead of dying with a traceback.
+                    # reference with non-ASCII bytes is stale by definition.
                     current = None
                 if current != text:
                     stale.append(str(path.relative_to(args.root)))

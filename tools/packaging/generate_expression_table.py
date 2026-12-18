@@ -2,62 +2,24 @@
 
 Two declarations state the expression functions (#3800):
 
-- the ``vocabulary`` of ``yaml/grammar/expression.yaml`` states each function
-  of the closed grammar with its argument bounds and its ``result``, and each
-  reducer with the argument forms it takes;
+- the ``vocabulary`` of ``yaml/grammar/expression.yaml``, with its
+  ``reserved`` list (FORMULA-2) and its ``replaced`` table (FORMULA-13);
 - the ``expressions`` registry of the ``yaml/schema_expression_*.yaml``
-  modules states each registered expression, a verb, with its arguments,
-  their types, their defaults and the values they admit.
-
-The grammar's ``reserved`` list states the keywords a bare name may not
-spell (FORMULA-2), and its ``replaced`` table names, for each function another
-dialect has and the grammar refuses, the registered expression or the grammar
-functions written instead, which a refusal of the name gives as its hint
-(FORMULA-13).
+  modules.
 
 This writes both as Rust, ``rust/crates/yamaa-core/src/expression_table.rs``,
 the one place the engine spells a function's name, argument bounds,
 arguments, defaults and admitted contexts, and the enumerations that the
-lowering and the executor dispatch on:
-
-- ``RESERVED``, the grammar's reserved words in the file's order and
-  spelling, which the parser refuses as a bare name.
-- ``Function`` and ``Reducer``, a variant for each name in the grammar's
-  order, with the bounds, result and contexts of a function and whether a
-  reducer takes the record star. A function's result decides where it
-  stands (FORMULA-27): a number in every context, a truth value only in the
-  predicate context, whose root is one.
-- ``Verb``, a variant for each registered expression in the registry's
-  order, with its form, its operand fields, its handlers, its shorthand
-  field (SCHEMA-10) and its defaults. A verb whose arguments include a
-  ``window_selection`` is a window verb, one of :data:`STRUCTURES` is a
-  structure the lowering builds by hand, and every other is a scalar verb.
-- ``Replacement``, each refused name of ``replaced`` with the verb, and the
-  fields of the verb it is written with, or the functions that replace it.
-- ``ScalarOp`` and ``WindowFunction``, the written parameters of each scalar
-  and window verb, read by ``read`` as the declaration types them, with
-  ``Slot`` naming each operand field and ``Handlers`` each handler field.
-- An enum for each closed list of values a parameter takes: a named value
-  type's (``temporal_type`` is ``TemporalType``), or an inline list's, named
-  by :data:`VALUE_ENUMS` after its field and holding the values of every
-  field of that name.
-
-An argument's role follows its kind (yaml/README.md): a ``name`` is an
-operand, an ``expression`` text is a template whose placeholders are the
-operands, a ``substitute_value`` is a handler, a ``window_selection`` is the
-window, and an ``identifier``, which names a declared item such as a
-codelist, and any other ``value`` are parameters. A name is a variant's,
-field's or slot's spelling in upper camel case by its ``_``-separated words,
-``LOG10`` being ``Log10`` and ``mdy_slash`` ``MdySlash``; a spelling that
-joins its words without ``_``, such as ``NULLIF`` or ``datetime``, names them
-in :data:`JOINED`, and a field ``type`` is ``kind``, a Rust keyword
-otherwise.
+lowering and the executor dispatch on. An argument's role follows its kind
+(yaml/README.md). A name is a variant's, field's or slot's spelling in upper
+camel case by its ``_``-separated words; a spelling that joins its words
+without ``_`` names them in :data:`JOINED`, and a field ``type`` is ``kind``, a
+Rust keyword otherwise.
 
 The generator also writes the table of expression modules in
-``docs/articles/schema.md``, between its markers, each module with the
-expressions it registers and, for one it registers alone, the note
-:data:`NOTES` gives it. The default mode compares both with the text
-regenerated from the declarations, and ``--write`` regenerates them.
+``docs/articles/schema.md``, between its markers. The default mode compares
+both with the text regenerated from the declarations, and ``--write``
+regenerates them.
 """
 
 import argparse
@@ -126,8 +88,6 @@ VARIANT = re.compile(r"[A-Z][A-Za-z0-9]*")
 
 
 class DeclarationError(SystemExit):
-    """A declaration the generator cannot write as Rust."""
-
     def __init__(self, message):
         super().__init__(f"ERROR: {message}")
 
@@ -144,7 +104,6 @@ def camel(name):
 
 
 def field_name(name):
-    """The Rust field that holds the argument ``name``."""
     return FIELD_NAMES.get(name, name)
 
 
@@ -166,9 +125,6 @@ def doc(text, indent=""):
     """A doc comment wrapped at the generated module's width."""
     width = 76 - len(indent)
     return [f"{indent}/// {line}" for line in textwrap.wrap(text, width=width)]
-
-
-# -- the declarations ----------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -266,12 +222,9 @@ def grammar(root=ROOT):
 
 
 def replacements(declarations, root=ROOT):
-    """The grammar's refused names, each with the registered expression and
-    the fields it is written with, each a field of the expression and one of
-    the values it admits, or with functions of the grammar. The table's shape,
-    and that each function it names is one of the grammar's, are
-    ``tools.validation.grammar_checks``'s to judge; this judges what needs the
-    schema bundle."""
+    """The grammar's refused names. The table's shape, and that each function it
+    names is one of the grammar's, are ``tools.validation.grammar_checks``'s to
+    judge; this judges what needs the schema bundle."""
     replaced = grammar_document(root).get("replaced", {})
     verbs = declarations.bundle.registries[REGISTRY]
     found = []
@@ -303,8 +256,6 @@ def replacements(declarations, root=ROOT):
 
 
 class Declarations:
-    """The registered expressions of the specification's schema bundle."""
-
     def __init__(self, root=ROOT):
         self.bundle = Bundle(root / SCHEMA, ENTRY)
         self.values = {}
@@ -478,9 +429,6 @@ class Declarations:
         union = ((camel(builtin), held, reader), (values.rust, values.rust, "text"))
         self.unions[rust] = (union, label, values)
         return Parameter(rust, "union", values=values, union=union)
-
-
-# -- the Rust module -----------------------------------------------------
 
 
 def spelled(rust, summary, spellings, order, lookup=False):
@@ -1066,7 +1014,6 @@ def written_rust():
 
 
 def render(root=ROOT):
-    """The generated module."""
     functions, reducers, contexts, reserved = grammar(root)
     declarations = Declarations(root)
     spelled_names = {
@@ -1120,9 +1067,6 @@ def render(root=ROOT):
         *body,
     ]
     return "\n".join([*lines, ""])
-
-
-# -- the documentation table ---------------------------------------------
 
 
 def page_table(root=ROOT):

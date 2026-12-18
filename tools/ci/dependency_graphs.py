@@ -22,9 +22,8 @@ from tools.packaging.check_minimum_rust import needs, release
 from tools.paths import ROOT
 
 LOCKS = ("rust/Cargo.lock", "python/uv.lock")
-# The package notices that tools/packaging/generate_third_party_notices.py
-# writes from the canonical Cargo lock. A lane regenerates its copy's notices
-# for the graph it resolved and never writes the checkout's.
+# A lane regenerates its copy's notices for the graph it resolved and never
+# writes the checkout's.
 NOTICES = (
     "python/LICENSE-THIRD-PARTY.txt",
     "R/yamaa/inst/LICENSE-THIRD-PARTY.txt",
@@ -59,8 +58,8 @@ HOLDS = (
 CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
 AGE = "CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE"
 INDEX = "https://index.crates.io"
-# The units of a Cargo publish age, in seconds. Cargo also reads months, which
-# no cooldown here uses; an age written in them fails closed.
+# Cargo also reads months, which no cooldown here uses; an age written in them
+# fails closed.
 PUBLISH_AGE_UNITS = {
     "second": 1,
     "minute": 60,
@@ -84,7 +83,6 @@ IGNORED = {
 
 
 def minimum_cargo(requirement):
-    """Accept the repository's explicit lower bounds; fail on unknown syntax."""
     if not isinstance(requirement, str):
         raise ValueError(f"Cargo requirement needs an explicit minimum: {requirement}")
     match = re.fullmatch(
@@ -96,7 +94,6 @@ def minimum_cargo(requirement):
 
 
 def pin_manifest(path):
-    """Pin registry dependencies, retaining local and vendored path dependencies."""
     document = tomllib.loads(path.read_text())
     replacements = {}
     target = document.get("target", {})
@@ -139,9 +136,7 @@ def pin_manifest(path):
 
 
 def minimum_python(requirement):
-    """Pin one requirement to its floor, keeping its extras and markers.
-
-    A package with marker-split floors keeps one pin per entry, so the resolver
+    """A package with marker-split floors keeps one pin per entry, so the resolver
     gives each interpreter its own floor.
     """
     if not isinstance(requirement, str):
@@ -219,9 +214,7 @@ def prepare(source, destination, graph):
 
 
 def holds(msrv):
-    """The `cargo update` commands that hold a resolved graph to `msrv`.
-
-    A hold that `msrv` already builds past is refused, so that it is removed
+    """A hold that `msrv` already builds past is refused, so that it is removed
     with the change that raises the workspace rust-version.
     """
     expired = [name for name, _, lifted in HOLDS if release(msrv) >= release(lifted)]
@@ -236,9 +229,7 @@ def holds(msrv):
 
 
 def assert_msrv(metadata, msrv):
-    """Reject a resolved package that needs a newer Rust than the workspace.
-
-    A package needs its declared rust-version, or its edition's first Rust when
+    """A package needs its declared rust-version, or its edition's first Rust when
     that is newer, on any target: a source package vendors every locked crate.
     """
     incompatible = [
@@ -251,7 +242,6 @@ def assert_msrv(metadata, msrv):
 
 
 def publish_age(text):
-    """The seconds of a Cargo publish age such as `7 days`; fail on other forms."""
     match = re.fullmatch(r"(\d+) ?(second|minute|hour|day|week)s?", text.strip())
     if not match:
         raise ValueError(f"Cargo publish age needs a number and a unit: {text!r}")
@@ -259,7 +249,6 @@ def publish_age(text):
 
 
 def index_path(name):
-    """A crate's file in the crates.io sparse index."""
     name = name.lower()
     if len(name) <= 2:
         return f"{len(name)}/{name}"
@@ -269,7 +258,6 @@ def index_path(name):
 
 
 def fetch_index(name):
-    """A crate's sparse index file: one JSON record for each of its releases."""
     for attempt in range(3):
         try:
             with urllib.request.urlopen(
@@ -283,7 +271,6 @@ def fetch_index(name):
 
 
 def published(name, version, fetch):
-    """When crates.io published a release, or None when its record has no time."""
     for line in fetch(name).splitlines():
         record = json.loads(line) if line.strip() else {}
         if record.get("vers") == version:
@@ -293,9 +280,6 @@ def published(name, version, fetch):
 
 
 def youngest_shipped(source, fetch=fetch_index):
-    """The configured cooldown, in seconds, and when crates.io published the
-    youngest release that the canonical lock ships, or None when no index
-    record of a shipped release has a time."""
     config = tomllib.loads((source / ".cargo/config.toml").read_text())
     configured = publish_age(config["registry"]["global-min-publish-age"])
     lock = tomllib.loads((source / "rust/Cargo.lock").read_text())
@@ -322,13 +306,9 @@ def youngest_shipped(source, fetch=fetch_index):
 
 
 def lane_cooldown(configured, youngest, started):
-    """The publish age of a Cargo command started at `started`, or None to
-    keep the configured one.
-
-    It is the configured cooldown, shortened to the age of the youngest
-    release the canonical lock ships when that one is younger. The age is
-    whole seconds, rounded down, so Cargo, which starts a moment later, still
-    admits that release and nothing published much after it.
+    """The age is whole seconds, rounded down, so Cargo, which starts a moment
+    later, still admits the youngest release the canonical lock ships and
+    nothing published much after it.
     """
     if youngest is None:
         return None
@@ -431,8 +411,6 @@ def run_graph(source, destination, graph, python, prepare_only=False):
         # with the copy's own tools, so that the extension, the staged R package
         # and every notice check below cover the crates that the lane builds.
         # Its Python License-Expression must describe this graph before install.
-        # The repository check still compares the committed notices with the
-        # canonical lock.
         generate = ("-m", "tools.packaging.generate_third_party_notices")
         run(interpreter, *generate, "--write", "--write-python-license")
         run(

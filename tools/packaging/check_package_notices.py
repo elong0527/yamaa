@@ -1,28 +1,21 @@
 """Require every built package to carry the project license and package notices.
 
-The python/pyproject.toml license files are the package notices. A wheel holds
-them in its .dist-info/licenses directory, the Python source archive at its
-root, the R source archive in inst/, from which R installs them, an R binary
-package at the root of the installed package, and a command-line archive in
-its one directory, beside the executable. Each copy must equal its host's copy
-in the checkout byte for byte: python/ for the Python packages, R/yamaa/inst/
-for the R packages and rust/crates/yamaa-cli/ for the command-line archives.
-The hosts' copies are the same, apart from LICENSE-THIRD-PARTY.txt and
-COMPONENTS.tsv, which list each host's own crates and components:
-tools/packaging/generate_third_party_notices.py and
-tools/packaging/generate_component_inventory.py write them. The command line
-keeps only those two beside its crate, and its archives carry the Python
-packages' copies of the others. It also keeps LICENSE-MUSL.txt there, musl's
-notice, which only the archives for the musl targets carry, because only
-their executables link musl. The Python source archive's COMPONENTS.tsv is
-the wheels' without its rust-std row, the Rust standard library that the
-wheels link (source_inventory in the latter). An R binary package's is the R
-source package's followed by the one rust-std row that the package's
-configure step appends when R installs it, for the pinned toolchain that
-builds the release binaries (installed_inventory). A command-line archive's
-is the command line's committed inventory, which names that toolchain's
-standard library, as the wheels' does, and the musl C library that the
-archives for the musl targets alone link (#3030 D168).
+The python/pyproject.toml license files are the package notices. Each copy
+must equal its host's copy in the checkout byte for byte: python/ for the
+Python packages, R/yamaa/inst/ for the R packages and rust/crates/yamaa-cli/
+for the command-line archives. The hosts' copies are the same, apart from
+LICENSE-THIRD-PARTY.txt and COMPONENTS.tsv, which list each host's own crates
+and components. The command line keeps only those two beside its crate, and
+its archives carry the Python packages' copies of the others. It also keeps
+LICENSE-MUSL.txt there, musl's notice, which only the archives for the musl
+targets carry, because only their executables link musl. The Python source
+archive's COMPONENTS.tsv is the wheels' without its rust-std row. An R binary
+package's is the R source package's followed by the one rust-std row that the
+package's configure step appends when R installs it, for the pinned toolchain
+that builds the release binaries. A command-line archive's is the command
+line's committed inventory, which names that toolchain's standard library, as
+the wheels' does, and the musl C library that the archives for the musl
+targets alone link (#3030 D168).
 
 No text in a package names a GNU license, apart from the clause of the LLVM
 exception that names GPLv2 (generate_third_party_notices.gnu_licenses). That
@@ -48,7 +41,6 @@ from tools.packaging import generate_third_party_notices as third_party
 from tools.packaging import release_identity
 from tools.paths import ROOT
 
-# The host whose checkout copies of the package notices each form carries.
 HOSTS = {
     "wheel": "python",
     "sdist": "python",
@@ -56,9 +48,8 @@ HOSTS = {
     "r-binary": "r",
     "cli": "cli",
 }
-# Vendored crates whose upstream files name a GNU license, by crate name, with
-# the reason that the source packages may carry those files. yamaa relies on
-# each crate under the license that the notices and inventory name.
+# yamaa relies on each crate under the license that the notices and inventory
+# name.
 VENDORED_GNU = {
     "zstd-sys": (
         "the headers of the bundled zstd sources say that zstd is offered under "
@@ -79,13 +70,11 @@ VENDORED_GNU = {
 VENDORED_CRATE = re.compile(
     r"(?:^|[/!])vendor/([A-Za-z0-9_-]+?)-[0-9]+\.[0-9]+\.[0-9]+[^/]*/"
 )
-# An R binary package's namespace loader, R/yamaa in the installed package
-# (#3393, D136). R CMD INSTALL writes it itself, a copy of R's own
-# share/R/nspackloader.R, whose header names the GNU General Public License
-# that R is under, so it is R's build output, not text of yamaa's. The loader
-# is a header of comment lines, the first naming R_LOADER_FILE, followed by
-# R_LOADER_BODY and nothing else, whitespace aside; any other text at that
-# path, and the same text anywhere else, is read as usual.
+# An R binary package's namespace loader (#3393, D136). R CMD INSTALL writes
+# it itself, a copy of R's own share/R/nspackloader.R, whose header names the
+# GNU General Public License that R is under, so it is R's build output, not
+# text of yamaa's. Any other text at that path, and the same text anywhere
+# else, is read as usual.
 R_LOADER = "yamaa/R/yamaa"
 R_LOADER_FILE = "File share/R/nspackloader.R"
 R_LOADER_BODY = """
@@ -102,7 +91,6 @@ local({
 
 
 def package_notices(root=ROOT):
-    """Return the release identity and the package notice file names."""
     project = tomllib.loads(
         (root / "python/pyproject.toml").read_text(encoding="utf-8")
     )["project"]
@@ -110,17 +98,6 @@ def package_notices(root=ROOT):
 
 
 def notice_members(name, identity, notices):
-    """Map each notice to its member in a wheel, Python sdist, R package or
-    command-line archive.
-
-    Also returns the package's form, "wheel", "sdist", "r-source", "r-binary"
-    or "cli". The Python packages carry the Python version, the R packages the
-    R version and the command-line archives the Cargo version, which differ
-    for a release candidate. An R binary package's name adds the R series that
-    it was built for, as in yamaa_1.0.0-4.6.zip, and a command-line archive's
-    the target of its executable, as in yamaa-1.0.0-aarch64-apple-darwin.zip.
-    The archive for a musl target also carries musl's notice.
-    """
     python, r, cargo = identity.python, identity.r, identity.cargo
     archives = {
         f"yamaa-{cargo}-{target}.zip": target for target in native.CLI_TARGETS.values()
@@ -146,9 +123,6 @@ def notice_members(name, identity, notices):
 
 
 def checkout_copy(form, notice):
-    """The checkout file, below the root, that a package of `form` carries as
-    `notice`: its host's copy, or for a command-line archive the Python
-    packages' copy of a notice that the hosts share."""
     host = HOSTS[form]
     if host == "cli" and notice not in third_party.CLI_NOTICES:
         host = "python"
@@ -157,10 +131,6 @@ def checkout_copy(form, notice):
 
 
 def packaged_inventory(form, committed, root=ROOT):
-    """The COMPONENTS.tsv that a package of `form` carries, from its host's
-    committed copy: the Python source archive's leaves out the wheels'
-    rust-std row, and an R binary package's adds the one that configure
-    appends, for the toolchain that rust/rust-toolchain.toml pins."""
     if form == "sdist":
         text = inventory.source_inventory(committed.decode("utf-8"))
     elif form == "r-binary":
@@ -172,7 +142,6 @@ def packaged_inventory(form, committed, root=ROOT):
 
 
 def read_members(path, wanted):
-    """Read the wanted regular members of an archive; refuse duplicate names."""
     # A wheel, a Windows R binary package and a command-line archive are ZIP
     # archives; the source archives and a macOS R binary package are gzipped
     # tar archives.
@@ -194,9 +163,8 @@ def read_members(path, wanted):
 
 
 def archive_files(name, data):
-    """Yield (name, bytes) for every regular member of a package archive, and
-    for every member of an xz-compressed tar archive inside it, named after
-    the archive that holds it, as in `inner.tar.xz!vendor/crate/file`."""
+    """A member of an xz-compressed tar archive inside the package archive is
+    named after the archive that holds it, as in `inner.tar.xz!vendor/crate/file`."""
     if name.endswith((".whl", ".zip")):
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             members = (
@@ -217,8 +185,6 @@ def archive_files(name, data):
 
 
 def expanded(members):
-    """Yield each (name, bytes) member, opening the xz-compressed tar archives
-    among them; `members` pairs each name with a reader of its bytes."""
     for member, read in members:
         if member.endswith(".tar.xz"):
             for inner, contents in archive_files(member, read()):
@@ -228,8 +194,6 @@ def expanded(members):
 
 
 def r_loader(text):
-    """Whether a text is R's namespace loader: comment lines, the first naming
-    R_LOADER_FILE, then R_LOADER_BODY alone, whitespace aside."""
     lines = text.splitlines()
     header = len(list(itertools.takewhile(lambda line: line.startswith("#"), lines)))
     return (
@@ -240,9 +204,6 @@ def r_loader(text):
 
 
 def gnu_findings(name, data, form):
-    """Return a message for each text member of a package archive of `form`
-    that names a GNU license, outside the vendored crates of VENDORED_GNU and
-    an R binary package's namespace loader."""
     findings = []
     for member, payload in archive_files(name, data):
         try:
@@ -258,8 +219,6 @@ def gnu_findings(name, data, form):
 
 
 def check_archive(path, root=ROOT):
-    """Raise ValueError unless the package carries every notice unchanged and
-    no text in it names a GNU license outside VENDORED_GNU and R_LOADER."""
     identity, names = package_notices(root)
     form, members = notice_members(path.name, identity, names)
     payloads = read_members(path, set(members.values()))

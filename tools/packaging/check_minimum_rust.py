@@ -23,7 +23,7 @@ import tomllib
 from tools.paths import WORKSPACE
 
 # The targets that the wheels, the command-line binaries and the R package
-# are built for, each with the edges that it compiles.
+# are built for.
 TARGETS = (
     "x86_64-unknown-linux-gnu",
     "aarch64-unknown-linux-gnu",
@@ -39,36 +39,29 @@ EDITIONS = {"2015": "1.0", "2018": "1.31", "2021": "1.56", "2024": "1.85"}
 
 
 def release(version):
-    """A Rust version as a comparable (major, minor, patch)."""
     return tuple(int(part) for part in (version.split(".") + ["0", "0"])[:3])
 
 
 def minimum(workspace=WORKSPACE):
-    """The workspace `rust-version`."""
     manifest = tomllib.loads((workspace / "Cargo.toml").read_text(encoding="utf-8"))
     return manifest["workspace"]["package"]["rust-version"]
 
 
 def needs(package):
-    """The oldest Rust that reads and builds `package`: its declared
-    `rust-version`, or its edition's first release when that is newer."""
     edition = EDITIONS[package["edition"]]
     declared = package.get("rust_version") or edition
     return max(declared, edition, key=release)
 
 
 def locked_metadata(workspace=WORKSPACE):
-    """`cargo metadata` for the whole locked graph, every target included."""
     command = ["cargo", "metadata", "--locked", "--all-features"]
     command += ["--format-version", "1"]
     return json.loads(subprocess.check_output(command, cwd=workspace))
 
 
 def compiled(target, workspace=WORKSPACE):
-    """The (name, version) of each package that `target` compiles for the
-    workspace members, members included, as Cargo's feature resolver selects
-    them. `cargo metadata` would also list the optional dependencies that only
-    a weak feature names, which the lock holds but no build compiles."""
+    """`cargo metadata` would also list the optional dependencies that only a
+    weak feature names, which the lock holds but no build compiles."""
     output = subprocess.check_output(
         [
             "cargo",
@@ -100,11 +93,6 @@ def label(package):
 
 
 def problems(declared, every, by_target):
-    """Messages for the packages that need a newer Rust than `declared`.
-
-    `every` is the metadata of the whole locked graph and `by_target` maps
-    each target to the (name, version) of each package it compiles.
-    """
     floor = release(declared)
     packages = {
         (package["name"], package["version"]): package for package in every["packages"]

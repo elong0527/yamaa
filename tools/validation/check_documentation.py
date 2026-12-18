@@ -1,15 +1,13 @@
 """Documentation lint for yamaa example prose, run as its own CI gate.
 
-Specification validity lives in validate_repository.py and rule files are
-checked by tools.rules.check; this wrapper runs only the example prose checks,
-so a documentation gap fails documentation review without masking (or being
-masked by) a spec verdict:
+It runs only the example prose checks, so a documentation gap fails
+documentation review without masking (or being masked by) a spec verdict:
 
-- validate_examples_readme_presence: every example has a README and every
-  negative README carries its '## How to fix' section;
-- validate_example_readmes: line width, schema-vocabulary-free data
-  contracts, heading structure, described expected columns;
-- validate_examples_index: the derived examples index matches directories.
+- every example has a README and every negative README carries its
+  '## How to fix' section;
+- line width, schema-vocabulary-free data contracts, heading structure,
+  described expected columns;
+- the derived examples index matches directories.
 """
 
 import argparse

@@ -1,13 +1,9 @@
 """The file-type schemas and grammars of the interface stability check (#3030
 P-STAB-1, manifest 1).
 
-`compare` diffs the working tree's copies with the baseline release tag's
-(`tools/validation/check_interface_stability.py`).
-
-The JSON Schemas under JSON_SCHEMAS, one per file type, which
-tools/packaging/generate_json_schema.py writes from the schema files. Each one
-is normalized into an inventory of elements, named as tools/migrate/renames.yaml
-names fields: the root `$ref`; each named type of `$defs`; each field of a class,
+The JSON Schemas under JSON_SCHEMAS, one per file type. Each one is normalized
+into an inventory of elements, named as tools/migrate/renames.yaml names
+fields: the root `$ref`; each named type of `$defs`; each field of a class,
 `<class>.<field>`; each keyword of a registry, `<registry>.<keyword>`; and each
 field of a keyword's payload, `<registry>.<keyword>.<field>`. An element's
 facts are its type, whether it is required, its default, its enumerated values,
@@ -57,8 +53,8 @@ import yaml
 from tools.validation._repository_yaml import UniqueKeyLoader
 from tools.validation.interface_manifests import Change, ManifestError
 
-# Where the JSON Schemas are committed. From 1.0.0 they keep this path (#3030
-# D161), so the baseline tag holds them here too.
+# From 1.0.0 the JSON Schemas keep this path (#3030 D161), so the baseline tag
+# holds them here too.
 JSON_SCHEMAS = "yaml/json"
 SCHEMA_SUFFIX = ".schema.json"
 EXPRESSION = "yaml/grammar/expression.yaml"
@@ -66,7 +62,6 @@ TEMPLATE = "yaml/grammar/string-template.yaml"
 GRAMMARS = (EXPRESSION, TEMPLATE)
 
 DEFINITIONS = "#/$defs/"
-# The keywords a node's type is read from, and those never compared.
 TYPE_KEYWORDS = {
     "$ref",
     "anyOf",
@@ -76,7 +71,6 @@ TYPE_KEYWORDS = {
     "additionalProperties",
 }
 PROSE = {"description", "title", "x-yamaa-type"}
-# A lower bound narrows the type when it rises, an upper bound when it falls.
 LOWER_BOUNDS = ("minLength", "minItems", "minProperties")
 UPPER_BOUNDS = ("maxLength", "maxItems", "maxProperties")
 # Every keyword an element's facts name; a change to any other one breaks.
@@ -89,8 +83,6 @@ WORD = re.compile(r"[A-Za-z]+")
 
 
 def compare(baseline, current):
-    """Every change of the JSON Schemas and the grammars from `baseline` to
-    `current`."""
     return [
         *_compare_schemas(baseline, current),
         *_compare_grammars(baseline, current),
@@ -153,7 +145,6 @@ def _many(noun, values, verb):
 
 
 def schema_paths(tree):
-    """The JSON Schemas directly under JSON_SCHEMAS in `tree`."""
     directory = PurePosixPath(JSON_SCHEMAS)
     return [
         path
@@ -220,7 +211,6 @@ def _alternatives(node, where, inner=False):
 
 
 def _render(alternatives):
-    """Alternatives as text, such as `list[identifier] | null`."""
     return " | ".join(sorted(map(_render_one, alternatives)))
 
 
@@ -281,8 +271,6 @@ def _facts(node, where, parent, required):
 
 
 def schema_inventory(tree, path):
-    """Map each element of the JSON Schema at `path` to its facts, in the
-    order the file lists them; empty when the tree has no such file."""
     text = tree.text(path)
     if text is None:
         return {}
@@ -336,7 +324,6 @@ def _compare_schemas(baseline, current):
             if element not in before and (
                 new["parent"] is None or new["parent"] in before
             ):
-                # A new required field of an element the baseline has breaks.
                 what = "added, required" if new["required"] else "added"
                 yield Change(path, element, what, breaking=new["required"])
 
@@ -402,9 +389,6 @@ def _compare_facts(manifest, element, old, new):
 
 
 def grammar_inventory(tree, path):
-    """Map each element of the grammar at `path` to its facts: a function's
-    argument bounds and result, a reducer's argument forms, and None for
-    every other element. None when the tree has no such file."""
     text = tree.text(path)
     if text is None:
         return None
@@ -454,7 +438,6 @@ def grammar_inventory(tree, path):
         and all(isinstance(word, str) for word in reserved)
     ):
         raise malformed
-    # A function's bounds and result; no upper bound is None.
     inventory = {
         f"function {name}": (
             declaration["min_arguments"],
@@ -481,8 +464,6 @@ def grammar_inventory(tree, path):
 
 
 def _reserved(element):
-    """Whether a grammar element is a reserved word, which a bare identifier
-    may not take: adding one breaks, and removing one does not."""
     return element.startswith('reserved "')
 
 
@@ -524,7 +505,6 @@ def _compare_grammars(baseline, current):
 
 
 def _compare_declarations(path, element, old, new):
-    """A function's or a reducer's changed declaration."""
     if element.startswith("reducer "):
         if lost := [form for form in old if form not in new]:
             yield Change(path, element, _many("argument form", lost, "removed"), True)

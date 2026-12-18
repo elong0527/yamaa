@@ -15,12 +15,9 @@ installs both outside it, and runs on those installs:
   of the small smoke suite that the source package ships.
 
 Building fresh means the gate never judges a stale development extension.
-`--hosts python` runs the Python half alone: its build, its conformance and
-the installed suites; `--hosts r` the R half: its build, its conformance,
-its full installed suites and `R CMD check`. Together the halves are the
-whole gate, which runs by default.
-CI runs each half in its corresponding host lane, sharing the fresh install
-and installed suites with the ordinary host tests.
+CI runs each host's half (`--hosts python`, `--hosts r`) in its corresponding
+host lane, sharing the fresh install and installed suites with the ordinary host
+tests.
 """
 
 import argparse
@@ -43,8 +40,6 @@ HOSTS = ("python", "r")
 
 
 def install_python(work, uv, *, tooling=False):
-    """Install wheels built from the checkout, with the locked test
-    requirements, into a new environment; return its interpreter."""
     environment = os.environ | {"RUSTUP_TOOLCHAIN": channel()}
     distributions = work / "dist"
     requirements = work / "requirements.txt"
@@ -110,7 +105,6 @@ def install_python(work, uv, *, tooling=False):
 
 
 def compare(work, fixtures=FIXTURES):
-    """Judge one host's observations against the independent expected truth."""
     return public_conformance.main(
         [
             "compare",

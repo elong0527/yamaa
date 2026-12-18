@@ -12,8 +12,8 @@ Two rules hold for the Rust workspace under `rust/`:
   dependency table counts: normal, build and development
   dependencies, on every target, under any rename, including a rename that a
   member inherits from `[workspace.dependencies]`. A vendored crate outside
-  the workspace, such as the adapters' YAML parser, is outside the rule, and
-  a workspace member that `LAYER` gives no layer fails until it has one.
+  the workspace is outside the rule, and a workspace member that `LAYER` gives
+  no layer fails until it has one.
 - **No file or format code in core.** A scan of `yamaa-core`'s sources,
   outside comments and the items that compile only for tests, refuses the
   marks such code leaves. File code is a path into the standard library's
@@ -39,7 +39,6 @@ SELF = "tools/validation/check_architecture.py"
 WORKSPACE = Path("rust")
 CORE_SOURCES = Path("rust/crates/yamaa-core/src")
 
-# Each workspace crate's layer (#3030 section 2.10).
 LAYER = {
     "yamaa-core": "core",
     "yamaa-adapters": "adapters",
@@ -50,7 +49,6 @@ LAYER = {
     "yamaa-python": "binding",
     "yamaa-r": "binding",
 }
-# The layers that each layer's crates may depend on, and the rule that says so.
 ALLOWED = {
     "core": frozenset(),
     "adapters": frozenset({"core"}),
@@ -70,12 +68,9 @@ RULE = {
     "host": "a host depends on the facade alone",
 }
 
-# The standard library's modules that reach files, processes and the host,
-# and its clock.
 STD_IO = frozenset({"env", "fs", "io", "net", "os", "path", "process"})
 CLOCK = frozenset({"Instant", "SystemTime", "UNIX_EPOCH"})
 DECODE = re.compile(r"\bfrom_utf8(?:_lossy(?:_owned)?|_unchecked(?:_mut)?)?\b")
-# Marks of a format's bytes in a string literal, each with what it is.
 SIGNATURES = (
     ("<?xml", "an XML declaration"),
     ("xmlns", "an XML namespace"),
@@ -93,12 +88,7 @@ HINT = (
 )
 
 
-# -- crate edges --------------------------------------------------------------
-
-
 def members(root):
-    """Each workspace member's manifest path and manifest, by package name, and
-    the dependencies a member may inherit (`[workspace.dependencies]`)."""
     workspace = tomllib.loads((root / WORKSPACE / "Cargo.toml").read_text("utf-8"))[
         "workspace"
     ]
@@ -123,10 +113,6 @@ def members(root):
 
 
 def dependencies(manifest, inherited):
-    """Yield (table, package) for every dependency of a manifest: each table,
-    on every target, with a renamed dependency's real package. A dependency
-    that declares `workspace = true` takes its package from the entry of the
-    same name in `inherited`, the workspace's `[workspace.dependencies]`."""
     tables = [(name, manifest.get(name, {})) for name in DEPENDENCY_TABLES]
     for target, entries in manifest.get("target", {}).items():
         tables += [
@@ -146,7 +132,6 @@ def dependencies(manifest, inherited):
 
 
 def edge_errors(root):
-    """The workspace edges section 2.10 does not allow."""
     try:
         crates, inherited = members(root)
     except (
@@ -187,11 +172,7 @@ def edge_errors(root):
     return errors
 
 
-# -- core sources -------------------------------------------------------------
-
-
 def io_mark(path):
-    """The file code a resolved path reaches, or None."""
     path = tuple(part.removeprefix("r#") for part in path)
     if path[:1] == ("",):
         path = path[1:]
@@ -203,8 +184,6 @@ def io_mark(path):
 
 
 def marks(source, *, crate_root=False):
-    """Each mark of file or format code in production code, as sorted
-    (line, kind, mark) triples; comments and test-only items hold none."""
     tokens = list(rust_tokens(source))
     code = blank(source, tokens, {"comment", "character", "string"})
     tests = cfg_test_items(code)
@@ -238,7 +217,6 @@ def marks(source, *, crate_root=False):
 
 
 def core_errors(root):
-    """The file and format code in core."""
     directory = root / CORE_SOURCES
     sources = sorted(directory.rglob("*.rs"))
     if not sources:
@@ -257,7 +235,6 @@ def core_errors(root):
 
 
 def check(root):
-    """Every architecture error under the repository `root`."""
     root = Path(root)
     return [*edge_errors(root), *core_errors(root)]
 

@@ -3,29 +3,23 @@
 The committed ``rust/crates/yamaa/public-api.txt`` lists exactly the facade
 surface of crate ``yamaa`` (one ``path: declaration`` line per public item, in
 ``cargo public-api`` style) so any surface change shows up as inventory drift.
-The pinned stable toolchain emits no rustdoc JSON and the repository takes no
-``cargo-public-api`` dependency, so this generator parses the facade sources
-directly with the standard library only.
+The pinned stable toolchain emits no rustdoc JSON, so this generator parses
+the facade sources directly with the standard library only.
 
 Scope is the facade crate alone: public modules reachable from ``lib.rs`` plus
-the crate-root re-exports. The private ``internal`` bridge module, ``cfg(test)``
-modules, ``pub(crate)``/``pub(super)`` items, the impl blocks of types that a
-module declares without plain ``pub``, and function bodies are not surface and
-are excluded; ``pub use`` re-exports (including the re-exported
-Arrow types) are recorded because they are addressable API. ``const``/``static``
-values are dropped (only name and type are surface) while type-alias targets
-are kept, and a public constant of a fixed-length array type is refused: its
-length would freeze, so it is a slice. Any unrecognised top-level construct
-fails loudly so new syntax gets explicit parser support instead of silent
-omission.
+the crate-root re-exports, which are addressable API. The private ``internal``
+bridge module, ``cfg(test)`` modules, ``pub(crate)``/``pub(super)`` items, the
+impl blocks of types that a module declares without plain ``pub``, and
+function bodies are not surface. ``const``/``static`` values are dropped
+(only name and type are surface) while type-alias targets are kept, and a
+public constant of a fixed-length array type is refused: its length would
+freeze, so it is a slice. Any unrecognised top-level construct fails loudly.
 
-The host-internal seam is declared once, as the one ``#[doc(hidden)] pub mod``
-of ``lib.rs`` (#5080): the helpers the host bindings and the command line share
-with the facade beyond its frozen surface. The inventory leaves it out, so the
-1.0 stability contract does not cover it, and its header names it. The
-generator refuses ``#[doc(hidden)]`` anywhere else, an impl in the seam of a
-type the seam does not declare, and a frozen item that names a type the seam
-declares.
+The host-internal seam is the one ``#[doc(hidden)] pub mod`` of ``lib.rs``
+(#5080); the inventory leaves it out, so the 1.0 stability contract does not
+cover it. The generator refuses ``#[doc(hidden)]`` anywhere else, an impl in
+the seam of a type the seam does not declare, and a frozen item that names a
+type the seam declares.
 """
 
 import argparse
@@ -122,7 +116,6 @@ def _split_top(text, sep):
 
 
 def _peel_attrs(text):
-    """Split leading `#[...]` attributes from item text."""
     attrs = []
     i = _skip_ws(text, 0)
     while text.startswith("#[", i):
@@ -741,7 +734,6 @@ def _seam_types(name, src=SRC):
 
 
 def _refuse_seam_names(entries, declared):
-    """Refuse a frozen entry that names a type or trait the seam declares."""
     for name in sorted(declared):
         named = [entry for entry in entries if re.search(rf"\b{name}\b", entry)]
         if named:

@@ -13,9 +13,7 @@ the copy of the Python packages, which covers yamaa-python, R/yamaa/inst/ the
 copy of the R package, which covers yamaa-r, and rust/crates/yamaa-cli/ the
 copy of the command-line archives, which covers yamaa-cli. Each entry names
 the one license that yamaa relies on, with the license, copyright and NOTICE
-texts that the crate ships for it. Each closure comes from `cargo tree` over
-rust/Cargo.lock (build_closure), the crates' metadata from `cargo metadata
---locked`, and the texts from the crate packages Cargo unpacks.
+texts that the crate ships for it.
 
 The native code also links the Rust standard library of the toolchain that
 rust/rust-toolchain.toml pins. Its licensing statement and the licenses of its
@@ -23,20 +21,15 @@ own files come from the notice that the Rust project ships with that
 toolchain, share/doc/rust/COPYRIGHT-library.html, and the license texts beside
 it. That notice leaves out some of the third-party crates that the standard
 library links, so those crates come from the toolchain's rust-src component
-instead (#3369): the crates that std links on each of the TARGETS, as
-library/std/Cargo.toml declares them for the features that LIBRARY_FEATURES
-names and library/Cargo.lock locks them, each with the texts that its package
-in library/vendor ships, chosen as for a locked crate. The in-tree crates
-that std links and whose manifests declare a license that the notice does
-not give the standard library's files, such as compiler_builtins, are listed
-with them, with the license files that LIBRARY_IN_TREE names (#3494). The
-repository checks
-add rust-src to the pinned toolchain (tools/ci/toolchain.py); where it cannot
-be added, the environment variable that LIBRARY_SOURCES_VARIABLE names gives
-the library directory of an unpacked copy of the same component. The
-command-line binaries for the musl targets also link musl, whose notice the
-command line keeps beside its crate as MUSL_NOTICE for their archives alone.
-No license text is looked up anywhere else.
+instead (#3369), chosen as for a locked crate. The in-tree crates that std
+links and whose manifests declare a license that the notice does not give the
+standard library's files, such as compiler_builtins, are listed with them
+(#3494). Where rust-src cannot be added to the pinned toolchain, the
+environment variable that LIBRARY_SOURCES_VARIABLE names gives the library
+directory of an unpacked copy of the same component. The command-line
+binaries for the musl targets also link musl, whose notice the command line
+keeps beside its crate as MUSL_NOTICE for their archives alone. No license
+text is looked up anywhere else.
 
 No notice names a GNU license: generation stops when a reproduced text would
 (gnu_licenses), apart from the clause of the LLVM exception, an accepted
@@ -71,14 +64,11 @@ from tools.staging import engine_bundle
 
 NOTICES = "LICENSE-THIRD-PARTY.txt"
 PROJECT_LICENSE = "LICENSE.txt"
-# The component inventory: tools/packaging/generate_component_inventory.py
-# writes each host's copy from its trimmed lock and checks them.
 INVENTORY = "COMPONENTS.tsv"
 # The package notices whose hosts' copies differ, because each lists the
 # components of its own host; the hosts share the other package notices.
 HOST_NOTICES = (NOTICES, INVENTORY)
-# musl, the C library that the Rust toolchain bundles for its *-linux-musl
-# targets, which the command-line binaries for MUSL_TARGETS link statically
+# musl, which the command-line binaries for MUSL_TARGETS link statically
 # (#3369). Only their archives carry its notice: a two-line header naming the
 # musl release and its home, then musl's COPYRIGHT file verbatim. MUSL pairs
 # the toolchain release whose bundled musl was reviewed with that musl
@@ -91,16 +81,12 @@ MUSL_HOME = "https://musl.libc.org/"
 MUSL_TARGETS = tuple(
     target for target in native.CLI_TARGETS.values() if target.endswith("-linux-musl")
 )
-# The Python project lists the package notices; the R package installs its
-# copies from inst/. The command line keeps only its CLI_NOTICES beside its
-# crate: its archives carry the Python packages' copies of the other notices
-# (tools/packaging/cli_archive.py).
+# The command line keeps only its CLI_NOTICES beside its crate: its archives
+# carry the Python packages' copies of the other notices.
 CLI_NOTICES = (*HOST_NOTICES, MUSL_NOTICE)
 PYTHON = ROOT / "python"
 R_INST = ROOT / "R/yamaa/inst"
 CLI = ROOT / "rust/crates/yamaa-cli"
-# How each host's notices name the packages that link the crates and what the
-# crates are linked into.
 LINKED_BY = {
     "python": (
         "The yamaa Python wheels link",
@@ -116,17 +102,10 @@ LINKED_BY = {
     ),
 }
 CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
-# The targets whose linked crates the notices list: those that the wheels, the
-# command-line binaries and the R package are built for.
 TARGETS = check_minimum_rust.TARGETS
 # The features that each host's release build enables besides its binding's
 # default features, which decide the crates that the binding links (#3470).
-# maturin builds the wheels with the features that [tool.maturin] in
-# python/pyproject.toml names; the one cargo build of R/yamaa/src/Makevars.in
-# and Makevars.win.in builds the R package, and the native-cli lane of
-# .github/workflows/native.yml the command-line binaries, with no feature
-# options. tools/tests/test_third_party_notices.py holds this table to those
-# builds.
+# tools/tests/test_third_party_notices.py holds this table to those builds.
 BUILD_FEATURES = {
     "python": ("extension-module",),
     "r": (),
@@ -139,13 +118,12 @@ SPDX_TEXTS = Path(__file__).with_name("spdx")
 SPDX_RELEASE = "3.29.0"
 WIDTH = 78
 
-# Licenses a shipped crate may be relied on under, in preference order. Where a
-# crate offers a choice, the first offered license whose text the crate ships
-# is relied on. A crate usable only under another license stops generation
-# until its license has been reviewed and added here. Zlib is zlib-rs's only
-# license: the adapters select that flate2 backend, as Parquet 55 did (#3878).
-# BSD-2-Clause is the license of the legacy-format decoders in zstd's sources,
-# which zstd-sys declares beside BSD-3-Clause from 2.1.3 (#4633).
+# Licenses a shipped crate may be relied on under, in preference order. A
+# crate usable only under another license stops generation until its license
+# has been reviewed and added here. Zlib is zlib-rs's only license: the
+# adapters select that flate2 backend (#3878). BSD-2-Clause is the license of
+# the legacy-format decoders in zstd's sources, which zstd-sys declares beside
+# BSD-3-Clause (#4633).
 ACCEPTED = (
     "MIT",
     "Apache-2.0",
@@ -256,15 +234,14 @@ LICENSE_LIKE = re.compile(
 # Notices that ship below a crate's root, with the license each carries. A
 # listed file must exist, so a crate that moves one stops generation.
 EXTRA_FILES = {
-    # The vendored parser keeps both authors' license texts in LICENSES/.
     "yamaa-saphyr-parser": {
         "LICENSES/ChenYuheng-Apache": "Apache-2.0",
         "LICENSES/ChenYuheng-MIT": "MIT",
         "LICENSES/Ethiraric-Apache": "Apache-2.0",
         "LICENSES/Ethiraric-MIT": "MIT",
     },
-    # zstd-sys compiles the bundled zstd library, which is offered under
-    # BSD-3-Clause or GPL-2.0-only; the crate is relied on under BSD-3-Clause.
+    # The bundled zstd library is offered under BSD-3-Clause or GPL-2.0-only;
+    # the crate is relied on under BSD-3-Clause.
     "zstd-sys": {"zstd/COPYING": "GPL-2.0-only", "zstd/LICENSE": "BSD-3-Clause"},
 }
 # Crates whose package ships no notice, each mapped to a crate published from
@@ -277,8 +254,6 @@ SHARED_TEXTS = {
     "alloc-stdlib": "alloc-no-stdlib",
 }
 
-# The Rust project's notice for the standard library of a toolchain, and the
-# license texts it names, below the toolchain's sysroot.
 LIBRARY_DOCUMENTS = "share/doc/rust"
 LIBRARY_NOTICE = "COPYRIGHT-library.html"
 LIBRARY_LICENSES = "licenses"
@@ -295,10 +270,7 @@ LIBRARY_SECTIONS = (
 )
 # The library directory of a toolchain's rust-src component, below the
 # sysroot, and the environment variable that names an unpacked copy of it
-# instead, for a toolchain that rustup cannot add the component to. The
-# directory holds the standard library's workspace: library/Cargo.lock, the
-# manifests of std and the other in-tree crates, and in vendor/ the package of
-# each out-of-tree crate, as `cargo vendor --versioned-dirs` writes it.
+# instead, for a toolchain that rustup cannot add the component to.
 LIBRARY_SOURCES = "lib/rustlib/src/rust/library"
 LIBRARY_SOURCES_VARIABLE = "YAMAA_RUST_SRC_LIBRARY"
 # The features of std that the Rust project builds the distributed standard
@@ -345,8 +317,6 @@ class Notice:
 
 @dataclass(frozen=True)
 class LibraryFiles:
-    """A file or directory of the standard library's own tree and its terms."""
-
     path: str
     license: str
     copyrights: tuple[str, ...]
@@ -355,9 +325,6 @@ class LibraryFiles:
 
 @dataclass(frozen=True)
 class StandardLibrary:
-    """The standard library of a toolchain: its notice's statement, in-tree
-    entries and license texts, and the notices of the crates that it links."""
-
     release: str
     statement: tuple[str, ...]
     files: tuple[LibraryFiles, ...]
@@ -367,8 +334,8 @@ class StandardLibrary:
 
 @dataclass(frozen=True)
 class Platform:
-    """A target and the cfg options that rustc sets for it: names, such as
-    unix, and (name, value) pairs, such as ("target_os", "linux")."""
+    """The cfg options that rustc sets for a target: names, such as unix, and
+    (name, value) pairs, such as ("target_os", "linux")."""
 
     target: str
     options: frozenset
@@ -376,9 +343,6 @@ class Platform:
 
 @dataclass(frozen=True)
 class LibraryUnit:
-    """A package of the standard library's workspace: its lock entry, its
-    directory and its manifest."""
-
     locked: dict
     directory: Path
     manifest: dict
@@ -389,28 +353,18 @@ class LibraryUnit:
 
 
 def locked_metadata():
-    """Describe the packages of the locked graph and its workspace members:
-    the graph resolved with every feature of every workspace member, for
-    every platform."""
     command = ["cargo", "metadata", "--locked", "--all-features"]
     command += ["--format-version", "1"]
     return json.loads(subprocess.check_output(command, cwd=WORKSPACE))
 
 
 def build_closure(crate, features, target):
-    """Return the (name, version) of each package that a build of a shipped
-    crate with its default features and `features` links for a target, the
-    crate itself included.
-
-    `cargo tree` prints the graph that Cargo's feature resolver gives that one
-    build: the package's normal dependencies that its features and the target
-    select, without dev-dependencies, and without build scripts' dependencies
-    and procedural macros, which run while compiling. The graph of `cargo
-    metadata` cannot stand in for it, whatever its feature options: it
-    resolves the whole workspace, with every member's dev-dependencies and
-    the features that any platform's dependencies ask for, and it keeps an
-    optional dependency that only a weak `dependency?/feature` item names, so
-    it holds crates that no build compiles (#3470).
+    """The graph of `cargo metadata` cannot stand in for `cargo tree`'s,
+    whatever its feature options: it resolves the whole workspace, with every
+    member's dev-dependencies and the features that any platform's
+    dependencies ask for, and it keeps an optional dependency that only a weak
+    `dependency?/feature` item names, so it holds crates that no build
+    compiles (#3470).
     """
     command = ["cargo", "tree", "--locked", "--package", crate]
     if features:
@@ -431,8 +385,6 @@ def build_closure(crate, features, target):
 
 
 def linked_packages(metadata):
-    """Return the IDs of the packages that each host's shipped crate links on
-    any of TARGETS, built as the host's release build builds it, by host."""
     identities = {}
     for package in metadata["packages"]:
         key = (package["name"], package["version"])
@@ -515,9 +467,7 @@ def rank(license):
 
 
 def choose(node, shipped):
-    """Return the licenses relied on for an expression node.
-
-    Every part of a conjunction is relied on. A choice takes the acceptable
+    """Every part of a conjunction is relied on. A choice takes the acceptable
     option whose texts the crate ships, preferring earlier ACCEPTED licenses.
     """
     kind, value = node
@@ -545,7 +495,6 @@ def ordered(licenses):
 
 
 def detect(text):
-    """Name the accepted licenses whose text appears in a file."""
     flat = " ".join(text.lower().split())
     found = set()
     for license, phrases in MARKERS.items():
@@ -564,14 +513,11 @@ def detect(text):
 
 
 def gnu_licenses(text):
-    """Return the GNU license names in a text, in order, apart from the LLVM
-    exception's GPLv2 clause."""
     flat = LLVM_EXCEPTION_CLAUSE.sub("", " ".join(text.split()))
     return [match.group(0) for match in GNU_LICENSE.finditer(flat)]
 
 
 def refuse_gnu(text, label):
-    """Stop generation when a notice names a GNU license."""
     found = gnu_licenses(text)
     if found:
         raise ValueError(
@@ -582,13 +528,11 @@ def refuse_gnu(text, label):
 
 
 def normalized(text):
-    """Give a notice LF line endings and a final newline."""
     text = text.replace("\r\n", "\n")
     return text if text.endswith("\n") else text + "\n"
 
 
 def read_text(path):
-    """Read a notice verbatim, with LF line endings and a final newline."""
     try:
         text = path.read_bytes().decode("utf-8")
     except UnicodeDecodeError as error:
@@ -602,13 +546,10 @@ def version_key(version):
 
 
 def copies():
-    """The checkout directory of each host's package notices, by host."""
     return {"python": PYTHON, "r": R_INST, "cli": CLI}
 
 
 def third_party(metadata, linked):
-    """Return the third-party packages among the IDs of linked packages, in a
-    stable order."""
     packages = {package["id"]: package for package in metadata["packages"]}
     members = set(metadata["workspace_members"])
     selected = [packages[identity] for identity in linked if identity not in members]
@@ -619,8 +560,6 @@ def third_party(metadata, linked):
 
 
 def classify(name, label):
-    """Return the license that a notice file carries by its name, or None for
-    a general file, which is reproduced under any choice."""
     lowered = name.lower()
     if lowered in GENERAL_FILES:
         return None
@@ -630,7 +569,6 @@ def classify(name, label):
 
 
 def crate_files(package):
-    """Return the crate root and its notice files with the license each carries."""
     root = Path(package["manifest_path"]).parent
     label = f"{package['name']} {package['version']}"
     files = [
@@ -646,7 +584,6 @@ def crate_files(package):
 
 
 def source_label(package):
-    """Name a crate's source; crates.io is the default and stays unnamed."""
     if package["source"] == CRATES_IO:
         return None
     if package["source"] is None:
@@ -659,10 +596,7 @@ def source_label(package):
 
 
 def crate_notice(package, lender=None):
-    """Select the texts reproduced for one crate.
-
-    A lender is the SHARED_TEXTS crate whose texts stand for the crate's own.
-    """
+    """A lender is the SHARED_TEXTS crate whose texts stand for the crate's own."""
     label = f"{package['name']} {package['version']}"
     declared = package.get("license")
     if not declared:
@@ -691,14 +625,9 @@ def crate_notice(package, lender=None):
 
 
 def relied_texts(label, declared, files, texts):
-    """Choose the licenses relied on under a declared expression and the texts
-    reproduced for them.
-
-    `files` pairs each notice file's name with the license it carries, None
-    for a general file, and `texts` maps the names to their texts. The general
-    files and the files of the licenses relied on are reproduced; a license
-    that none of them carries takes its canonical SPDX text. Returns the
-    licenses, the reproduced (name, text) pairs and those licenses.
+    """The general files and the files of the licenses relied on are
+    reproduced; a license that none of them carries takes its canonical SPDX
+    text.
     """
     shipped = frozenset().union(*(detect(text) for text in texts.values()))
     try:
@@ -730,10 +659,7 @@ def canonical_text(license):
 
 
 class LibraryNotice(HTMLParser):
-    """Read the statement and the in-tree entries of the Rust project's
-    standard library notice.
-
-    The notice is the HTML that the Rust project's generate-copyright tool
+    """The notice is the HTML that the Rust project's generate-copyright tool
     renders: the licensing statement, nested in-tree entries, and one heading
     per out-of-tree crate, a section that is not read (LIBRARY_SECTIONS). A
     paragraph outside that shape stops generation instead of being skipped.
@@ -794,13 +720,10 @@ class LibraryNotice(HTMLParser):
 
 
 def covers_library(entry):
-    """Whether an in-tree entry covers files of the standard library.
-
-    The Rust project's notice renders an annotation whose paths all lie outside
-    library/ with an empty File/Directory paragraph: Rust 1.100.0's notice so
-    renders the compiler's ptrauth/llvm_siphash/tests.rs. Such an entry, with no
-    exceptions of its own, covers no file the packages ship and is left out. An
-    entry with no File/Directory paragraph at all still stops generation.
+    """The Rust project's notice renders an annotation whose paths all lie
+    outside library/ with an empty File/Directory paragraph. Such an entry, with
+    no exceptions of its own, covers no file the packages ship and is left out.
+    An entry with no File/Directory paragraph at all still stops generation.
     """
     return entry["path"] != "" or bool(entry["exceptions"])
 
@@ -827,7 +750,6 @@ def walk(files):
 
 
 def identifiers(node):
-    """Return every license identifier that an expression node names."""
     kind, value = node
     if kind == "LICENSE":
         return {value}
@@ -835,8 +757,6 @@ def identifiers(node):
 
 
 def read_library_notice(documents):
-    """Read a toolchain's standard library notice and the license texts that
-    it names; return its statement, its in-tree entries and those texts."""
     reader = LibraryNotice()
     reader.feed(read_text(documents / LIBRARY_NOTICE))
     reader.close()
@@ -862,7 +782,6 @@ def read_library_notice(documents):
 
 
 def target_platform(target):
-    """The cfg options that the pinned toolchain's rustc sets for a target."""
     printed = subprocess.check_output(
         ["rustc", "--print", "cfg", "--target", target], cwd=WORKSPACE, text=True
     )
@@ -876,8 +795,6 @@ def target_platform(target):
 
 
 def applies(specification, platform):
-    """Whether a manifest's [target.<specification>] table applies to a
-    platform: the specification is a target name or a cfg() expression."""
     if not specification.startswith("cfg("):
         return specification == platform.target
     tokens, position = [], 0
@@ -934,8 +851,6 @@ def applies(specification, platform):
 
 
 def declared(manifest, platform=None):
-    """Yield the key and table of each normal dependency that a manifest
-    declares for a platform or, without one, for any platform."""
     tables = [manifest.get("dependencies", {})]
     for specification, table in manifest.get("target", {}).items():
         if platform is None or applies(specification, platform):
@@ -947,10 +862,8 @@ def declared(manifest, platform=None):
 
 def enabled_features(unit, wanted):
     """Expand the features that a package of the standard library is built
-    with, as Cargo does. Return the features, the optional dependencies that
-    they enable, and the features that they ask of each dependency, those of
-    weak `dependency?/feature` items apart, which apply only to a dependency
-    that is enabled anyway."""
+    with, as Cargo does. Weak `dependency?/feature` items apply only to a
+    dependency that is enabled anyway."""
     table = unit.manifest.get("features", {})
     optional = {key for key, spec in declared(unit.manifest) if spec.get("optional")}
     explicit = {
@@ -990,13 +903,7 @@ def enabled_features(unit, wanted):
 
 
 def library_crates(sources, platforms):
-    """The notices of the out-of-tree crates that std links on the platforms,
-    from the standard library's sources, a rust-src component's library
-    directory, chosen like a locked crate's from the package in vendor/,
-    and of the in-tree crates of LIBRARY_IN_TREE that it links, chosen from
-    the files that the table names.
-
-    library/Cargo.lock covers every platform and every feature of the
+    """library/Cargo.lock covers every platform and every feature of the
     workspace, so the crates follow the manifests: from std, built with
     LIBRARY_FEATURES, each normal dependency declared for a platform, an
     optional one only when a feature enables it. Features unify across
@@ -1026,7 +933,6 @@ def library_crates(sources, platforms):
         return identity
 
     def dependency(parent, key, table):
-        """The package that a dependency of a package resolves to."""
         name = table.get("package", key)
         # The lock names a dependency alone, or with its version when it locks
         # several packages of that name.
@@ -1061,8 +967,6 @@ def library_crates(sources, platforms):
     if len(roots) != 1:
         raise ValueError("library/Cargo.lock must lock the in-tree std once")
     root = unit(roots[0], sources / "std")
-    # The features of each package, unified across platforms, and the optional
-    # dependencies that they enable.
     features, enabled = {}, {}
     pending = [(root, frozenset(LIBRARY_FEATURES))]
     while pending:
@@ -1127,9 +1031,6 @@ def library_crates(sources, platforms):
 
 
 def in_tree_license(unit):
-    """Whether an in-tree crate of the standard library declares a license
-    that the notice does not give the library's files; one that does stops
-    generation unless LIBRARY_IN_TREE lists it."""
     declared = unit.manifest["package"].get("license")
     if declared is None:
         own = False
@@ -1146,8 +1047,6 @@ def in_tree_license(unit):
 
 
 def in_tree_notice(sources, unit):
-    """The notice of an in-tree crate of LIBRARY_IN_TREE, chosen like a
-    crate's from the license files that the table names for it."""
     name, version = unit.locked["name"], unit.locked["version"]
     texts = {
         relative: read_text(sources / relative) for relative in LIBRARY_IN_TREE[name]
@@ -1160,22 +1059,14 @@ def in_tree_notice(sources, unit):
 
 
 def read_standard_library(documents, sources, release, platforms):
-    """Read a toolchain's standard library: the statement, in-tree entries and
-    license texts of its notice below `documents`, and the crates that std
-    links on the platforms, from its sources."""
     statement, files, licenses = read_library_notice(documents)
     crates = library_crates(sources, platforms)
     return StandardLibrary(release, statement, files, licenses, crates)
 
 
 def standard_library():
-    """Read the standard library of the toolchain that builds the packages.
-
-    Release builds link the standard library of the channel that
-    rust/rust-toolchain.toml pins, which rustup selects inside rust/. Its
-    sources are its rust-src component, below the sysroot unless the variable
-    that LIBRARY_SOURCES_VARIABLE names gives an unpacked copy's.
-    """
+    """Release builds link the standard library of the channel that
+    rust/rust-toolchain.toml pins, which rustup selects inside rust/."""
     channel = toolchain.channel()
     described = subprocess.check_output(["rustc", "-vV"], cwd=WORKSPACE, text=True)
     release = re.search(r"(?m)^release: (\S+)$", described)
@@ -1223,7 +1114,6 @@ def paragraph(text):
 
 
 def library_tree(entry, indent=""):
-    """Render a standard library in-tree entry with its nested exceptions."""
     lines = [f"{indent}File/Directory: {entry.path}"]
     lines.append(f"{indent}    License: {entry.license}")
     lines += [f"{indent}    Copyright: {holder}" for holder in entry.copyrights]
@@ -1235,8 +1125,6 @@ def library_tree(entry, indent=""):
 
 
 def build_features(host):
-    """Name the features that a host's release build enables, as its notices
-    say it."""
     features = BUILD_FEATURES[host]
     if not features:
         return "its default features"
@@ -1245,8 +1133,6 @@ def build_features(host):
 
 
 def render(notices, library, host):
-    """Render a host's notices file from the texts of its crates and the
-    standard library."""
     # Shipped texts group by content; canonical texts group by license.
     blocks = {}
 
@@ -1261,7 +1147,6 @@ def render(notices, library, host):
         return block["index"]
 
     def entry(notice, missing):
-        """A crate's entry: its one license and the numbered texts for it."""
         crate = f"{notice.name} {notice.version}"
         references = [
             f"[{number(text, text, f'{crate} ({relative})')}] {relative}"
@@ -1304,7 +1189,6 @@ def render(notices, library, host):
     subject, destination = LINKED_BY[host]
     linked, notices_of = "third-party Rust crates and the Rust standard library", ""
     if host == "cli":
-        # Only the archives for the musl targets carry musl's notice.
         linked += ", and on the musl targets the musl C library,"
         notices_of = (
             f" The archives for the musl targets also carry {MUSL_NOTICE}, the "
@@ -1402,7 +1286,6 @@ def render(notices, library, host):
 
 
 def lender(package, packages):
-    """Return the crate whose texts a SHARED_TEXTS crate reproduces, if any."""
     name = SHARED_TEXTS.get(package["name"])
     if name is None:
         return None
@@ -1423,16 +1306,11 @@ def lender(package, packages):
 
 
 def notices_for(metadata, linked):
-    """The notices of the third-party crates among the IDs of a shipped
-    crate's linked packages."""
     packages = third_party(metadata, linked)
     return [crate_notice(package, lender(package, packages)) for package in packages]
 
 
 def relied_on(package, metadata):
-    """The license that yamaa relies on for a package of the locked graph, as
-    an SPDX expression: a workspace member's own license, and for any other
-    crate the licenses that a notice entry for it names."""
     if package["id"] in metadata["workspace_members"]:
         relied = choose(parse_expression(package["license"]), frozenset(ACCEPTED))
         return " AND ".join(ordered(relied))
@@ -1441,7 +1319,6 @@ def relied_on(package, metadata):
 
 
 def committed_entries(text):
-    """Return the (name, version) pairs in a notices file's crate section."""
     crates = re.split(
         r"\n(?:Rust standard library|Texts)\n-+\n",
         text.partition("\nCrates\n------\n")[2],
@@ -1453,12 +1330,8 @@ def committed_entries(text):
 
 
 def license_expression(metadata, linked, notices, library):
-    """Combine the licenses of the members that the Python binding links with
-    those its linked crates and the crates that the standard library links
-    rely on; `linked` holds the IDs of the packages that the Python binding
-    links, `notices` are the Python host's and `library` is the standard
-    library that the wheels link, whose compiler_builtins brings Apache-2.0
-    WITH LLVM-exception (#3030 D185)."""
+    """`library` is the standard library that the wheels link, whose
+    compiler_builtins brings Apache-2.0 WITH LLVM-exception (#3030 D185)."""
     packages = {package["id"]: package for package in metadata["packages"]}
     members = set(metadata["workspace_members"])
     licenses = set()
@@ -1510,12 +1383,7 @@ def write_python_license(expression):
 
 
 def check_copies(project):
-    """Require the package copies of the project license and notices to agree.
-
-    The hosts' copies of HOST_NOTICES differ; their generators check them. The
-    command line keeps no copy of the other notices, only its musl notice
-    (check_musl_notice).
-    """
+    """The hosts' copies of HOST_NOTICES differ; their generators check them."""
     errors = []
     names = project["license-files"]
     for required in (PROJECT_LICENSE, NOTICES):
@@ -1555,8 +1423,6 @@ def check_copies(project):
 
 
 def musl_release(release):
-    """The musl release that the musl targets of Rust `release` bundle; stop
-    unless MUSL was reviewed for that toolchain."""
     reviewed, musl = MUSL
     if release != reviewed:
         raise ValueError(
@@ -1568,8 +1434,6 @@ def musl_release(release):
 
 
 def check_musl_notice(release):
-    """Require the command line's musl notice to name the musl release that
-    Rust `release` bundles and to hold the MIT license, and no GNU license."""
     path = CLI / MUSL_NOTICE
     relative = path.relative_to(ROOT).as_posix()
     if not path.is_file():
@@ -1585,9 +1449,6 @@ def check_musl_notice(release):
 
 
 def check(metadata, closures, library):
-    """Return each host's notices and every finding for the committed notices
-    and license copies; `closures` maps each host to the IDs of the packages
-    that its shipped crate links (linked_packages)."""
     selected, errors = {}, []
     for host, directory in copies().items():
         crate = engine_bundle.BINDINGS[host]
@@ -1629,8 +1490,6 @@ def check(metadata, closures, library):
 
 
 def write(metadata, closures, library, *, update_python_license=False):
-    """Write each host's notices and project license copy; return each host's
-    notices. Isolated graphs may also refresh their Python license metadata."""
     project_license = (ROOT / "LICENSE").read_bytes()
     selected, files = {}, {}
     for host, directory in copies().items():

@@ -110,7 +110,6 @@ GRAMMAR_COVERS = {
 }
 
 
-# The result a function declares, and the argument forms a reducer takes.
 FUNCTION_RESULTS = {"numeric", "boolean"}
 REDUCER_ARGUMENTS = {"expression", "star"}
 # A refused name's replacement: a registered expression with the fields it
@@ -127,13 +126,9 @@ REPLACED_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
 
 
 def render_grammar_block(productions):
-    """Render productions as the grammar block a rule carries.
-
-    The name column is as wide as the longest production name. A
-    continuation line that opens an alternative aligns its bar under the
+    """A continuation line that opens an alternative aligns its bar under the
     definition operator; every other continuation aligns under the
-    definition itself.
-    """
+    definition itself."""
     width = max(len(production["name"]) for production in productions)
     lines = []
     for production in productions:
@@ -146,10 +141,7 @@ def render_grammar_block(productions):
 
 
 def rule_grammar_block(text, contract=None):
-    """Return the grammar block a rule renders for a contract.
-
-    A marked block wins; a legacy contract's Grammar section is the fallback.
-    """
+    """A marked block wins; a legacy contract's Grammar section is the fallback."""
     if contract is not None:
         for name, block in GRAMMAR_MARKER.findall(text):
             if name == contract:
@@ -181,13 +173,11 @@ def grammar_rule_id(root: Path, contract: str):
 
 
 def grammar_symbol_references(definition):
-    """Return the non-terminals an EBNF definition refers to."""
     without_terminals = re.sub(r'"[^"]*"', " ", definition)
     return set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", without_terminals))
 
 
 def grammar_defined_symbols(document):
-    """Return every symbol a grammar document defines or closes."""
     defined = set()
     productions = document.get("productions")
     if isinstance(productions, list):
@@ -203,7 +193,6 @@ def grammar_defined_symbols(document):
 
 
 def validate_grammar_contract(root: Path, contract: str):
-    """Check one authored grammar document against its owning rule."""
     label = str(GRAMMAR_DIR / f"{contract}.yaml")
     document_path = root / GRAMMAR_DIR / f"{contract}.yaml"
     if not document_path.exists():
@@ -386,7 +375,6 @@ def validate_grammar_contract(root: Path, contract: str):
 
 
 def validate_grammar_contracts(root: Path):
-    """Check every closed grammar the language defines."""
     errors = []
     for contract in sorted(GRAMMAR_CONTRACTS):
         errors.extend(validate_grammar_contract(root, contract))
@@ -472,11 +460,8 @@ def grammar_vocabulary_errors(contract, document, label):
 
 
 def replaced_errors(document, functions, reducers, label):
-    """Check the refused function names and their replacements: each name is
-    an upper-case spelling the grammar neither calls nor reserves, and each
-    replacement is an expression, with the fields it is written with, or the
-    grammar's own functions. The generator of core's expression table checks
-    that the expression is registered and admits those fields."""
+    """The generator of core's expression table checks that the expression is
+    registered and admits those fields."""
     replaced = document.get("replaced", {})
     if not isinstance(replaced, dict):
         return [f"ERROR: {label}: replaced must be a mapping"]
@@ -535,7 +520,6 @@ def replaced_errors(document, functions, reducers, label):
 
 
 def grammar_case_errors(contract, case, label):
-    """Validate authored vector metadata without running a language parser."""
     errors = []
     unknown = sorted(set(case) - GRAMMAR_CASE_KEYS)
     if unknown:

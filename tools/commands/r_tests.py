@@ -19,15 +19,11 @@ from tools.packaging.check_cargo_lock import check_bundle_archive
 from tools.paths import ROOT
 from tools.staging.stage_r_package import stage
 
-# The line that Cargo prints for each crate that it compiles.
 COMPILING = re.compile(r"^\s*Compiling (\S+) v", re.MULTILINE)
 
 
 def install(work):
-    """Build the staged R package in work and install it without benchmark helpers.
-
-    Returns the source archive and the environment whose R_LIBS selects them.
-    """
+    """Build the staged R package in work and install it without benchmark helpers."""
     library = work / "library"
     library.mkdir(parents=True)
     existing = os.environ.get("R_LIBS", os.environ.get("R_LIBS_USER", ""))
@@ -69,12 +65,6 @@ def install(work):
 
 
 def check_shared_build(log):
-    """Refuse an installation log in which Cargo compiled a crate.
-
-    `log` is the 00install.out of the installation in R CMD check, which
-    shares YAMAA_R_CARGO_TARGET_DIR with the R CMD INSTALL of the same package
-    before it.
-    """
     crates = COMPILING.findall(log)
     if crates:
         raise RuntimeError(
@@ -107,7 +97,6 @@ def test_configure():
 
 
 def check_install(archive, environment, work):
-    """Check a fresh archive, including the shared engine-build assertion."""
     check(archive, work, environment)
     if os.environ.get("YAMAA_R_CARGO_TARGET_DIR"):
         (log,) = work.glob("*.Rcheck/00install.out")
@@ -115,11 +104,9 @@ def check_install(archive, environment, work):
 
 
 def run_installed_suites(work, environment):
-    """Run every cataloged R suite on the fresh install, outside the checkout.
-
-    The CRAN archive carries only smoke checks. Ordinary CI and make test-r
+    """The CRAN archive carries only smoke checks. Ordinary CI and make test-r
     retain the full suite denominator, with the same installed package and
-    dependency library that R CMD check uses. Report every failing suite.
+    dependency library that R CMD check uses.
     """
     catalog = inventory.load_catalog(
         ROOT, ROOT / "rust/qualification/supplemental.json"

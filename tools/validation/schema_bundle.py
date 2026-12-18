@@ -1,11 +1,10 @@
 """Read a schema bundle written in the schema notation: names, types and kinds.
 
 The notation is defined by ``rules/reference/schema-language.md``. The 1.0
-schema files in ``yaml/`` add two keywords (``yaml/README.md``):
-``kind``, which a named value type declares to give the fields it types their
-kind, and ``since``, the language version that introduced a class field.
-The Rust engine owns admission; this reader serves the repository generators
-and their tests, and refuses only what they cannot interpret.
+schema files in ``yaml/`` add two keywords: ``kind``, which a named value type
+declares to give the fields it types their kind, and ``since``, the language
+version that introduced a class field. The Rust engine owns admission; this
+reader refuses only what the repository generators cannot interpret.
 """
 
 import re
@@ -29,8 +28,6 @@ TOKEN = re.compile(r"\s*([A-Za-z_][A-Za-z0-9_]*|\[|\]|,)")
 
 @dataclass(frozen=True)
 class Type:
-    """One parsed type expression: a name, ``list[T]`` or ``dict[K, V]``."""
-
     name: str
     arguments: tuple = ()
 
@@ -98,9 +95,7 @@ class Field:
 
 
 class Bundle:
-    """The declarations of schema modules, read together.
-
-    ``entry`` loads that module and its transitive includes, as one bundle;
+    """``entry`` loads that module and its transitive includes, as one bundle;
     without it, every ``schema*.yaml`` module of the directory is read into
     one namespace, which needs declaration names unique across the directory.
     """
@@ -172,10 +167,7 @@ class Bundle:
         if "kind" in alias and alias["kind"] not in KINDS:
             raise SchemaSourceError(f"{name}: kind must be one of {', '.join(KINDS)}")
 
-    # -- names and fields -------------------------------------------------
-
     def members(self, descriptor):
-        """The parsed members of a descriptor's type."""
         written = descriptor["type"]
         items = written if isinstance(written, list) else [written]
         return [parse_type(item) for item in items]
@@ -240,7 +232,6 @@ class Bundle:
         return self._fields[owner]
 
     def owners(self):
-        """Every class and class-shaped registry entry, by owner name, with fields."""
         result = {name: self.fields(name) for name in self.classes}
         for registry, entries in self.registries.items():
             for keyword, payload in entries.items():
@@ -250,10 +241,7 @@ class Bundle:
                     )
         return result
 
-    # -- kinds and values -------------------------------------------------
-
     def kind(self, item, active=()):
-        """The kind of one parsed type."""
         if item.name in BUILTINS:
             return "value"
         if item.name == "list":
@@ -277,7 +265,6 @@ class Bundle:
         return kind
 
     def descriptor_kind(self, descriptor, label, active=()):
-        """A descriptor's kind: the one it declares, else the one its members share."""
         if "kind" in descriptor:
             return descriptor["kind"]
         kinds = {self.kind(member, active) for member in self.members(descriptor)}
@@ -320,7 +307,6 @@ class Bundle:
         return False
 
     def values(self, descriptor):
-        """The permitted values a descriptor's type spells, through named types."""
         if "values" in descriptor:
             return tuple(descriptor["values"])
         found = []

@@ -15,11 +15,10 @@ from tools.packaging import release_identity
 from tools.packaging.check_benchmark_sdk_versions import violations as sdk_violations
 from tools.paths import ROOT
 
-# The selected author list: the author first, then the contributors in the
-# order the R package declares them. Python and Cargo metadata cannot
-# express contributor roles, so they carry the same people in the same
-# order; the R DESCRIPTION alone assigns the roles. There the author is also
-# a copyright holder, as CRAN asks of a package's author.
+# The author first, then the contributors. Python and Cargo metadata cannot
+# express contributor roles, so the R DESCRIPTION alone assigns the roles.
+# There the author is also a copyright holder, as CRAN asks of a package's
+# author.
 SELECTED_PEOPLE = [
     ("Yilong Zhang", "elong0527@gmail.com"),
     ("Ming-Chun Chen", None),
@@ -31,17 +30,16 @@ SELECTED_PEOPLE = [
 COLLECTIVE_HOLDER = "yamaa contributors"
 # The R DESCRIPTION alone also credits the authors of the third-party code that
 # the R source package bundles, as contributors and copyright holders, as
-# CRAN's Repository Policy asks: the Rust crates, which the staged package's
-# inst/AUTHORS lists, and the ReadStat C sources.
+# CRAN's Repository Policy asks.
 BUNDLED_AUTHORS = [
     ("The authors of the bundled Rust crates", None, {"ctb", "cph"}),
     ("Evan Miller and the ReadStat authors", None, {"ctb", "cph"}),
 ]
 # The Python README is the wheels' long description, which PyPI keeps as each
 # version's page, and pyproject.toml's project links are that page's sidebar.
-# Their links into the repository that name a release tag must name the tag of
-# the release the wheels ship, which never moves under that page (#3057). A
-# link to `main` is deliberate and left alone.
+# Their links that name a release tag must name the tag of the release the
+# wheels ship, which never moves under that page (#3057). A link to `main` is
+# deliberate and left alone.
 PYTHON_README = "python/README.md"
 PYTHON_PROJECT = "python/pyproject.toml"
 TAG_LINK_FILES = (PYTHON_README, PYTHON_PROJECT)
@@ -52,12 +50,8 @@ REPOSITORY_LINK = re.compile(
 
 
 def _people(entries):
-    """Normalize author entries to (name, email-or-None) pairs.
-
-    Returns None when an entry cannot be accounted for (a non-list
-    collection, a non-mapping/non-string entry, or a string the name
-    pattern cannot read) so the caller reports a violation instead of
-    crashing on malformed metadata."""
+    """Returns None when an entry cannot be accounted for so the caller
+    reports a violation instead of crashing on malformed metadata."""
     if not isinstance(entries, (list, tuple)):
         return None
     people = []
@@ -75,7 +69,6 @@ def _people(entries):
 
 
 def _load_toml(root, relative, errors, label):
-    """Load one TOML file, recording a violation instead of raising."""
     try:
         return tomllib.loads((root / relative).read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
@@ -84,10 +77,7 @@ def _load_toml(root, relative, errors, label):
 
 
 def _split_r_arguments(text):
-    """Split an R call's argument text on top-level commas.
-
-    Returns the raw argument strings, or None when quotes or parentheses
-    are unbalanced."""
+    """Split an R call's argument text on top-level commas."""
     arguments = []
     depth = 0
     quoted = False
@@ -119,7 +109,6 @@ def _split_r_arguments(text):
 
 
 def _r_string(value):
-    """Return the contents of a double-quoted R string literal, else None."""
     match = re.fullmatch(r'"((?:[^"\\]|\\.)*)"', value.strip())
     if match is None:
         return None
@@ -127,12 +116,7 @@ def _r_string(value):
 
 
 def _r_person(arguments):
-    """Build one (name, email-or-None, roles) triple from person() arguments.
-
-    Positional arguments map to given, family, middle in order; email, role
-    and comment must be named, and a comment must be one string. A person
-    with a given name alone is a collective entry. Any argument the parser
-    cannot account for returns None."""
+    """A person with a given name alone is a collective entry."""
     fields = {}
     positional = ("given", "family", "middle")
     for index, argument in enumerate(arguments):
@@ -180,9 +164,7 @@ def _r_person(arguments):
 
 
 def _r_people(description):
-    """Parse the Authors@R persons as (name, email-or-None, roles) triples.
-
-    Every entry must be accounted for: a person() call the parser cannot
+    """Every entry must be accounted for: a person() call the parser cannot
     fully read, or any other content in the field, fails the parse (None)
     so the caller reports a violation instead of comparing a truncated
     list against the selected people."""
@@ -329,12 +311,6 @@ def author_violations(root):
 
 
 def tag_link_violations(root, identity):
-    """List the repository links of the Python README and project links that
-    name another tag.
-
-    A path segment that starts with `yamaa-v` names a release tag, and it must
-    be the release's own tag, in the candidate form for a candidate; a link to
-    `main` or any other ref is left alone."""
     errors = []
     for relative in TAG_LINK_FILES:
         try:
@@ -354,8 +330,6 @@ def tag_link_violations(root, identity):
 
 
 def _dependencies(document):
-    """Yield (name, declaration) for each dependency a manifest declares, in
-    any dependency table, for every target."""
     scopes = [document, *document.get("target", {}).values()]
     for scope in scopes:
         if not isinstance(scope, dict):
@@ -373,12 +347,10 @@ def _member_dependency_violations(members, documents, expected):
     crates.io receives a published crate without its paths, so the version
     beside each path is what its dependents resolve; and the engine crates
     behind the facade keep no interface from one release to the next, so
-    only `=<the Cargo version>` names a crate that builds (#5522). The rule
-    holds for every member, published or not. A dependency names a member by
-    a path to its directory or by its package name, so a declaration that
-    would take a member from the registry or from a workspace table is
-    refused too; a path outside the workspace, such as a vendored crate's,
-    is left alone.
+    only `=<the Cargo version>` names a crate that builds (#5522). A
+    declaration that would take a member from the registry or from a
+    workspace table is refused too; a path outside the workspace, such as a
+    vendored crate's, is left alone.
     """
     errors = []
     directories = {os.path.normpath(member) for member in members}
@@ -415,14 +387,6 @@ def _member_dependency_violations(members, documents, expected):
 
 
 def violations(root):
-    """List every way the tree's versions, locks, links and authors disagree.
-
-    Each manifest must carry its own spelling of the one release identity:
-    Python X.Y.Z or X.Y.ZrcN, Cargo X.Y.Z or X.Y.Z-rc.N, and R X.Y.Z. A
-    workspace member requires another member at that Cargo version exactly.
-    The links of the Python README and project links that name a release tag
-    name its tag, yamaa-vX.Y.Z or yamaa-vX.Y.Z-rc.N.
-    """
     try:
         identity = release_identity.read(root)
     except ValueError as error:

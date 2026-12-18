@@ -20,9 +20,8 @@ REVIEW_CONTEXT = "CodeRabbit"
 # Observed on GitHub's authentic CodeRabbit app status; a matching context name
 # from another account is not review evidence.
 REVIEW_CREATOR = {"login": "coderabbitai[bot]", "id": 136622811, "type": "Bot"}
-# CodeRabbit now reports each review as a check run named like the status
-# context. The app identity is the one GitHub records on the runs of #4998
-# and #4999; a run of that name from another app is not review evidence.
+# The app identity is the one GitHub records on the runs of #4998 and #4999; a
+# run of that name from another app is not review evidence.
 REVIEW_APP = {"id": 347564, "slug": "coderabbitai"}
 # The first line of the summary of a finished run whose review completed.
 CHECK_COMPLETED = "Result: Success - Review completed"
@@ -281,7 +280,6 @@ def current_pull(api, number):
 
 
 def status_records(api, head):
-    """The authentic app's commit statuses, the route CodeRabbit used first."""
     records = []
     for status in api.statuses(head):
         require(isinstance(status, dict), "invalid commit status")
@@ -309,9 +307,7 @@ def status_records(api, head):
 
 
 def check_run_records(api, head):
-    """The authentic app's check runs, read as the status route's records.
-
-    A finished run is a completed review only when it concluded success and
+    """A finished run is a completed review only when it concluded success and
     its summary opens with the app's completed result line. Any other finished
     run fails, and its description keeps the whole result line, so neither a
     skip nor a rate limit can open the bounded-review route.
@@ -354,9 +350,7 @@ def check_run_records(api, head):
 
 
 def latest_review_record(api, head):
-    """The newest record of either route.
-
-    A tie goes to the record that has not completed a review; two completed
+    """A tie goes to the record that has not completed a review; two completed
     records of one second agree, so either one decides.
     """
     latest = [

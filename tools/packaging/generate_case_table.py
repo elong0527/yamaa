@@ -1,22 +1,15 @@
 """Generate the case table behind the engine's ordinal case-insensitive
 comparison of locations (OUTPUT-9, D396) from pinned Unicode data.
 
-`file_resources::equal_ignoring_case` compares two locations by the simple
-uppercase of each UTF-16 code unit, as Windows' ordinal comparison does, less
-the rows Windows does not apply, or of each Unicode scalar, as on macOS. The mapping is data,
-`rust/crates/yamaa-adapters/casing/uppercase.txt`, read with `include_str!`,
-so the comparison does not change with the compiler's Unicode tables. Each line
-maps one code point to its simple uppercase (field 12 of `UnicodeData.txt`),
-leaving out the code points in `UNMAPPED`, which Windows' ordinal comparison
-does not map. Every unlisted code point, and a surrogate code unit, maps to
-itself.
+The mapping is data, `rust/crates/yamaa-adapters/casing/uppercase.txt`, read
+with `include_str!`, so the comparison does not change with the compiler's
+Unicode tables. Each line maps one code point to its simple uppercase (field
+12 of `UnicodeData.txt`), leaving out the code points in `UNMAPPED`. Every
+unlisted code point, and a surrogate code unit, maps to itself.
 
-The source is `SOURCE`: fields 0 and 12 of `UnicodeData.txt` of Unicode
-`VERSION`, for the rows that state a simple uppercase, cut from the published
-file (`PUBLISHED`) with `--cut`. The table is the pinned Unicode cut that the
-macOS policy reads whole (D396); Unicode 16.0 to 18.0 added BMP case pairs
-(U+019B, U+0264, U+0277, U+027C, U+1C8A, U+A7CD, U+A7CF, U+A7D3, U+A7D5,
-U+A7DB, U+AB4B and U+AB4C) that Windows' ordinal table does not map either.
+The source is `SOURCE`, cut from the published file (`PUBLISHED`) with
+`--cut`. The table is the pinned Unicode cut that the macOS policy reads whole
+(D396).
 
 Windows' ordinal table is not a Unicode version: `CompareStringOrdinal`
 applies only some of the table's BMP rows (#4991). The Windows policy leaves
@@ -25,12 +18,10 @@ derives from `RECORD`, what the Windows oracle test in `file_resources.rs`
 printed on windows-2025 against the table alone. Each recorded line names two
 of Windows' classes that share one table uppercase; every code unit of a class
 that does not hold that uppercase has a row Windows does not apply. A class of
-three or more units under one uppercase is recorded pairwise (U+0422/U+0442
-from U+1C84, U+1C84 from U+1C85), and each line excepts the units of each of
-its classes that lacks the uppercase, so U+1C84 and U+1C85 are both excepted
-and U+0442 is kept. The derivation refuses a line whose classes do not share
-one table uppercase, and a "Windows joins" line, which only a table row can
-answer.
+three or more units under one uppercase is recorded pairwise, and each line
+excepts the units of each of its classes that lacks the uppercase. The
+derivation refuses a line whose classes do not share one table uppercase, and
+a "Windows joins" line, which only a table row can answer.
 
 The default mode rebuilds the table and the Windows exceptions from `SOURCE`
 and `RECORD` and compares them, and the Unicode notice beside the source, byte
@@ -134,12 +125,10 @@ def windows_unmapped(pairs, record):
 
 
 def render_windows(units):
-    """The Windows exceptions file of `units`."""
     return WINDOWS_HEADER + "".join(f"{unit:04X}\n" for unit in units)
 
 
 def render(pairs):
-    """The table file of `pairs`."""
     return HEADER + "".join(f"{unit:04X} {upper:04X}\n" for unit, upper in pairs)
 
 

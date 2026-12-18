@@ -3,17 +3,13 @@
 The command line reads only 1.x files (#3030 D122, D125), the language the
 whole corpus is written in. This copies every benchmark under
 OUTPUT/benchmarks, plans the copies into OUTPUT/plan, runs the command line's
-runner, `rust/tests/public_conformance_cli.py`, over them into
-OUTPUT/observed, and judges the records against the expected files into
-OUTPUT/inventory.json. It exits 1 unless every benchmark the command line
-runs passes. It keeps what it writes, so the records and the cases they ran
-can be read afterwards.
+runner over them into OUTPUT/observed, and judges the records against the
+expected files into OUTPUT/inventory.json. It exits 1 unless every benchmark
+the command line runs passes.
 
-With --prepare-only it writes the copies and their plan, and stops.
-Native qualification prepares them while the network is up, then runs the
-runner over them with the network disabled and judges the records itself with
-`python -m tools.conformance.public_conformance compare`
-(`.github/workflows/native.yml`).
+With --prepare-only it writes the copies and their plan, and stops: native
+qualification prepares them while the network is up, then runs the runner
+over them with the network disabled (`.github/workflows/native.yml`).
 """
 
 import argparse
@@ -31,9 +27,6 @@ RUNNER = ROOT / "rust/tests/public_conformance_cli.py"
 
 
 def prepare(output):
-    """Copy the corpus under `output` and plan it; return the copied
-    benchmarks directory and the plan's directory. The corpus's symbolic
-    links are copied as links."""
     fixtures = output / "benchmarks"
     shutil.copytree(FIXTURES, fixtures, symlinks=True)
     plan = output / "plan"

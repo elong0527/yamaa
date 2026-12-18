@@ -1,16 +1,14 @@
 """Generate one JSON Schema per 1.0 file type from the schema files in yaml/.
 
-Each JSON Schema is a view of one file type's schema bundle: a class becomes a
-closed object, a union ``anyOf``, a registry a one-entry object, and every
-field carries its kind and its schema-notation type as ``x-yamaa-kind`` and
-``x-yamaa-type``, and a field a later language version introduced its
-``since`` as ``x-yamaa-since``. A specification file may be one layer of an inheritance
-chain, so the spec schema checks what one layer may write (LAYER-4), and its
-``$defs/root_class`` checks a complete specification. A project file that
-names a parent or clears what it inherits is checked as one layer too, and
-any other as a complete project (PROJECT-16). The schemas are
-committed beside their sources; without ``--write`` this check refuses a
-stale or extra one.
+Every field carries its kind and its schema-notation type as ``x-yamaa-kind``
+and ``x-yamaa-type``, and a field a later language version introduced its
+``since`` as ``x-yamaa-since``. A specification file may be one layer of an
+inheritance chain, so the spec schema checks what one layer may write
+(LAYER-4), and its ``$defs/root_class`` checks a complete specification. A
+project file that names a parent or clears what it inherits is checked as one
+layer too, and any other as a complete project (PROJECT-16). The schemas are
+committed beside their sources; without ``--write`` this check refuses a stale
+or extra one.
 """
 
 import argparse
@@ -250,7 +248,6 @@ class Renderer:
 
 
 def render(file_type):
-    """The JSON Schema text of one file type."""
     entry, root = FILE_TYPES[file_type]
     renderer = Renderer(Bundle(SOURCE, entry))
     start = {"$ref": f"#/$defs/{root}"}

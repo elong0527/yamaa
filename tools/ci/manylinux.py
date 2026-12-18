@@ -42,7 +42,6 @@ cd /io/python
 
 
 def maturin():
-    """The maturin requirement that the Python build system pins."""
     [requirement] = tomllib.loads((ROOT / "python/pyproject.toml").read_text())[
         "build-system"
     ]["requires"]
@@ -50,7 +49,6 @@ def maturin():
 
 
 def command(engine, architecture, output, jobs=None):
-    """The container command that builds the wheel for `architecture` into `output`."""
     environment = {
         "RUST_TOOLCHAIN": toolchain.channel(),
         "MATURIN": maturin(),

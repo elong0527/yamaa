@@ -1,44 +1,18 @@
 """The `public` section of the host interface and the host layers it generates.
 
 ``rust/interface/bindings.yaml`` (format 2) declares each host's user-facing
-surface under ``public``: the module functions, the result and lazy classes
-with their members, the refusal error and the type tokens. From it
-``tools/packaging/generate_bindings.py`` writes, through this module:
+surface under ``public``. From it ``tools/packaging/generate_bindings.py``
+writes, through this module:
 
-- ``python/src/yamaa/__init__.py``, the public module: ``__all__``, the error
-  class and its native mapping, and the delegating classes and functions;
-- ``R/yamaa/R/public-bindings.R``: R's exported functions, the constructors of
-  its result and lazy objects, its S3 methods and private accessors;
+- ``python/src/yamaa/__init__.py``, the public module;
+- ``R/yamaa/R/public-bindings.R``;
 - ``R/yamaa/NAMESPACE``;
 - the ``public`` lines of the normalized manifest.
 
-Generated code only delegates. The handwritten rest stays where it was:
-Python's path conversion, lazy-object pickling and version lookup in
-``python/src/yamaa/_support.py``; R's reply and argument
-conversions, host-function capabilities, locked-object and table-memo
-helpers in ``R/yamaa/R/api.R``; and every native body in the binding crates.
-
-A class with ``hosts: [python]`` is a native class of ``yamaa._native`` that
-the public module exports as it is: today only ``yamaa.Table``, which every
-call returns for a table, as the native call does. Each of its members is a
-method of that class, which ``host_only`` names, and the generator writes no
-code for it beyond the export.
-
-Delegation is declared, never written as code. A class ``holds`` an ordered
-set of values, each named by what it fills: ``handle``, the native handle the
-object wraps, or the name of a native argument, which the value fills in the
-object's native calls. A class that holds no handle is lazy: it holds paths,
-and it keeps a plans handle when a native call it makes takes ``plans``. A
-member or a function ``calls`` an operation of the ``operations`` table, and
-each native argument of that operation's Python and R exports is bound by
-name: to the member's own arguments, to a held value, to the plans handle, or
-in R to the host's ``version``. A native argument named ``settings`` (#4214)
-is what configures the call's engine rather than its request, one value of
-the members each host's native section lists under ``settings``: a Python
-tuple of the member's arguments, or an R list of them and of the host's
-``version`` and ``capabilities``. A member that returns a
-class makes it from the call's result and the values it holds. README.md lists
-the member kinds and these rules.
+Generated code only delegates, and delegation is declared, never written as
+code. The handwritten rest stays in ``python/src/yamaa/_support.py``,
+``R/yamaa/R/api.R`` and the binding crates. README.md lists the member kinds
+and the binding rules.
 """
 
 import json
@@ -52,8 +26,7 @@ _PY_WIDTH = 88
 _R_WIDTH = 100
 
 _PUBLIC_KEYS = {"python", "types", "value_types", "functions", "classes", "errors"}
-# Python annotation of each type token in generated code; None leaves the
-# argument unannotated.
+# None leaves the argument unannotated.
 _PY_ANNOTATION = {
     "path": None,
     "path_list": None,
@@ -71,7 +44,6 @@ _PY_ANNOTATION = {
     "paths_written": "list[str]",
     "tree": "dict",
     "json_text": "str",
-    # A table is the native yamaa.Table that the native call returns.
     "table": "Table",
     "optional_table": "Table | None",
     "run_output": "Table | None",
@@ -80,11 +52,10 @@ _PY_ANNOTATION = {
     "info": "dict",
     "host_condition": "BaseException | None",
     "nothing": "None",
-    # The command line's arguments and exit status (cli.entries).
     "arguments": "list[str]",
     "exit_status": "int",
-    # Tokens with only a Python projection, which only the members of a
-    # Python-only class use; the generator writes no annotation with them.
+    # Tokens with only a Python projection; the generator writes no annotation
+    # with them.
     "pickle": "tuple[object, tuple[bytes]]",
     "rows": "list[dict[str, object]]",
     "arrow_capsule": "object",
@@ -93,10 +64,8 @@ _PY_ANNOTATION = {
     "polars_frame": "object",
     "pandas_frame": "object",
 }
-# The language's column types, each projected into both hosts by
-# public.value_types; a table column's type is one of them, possibly inside
-# list<T> or optional<T>. The scalar types are the specification language's
-# `column_type` values, read from their one declaration (#5080), then `list`.
+# The scalar types are the specification language's `column_type` values, read
+# from their one declaration (#5080), then `list`.
 _SHARED_SCHEMA = ROOT / "yaml" / "schema_shared.yaml"
 
 
@@ -137,9 +106,9 @@ _DEFAULTS = {
     "flag": {"false", "true"},
     "count": None,  # a nonnegative integer
 }
-# Handwritten conversions the generated code calls. R's path conversions take
-# a named or classed string and expand a leading `~`, as base R's file
-# functions do; its text conversions take text as written (#4091).
+# Handwritten conversions the generated code calls. R's path conversions expand a
+# leading `~`, as base R's file functions do; its text conversions take text as
+# written (#4091).
 _PY_ARGUMENT = {
     "path": "_fspath",
     "path_list": "_fspaths",
@@ -163,8 +132,8 @@ _R_ARGUMENT = {
     "arguments": ".texts",
 }
 _NATIVE_PY = {"text": "str", "bool": "bool", "index": "int", "i32": "int"}
-# The members of R's native `settings` (#4214) that the host supplies rather
-# than the public call: R's version and the project host capabilities.
+# The members of R's native `settings` that the host supplies rather than the
+# public call.
 _R_HOST_SETTINGS = {"version": ".version", "capabilities": ".capabilities"}
 _PY_DEFAULT = {"None": "None", "false": "False", "true": "True"}
 _R_DEFAULT = {"None": "NULL", "false": "FALSE", "true": "TRUE"}
@@ -173,12 +142,10 @@ _PROTOCOLS = {"__contains__", "__iter__", "__len__"}
 # R's names() and length() of a result (D44): a container's names are the
 # keys its `names` member gives; any other result names these members.
 _R_LISTED = {"property", "method"}
-# The R generics every result has, listing and counting its names (D44).
 _R_NAMES = ("names", "length")
 # The return types of a table: a result's property of one keeps the data frame
-# it read, so a later read converts nothing until a method of the result runs
-# (#4071). R's helper keeps only a data frame: the NULL of a failed run and a
-# streamed run's output stream are read again each time.
+# it read until a method of the result runs (#4071). The NULL of a failed run
+# and a streamed run's output stream are read again each time.
 _R_KEPT = {"table", "optional_table", "run_output"}
 # The member kinds of a Python-only class: a property is a native getter, a
 # protocol or printing member a native special method spelled by `python`.
@@ -261,8 +228,6 @@ def _argument(spec, what):
 
 
 class Public:
-    """The validated public section, with the native exports it delegates to."""
-
     def __init__(self, definition):
         self.definition = definition
         public = _keys(definition["public"], "public", _PUBLIC_KEYS)
@@ -292,8 +257,6 @@ class Public:
         self.py_settings = definition["python"].get("settings")
         self.r_settings = definition["r"].get("settings")
         self._validate()
-
-    # --- Validation --------------------------------------------------------------
 
     def _validate_settings(self):
         """The members of each host's native `settings` (#4214): distinct
@@ -774,15 +737,12 @@ class Public:
         if missing:
             raise ValueError(f"{what} needs host_only entries: {', '.join(missing)}")
 
-    # --- Classes and native targets ------------------------------------------------
-
     def python_only(self, name):
-        """Whether `name` is a Python-only class, a native class exported as is."""
         return self.classes[name].get("hosts") == ["python"]
 
     def delegating_classes(self):
-        """The classes the generator writes in both hosts, each delegating to
-        its native calls, by name in definition order."""
+        """The classes the generator writes in both hosts, by name in definition
+        order."""
         return {
             name: cls
             for name, cls in self.classes.items()
@@ -793,7 +753,6 @@ class Public:
         return list(self.classes[name]["holds"].items())
 
     def kind(self, name):
-        """A native class, a result wrapping a handle, or a lazy object."""
         if self.python_only(name):
             return "native"
         return "handle" if "handle" in self.classes[name]["holds"].values() else "lazy"
@@ -836,7 +795,6 @@ class Public:
         return None
 
     def plans(self, name):
-        """Whether a lazy class keeps a plans handle for its native calls."""
         if self.kind(name) != "lazy":
             return False
         for member in self.classes[name]["members"]:
@@ -852,8 +810,6 @@ class Public:
             raise ValueError("the plans operation has unexpected native arguments")
         return python, r
 
-    # --- Python ------------------------------------------------------------------
-
     def _py_argument(self, name, token):
         helper = _PY_ARGUMENT.get(token)
         return (
@@ -868,7 +824,6 @@ class Public:
         )
 
     def _py_context(self, role, hold, class_name, args):
-        """The Python value that fills `role` (or `hold`) in this context."""
         if role == "handle":
             if class_name is None or self.kind(class_name) != "handle":
                 return None
@@ -923,7 +878,6 @@ class Public:
         return _Call(callable_, values), target
 
     def _py_settings(self, args, used, what):
-        """The tuple that fills a native `settings` argument (#4214)."""
         values = []
         for name in self.py_settings:
             if name not in args:
@@ -1115,7 +1069,6 @@ class Public:
         return sorted(names + [function["name"] for function in self.functions])
 
     def _native_exports(self):
-        """The Python-only classes, which the public module imports as they are."""
         return [
             self.errors["refusal"]["python"]["native"],
             self.errors["refusal"]["python"]["state"].removeprefix("yamaa."),
@@ -1220,8 +1173,6 @@ class Public:
         negotiated = []
         if handshake:
             negotiated = ["", "", *handshake, ""]
-            # Each import statement after the handshake's code says why it
-            # follows code, on its first line.
             imports = [
                 statement.replace("\n", "  # noqa: E402\n", 1)
                 if "\n" in statement
@@ -1244,8 +1195,6 @@ class Public:
             text,
         ]
         return "\n".join(lines) + "\n"
-
-    # --- R -------------------------------------------------------------------------
 
     def _r_args(self, entry):
         """Optional arguments are emitted only for their type's host projection."""
@@ -1299,7 +1248,6 @@ class Public:
         return _Call(".reply", [_Call(f".native_{reference}", values)]), plans
 
     def _r_settings(self, args, used, converted, what):
-        """The list that fills a native `settings` argument (#4214)."""
         values = []
         for name in self.r_settings:
             if name in _R_HOST_SETTINGS:
@@ -1376,7 +1324,6 @@ class Public:
         return ", ".join(parts)
 
     def _r_bound(self, entry, class_name):
-        """The held values that the R call of `entry` takes."""
         _, reference = self._operation(entry["calls"], class_name)
         args = self._r_args(entry)
         bound = set()
@@ -1389,12 +1336,11 @@ class Public:
         return bound
 
     def _r_binding(self, name, hold):
-        """The hidden binding that keeps `hold`: `.handle` for the handle."""
         return ".handle" if hold == self._handle(name) else f".{hold}"
 
     def _r_hidden(self, name):
-        """The held values that an S3 method or a private accessor reaches,
-        in hold order; the object keeps each in its hidden binding."""
+        """The held values that an S3 method or a private accessor reaches, in
+        hold order."""
         reached = set()
         for member in self.classes[name]["members"]:
             if member["kind"] in {"index", "private", "printing"}:
@@ -1416,8 +1362,6 @@ class Public:
         return [member["name"] for member in members if member["kind"] in _R_LISTED]
 
     def _r_names(self, name):
-        """R's names() and length() of a result: S3 methods that list its
-        public members, or a container's keys, and count them."""
         cls = self.classes[name]
         listed = self._r_listed(name)
         if listed is None:
@@ -1560,9 +1504,6 @@ class Public:
                     "}",
                 ]
             elif member["kind"] == "printing":
-                # format() returns the lines Rust renders, from the handle of
-                # a result or the path of a lazy object; print() writes them,
-                # each ended by a line feed, and returns the object invisibly.
                 call, _ = self._r_call(member, name, what, handle=self._handle(name))
                 lines += [
                     "",
@@ -1627,8 +1568,6 @@ class Public:
                         f"S3method({generic}, {cls['r']})" for generic in member["r"]
                     ]
         return "\n".join(lines) + "\n"
-
-    # --- Manifest ----------------------------------------------------------------
 
     def _result_facts(self, entry):
         facts = [f"returns {entry['returns']}"]
@@ -1724,9 +1663,6 @@ class Public:
                         for generic in member["r"]
                     ]
         return lines
-
-
-# --- Formatting ----------------------------------------------------------------------
 
 
 def _split_rendered_args(args):

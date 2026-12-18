@@ -13,8 +13,7 @@ def publish(root, destination, tag, repository):
     """Create the GitHub release of `tag` from the files the selector chose.
 
     The files must be exactly the declared release assets of the release the
-    tree prepares. The release is titled `yamaa v<Cargo version>`, and a
-    release candidate is created as a pre-release.
+    tree prepares.
     """
     revision = (destination / "source-revision.txt").read_text().strip()
     subprocess.run(

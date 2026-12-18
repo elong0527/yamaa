@@ -3,32 +3,24 @@ and a stated reason for every unconditional engine dependency that #3030
 scopes.
 
 A host's source archive ships the crates of its trimmed lock, which
-tools/staging/engine_bundle.py stages (#3030 D55): the engine crates, that
-host's binding crate, the vendored YAML parser and every crates.io crate that
-they reach on any platform with any feature, all vendored. The archive ships
-and builds the crates that only build scripts and procedural macros use, and
-vendors those that Cargo locks for platforms or features that no yamaa build
-selects, so each of them needs a purpose too. The command line's trimmed lock,
-with yamaa-cli in place of a binding crate, is the graph that its binaries
-build from, and its component inventory lists it.
+tools/staging/engine_bundle.py stages (#3030 D55), including the crates that
+only build scripts and procedural macros use and those that Cargo locks for
+platforms or features that no yamaa build selects, so each of them needs a
+purpose too.
 
 tools/packaging/crate_purposes.toml states why yamaa ships each crate, one
 purpose per crate name. This fails while a crate of any host's trimmed lock
 has no purpose, a purpose names a crate that no host ships, or a purpose is
 empty.
 
-#3030 section 2.9 scopes some crates to the features and adapters that need
-them: Arrow leaves the core and the always-on adapters, staying for the
-Python hand-off, Parquet and the Rust facade; serde_json and toml go to the
-adapters that use them; and flatbuffers, the encoding of Arrow IPC messages,
-goes with arrow-ipc (#3106). Every host builds the engine crates, so a normal
+#3030 section 2.9 scopes Arrow, serde_json, toml and flatbuffers, which goes
+with arrow-ipc (#3106), to the features and adapters that need them. A normal
 dependency that an engine crate's manifest declares without `optional = true`
-is in every host's graph whatever features the host selects. The file's
+is in every host's graph whatever features the host selects; the file's
 [unconditional.<engine crate>] tables state why each engine crate depends on
 a scoped crate that way. This also fails while such a dependency has no
 reason, a reason names a crate that its engine crate does not depend on
-unconditionally, or a reason is empty, so the change that moves a crate
-behind a feature removes its reason.
+unconditionally, or a reason is empty.
 """
 
 import json
@@ -55,13 +47,11 @@ REASONS_HINT = (
     "the feature that needs it; remove a reason once its dependency is optional "
     "or gone."
 )
-# The crates besides Arrow's that #3030 section 2.9 scopes (scoped()).
+# The crates besides Arrow's that #3030 section 2.9 scopes.
 SCOPED = frozenset({"flatbuffers", "serde_json", "toml"})
 
 
 def load(path=PURPOSES):
-    """The file's [crates] table of purposes and its [unconditional] tables of
-    reasons, which may be missing."""
     document = tomllib.loads(path.read_text(encoding="utf-8"))
     crates = document.get("crates")
     reasons = document.get("unconditional", {})
@@ -78,18 +68,14 @@ def load(path=PURPOSES):
 
 
 def read(path=PURPOSES):
-    """The purposes by crate name, from the file's [crates] table."""
     return load(path)[0]
 
 
 def reasons(path=PURPOSES):
-    """The reasons by engine crate, then by crate name, from the file's
-    [unconditional.<engine crate>] tables."""
     return load(path)[1]
 
 
 def shipped(workspace=WORKSPACE):
-    """The crate names of each host's trimmed lock, members included, by host."""
     with tempfile.TemporaryDirectory(prefix="yamaa-crate-purposes-") as scratch:
         return {
             host: {
@@ -103,20 +89,10 @@ def shipped(workspace=WORKSPACE):
 
 
 def scoped(name):
-    """Whether #3030 section 2.9 scopes a crate: an Arrow crate or one of SCOPED."""
     return name == "arrow" or name.startswith("arrow-") or name in SCOPED
 
 
 def declared(metadata):
-    """The scoped crates that each engine crate depends on unconditionally, by
-    engine crate.
-
-    `metadata` is the workspace's `cargo metadata --no-deps`. A dependency
-    counts when the engine crate's manifest declares it as a normal
-    dependency without `optional = true`, on any platform; one that only a
-    feature selects, a build or development dependency and a crate that #3030
-    does not scope do not.
-    """
     packages = {package["name"]: package for package in metadata["packages"]}
     for crate in engine_bundle.ENGINE:
         if crate not in packages:
@@ -134,7 +110,6 @@ def declared(metadata):
 
 
 def unconditional(workspace=WORKSPACE):
-    """declared() for the workspace's manifests."""
     output = subprocess.check_output(
         ["cargo", "metadata", "--locked", "--no-deps", "--format-version", "1"],
         cwd=workspace,
@@ -148,12 +123,6 @@ def listed(names):
 
 
 def problems(purposes, graphs):
-    """Messages for the crates without a purpose, the purposes of crates that
-    no host ships, and the empty purposes.
-
-    `purposes` maps crate names to purposes, and `graphs` maps each host to
-    the crate names of its trimmed lock.
-    """
     hosts = {}
     for host, names in sorted(graphs.items()):
         for name in names:
@@ -176,14 +145,6 @@ def problems(purposes, graphs):
 
 
 def reason_problems(reasons, dependencies):
-    """Messages for the unconditional dependencies without a reason, the
-    reasons for dependencies that are not unconditional or not scoped, the
-    reasons of crates that are not engine crates, and the empty reasons.
-
-    `reasons` maps engine crates to their reasons by crate name, and
-    `dependencies` maps each engine crate to the scoped crates that it
-    depends on unconditionally (declared()).
-    """
     messages = []
     for crate in sorted(set(reasons) - set(dependencies)):
         messages.append(

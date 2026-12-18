@@ -2,9 +2,8 @@
 
 The notes of the version that tools/packaging/release.toml declares,
 docs/releases/<version>.md, are the GitHub release body, so the table that
-users read there is the one checked. That version is the release being cut or
-last cut, not always the release in development: the notes of a later
-version, such as docs/releases/1.0.0.md while 0.9.0 is cut, are not read.
+users read there is the one checked. The notes of a later version are not
+read.
 
 The section's table has one row per platform and one column per package form
 that a release publishes. A cell claims what native qualification proves for
@@ -36,11 +35,9 @@ The other lanes are diagnostic: native-rust tests the shared workspace,
 native-dist builds what the qualifying lanes install, native-share runs the
 conformance corpus with a wheel that native-qualify qualifies, on a Windows
 network share, native-cran with R-devel checks the R source package with an R
-that is not released yet, and its variants without the suggested packages,
-with the PDF and HTML manuals, with the Rust of CRAN's Windows check, and in
-R-hub's containers, gcc16, gcc-asan and clang-asan with their sanitizers, and
-valgrind, repeat that check in more of CRAN's configurations. A
-kind of lane that native.py adds fails this check until it is classified here.
+that is not released yet, and its variants repeat that check in more of CRAN's
+configurations. A kind of lane that native.py adds fails this check until it
+is classified here.
 
 An R source package cell may state a floor, `R 4.2 or later`, as the package's
 DESCRIPTION does. It counts as qualified when lanes on its platform qualify the
@@ -62,7 +59,6 @@ PAGE = ROOT / LABEL
 SECTION = "## Supported platforms"
 MODULE = "tools/validation/check_supported_platforms.py"
 
-# The platform that the page names for each runner of the native matrix.
 PLATFORMS = {
     "ubuntu-24.04": "Linux x86_64",
     "ubuntu-24.04-arm": "Linux aarch64",
@@ -70,8 +66,6 @@ PLATFORMS = {
     "windows-2025": "Windows x64",
 }
 
-# The kinds of lane in native.coverage() that qualify a supported platform, and
-# those that do not (see the module docstring).
 QUALIFYING = frozenset(
     {
         "qualify",
@@ -100,9 +94,7 @@ DIAGNOSTIC = frozenset(
 
 @dataclass(frozen=True)
 class Column:
-    """How the cells under one package form's heading are written.
-
-    `noun` names the form in messages. `runtime` is the word before a cell's
+    """`noun` names the form in messages. `runtime` is the word before a cell's
     series, CPython or R; the command line's cells name a Rust target instead.
     `floor` admits a cell such as `R 4.2 or later`, and `glibc` a suffix such
     as `on glibc 2.28 or later`.
@@ -127,7 +119,6 @@ COLUMNS = {
     CLI: Column("command-line binary"),
 }
 HEADER = ("Platform", *COLUMNS)
-# The column of each form that native-qualify installs.
 PYTHON_FORMS = {"wheel": WHEEL, "source": PYTHON_SOURCE}
 
 SERIES = r"[0-9]+\.[0-9]+"
@@ -146,12 +137,9 @@ HINT = (
 
 @dataclass(frozen=True)
 class Lane:
-    """What one native job qualifies.
-
-    The job proves the package form `form` on `platform`. `kind` says what
-    `value` is: "series" a CPython or R series, "glibc" the oldest glibc and
-    "target" a Rust target; "form" proves the form alone, with no value.
-    """
+    """`kind` says what `value` is: "series" a CPython or R series, "glibc"
+    the oldest glibc and "target" a Rust target; "form" proves the form alone,
+    with no value."""
 
     job: str
     platform: str
@@ -162,23 +150,18 @@ class Lane:
 
 @dataclass(frozen=True)
 class Claim:
-    """What one cell claims: the series that it lists or the floor that it
-    states, and the oldest glibc or the Rust target that it names."""
-
     series: frozenset = frozenset()
     floor: str | None = None
     glibc: str | None = None
     target: str | None = None
 
     def covers(self, series):
-        """Whether this cell claims `series`."""
         return series in self.series or (
             self.floor is not None and version(series) >= version(self.floor)
         )
 
 
 def version(series):
-    """A series or version as a comparable tuple, such as (4, 6) for 4.6."""
     return tuple(int(part) for part in series.split("."))
 
 
@@ -189,10 +172,7 @@ def listed(names):
 
 
 def claim(column, text):
-    """The Claim of one cell under `column`, or None for `no`.
-
-    Raise ValueError when the cell is not written as its column admits.
-    """
+    """Raise ValueError when the cell is not written as its column admits."""
     spec = COLUMNS[column]
     if text == "no":
         return None
@@ -231,13 +211,6 @@ def claim(column, text):
 
 
 def read(text):
-    """The rows of the table under Supported platforms in the page `text`: each
-    platform's cells by column, in table order.
-
-    Raise ValueError unless the section holds one table whose first heading is
-    Platform, with exactly HEADER's headings, a delimiter row, and one row of as
-    many cells for each platform.
-    """
     lines = text.splitlines()
     if lines.count(SECTION) != 1:
         raise ValueError(f"{LABEL}: expected one {SECTION!r} heading")
@@ -297,8 +270,6 @@ def read(text):
 
 
 def oldest_glibc():
-    """The oldest glibc that the Linux wheels' manylinux tag admits, such as
-    2.28, on which native-glibc installs them."""
     match = re.fullmatch(r"manylinux_([0-9]+)_([0-9]+)", manylinux.POLICY)
     if match is None:
         raise ValueError(
@@ -308,8 +279,7 @@ def oldest_glibc():
 
 
 def cran_series(r):
-    """The R series of a native-cran lane's R, or None for R-devel, which is
-    not a released series."""
+    """None for R-devel, which is not a released series."""
     if r == "devel":
         return None
     if r == "release":
@@ -324,11 +294,6 @@ def cran_series(r):
 
 
 def lanes(coverage=None):
-    """What each qualifying lane of the native matrix proves, as Lanes.
-
-    Raise ValueError for a kind of lane that is neither qualifying nor
-    diagnostic, or for a runner that has no platform name.
-    """
     coverage = native.coverage() if coverage is None else coverage
     unknown = sorted(set(coverage) - QUALIFYING - DIAGNOSTIC)
     if unknown:
@@ -395,7 +360,6 @@ def lanes(coverage=None):
 
 
 def newest():
-    """The newest CPython and R series that the native matrix declares."""
     return {
         "CPython": max(native.PYTHONS, key=version),
         "R": native.r_series(native.R_RELEASE),
@@ -403,18 +367,13 @@ def newest():
 
 
 def qualifies(found):
-    """`a qualifies`, or `a and b qualify`, for the jobs of the `found` lanes."""
     jobs = sorted({lane.job for lane in found})
     return f"{listed(jobs)} {'qualifies' if len(jobs) == 1 else 'qualify'}"
 
 
 def problems(rows, found, newest):
-    """Messages for each gap between the table's `rows` and the `found` lanes.
-
-    `rows` maps each platform to its cells by column, as `read` returns them.
-    `newest` maps CPython and R to the newest series that the matrix declares,
-    which a floor needs qualified beside itself.
-    """
+    """`newest` maps CPython and R to the newest series that the matrix
+    declares, which a floor needs qualified beside itself."""
     messages = []
     claims = {}
     for platform, values in rows.items():
@@ -430,7 +389,6 @@ def problems(rows, found, newest):
     for lane in found:
         by_cell.setdefault((lane.platform, lane.form), []).append(lane)
 
-    # What the table claims and no lane qualifies.
     for (platform, column), stated in claims.items():
         if stated is None:
             continue
@@ -469,7 +427,6 @@ def problems(rows, found, newest):
                 "and no native lane qualifies it"
             )
 
-    # What a lane qualifies and the table does not claim.
     for platform in sorted({lane.platform for lane in found} - set(rows)):
         forms = [
             spec.noun

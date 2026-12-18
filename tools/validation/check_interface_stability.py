@@ -1,13 +1,11 @@
 """Compare the frozen interface manifests with the latest release (#3030 D20).
 
 From 1.0.0, every 1.x release keeps the 1.0 interface (#3030 section 2.11,
-P-STAB-1; docs/design/interface-1.0/stability.md at tag yamaa-v0.6.2). This
-check, which `make check-repository`, `make quick` and CI's repository job
-run, compares each interface manifest of the working tree with the same
-manifest at a baseline release tag, and refuses a breaking change.
+P-STAB-1). This check compares each interface manifest of the working tree
+with the same manifest at a baseline release tag, and refuses a breaking
+change.
 
-Baseline. The release identity comes from tools/packaging/release.toml,
-through tools/packaging/release_identity.py, and its major version M decides:
+Baseline. The major version M of tools/packaging/release.toml decides:
 
 - major 0 is never enforced: the interface freezes at 1.0.0;
 - otherwise the baseline is the newest tag named exactly yamaa-v<M>.<m>.<p>.
@@ -18,24 +16,16 @@ through tools/packaging/release_identity.py, and its major version M decides:
 - at any other version with no tag of major M, it fails and asks for the
   tags to be fetched, so a shallow clone cannot pass by accident.
 
-Comparers. COMPARERS is the one registry of manifest comparers. It names
-modules, as tools/commands/repository.py names checks, and each module
+Comparers. COMPARERS is the one registry of manifest comparers. Each module
 defines
 
     compare(baseline, current) -> iterable of Change
 
 `baseline` is the tag's `Tree` and `current` the working tree's (both from
-tools/git.py). A Tree reads repository-relative
-POSIX paths: `read(path)` gives the bytes and `text(path)` the UTF-8 text,
-each None for a file the tree lacks, and `files(directory)` lists the files
-under a directory. Its `root` and `ref`, None for the working tree, let a
-comparer run git or a loader of its own, such as `load_ref` of
-tools/rules/model.py. Each `Change` names its `manifest`, one `element` of it
-and `what` changed, and says whether it is `breaking`; an addition is not. A
-comparer raises `ManifestError` (from tools/validation/interface_manifests.py)
-when it cannot compare, for instance when a manifest is missing from the
-working tree, and a tree git cannot read raises `GitError`; the check fails. A new
-manifest needs only its module and one line in COMPARERS.
+tools/git.py). A comparer raises `ManifestError` when it cannot compare, for
+instance when a manifest is missing from the working tree, and a tree git
+cannot read raises `GitError`; the check fails. A new manifest needs only its
+module and one line in COMPARERS.
 
 Exceptions. tools/validation/interface_exceptions.yaml lists the reviewed
 defect fixes that must change a frozen element. Each entry names one
@@ -43,7 +33,7 @@ defect fixes that must change a frozen element. Each entry names one
 `rule` the fix restores and the `issue` that records the owner's decision.
 The check skips exactly the breaks that the entries name. An entry that
 matches no break is reported but does not fail: the next release tag carries
-the fix, so the entry is then unused and can be removed.
+the fix.
 
 Output. One line per break, `<manifest>: <element>: <what changed>`, then the
 excepted breaks and the additions in the same form. The check exits 1 while a
@@ -141,7 +131,6 @@ def release_tags(root):
 
 
 def fetch_advice(root):
-    """How to fetch the release tags into this clone."""
     try:
         shallow = git(root, "rev-parse", "--is-shallow-repository").strip() == b"true"
     except GitError:
@@ -155,7 +144,6 @@ def fetch_advice(root):
 
 
 def compare(baseline, current):
-    """Every change that the registered comparers find."""
     return [
         change
         for name in COMPARERS
@@ -164,7 +152,6 @@ def compare(baseline, current):
 
 
 def check(root):
-    """The check's output lines and exit status for the repository at `root`."""
     try:
         identity = release_identity.read(root)
         exceptions = load_exceptions(root)

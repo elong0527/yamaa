@@ -1,7 +1,6 @@
 """Time the executor probe on a release build: a measurement, not a test.
 
-Arguments pass through to the probe, for example
-`--rows 1000000 --shape composite-key`. Timings are evidence: record them on
+Arguments pass through to the probe. Timings are evidence: record them on
 an issue with the printed revision, never in the repository.
 """
 

@@ -14,10 +14,9 @@ from collections.abc import Hashable
 
 import yaml
 
-# Tools run from the repository root, whose yaml/ directory holds the
-# specification schemas. Without PyYAML installed, `import yaml` finds that
-# directory as an empty namespace package, and the loader below would fail on
-# a missing attribute; refuse whatever stands in for PyYAML by name.
+# Without PyYAML installed, `import yaml` from the repository root finds its
+# yaml/ directory as an empty namespace package; refuse whatever stands in for
+# PyYAML by name.
 if not (hasattr(yaml, "__version__") and hasattr(yaml, "SafeLoader")):
     found = (
         getattr(yaml, "__file__", None)
@@ -72,18 +71,14 @@ class UniqueKeyLoader(yaml.SafeLoader):
 
     def construct_mapping(self, node, deep=False):
         # SafeConstructor.construct_mapping starts with this call; without it
-        # the merge-key guard in flatten_mapping above never runs and a merge
-        # key dies later with "could not determine a constructor" instead of
-        # the intended "YAML merge keys are not allowed".
+        # the merge-key guard in flatten_mapping above never runs.
         self.flatten_mapping(node)
         mapping = {}
         for key_node, value_node in node.value:
             key = self.construct_object(key_node, deep=deep)
             if not isinstance(key, Hashable):
-                # SafeConstructor raises this for a sequence or mapping used
-                # as a key; without the guard the membership test below dies
-                # with a raw TypeError that escapes the callers catching
-                # yaml.YAMLError and crashes the whole validation run.
+                # Without the guard the membership test below dies with a raw
+                # TypeError that escapes the callers catching yaml.YAMLError.
                 raise yaml.constructor.ConstructorError(
                     None,
                     None,
@@ -160,7 +155,6 @@ UniqueKeyLoader.add_constructor("tag:yaml.org,2002:int", construct_yaml_12_int)
 
 
 def normalize_non_finite_float(value):
-    """Apply non-finite normalization at a numeric value boundary."""
     if type(value) is float and not math.isfinite(value):
         return None
     return value

@@ -2,14 +2,11 @@
 
 Without archives, it checks that the canonical rust/Cargo.lock is current and
 that each host's bundle trims it to a lock that verifies crate by crate against
-it, as `make check-repository` runs it, and that the R package's Makevars and
-Cargo profile strip nothing. With archives, it checks the engine bundle (#3030
-D55) of each Python source archive and R source package against the checkout,
-that the archive holds no Rust toolchain file anywhere, and that an R source
-package's Makevars and Cargo profile strip nothing. On Windows, R's own
-toolchain links every package DLL with `-s`, a link flag of R's that the
-package does not override, so the R package's Windows DLL carries no symbol
-table (#3030 D140).
+it, and that the R package's Makevars and Cargo profile strip nothing. With
+archives, it checks the engine bundle (#3030 D55) of each Python source archive
+and R source package against the checkout, that the archive holds no Rust
+toolchain file anywhere, and that an R source package's Makevars and Cargo
+profile strip nothing.
 """
 
 import argparse
@@ -29,8 +26,6 @@ from tools.staging import engine_bundle, vendor_crates
 
 @dataclasses.dataclass(frozen=True)
 class Layout:
-    """Where a host's source archive keeps its bundle, below the archive root."""
-
     workspace: str
     config: str
     # The xz tar of the vendored crates, or None when they sit in vendor/.
@@ -48,13 +43,10 @@ LAYOUTS = {
     "r": Layout("src/rust/", "src/rust/vendor-config.toml", "src/rust/vendor.tar.xz"),
 }
 # The R package strips nothing itself: CRAN's Repository Policy asks a package
-# not to remove diagnostic information such as symbols in shared objects. Its
-# Makevars build with the release profile and override none of R's link flags,
-# while the Python wheels strip their symbols with the dist profile
-# (rust/Cargo.toml), which the R bundle's manifest leaves out
-# (tools/staging/engine_bundle.py). The R package's shared object thus keeps its
-# symbols on Linux and macOS. On Windows, R's own toolchain links every package
-# DLL with -s, so the DLL carries no symbol table there (#3030 D140).
+# not to remove diagnostic information such as symbols in shared objects. The
+# Python wheels strip their symbols with the dist profile, which the R bundle's
+# manifest leaves out. On Windows, R's own toolchain links every package DLL
+# with -s, so the DLL carries no symbol table there (#3030 D140).
 R_PACKAGE = ROOT / "R/yamaa"
 R_MAKEVARS = ("src/Makevars.in", "src/Makevars.win.in")
 STRIPS_NOTHING = (
@@ -62,19 +54,15 @@ STRIPS_NOTHING = (
     "(on Windows, R's own link flags strip every package DLL)"
 )
 # R's linker, not rustc, links the engine's static library into the shared
-# object, so Cargo's strip never reaches it: R's link step is the one that
-# could strip it. These linker options remove symbols or debug information,
-# as the compiler driver passes them on after -Wl, or -Xlinker: -s
-# (--strip-all), -S (--strip-debug) and -x (--discard-all) for GNU ld and lld,
-# and -S and -x for macOS's ld64.
+# object, so Cargo's strip never reaches it. These linker options remove
+# symbols or debug information: -s (--strip-all), -S (--strip-debug) and -x
+# (--discard-all) for GNU ld and lld, and -S and -x for macOS's ld64.
 LINKER_STRIP = {"s", "S", "x", "discard-all"}
 # make's $(strip ...) function trims whitespace and strips nothing.
 MAKE_STRIP = re.compile(r"\$[({]strip\s")
-# make's conditional directives, and the line that opens a define body.
 CONDITIONAL = re.compile(r"(?:ifeq|ifneq|ifdef|ifndef|else|endif)\b")
 DEFINE = re.compile(r"(?:(?:override|export|private)\s+)*define\b")
-# A variable assignment, with its modifiers, or another directive: a make line
-# that opens no rule.
+# A variable assignment or another directive: a make line that opens no rule.
 ASSIGNMENT = re.compile(
     r"(?:(?:override|export|unexport|private)\s+)*"
     r"(?:[^\s:#=]+\s*(?::{1,3}=|[+?!]?=)"
@@ -82,8 +70,7 @@ ASSIGNMENT = re.compile(
 )
 # A # that no backslash escapes starts a make comment.
 COMMENT = re.compile(r"(?<!\\)#")
-# Recipe commands that strip without the word strip: objcopy's -g
-# (--strip-debug), -S (--strip-all) and -x (--discard-all), and install -s.
+# Recipe commands that strip without the word strip.
 TOOL_STRIP = {"objcopy": {"-g", "-S", "-x", "--discard-all"}, "install": {"-s"}}
 # A shell command ends at ;, &&, ||, | or a single &, but not at the & of a
 # redirection such as 2>&1 or &>log. The quotes are gone by then, so a quoted
@@ -91,10 +78,7 @@ TOOL_STRIP = {"objcopy": {"-g", "-S", "-x", "--discard-all"}, "install": {"-s"}}
 # too.
 COMMAND_END = re.compile(r"&&|\|\||[;|]|(?<![<>])&(?!>)")
 # A word that can come before a shell command's name, with or without make's
-# @, - or + recipe prefix: an assignment such as FOO=1, a shell keyword that a
-# command follows, or one of the launchers env, command, exec, nice, nohup and
-# time, which run the words after them as a command. A launcher's own options,
-# as in env -i, are not read.
+# @, - or + recipe prefix. A launcher's own options, as in env -i, are not read.
 BEFORE_NAME = re.compile(
     r"[@+-]*(?:[A-Za-z_][A-Za-z0-9_]*=.*"
     r"|[!{(]|if|then|elif|else|while|until|do"
@@ -103,11 +87,6 @@ BEFORE_NAME = re.compile(
 
 
 def makevars_profile(label, makevars):
-    """The Cargo profile that a Makevars template's one cargo build selects.
-
-    Refuses a command that sets strip itself, as a variable, flag or
-    configuration value.
-    """
     commands = [
         line
         for line in makevars.replace("\r\n", "\n").replace("\\\n", " ").splitlines()
@@ -132,9 +111,7 @@ def makevars_profile(label, makevars):
 
 
 def logical_lines(makevars):
-    """make's logical lines, each as its physical lines: a line that ends in an
-    odd number of backslashes continues on the next, and make reads CRLF as
-    LF."""
+    """make's logical lines, each as its physical lines."""
     lines = [[]]
     for line in makevars.replace("\r\n", "\n").split("\n"):
         lines[-1].append(line)
@@ -144,9 +121,7 @@ def logical_lines(makevars):
 
 
 def opens_rule(text):
-    """Whether a make line, neither a recipe nor a conditional, opens a rule:
-    a target line, as opposed to an assignment, a directive or a
-    target-specific variable.
+    """Whether a make line, neither a recipe nor a conditional, opens a rule.
 
     A trailing comment is cut first, so that a colon in it, as in a URL, does
     not make a directive look like a rule. make reads a # inside a variable
@@ -167,12 +142,9 @@ def opens_rule(text):
 
 
 def strips_at_link(previous, word, recipe):
-    """Whether a word, after `previous`, passes a strip option to a link.
-
-    The word's comma-separated pieces count as words, as in make's
+    """The word's comma-separated pieces count as words, as in make's
     $(if $(DEBUG),,-s), and make's parentheses and braces around them hide
-    nothing. The pieces after -Wl, and a word after -Xlinker, are linker
-    options. The compiler driver's -s counts outside recipes only: a recipe's
+    nothing. The compiler driver's -s counts outside recipes only: a recipe's
     -s belongs to its own command, as in ln -s.
     """
     linker = previous.split(",")[-1].strip("(){}") == "-Xlinker"
@@ -188,8 +160,6 @@ def strips_at_link(previous, word, recipe):
 
 
 def refuse_strip(label, line, recipe):
-    """Refuse a make line that mentions strip or passes a strip option, or a
-    recipe command in TOOL_STRIP that strips."""
     text = MAKE_STRIP.sub(" ", line.replace('"', "").replace("'", ""))
     words = text.split()
     for previous, word in zip(["", *words], words):
@@ -209,8 +179,7 @@ def refuse_strip(label, line, recipe):
         return
     # Each shell command is named by its first word, as in @objcopy or
     # $(OBJCOPY), or a cross tool's x86_64-w64-mingw32-objcopy, once the words
-    # that BEFORE_NAME matches are skipped, as in env FOO=1 objcopy or
-    # then install.
+    # that BEFORE_NAME matches are skipped.
     for command in COMMAND_END.split(text):
         words = command.split()
         while words and BEFORE_NAME.fullmatch(words[0]):
@@ -228,21 +197,17 @@ def check_r_link(label, makevars):
     """Refuse a Makevars template that would strip the shared object at R's
     link step.
 
-    Outside comments, nothing may mention strip: a command such as strip or
-    $(STRIP_SHARED_LIB) in a recipe, or an option such as -Wl,--strip-all. No
-    line may pass a linker option in LINKER_STRIP after -Wl, or -Xlinker.
-    Outside the recipes, in PKG_LIBS or a variable that it reads, no line may
-    pass the compiler driver's -s either, and no recipe may run a command in
-    TOOL_STRIP with its strip option, also behind a launcher, an assignment or
-    a shell keyword. make's $(strip ...) function is admitted, but not an
-    option inside it.
+    Outside comments, nothing may mention strip, and no line may pass a linker
+    option in LINKER_STRIP after -Wl, or -Xlinker. Outside the recipes, no line
+    may pass the compiler driver's -s either, and no recipe may run a command
+    in TOOL_STRIP with its strip option. make's $(strip ...) function is
+    admitted, but not an option inside it.
 
-    The lines are read as make reads them. A tab-led line is a recipe only
-    while a rule is open: from a target line, through blank and comment
-    lines, to the next other line. A define body is a variable's value,
-    whatever its lines look like. make keeps a rule open through a
-    conditional, but this check, which evaluates none, closes it there, since
-    a rule that one branch opens is not open in the other.
+    A tab-led line is a recipe only while a rule is open: from a target line,
+    through blank and comment lines, to the next other line. A define body is
+    a variable's value, whatever its lines look like. make keeps a rule open
+    through a conditional, but this check, which evaluates none, closes it
+    there, since a rule that one branch opens is not open in the other.
     """
     rule, depth = False, 0
     for physical in logical_lines(makevars):
@@ -279,15 +244,7 @@ def check_r_link(label, makevars):
 
 
 def check_r_symbols(label, manifest, config, makevars):
-    """Refuse an R build that would strip its shared object.
-
-    `manifest` and `config` are the texts of the bundle's workspace manifest
-    and Cargo configuration, and `makevars` maps each Makevars template's name
-    to its text. Neither the profile that a template's cargo build selects nor
-    a profile that it inherits from may set strip, other than to false or
-    "none", in the manifest or in the configuration, and no template may
-    strip at R's link step (check_r_link).
-    """
+    """Refuse an R build that would strip its shared object."""
     sources = [
         ("the Cargo configuration", tomllib.loads(config).get("profile", {})),
         ("the workspace manifest", tomllib.loads(manifest).get("profile", {})),
@@ -330,8 +287,6 @@ def locked_metadata(workspace: Path) -> str:
 
 
 def bundle_files(host, workspace=WORKSPACE):
-    """The bytes of each file of a host's bundle that comes from the checkout,
-    by its path in the source archive."""
     layout = LAYOUTS[host]
     files = {
         layout.workspace + relative: engine_bundle.source_bytes(source, workspace)
@@ -345,7 +300,6 @@ def bundle_files(host, workspace=WORKSPACE):
 
 
 def refuse_unsafe(label, entries):
-    """Refuse duplicate, linked, absolute or ambiguous archive members."""
     if len({entry.name for entry in entries}) != len(entries):
         raise ValueError(f"{label}: duplicate archive member")
     if any(not (entry.isfile() or entry.isdir()) for entry in entries):
@@ -359,7 +313,6 @@ def refuse_unsafe(label, entries):
 
 
 def toolchain_files(names):
-    """The archive member names that are Rust toolchain files."""
     return sorted(
         name
         for name in names
@@ -368,12 +321,6 @@ def toolchain_files(names):
 
 
 def packed_crates(label, data):
-    """Read an xz tar of vendored crates in one pass.
-
-    Refuses unsafe members, members outside vendor/ and Rust toolchain files.
-    Returns the size of each of its files, by name below vendor/, and the
-    parsed `.cargo-checksum.json` of each crate, by crate directory.
-    """
     entries, records = [], {}
     with tarfile.open(fileobj=io.BytesIO(data), mode="r|xz") as packed:
         for entry in packed:
@@ -396,14 +343,9 @@ def packed_crates(label, data):
 
 
 def check_vendored(label, files, records, kept):
-    """Check vendored crates against the lock that selects them.
-
-    `files` maps the vendored file names below vendor/ to their sizes. Every
-    crates.io package of the lock must have one crate, holding exactly the
-    files that its `.cargo-checksum.json` lists. A crate whose record lists
-    its manifest alone, as for a crate that no supported target compiles,
-    may also hold the empty library root that Cargo needs to read that
-    manifest (tools/staging/vendor_crates.py, stub).
+    """A crate whose record lists its manifest alone, as for a crate that no
+    supported target compiles, may also hold the empty library root that Cargo
+    needs to read that manifest.
     """
     crates = {}
     for name in files:
@@ -431,20 +373,6 @@ def check_vendored(label, files, records, kept):
 
 
 def check_bundle_archive(path: Path, workspace=WORKSPACE):
-    """Check a source archive's engine bundle against the checkout.
-
-    The archive must hold no Rust toolchain file anywhere, the vendored crates
-    included. It must carry exactly the bundle's Rust sources, the selftest
-    cases that the facade embeds, the copies of the schema files that the
-    adapters embed, its manifest and Cargo configuration, a lock that
-    verifies against the canonical lock, and each crates.io crate
-    of that lock, with every file that its `.cargo-checksum.json` lists and
-    no other, apart from the empty library root of a crate that keeps only
-    its manifest: in vendor/ in a Python source archive, and in
-    src/rust/vendor.tar.xz in an R source package. An R source
-    package's Makevars must strip nothing, through the Cargo profile or at R's
-    link step (check_r_symbols). Returns the host and the lock's packages.
-    """
     canonical = (workspace / "Cargo.lock").read_bytes().decode()
     with tarfile.open(path, "r:gz") as archive:
         entries = archive.getmembers()

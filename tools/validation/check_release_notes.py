@@ -1,20 +1,14 @@
 """Refuse an unnumbered decision in the notes of a released version.
 
-A pull request that makes a routine user-visible decision cites it as
-"D-next" in the notes of the release in development, and the maintenance
-session numbers it on the decision log, #4064 (AGENTS.md, Decisions). A
-reader of the notes follows a citation to one decision only once it has its
-number, so the notes of every version up to the one that
-`tools/packaging/release.toml` names, the notes a release publishes, cite no
-"D-next". The notes of a later version, such as `docs/releases/1.0.0.md`
-while 0.9.0 is cut, are in development and may.
+A reader of the notes follows a citation to one decision only once the
+decision log, #4064, numbers it, so the notes of every version up to the one
+that `tools/packaging/release.toml` names cite no "D-next". The notes of a
+later version are in development and may.
 
 Notes that still cite "D-next" pass only while ALLOWLIST names the open issue
 whose release numbers them. That entry fails once its notes cite no "D-next",
-once its file is gone, and once its issue is closed. An issue's state is
-GitHub's, and this check reads no network: the caller states the issues it
-knows to be closed with `--closed`, as for
-`tools.validation.check_source_size`.
+once its file is gone, and once its issue is closed. This check reads no
+network: the caller states the issues it knows to be closed with `--closed`.
 """
 
 import argparse
@@ -46,7 +40,6 @@ def version(text):
 
 
 def citations(text):
-    """The numbers of the lines of `text` that cite PLACEHOLDER."""
     return [
         number
         for number, line in enumerate(text.split("\n"), start=1)
@@ -55,10 +48,6 @@ def citations(text):
 
 
 def check(root, allowlist, closed=frozenset()):
-    """Every citation of PLACEHOLDER in the notes of a version up to the one
-    `root` declares that `allowlist` does not hold, and every entry of
-    `allowlist` that no longer holds. `closed` holds the numbers of the
-    issues known to be closed."""
     root = Path(root)
     declared = version(release_identity.read(root).version)
     errors = []

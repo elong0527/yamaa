@@ -7,19 +7,14 @@ validates these sections here and renders their lines of the normalized
 manifest.
 
 Each vocabulary in ``values`` and each table in ``tables`` names the facade
-constant that owns it, as ``rust: yamaa::NAME``. The constant is read from the
-facade sources under ``rust/crates/yamaa/src``, following an alias such as
-``pub const ODM_COLUMNS: [&str; 30] = yamaa_core::odm_items::COLUMNS;`` into
-the core or adapters crate, and the declaration must list exactly its strings,
-in order. A value or column added in Rust therefore fails generation until it
-is declared, and a declared one that Rust lacks fails too. The constant must be reachable
-at the facade's crate root, where an embedder finds it.
+constant that owns it, as ``rust: yamaa::NAME``, reachable at the facade's
+crate root. The constant is read from the facade sources, following an alias
+into the core or adapters crate, and the declaration must list exactly its
+strings, in order.
 
-``records`` and ``cli`` are validated against their grammar alone: a record's
-fields are what a host builds, as ``info()`` and a selftest's ``info`` do from
-the facade's ``Info``. ``cli`` declares the ``yamaa`` binary (#3060), whose
-own vocabularies, such as the output formats, no facade constant owns;
-``tools/tests/test_bindings_cli.py`` keeps it true to the binary's parser.
+``records`` and ``cli`` are validated against their grammar alone. ``cli``
+declares the ``yamaa`` binary (#3060); ``tools/tests/test_bindings_cli.py``
+keeps it true to the binary's parser.
 """
 
 import re
@@ -68,9 +63,6 @@ def _keys(entry, what, required, optional=()):
     if unknown:
         raise ValueError(f"{what} has unknown keys {sorted(unknown)}")
     return entry
-
-
-# --- Facade constants ----------------------------------------------------------
 
 
 def _module_source(root, path):
@@ -135,7 +127,6 @@ def _root_exports():
 
 
 def facade_constant(reference):
-    """The strings of the facade constant `yamaa::NAME`, in order."""
     crate, _, name = reference.partition("::")
     if crate != "yamaa" or not _CONSTANT.fullmatch(name):
         raise ValueError(f"{reference} must name a facade constant as yamaa::NAME")
@@ -150,9 +141,6 @@ def facade_constant(reference):
         raise ValueError(f"the facade defines {name} {len(found)} times, not once")
     source, value = found[0]
     return _strings(source, value, "yamaa", {reference})
-
-
-# --- values, tables and records --------------------------------------------------
 
 
 def _column_type(text, what):
@@ -237,8 +225,6 @@ def validate_records(records, values):
             _text(entry["owner"], f"{what}.owner")
         _fields(entry["fields"], f"{what}.fields", values)
 
-
-# --- cli ---------------------------------------------------------------------------
 
 _CLI_REQUIRED = {
     "binary",
@@ -417,9 +403,6 @@ def validate_cli(cli, values, operations):
             if not _IDENTIFIER.fullmatch(name):
                 raise ValueError(f"invalid cli.json entry: {name!r}")
             _json_keys(keys, f"cli.json.{name}")
-
-
-# --- Manifest lines ------------------------------------------------------------------
 
 
 def _field_facts(field):

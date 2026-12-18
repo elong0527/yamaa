@@ -3,14 +3,11 @@
 Core registry conditions and phases must be in the shared vocabulary. Rule error
 tables/refusal clauses must name registered conditions. A cause's citation names
 a card whose Fails line names the cause's condition, so one fault keeps the one
-condition its card states. A registered condition needs no core cause or
-separate disposition record; the vocabulary and the core registry are the only
-sources. These are static ownership checks, not a claim that every registered
-condition has executable release coverage.
+condition its card states. These are static ownership checks, not a claim that
+every registered condition has executable release coverage.
 Condition and rule literals outside the canonical registry, the generated
 message and catalogue tables and private unit tests are refused; within the
-lint module, a literal its closed list of findings names is a finding. A rule
-is a card ID, read from the shared rules model.
+lint module, a literal its closed list of findings names is a finding.
 A condition written as a literal must also name a registered condition: the
 value of a `condition` field, key or binding, in Rust or in JSON text, outside
 the items that compile only for tests. Matching registered names alone would
@@ -25,8 +22,7 @@ fixtures, the JSON files of rust/tests/host-fixtures/, that names it. A
 condition without one is listed in rust/tests/host-fixtures/
 unreached-conditions.yaml, unreachable by design with its reason or not
 covered yet under the family issue that adds its case. An entry for a
-condition that a case reaches, or that is not registered, is refused, so the
-list shrinks as cases arrive.
+condition that a case reaches, or that is not registered, is refused.
 """
 
 import argparse
@@ -49,16 +45,14 @@ REGISTRY = Path("rust/crates/yamaa-core/src/diagnostic/mod.rs")
 MESSAGE_TABLE = Path("rust/crates/yamaa-core/src/diagnostic/message_templates.rs")
 # Generated from yaml/conditions.yaml for the facade's catalogue (#3700).
 CATALOGUE_TABLE = Path("rust/crates/yamaa/src/conditions/registry.rs")
-# The registry and the generated sources that hold its literals.
 REGISTRY_SOURCES = (REGISTRY, MESSAGE_TABLE, CATALOGUE_TABLE)
 PRIVATE_TEST_MODULE = Path(
     "rust/crates/yamaa-application/src/file_define/publication_failure_tests.rs"
 )
 # The lint names its findings with a closed list in its own module. One finding
-# shares a condition's spelling (`redundant_long_form`, which 0.9.0 retired when
-# validation began to accept the long form the lint still reports, SCHEMA-15),
-# so within the lint module a literal that the list names is a finding, never
-# a diagnostic.
+# shares a condition's spelling (`redundant_long_form`, SCHEMA-15), so within
+# the lint module a literal that the list names is a finding, never a
+# diagnostic.
 LINT_SOURCE = Path("rust/crates/yamaa-adapters/src/lint.rs")
 LINT_MODULE = Path("rust/crates/yamaa-adapters/src/lint")
 LINT_FINDINGS = re.compile(r"pub const FINDINGS: \[&str; \d+\] = \[(.*?)\];", re.S)
@@ -95,11 +89,9 @@ RUST_NAME = r"(?:r#)?[A-Za-z_][A-Za-z_0-9]*"
 RUST_PATH = re.compile(
     rf"(?<![A-Za-z_0-9#])(?:::\s*)?{RUST_NAME}(?:\s*::\s*{RUST_NAME})*"
 )
-# The codecs that read JSON text they own: the wire module itself, the
-# package-lock reader, the stored report rows, the resolved artifact, the run
-# report file whose DETAILS cells it renders and the staleness guard reads
-# back (PROJECT-15), the JSON Schemas the package embeds, and the Dataset-JSON
-# source profiles' reader of a `.json` or `.ndjson` input (DSJSON-1).
+# The codecs that read JSON text they own, among them the run report file the
+# staleness guard reads back (PROJECT-15) and the Dataset-JSON source
+# profiles' reader of a `.json` or `.ndjson` input (DSJSON-1).
 JSON_CODECS = {
     Path("rust/crates/yamaa-adapters/src/dataset_json_source.rs"),
     Path("rust/crates/yamaa-adapters/src/json_wire.rs"),
@@ -110,8 +102,7 @@ JSON_CODECS = {
     Path("rust/crates/yamaa-adapters/src/shipped_schema/json.rs"),
 }
 JSON_WIRE = "json_wire"
-# The wire module's public items that read JSON text: its decoders, the serde
-# field hook and the owned value a serde decoder fills.
+# The wire module's public items that read JSON text.
 JSON_WIRE_READERS = frozenset(
     {
         "decode",
@@ -122,11 +113,9 @@ JSON_WIRE_READERS = frozenset(
         "WireValueOwned",
     }
 )
-# A module item's keyword and name: out of line or inline.
 MODULE_ITEM = re.compile(rf"\bmod\s+({RUST_NAME})\s*([;{{])")
 VISIBILITY = re.compile(r"\bpub(?:\s*\([^)]*\))?\s*\Z")
-# The registered conditions that no parity case reaches (#2846), beside the
-# shared host fixtures whose cases count as parity cases.
+# The registered conditions that no parity case reaches (#2846).
 UNREACHED = "rust/tests/host-fixtures/unreached-conditions.yaml"
 FAMILY_ISSUE = re.compile(r"#[1-9][0-9]*")
 
@@ -140,12 +129,8 @@ def cause_pattern(identifier: re.Pattern) -> re.Pattern:
 
 
 def registry_lines(source: str) -> list[str] | None:
-    """The lines of the core registry's `conditions!` block that are neither
-    blank nor comments, each one cause unless malformed; None without a block.
-
-    With `cause_pattern`, the interface stability check reads the registry of
-    a release tag too (tools/validation/interface_sources.py).
-    """
+    """With `cause_pattern`, the interface stability check reads the registry
+    of a release tag too (tools/validation/interface_sources.py)."""
     block = re.search(r"^conditions! \{\n(.*?)^\}", source, re.MULTILINE | re.DOTALL)
     if block is None:
         return None
@@ -232,7 +217,6 @@ def rule_vocabulary_errors(root: Path, registered: dict[str, set[str]]) -> list[
 
 
 def rust_literals(source: str):
-    """Yield decoded string literals and their original first source line."""
     for kind, _, _, line, text in rust_tokens(source):
         if kind == "string":
             yield line, text
@@ -274,9 +258,7 @@ def json_conditions(text: str) -> list[str]:
 
 
 def condition_literals(source: str) -> list[tuple[int, str]]:
-    """Every condition written as a literal, with its first source line.
-
-    A string literal is a condition when the code just before it is a
+    """A string literal is a condition when the code just before it is a
     ``condition`` field, key, binding or assignment (comments ignored), and a
     literal holding JSON text names one under each ``condition`` key. Items
     that compile only for tests hold fixtures, not issue rows.
@@ -304,8 +286,6 @@ def external_serde_json(path: tuple[str, ...]) -> tuple[str, ...] | None:
 
 
 def production_code(source: str) -> tuple[list, str]:
-    """The source's tokens, and its code with comments, literals and the
-    items that compile only for tests spaced out, lines kept."""
     tokens = list(rust_tokens(source))
     code = blank(source, tokens, {"comment", "character", "string"})
     tests = cfg_test_items(code)
@@ -320,16 +300,14 @@ def json_decodes(
     crate_root: bool = True,
     wire_names: frozenset[str] = frozenset({JSON_WIRE}),
 ) -> list[int]:
-    """JSON reading capabilities outside test items, including Rust imports.
-
-    Resolve use trees before checking paths so renames, nested imports and
+    """Resolve use trees before checking paths so renames, nested imports and
     module aliases retain their owner's identity. ``wire_names`` are the
     names the wire module has in any source (``json_wire_names``); each
     stands for the module, and a glob of it brings in its public readers as
     bare names. Importing a reader or a glob that exposes readers is itself
-    a site, as in the original guard. Of the module's items only its public
-    readers decode. Serialization, typed tree projection and ordinary string
-    literals are not decoding. Serde's field-deserializer string is
+    a site. Of the module's items only its public readers decode.
+    Serialization, typed tree projection and ordinary string literals are not
+    decoding. Serde's field-deserializer string is
     executable metadata, so inspect that string only inside its actual serde
     attribute.
     """
@@ -970,7 +948,6 @@ def embedded_json_strings(source: str) -> list[str]:
 def diagnostic_literals(
     source: str, registered: dict[str, set[str]], rule: re.Pattern
 ) -> dict[int, list[str]]:
-    """Keep exact Rust strings or JSON values with diagnostic spellings."""
     found = {}
     for line, literal in rust_literals(source):
         candidates = (
@@ -989,7 +966,6 @@ def diagnostic_literals(
 
 
 def lint_findings(root: Path) -> set[str]:
-    """The finding names the lint's closed list declares; none without it."""
     try:
         source = (root / LINT_SOURCE).read_text(encoding="utf-8")
     except OSError:
@@ -999,12 +975,11 @@ def lint_findings(root: Path) -> set[str]:
 
 
 def lint_source(relative: Path) -> bool:
-    """Whether a source belongs to the lint module, which names findings."""
     return relative == LINT_SOURCE or relative.is_relative_to(LINT_MODULE)
 
 
 def private_unit_test_source(root: Path, relative: Path) -> bool:
-    """Keep relocated independent assertions outside the production literal ratchet."""
+    """Keep independent assertions outside the production literal ratchet."""
     if relative != PRIVATE_TEST_MODULE:
         return False
     parent = root / relative.with_name("mod.rs")
@@ -1098,11 +1073,8 @@ def null_conditions(
 
 
 def citation_error(name: str, condition: str, cited: str, rules) -> str | None:
-    """Why a cause's citation names no card stating its condition, or None.
-
-    The cited card's Fails line must name the condition. An ID that names
-    nothing is reported where literals are checked, as an undefined rule.
-    """
+    """An ID that names nothing is reported where literals are checked, as an
+    undefined rule."""
     card = rules.cards.get(cited)
     if card is None or condition in card.fails:
         return None
@@ -1174,7 +1146,6 @@ def registry_errors(
 
 
 def violations(root: Path) -> list[str]:
-    """Check every mapping and exact existing literals outside the canonical registry."""
     root = root.resolve()
     rules = load(root)
     defined = rules.identifiers()
@@ -1255,8 +1226,6 @@ def violations(root: Path) -> list[str]:
 
 
 def json_cases(value, path=()):
-    """Yield (path, condition) for each object in JSON data that names a
-    condition, with the keys and indexes that lead to it."""
     if isinstance(value, dict):
         if isinstance(value.get("condition"), str):
             yield path, value["condition"]
@@ -1268,9 +1237,6 @@ def json_cases(value, path=()):
 
 
 def parity_cases(root: Path) -> dict[str, str]:
-    """The first parity case that reaches each condition: a negative
-    benchmark's expected/error.yaml, or a case of a shared host fixture (a
-    JSON file beside the unreached list) that names it."""
     cases = {}
     for path in sorted((root / "benchmarks").glob("negative-*/expected/error.yaml")):
         try:
@@ -1294,9 +1260,6 @@ def parity_cases(root: Path) -> dict[str, str]:
 
 
 def unreached_entries(root: Path) -> tuple[dict[str, str], list[str]]:
-    """Each condition the unreached list names, with where it names it
-    (`unreachable.<condition>` or `not_covered.<issue>`), and the list's
-    errors of form."""
     try:
         document = yaml.load(
             (root / UNREACHED).read_text(encoding="utf-8"), Loader=UniqueKeyLoader
@@ -1360,9 +1323,7 @@ def unreached_entries(root: Path) -> tuple[dict[str, str], list[str]]:
 
 
 def parity_errors(root: Path) -> list[str]:
-    """Every registered condition has a parity case or an entry in the
-    unreached list, and every entry names a registered condition that no case
-    reaches (#2846). An unreadable registry is reported by `violations`."""
+    """An unreadable registry is reported by `violations`."""
     root = root.resolve()
     registered, registry_errors = vocabulary(root)
     if registry_errors:

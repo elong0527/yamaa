@@ -15,7 +15,6 @@ class SchemaSourceError(ValueError):
 
 
 def load_schema(path):
-    """Parse contract-bearing schemas with the repository's strict source loader."""
     try:
         document = yaml.load(path.read_text(encoding="ascii"), Loader=UniqueKeyLoader)
     except (OSError, yaml.YAMLError) as exc:
@@ -39,11 +38,8 @@ def schema_descriptions(node, parts=(), field_entry=False):
 
 
 def description_rules(source, value, rules):
-    """Return the rule IDs one schema description cites, each resolved.
-
-    A description is ``See ID.`` or free text; every rule ID it names must
-    resolve in ``rules``, a :class:`tools.rules.model.RuleSet`.
-    """
+    """Return the rule IDs one schema description cites, each resolved in
+    ``rules``, a :class:`tools.rules.model.RuleSet`."""
     if not isinstance(value, str):
         raise SchemaSourceError(f"schema description must be a string: {source}")
     if not value.strip():
@@ -59,7 +55,6 @@ def description_rules(source, value, rules):
 
 
 def validate_schema_sources(root: Path):
-    """Check physical source files and local include spelling without interpretation."""
     directory = root / "yaml"
     # The specification's entry module, which every repository holds.
     entry = directory / "schema_spec.yaml"

@@ -36,7 +36,6 @@ def packages(tree):
 
 
 def selected(enabled):
-    """The facade's feature options for `enabled`, without the defaults."""
     features = ["--no-default-features"]
     if enabled:
         features += ["--features", ",".join(enabled)]
@@ -44,7 +43,6 @@ def selected(enabled):
 
 
 def graph(enabled):
-    """The packages of the facade's Cargo graph with `enabled` features."""
     return packages(
         cargo(
             "tree",
@@ -62,8 +60,6 @@ def graph(enabled):
 
 
 def check_arrow(selection, tree, enabled):
-    """Arrow comes with the arrow or parquet feature, and its IPC encoding
-    and flatbuffers with parquet alone."""
     for package in ARROW:
         if (package in tree) != bool({"arrow", "parquet"}.intersection(enabled)):
             raise RuntimeError(f"unexpected {package} dependency for {selection}")
@@ -73,8 +69,6 @@ def check_arrow(selection, tree, enabled):
 
 
 def qualify_without_parquet():
-    """The default features less Parquet keep the Arrow table hand-off without
-    its IPC encoding, and the facade compiles with them."""
     print("Checking default-without-parquet", flush=True)
     check_arrow("default-without-parquet", graph(WITHOUT_PARQUET), WITHOUT_PARQUET)
     cargo("check", "--locked", "-p", "yamaa", *selected(WITHOUT_PARQUET))

@@ -108,8 +108,6 @@ CSV = (
 
 @dataclass(frozen=True)
 class Target:
-    """One fuzz target: its seed fixtures, the readers it covers, its inputs."""
-
     # Git pathspecs of the committed fixtures that seed the corpus.
     seeds: tuple[str, ...]
     # Files, and directories ending in "/", whose change runs it on a PR. Its
@@ -128,9 +126,8 @@ LONG_MEMBER = "study/" + "nested/" * 14 + "{name}"
 
 
 def archives(path):
-    """One fixture as the only member of a TAR archive in each header format
-    the ODM reader reads (ustar, GNU and PAX), and of a gzip-compressed ustar
-    archive. Fixed metadata and timestamps keep the bytes reproducible."""
+    """A TAR archive in each header format the ODM reader reads. Fixed metadata
+    and timestamps keep the bytes reproducible."""
     data = path.read_bytes()
     written = {}
     for label, form, member in (
@@ -195,8 +192,7 @@ def directory(path):
 
 
 TARGETS = {
-    # A foreign Arrow C stream that the input's bytes build, through both
-    # imports; any bytes build one, so the Parquet fixtures seed it.
+    # Any bytes build a foreign Arrow C stream, so the Parquet fixtures seed it.
     "arrow_stream": Target(
         ("*.parquet",),
         (
@@ -210,8 +206,6 @@ TARGETS = {
         4096,
     ),
     "csv": Target(("*.csv",), (*SOURCE_DECODE, *CSV), 65536),
-    # The Dataset-JSON writer over a CSV artifact, and the source decode of
-    # each file it writes.
     "dataset_json": Target(
         ("*.csv",),
         (
@@ -222,11 +216,7 @@ TARGETS = {
         ),
         65536,
     ),
-    # The positional reading of the csv profile, its layout from the input's
-    # first bytes.
     "fixed_width": Target(("*.csv",), (*SOURCE_DECODE, *CSV), 65536),
-    # The ODM XML reader with its TAR and gzip admission, and the table it
-    # builds; then the source decode of a specification's `.xml` input.
     "odm_xml": Target(
         ("*.xml",),
         (
@@ -238,8 +228,6 @@ TARGETS = {
         65536,
         derived=archives,
     ),
-    # The lock classification, the renv reader and uv lock verification with
-    # its PEP 440 and PEP 508 readers.
     "packaging_lock": Target(
         ("*renv.lock", "*uv.lock", "*renv_lock.json"),
         (
@@ -262,8 +250,6 @@ TARGETS = {
         ),
         65536,
     ),
-    # The regex subset's compilation and searches, seeded by the conformance
-    # cases' patterns and subjects.
     "portable_regex": Target(
         ("yaml/conformance/regex.yaml",),
         ("rust/crates/yamaa-core/src/portable_regex/",),
@@ -297,11 +283,8 @@ TARGETS = {
         ),
         65536,
     ),
-    # A study directory checked and run on the file route: the project and
-    # the files it names, compilation against them, and execution. Each
-    # benchmark specification seeds it with its case's directory. Changes to
-    # the route and to project preparation run it on a pull request; the
-    # nightly run covers the rest of compilation and execution.
+    # Changes to the file route and to project preparation run it on a pull
+    # request; the nightly run covers the rest of compilation and execution.
     "study": Target(
         ("benchmarks/*/spec.yaml",),
         (
@@ -330,7 +313,6 @@ TARGETS = {
 
 
 def readers(name):
-    """Every path whose change runs one target on a pull request."""
     return (
         *SHARED,
         f"rust/fuzz/fuzz_targets/{name}.rs",
@@ -340,7 +322,6 @@ def readers(name):
 
 
 def selected(changed):
-    """The targets whose readers include one of the changed paths."""
     changed = tuple(changed)
     return [
         name
@@ -354,7 +335,6 @@ def selected(changed):
 
 
 def committed(pathspecs):
-    """Committed files matching the pathspecs, in path order."""
     listing = subprocess.run(
         ["git", "ls-files", "-z", "--", *pathspecs],
         cwd=ROOT,
@@ -365,7 +345,6 @@ def committed(pathspecs):
 
 
 def regression(path):
-    """Decode one text regression input: hex digits, `#` comment lines."""
     lines = path.read_text(encoding="ascii").splitlines()
     return bytes.fromhex("".join(line for line in lines if not line.startswith("#")))
 
@@ -375,10 +354,7 @@ def regressions(name):
 
 
 def seed(name, destination):
-    """Write one target's seeds to a new directory: committed fixtures first,
-    each followed by the seeds the target derives from it, then its
-    regression inputs. Names keep no extension, so no seed reads as a
-    repository source file."""
+    """Names keep no extension, so no seed reads as a repository source file."""
     destination.mkdir(parents=True)
     target = TARGETS[name]
     fixtures = committed(target.seeds)
@@ -402,8 +378,6 @@ def copy_lock():
 
 
 def cargo_fuzz(command, *arguments):
-    """Run cargo-fuzz from rust/ with the pinned nightly, on a copy of the
-    canonical lock and with the C sanitizers."""
     copy_lock()
     return subprocess.run(
         ["cargo", f"+{NIGHTLY}", "fuzz", command, *CODEGEN, *arguments],
@@ -441,7 +415,6 @@ def install():
 
 
 def limits(name):
-    """The libFuzzer limits for one input of a target, for runs and merges."""
     return (
         f"-max_len={TARGETS[name].max_len}",
         f"-timeout={TIMEOUT_SECONDS}",
@@ -450,8 +423,6 @@ def limits(name):
 
 
 def run(name, seconds):
-    """Seed a target afresh and fuzz it for `seconds`, on top of the corpus
-    a previous run left; return the exit code."""
     seeds = FUZZ / "seeds" / name
     shutil.rmtree(seeds, ignore_errors=True)
     count = seed(name, seeds)
@@ -474,9 +445,6 @@ def run(name, seconds):
 
 
 def minimize(name):
-    """Replace a target's corpus by its smallest subset with the same
-    coverage, so the copy CI keeps between runs stays small; return the
-    exit code."""
     corpus = FUZZ / "corpus" / name
     if not corpus.is_dir() or not any(corpus.iterdir()):
         print(f"{name}: no corpus to minimize")

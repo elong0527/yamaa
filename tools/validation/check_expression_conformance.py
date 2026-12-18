@@ -9,13 +9,9 @@ operator and literal keyword its `covers` names, and checks that its cases
 cover every function and reducer of the grammar's closed lists, every
 operator and literal keyword its productions write, the three truth values of
 NOT, AND and OR, and the refusals of FORMULA-13 and FORMULA-27 in each
-context. It then runs every
-case through the installed engine, the development package `make setup`
-builds, as a specification that reads the case's table and derives one
-column from its text, an aggregate case with the reducer fields it gives
-(`order_by`, `separator`, `distinct`, `quantile`), and compares each value
-exactly, or the issue's phase, condition and rule. Nothing here decides an
-outcome: every expectation stays in the document.
+context. It then runs every case through the installed engine (`make setup`)
+and compares each value exactly, or the issue's phase, condition and rule.
+Nothing here decides an outcome: every expectation stays in the document.
 """
 
 import argparse
@@ -147,7 +143,6 @@ OPERATOR_WORDS = {"AND", "BETWEEN", "IN", "IS", "LIKE", "NOT", "OR"}
 
 
 def load(root=ROOT):
-    """The document as YAML 1.2 reads it, and the errors found reading it."""
     text = (root / DOCUMENT).read_text(encoding="utf-8")
     if not text.isascii():
         return None, [f"{DOCUMENT}: write each non-ASCII scalar as an escape"]
@@ -169,7 +164,6 @@ def load(root=ROOT):
 
 
 def grammar_names(grammar):
-    """The function, reducer, operator and literal names the grammar defines."""
     productions = {item["name"]: item["definition"] for item in grammar["productions"]}
     operators = re.findall(r'"([^"]*)"', productions["compare"])
     for production, names in OPERATORS.items():
@@ -181,8 +175,8 @@ def grammar_names(grammar):
 
 
 def tokens(text):
-    """A text's tokens as (kind, spelling) pairs, each name in upper case,
-    since a function, reducer or keyword is spelled in any case."""
+    """Each name in upper case, since a function, reducer or keyword is
+    spelled in any case."""
     found = []
     for match in TOKEN.finditer(text):
         kind = match.lastgroup
@@ -262,7 +256,6 @@ def written(text):
 
 
 def rule_ids(root):
-    """Every rule ID a rule card anchors."""
     anchors = set()
     for path in (root / RULES).rglob("*.md"):
         text = path.read_text(encoding="utf-8")
@@ -271,7 +264,6 @@ def rule_ids(root):
 
 
 def well_typed(kind, value):
-    """Whether a YAML value is a value of a column type, or missing."""
     if value is None:
         return True
     if kind == "int":
@@ -296,7 +288,6 @@ def well_typed(kind, value):
 
 
 def table_errors(case, label):
-    """Errors in a case's columns and its rows or groups."""
     errors = []
     columns = case.get("columns")
     if not isinstance(columns, dict):
@@ -360,10 +351,8 @@ def table_errors(case, label):
 
 
 def field_errors(case, label):
-    """Errors in the reducer fields an aggregate case gives: order terms over
-    the case's columns as R.<column>, a text separator, a Boolean distinct
-    and a numeric quantile, which may lie outside 0 through 1 for a case that
-    shows its refusal (VALUE-22, FORMULA-18)."""
+    """A quantile may lie outside 0 through 1 for a case that shows its
+    refusal (VALUE-22, FORMULA-18)."""
     given = [key for key in REDUCER_FIELDS if key in case]
     if not given:
         return []
@@ -396,7 +385,6 @@ def field_errors(case, label):
 
 
 def case_errors(case, label, conditions, rules):
-    """Errors in one case's keys, table and expectation."""
     errors = []
     unknown = sorted(set(case) - CASE_KEYS)
     if unknown:
@@ -450,7 +438,6 @@ def case_errors(case, label, conditions, rules):
 
 
 def coverage_errors(cases, functions, reducers, operators):
-    """Coverage the document promises and does not give."""
     errors = []
     valued = [case for case in cases if "values" in case]
     covered = {name for case in valued for name in case["covers"]}
@@ -498,7 +485,6 @@ def coverage_errors(cases, functions, reducers, operators):
 
 
 def check(document, root=ROOT):
-    """Errors in the document's structure and coverage."""
     if not isinstance(document, dict) or set(document) != set(DOCUMENT_KEYS):
         return [f"{DOCUMENT}: the document's keys must be {list(DOCUMENT_KEYS)}"]
     grammar = yaml12.read_yaml(str(root / GRAMMAR))
@@ -581,14 +567,11 @@ def write_csv(path, header, rows):
 
 
 def stage(case, directory):
-    """Write the specification that runs a case, and its input, to `directory`.
-
-    A predicate is a flag's condition, whose three values name the truth
+    """A predicate is a flag's condition, whose three values name the truth
     values (EXPR-8); derivation text is a column's derivation; aggregate text
     reduces the records of R that match each group's key (LOOKUP-18), or,
     for a case that names grouping columns, the records of each group a row
-    template groups R by (FORMULA-22). Each column a predicate or derivation
-    names is a column bound to its input.
+    template groups R by (FORMULA-22).
     """
     columns = case["columns"]
     result = case.get("type", "float")
@@ -673,8 +656,6 @@ def stage(case, directory):
 
 
 def grouped_stage(case, directory):
-    """Write an aggregate case that names grouping columns as a row template
-    that groups R by each group and those columns."""
     columns = case["columns"]
     write_csv(
         directory / "records.csv",
@@ -714,7 +695,6 @@ def grouped_stage(case, directory):
 
 
 def same(kind, expected, actual):
-    """Whether a value read from the engine is the expected value exactly."""
     if expected is None or actual is None:
         return expected is None and actual is None
     if kind == "float":
@@ -733,7 +713,6 @@ def same(kind, expected, actual):
 
 
 def judge(case, status, output, issues):
-    """The ways a run's status, output rows and issues differ from the case."""
     reported = [{key: issue[key] for key in ISSUE_KEYS} for issue in issues]
     if "values" not in case:
         expected = {key: case[key] for key in ISSUE_KEYS}
@@ -756,7 +735,6 @@ def judge(case, status, output, issues):
 
 
 def replay(document):
-    """Run every case through the installed engine; the cases it does not reproduce."""
     try:
         import yamaa
     except ImportError as error:
