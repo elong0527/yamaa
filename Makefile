@@ -15,10 +15,9 @@ help:
 setup:
 	python -m tools.commands.setup --uv "$(UV)"
 
-# The lint and repository checks, which need no R. Pull request CI selects
-# the checks a change needs (tools/ci/pr_changes.py), so before a push run
-# them only for a change to generated files, rule cards, schemas, docs
-# generators or Python (D148 on #3030).
+# The lint and repository checks, which need no R. Before a push, run them only
+# for a change to generated files, rule cards, schemas, docs generators or
+# Python (D148 on #3030).
 quick:
 	$(TOOLS) tools.commands.repository lint
 	$(TOOLS) tools.commands.repository check
@@ -44,8 +43,7 @@ test-r:
 	$(TOOLS) tools.commands.r_tests
 
 # The executor equivalence gate on fresh installs of both hosts. HOSTS=python
-# or HOSTS=r runs one host's half, as CI's python and r lanes each run theirs
-# through tools.commands.host_checks --equivalence.
+# or HOSTS=r runs one host's half.
 check-equivalence: HOSTS = python,r
 check-equivalence:
 	$(TOOLS) tools.commands.equivalence --uv "$(UV)" --hosts "$(HOSTS)"

@@ -28,16 +28,7 @@ Each language is its own dataset (`yamaa/yamaa-sdtm-adam-r`,
 `yamaa/yamaa-sdtm-adam-python`, `yamaa/yamaa-sdtm-adam-opensas`), so R,
 Python and opensas are assessed and ranked independently, and so is each
 tier (`yamaa/yamaa-sdtm-adam-brief-r`). Tasks never name a model or
-provider; the job files do, so one build runs against any provider. Run
-from the repository root:
-
-    uv run --project evaluations/harbor python -m evaluations.harbor.build \\
-        --model opencode-go/muse-spark-1.3-contributor --variant low high
-    uv run --project evaluations/harbor python -m evaluations.harbor.run \\
-        -c ~/.cache/yamaa-harbor/configs/muse-spark-1.3-contributor-r-low.json
-
-Pass `--language r`, `--language python` or `--language opensas` to build one track, and
-`--prompt conventions brief` to build the ablation tiers.
+provider; the job files do, so one build runs against any provider.
 """
 
 from __future__ import annotations
@@ -59,9 +50,6 @@ from tools.benchmark import directories, load_metadata
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 BENCHMARKS = ROOT / "benchmarks"
-# The prompt tiers, `prompts/<benchmark>/<tier>.md`; what each tier means is
-# in `prompts/README.md`. A task is built from one tier, by default the full
-# prompt, and the task and dataset pages say which.
 PROMPTS = HERE / "prompts"
 TIERS = {
     "full": "the complete request, every rule an expected cell depends on",
@@ -69,11 +57,9 @@ TIERS = {
     "conventions",
     "brief": "the full prompt without its rules",
 }
-# Reference solutions, `solutions/<benchmark>/result.R` and `result.py`,
-# written from the benchmark's full prompt and inputs alone.
+# Reference solutions, written from the benchmark's full prompt and inputs alone.
 SOLUTIONS = HERE / "solutions"
 REPO = "https://github.com/elong0527/yamaa"
-# One Harbor Hub dataset per language and prompt tier.
 DATASET_PREFIX = "yamaa/yamaa-sdtm-adam"
 AGENT_IMAGES = {
     language: f"yamaa-harbor-agent-{language}:0.8"
@@ -91,7 +77,6 @@ OPENCODE_VERSION = "1.18.33"
 # validators read every file in the tree.
 OUT = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "yamaa-harbor"
 
-# Model API host and key variable per provider prefix of `--model`.
 PROVIDERS = {
     "anthropic": ("api.anthropic.com", "ANTHROPIC_API_KEY"),
     "openai": ("api.openai.com", "OPENAI_API_KEY"),
@@ -99,10 +84,8 @@ PROVIDERS = {
     "opencode": ("opencode.ai", "OPENCODE_API_KEY"),
     "opencode-go": ("opencode.ai", "OPENCODE_API_KEY"),
 }
-# One system prompt per language, shared by all tasks. The benchmark's
-# prompt.md stays language-agnostic; the system prompt names the language
-# and the required script, so R, Python and opensas are assessed
-# independently.
+# The benchmark's prompt.md stays language-agnostic; the system prompt names
+# the language and the required script.
 LANGUAGES = {
     "r": {
         "script": "result.R",
@@ -210,7 +193,6 @@ def git_commit() -> str:
 
 
 def opensas_exclusions():
-    """Each reviewed runtime exclusion is owned by its benchmark metadata."""
     return {
         case.name: metadata["harbor"]["opensas_exclusion"]
         for case in directories(BENCHMARKS)
@@ -219,15 +201,12 @@ def opensas_exclusions():
 
 
 def system_prompt(language: str) -> str:
-    """The shared system prompt for one language, read from its file."""
     if language not in LANGUAGES:
         raise BuildError(f"unknown language {language!r}; want {', '.join(LANGUAGES)}")
     return (HERE / LANGUAGES[language]["system"]).read_text(encoding="utf-8").strip()
 
 
 def instruction(language: str, prompt: str) -> str:
-    """What the evaluated agent reads: its language's system prompt, then the
-    benchmark's prompt verbatim."""
     return system_prompt(language) + "\n\n---\n\n" + prompt.strip() + "\n"
 
 
@@ -285,12 +264,7 @@ def _output_contract(benchmark: Path, spec: dict) -> dict:
 
 
 def contract_for(benchmark: Path, language: str) -> dict:
-    """Outputs, columns, keys and column types, checked against the golden.
-
-    The contract also names the required script (`result.R`, `result.py` or
-    `result.sas`), which the grader checks, reruns, and grades alongside the
-    datasets.
-    """
+    """Outputs, columns, keys and column types, checked against the golden."""
     if language not in LANGUAGES:
         raise BuildError(f"unknown language {language!r}; want {', '.join(LANGUAGES)}")
     exclusion = load_metadata(benchmark).get("harbor", {}).get("opensas_exclusion")
@@ -390,9 +364,8 @@ def oracle_script(language: str, golden: list[Path]) -> str:
 def task_name(
     benchmark: str, language: str, tier: str = "full", *, candidate: bool = False
 ) -> str:
-    """`<benchmark>-<language>`, with the tier before the language unless it
-    is the full prompt, or `candidate` for a candidate full prompt
-    (`author.py solve`); the language stays last (`task_language`)."""
+    """`<benchmark>-[<tier>-]<language>`; the language stays last
+    (`task_language`)."""
     if tier not in TIERS:
         raise BuildError(f"unknown prompt tier {tier!r}; want {', '.join(TIERS)}")
     if candidate and tier != "full":
@@ -490,7 +463,6 @@ def benchmark_title(benchmark: Path) -> str:
 
 
 def _benchmark_body(benchmark: Path) -> str:
-    """The benchmark data contract without its title."""
     lines = (benchmark / "README.md").read_text(encoding="utf-8").splitlines()
     body = [line for line in lines if not line.startswith("# ")]
     return "\n".join(body).strip()
@@ -519,9 +491,8 @@ def task_readme(
     *,
     candidate: bool = False,
 ) -> str:
-    """The task page on Harbor Hub: what the agent gets and how it is graded.
-
-    It sits at the task root, which never enters the agent's container."""
+    """The task page on Harbor Hub. It sits at the task root, which never
+    enters the agent's container."""
     language = contract["language"]
     label, script = LANGUAGES[language]["label"], contract["script"]
     other = " or ".join(v["label"] for k, v in LANGUAGES.items() if k != language)
@@ -648,13 +619,10 @@ An agent's own script is in its trial's artifacts at `/app/output/{script}`.
 
 
 def task_language(task: Path) -> str:
-    """The track of a built task, the last part of its `<benchmark>-<language>`
-    name."""
     return task.name.rpartition("-")[2]
 
 
 def task_tier(task: Path) -> str:
-    """The prompt tier a built task was made from (`task.toml` metadata)."""
     config = (task / "task.toml").read_text(encoding="utf-8")
     return re.search(r'^prompt = "(.+)"$', config, re.MULTILINE).group(1)
 
@@ -664,15 +632,12 @@ def dataset_name(prefix: str, language: str, tier: str = "full") -> str:
 
 
 def dataset_dir(language: str, tier: str = "full") -> str:
-    """The build's folder for a dataset: its name after the prefix."""
     return language if tier == "full" else f"{tier}-{language}"
 
 
 def dataset_readme(
     prefix: str, language: str, tasks: list[Path], commit: str, tier: str = "full"
 ) -> str:
-    """The page of one language's dataset on Harbor Hub, for one prompt tier:
-    its tasks and how every one is run."""
     rows = []
     for task in sorted(tasks):
         config = (task / "task.toml").read_text(encoding="utf-8")
@@ -753,9 +718,7 @@ def build_task(
     verifier_image: str | None = None,
     candidate: str | None = None,
 ) -> Path:
-    """One task of a benchmark, prompt tier and language.
-
-    `candidate` stands in for the committed full prompt (`author.py solve`).
+    """`candidate` stands in for the committed full prompt (`author.py solve`).
     No reference is written from it yet, so its task has no oracle, skips
     the held-out and changed-input reruns, and is never ranked.
     """
@@ -840,8 +803,6 @@ def build_task(
     if reference is None:
         return task
     script = LANGUAGES[language]["script"]
-    # The verifier's held-out and changed-input reruns check the agent
-    # against the reference.
     (task / "tests" / "reference").mkdir()
     shutil.copyfile(reference, task / "tests" / "reference" / script)
     (task / "solution" / "expected").mkdir(parents=True)
@@ -877,8 +838,8 @@ def job_config(
     dataset: str | None = None,
     permissions: dict | None = None,
 ) -> dict:
-    """One model job. `permissions` replaces the language policy of the
-    tasks' track, for jobs that write prompts (`author.py`)."""
+    """`permissions` replaces the language policy of the tasks' track, for
+    jobs that write prompts (`author.py`)."""
     if permissions is None:
         languages = {task_language(task) for task in tasks}
         if len(languages) > 1:
@@ -955,9 +916,7 @@ def build_selection(
     tiers: tuple[str, ...] = ("full",),
     verifier_image: str | None = None,
 ) -> tuple[list[Path], list[str]]:
-    """One task per benchmark per prompt tier per language.
-
-    With `strict` (explicit `--benchmarks`) an unsupported benchmark
+    """With `strict` (explicit `--benchmarks`) an unsupported benchmark
     raises; otherwise it is skipped and reported, so the default
     every-prompt build keeps working as new prompts land ahead of grader
     support.

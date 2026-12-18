@@ -8,15 +8,13 @@
 // once and never offers them a benchmark they reviewed in this round, in any
 // browser.
 //
-// Nobody assigns benchmarks, and no benchmark goes to everyone first: each
-// browser walks the benchmarks under review in gallery order from its own
+// Each browser walks the benchmarks under review in gallery order from its own
 // random place, so people who start together read different benchmarks. The
 // place is a share of the list of every benchmark under review, which a
 // published review does not change, so a site rebuild does not move it.
 (() => {
   const { doneKey, reviewUrl, benchmarks, unsettled } = JSON.parse(document.getElementById("review-queue").textContent);
   const REVIEWER_KEY = "yamaa-benchmark-reviewer";
-  // GitHub usernames: letters, digits and hyphens, not starting with a hyphen.
   const USERNAME = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
 
   // Storage can be unavailable (private windows, blocked site data). Nothing
@@ -80,7 +78,6 @@
 
   const params = new URLSearchParams(window.location.search);
   const marks = params.get("review-storage") === "unavailable" ? null : storage();
-  // The address names the reviewer when they answer the question below.
   const given = username(params.get("reviewer"));
   const reviewer = given || (marks ? username(marks.getItem(REVIEWER_KEY)) : null);
   if (!reviewer) {

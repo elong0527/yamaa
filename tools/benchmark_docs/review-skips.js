@@ -8,8 +8,7 @@
 const SKIPPED = "skipped";
 const SKIP_REPORTED = "skip reported";
 
-// The benchmarks skipped and not yet reported, other than `except`. Storage
-// can be unavailable; then there is nothing to report.
+// Storage can be unavailable; then there is nothing to report.
 function pendingSkips(doneKey, except) {
   try {
     const names = [];

@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Install an existing release. Its reference, version and notices are pinned.
 set -euo pipefail
 version=v0.7.5
 case "${1:?Pass the Docker target architecture}" in

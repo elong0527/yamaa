@@ -10,20 +10,15 @@
 # and when either is missing or too old it stops and asks the user to install
 # them. It never installs Rust, and RUSTUP_AUTO_INSTALL=0 stops rustup from
 # installing a toolchain that a rust-toolchain.toml file names.
-#
-# It also names the Rust standard library that rustc links into the package in
-# the component inventory that R installs (record_standard_library).
 
 # The Rust target that Rtools' GCC and UCRT link on Windows.
 WINDOWS_TARGET <- "x86_64-pc-windows-gnu"
 
-# The component inventory that R installs at the package root.
 INVENTORY <- file.path("inst", "COMPONENTS.tsv")
-# The inventory row of the Rust standard library: rustup's name for it, the
-# license and source that the Python wheels' row gives it, and its purpose.
-# installed_inventory() in the yamaa repository's
-# tools/packaging/generate_component_inventory.py writes the same row, and
-# the release checks compare the R binary packages' inventories with it.
+# The inventory row of the Rust standard library. installed_inventory() in the
+# yamaa repository's tools/packaging/generate_component_inventory.py writes the
+# same row, and the release checks compare the R binary packages' inventories
+# with it.
 STANDARD_LIBRARY <- "rust-std"
 STANDARD_LIBRARY_LICENSE <- "MIT"
 RUST_REPOSITORY <- "https://github.com/rust-lang/rust"
@@ -56,9 +51,7 @@ personal_directories <- function(windows) {
   unique(directories)
 }
 
-# The path of a command on the PATH, or else in a personal installation, or
-# "" when there is none. Links are kept: a rustup proxy chooses its tool by
-# the name it is run as.
+# Links are kept: a rustup proxy chooses its tool by the name it is run as.
 locate <- function(command, windows) {
   name <- if (windows) paste0(command, ".exe") else command
   path <- strsplit(Sys.getenv("PATH"), .Platform$path.sep, fixed = TRUE)[[1L]]
@@ -76,7 +69,6 @@ locate <- function(command, windows) {
   ""
 }
 
-# The output lines of a command, with its exit status as attribute "status".
 # system2() quotes the command itself.
 run <- function(path, arguments) {
   output <- tryCatch(
@@ -109,7 +101,6 @@ install_advice <- function(windows) {
   }
 }
 
-# Check one command and return its path and the first line of its version.
 check_tool <- function(command, minimum, windows) {
   path <- locate(command, windows)
   if (!nzchar(path)) {
@@ -142,7 +133,6 @@ check_tool <- function(command, minimum, windows) {
   list(path = path, version = line)
 }
 
-# Whether rustc has the standard library of a target.
 has_target <- function(rustc, target) {
   sysroot <- trimws(run(rustc, c("--print", "sysroot")))
   if (attr(sysroot, "status") != 0L || length(sysroot) != 1L) {
@@ -158,13 +148,11 @@ release_of <- function(line) {
   sub("^rustc ([^[:space:]]+).*$", "\\1", line)
 }
 
-# Append the row of the Rust standard library that rustc links to the
-# component inventory that R installs: rust-std with the release that rustc
-# reports. The source package's inventory cannot name it, because a build
-# from the source package links the standard library of whatever toolchain
-# builds it, so each installation names its own. Rows that an earlier run in
-# this directory appended are dropped first, so the inventory gets exactly
-# one; cleanup drops it again. The file stays LF-terminated text.
+# The source package's inventory cannot name the Rust standard library, because
+# a build from the source package links the standard library of whatever
+# toolchain builds it, so each installation names its own. Rows that an earlier
+# run in this directory appended are dropped first, so the inventory gets
+# exactly one; cleanup drops it again. The file stays LF-terminated text.
 record_standard_library <- function(release, inventory = INVENTORY) {
   if (!file.exists(inventory)) {
     stop_with(sprintf("%s is missing; the package must carry its component inventory.",
@@ -181,7 +169,6 @@ record_standard_library <- function(release, inventory = INVENTORY) {
   invisible(inventory)
 }
 
-# A path as make reads it in a recipe: forward slashes and "$" doubled.
 make_path <- function(path) {
   gsub("$", "$$", gsub("\\", "/", path, fixed = TRUE), fixed = TRUE)
 }

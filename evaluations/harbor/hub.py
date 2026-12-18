@@ -69,7 +69,6 @@ async def _leaderboard_rows(client, board_id: str):
 
 
 def _own_metrics(metrics: dict) -> dict:
-    """A row's metrics without those it takes from its neighbours."""
     from evaluations.harbor.leaderboard import NEIGHBOUR_KEYS
 
     return {k: v for k, v in metrics.items() if k not in NEIGHBOUR_KEYS}

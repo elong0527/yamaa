@@ -1,25 +1,18 @@
 # Shared helpers of the installed R original-specifications suites,
 # R/yamaa/tests/original_specifications*.R. Each suite sources reader.R,
 # context.R and assert.R first, skips when jsonlite is not installed, and
-# attaches yamaa; this file then reads the family's truth from cases.json and
-# the staged independent owners under specification-original.
+# attaches yamaa.
 host_truth <- read_host_fixture(host_fixture_root, "original-specifications")
 root <- normalizePath("specification-original", winslash = "/", mustWork = TRUE)
 
-# The public API runs or checks one specification; only a result writes.
 run_spec <- function(path) yamaa_spec(path)$run()
 check_spec <- function(path) yamaa_spec(path)$check()
-# Private installed-run evidence: the run's complete observations as JSON text,
-# or NULL for a specification refused before its run began.
+# The run's complete observations as JSON text, or NULL for a specification
+# refused before its run began.
 domain_observations <- function(result) yamaa:::.run_observations(result)
-# save() returns the paths it wrote, invisibly. A refused save signals
-# yamaa_error with the run's own issues: a failed run's, or a successful run's
-# refused publication (save_refused() in assert.R).
 saved <- function(result) returns_paths(result$save())
 
-# Every public issues table has the twelve columns of D28; the authored
-# finding fields come among them in column order. Truth compares the fields
-# it authors.
+# Every public issues table has the twelve columns of D28.
 issue_columns <- c("severity", "phase", "condition", "rule", "spec_paths", "file", "line", "column",
   "message", "context", "source_span", "operand_route")
 authored_columns <- fixture_strings(host_truth[["issue_columns"]])
@@ -41,8 +34,6 @@ check_issue_frame <- function(actual, expected, label = "the issues") {
     "spec paths, spans and routes are list columns" =
       all(vapply(actual[c("spec_paths", "source_span", "operand_route")], is.list, logical(1))))
 }
-# One issue row's phase, condition, rule, spec paths and context, compared
-# with the fields of a row of an authored TSV.
 expect_tsv_issue <- function(actual, finding, label, context = actual$context) {
   expect_identical(
     list(phase = actual$phase, condition = actual$condition, rule = actual$rule,
@@ -59,9 +50,6 @@ without_layer <- function(context) {
   context[layered] <- sub(",}$", "}", gsub('"(entry|source)":"[^"]*",?', "", context[layered]))
   context
 }
-# The lines of an expected/error.yaml that states the one finding of `issues`
-# exactly, in any order: its fields, each path as an item and each context
-# entry, with a list in flow style; read without a YAML parser (#3422).
 error_lines <- function(issues) {
   context <- jsonlite::fromJSON(issues$context[[1L]], simplifyVector = FALSE)
   entries <- vapply(names(context), function(key) {
@@ -72,8 +60,7 @@ error_lines <- function(issues) {
     paste0("rule: ", issues$rule), "spec_paths:", paste0("  - ", issues$spec_paths[[1L]]),
     if (length(context)) "context:", entries)))
 }
-# One run report replaces the retired verification and warning logs: every
-# run that began returns it, first its run row (CHECK-23, CHECK-24).
+# Every run that began returns a run report, first its run row (CHECK-23, CHECK-24).
 report_columns <- c("ARTIFACT", "KIND", "SPEC_PATH", "NAME", "ID", "TARGET", "RULE", "SEVERITY",
   "OUTCOME", "CONDITION", "COUNT", "TOTAL", "KEYS", "DETAILS")
 check_run_report <- function(result, label) {
@@ -88,7 +75,6 @@ check_run_report <- function(result, label) {
       COUNT = if (succeeded) as.double(nrow(result$output)) else NA_real_),
     paste(label, "starts with its run row"))
 }
-# Exact decimal text of whole doubles, missing kept missing.
 integer_text <- function(value) {
   text <- sprintf("%.0f", value)
   text[is.na(value)] <- NA_character_
@@ -99,10 +85,9 @@ beyond_double <- function(text) {
   digits <- sub("^-", "", text)
   !is.na(text) & (nchar(digits) > 16L | (nchar(digits) == 16L & digits > "9007199254740992"))
 }
-# Compare an output with authored text cells by declared kind: str text and
-# int decimal text. R exchanges int as double, so an int cell beyond 2^53
-# makes the output view refuse, naming the first such cell column by column;
-# the run's saved bytes keep every value.
+# R exchanges int as double, so an int cell beyond 2^53 makes the output view
+# refuse, naming the first such cell column by column; the run's saved bytes
+# keep every value.
 check_text_columns <- function(result, truth, label) {
   unheld <- NULL
   for (column in names(truth$columns)) if (is.null(unheld) && truth$kinds[[column]] == "int") {
@@ -130,17 +115,13 @@ check_text_columns <- function(result, truth, label) {
   }
 }
 
-# A report holds two handler ledgers, the run's and its node's: `ledger`, the
-# complete authored array, appears as both, byte for byte.
 expect_ledger_twice <- function(report, ledger, label) {
   count <- function(text) sum(gregexpr(text, report, fixed = TRUE)[[1L]] > 0L)
   expect_identical(c(count('"handler_counts":'), count(paste0('"handler_counts":', ledger, ','))), c(2L, 2L),
     paste(label, "reports its authored handler ledger as the run's and the node's"))
 }
-# Compare complete independently authored ledgers while ignoring only JSON
-# object key order. Array order, every field, duplicate fields and integer
-# text remain part of the comparison; no semantic observation is selected or
-# discarded.
+# Ignores only JSON object key order: array order, every field, duplicate
+# fields and integer text remain part of the comparison.
 check_handler_ledger <- function(report, expected, label = "the report") {
   string <- '"(?:[^"\\\\]|\\\\.)*"'
   field <- paste0(string, ':(?:', string, '|0|[1-9][0-9]*)')
@@ -162,12 +143,10 @@ check_handler_ledger <- function(report, expected, label = "the report") {
   expect_identical(vapply(substring(ledgers, nchar(prefix) + 1L), canonical, character(1L), USE.NAMES = FALSE),
     rep(canonical(expected), 2L), paste(label, "has the authored handler ledgers"))
 }
-# The count a run's observations give for `handler`, summed over its sites.
 reached_count <- function(observations, handler) {
   counts <- jsonlite::fromJSON(observations, simplifyVector = FALSE)$handler_counts
   sum(vapply(counts, function(item) if (item$handler == handler) item$count else 0, numeric(1)))
 }
-# Write each of `files`, a named list of text, beneath `directory`.
 write_files <- function(directory, files) {
   for (name in names(files)) {
     path <- file.path(directory, name)

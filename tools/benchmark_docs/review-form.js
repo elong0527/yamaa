@@ -3,9 +3,6 @@
 // The review survey: drafts stay in this browser, and submitting opens
 // GitHub's new-discussion composer with the answers filled in. The static page
 // holds no credentials; the reviewer still selects Start discussion on GitHub.
-// A review also names the benchmarks skipped since the last one
-// (review-skips.js). Submitting or skipping then moves this page on through the
-// review queue.
 (() => {
   const form = document.querySelector(".review-form");
   if (!form) return;
