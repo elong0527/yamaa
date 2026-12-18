@@ -406,7 +406,7 @@
       },
       "compares": ["phase", "condition", "rule", "spec_paths", "context.dataset", "context.column", "context.entry", "context.row", "context.failure_count", "context.key_columns", "context.key_values"],
       "issues": [
-        {"phase": "verification", "condition": "not_missing_failed", "rule": "SUB-11", "spec_paths": ["sdtm.specs[0].columns.LBORRESU.submission.value_level.GLUC.mandatory"], "context": {"dataset": "LB", "column": "LBORRESU", "entry": "GLUC", "row": 1, "failure_count": 1, "key_columns": ["STUDYID", "USUBJID", "LBSEQ"], "key_values": ["STUDY01", "002", 1]}}
+        {"phase": "verification", "condition": "not_missing_failed", "rule": "SUB-11", "spec_paths": ["sdtm.specs[0].columns.LBORRESU.submission.value_level.GLUC.mandatory"], "context": {"dataset": "LB", "column": "LBORRESU", "entry": "GLUC", "row": 2, "failure_count": 1, "key_columns": ["STUDYID", "USUBJID", "LBSEQ"], "key_values": ["STUDY01", "002", 1]}}
       ],
       "saved": {}
     },

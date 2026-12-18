@@ -1,6 +1,7 @@
-STUDYID,USUBJID,PARAMCD,PARAM,AVISITN,AVISIT,AVAL
-YAMAA-01,YAMAA-01-101,ALT,Alanine Aminotransferase (U/L),1,Baseline,22
-YAMAA-01,YAMAA-01-101,AST,Aspartate Aminotransferase (U/L),1,Baseline,30
-YAMAA-01,YAMAA-01-101,ALT,Alanine Aminotransferase (U/L),2,Week 2,41
-YAMAA-01,YAMAA-01-102,AST,Aspartate Aminotransferase (U/L),1,Baseline,25
-YAMAA-01,YAMAA-01-102,AST,Aspartate Aminotransferase (U/L),99,Unscheduled,27.5
+STUDYID,USUBJID,LBSEQ,PARAMCD,PARAM,VISITNUM,VISIT,ADY,AVISITN,AVISIT,AVAL
+YAMAA-01,YAMAA-01-101,1,ALT,Alanine Aminotransferase (U/L),1,BASELINE,1,1,Baseline,22
+YAMAA-01,YAMAA-01-101,2,AST,Aspartate Aminotransferase (U/L),1,BASELINE,1,1,Baseline,30
+YAMAA-01,YAMAA-01-101,3,ALT,Alanine Aminotransferase (U/L),2,WEEK 2,24,2,Week 2,41
+YAMAA-01,YAMAA-01-102,1,AST,Aspartate Aminotransferase (U/L),1,BASELINE,1,1,Baseline,25
+YAMAA-01,YAMAA-01-102,2,AST,Aspartate Aminotransferase (U/L),1.01,UNSCHEDULED 1.01,10,2,Week 2,27.5
+YAMAA-01,YAMAA-01-102,3,AST,Aspartate Aminotransferase (U/L),2.01,UNSCHEDULED 2.01,40,99,Unscheduled,31

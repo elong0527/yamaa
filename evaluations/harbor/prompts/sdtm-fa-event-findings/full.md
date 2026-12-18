@@ -20,10 +20,11 @@ the same value as FAORRES. FASTRESN is the measured size as a number
 on "SIZE" records and has no value on "LOC" and "BIOPSY" records.
 FASTRESU is the size unit on "SIZE" records and has no value on "LOC"
 and "BIOPSY" records. FASPID is the value of the IT.FA.AESPID item on
-the findings form, the sponsor-defined identifier of the linked
-adverse event, the same value as its AESPID. Two adverse events can
-share the same term, so FASPID, not FAOBJ, ties each finding to its
-specific event. FADTC is the date the findings form was collected.
+the findings form, the event number the form records for the adverse
+event it is about, one value for all the findings about that event.
+Two adverse events can share the same term, so FASPID, not FAOBJ,
+keeps each event's findings apart. FADTC is the date the findings form
+was collected.
 An adverse event with no findings form has no records. FASEQ numbers
 each subject's records from 1 by linked event, then by test order
 "LOC", "SIZE", "BIOPSY", and the collected result breaks any

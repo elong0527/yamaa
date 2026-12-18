@@ -7,6 +7,9 @@ review:
       biopsy, belong in FA, related to the event record through RELREC.
     - One subject has two rashes with findings forms and a third event with no
       term or findings.
-    - Both events are called Rash, so only FASPID, the event's own AESPID (1,
-      2), tells their findings apart, and a finding whose event has no term
-      would stop the run.
+    - Both events are called Rash, so only FASPID tells their findings apart.
+      It holds the event number the findings form records (1, 2), which this
+      sponsor takes from the event's AESPID; SDTM does not require FASPID to
+      equal AESPID. The link is RELREC, built separately, which names the
+      findings by FASPID and the event by AESEQ or AESPID. A finding whose
+      event has no term would stop the run.

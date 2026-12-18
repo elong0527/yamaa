@@ -95,6 +95,7 @@
           <TranslatedText xml:lang="en">Original Units</TranslatedText>
         </Description>
         <CodeListRef CodeListOID="CL.CL_LBORRESU"/>
+        <def:Origin Type="Assigned" Source="Vendor"/>
         <def:Origin Type="Assigned" Source="Sponsor"/>
         <def:ValueListRef ValueListOID="VL.LB.LBORRESU"/>
       </ItemDef>

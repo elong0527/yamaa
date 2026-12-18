@@ -9,6 +9,7 @@ output:
   path: lb.csv
   columns: [STUDYID, DOMAIN, USUBJID, LBSEQ, LBTESTCD, LBTEST, LBORRES,
             LBORRESU, LBSTRESN, LBSTRESU, LBDTC]
+  order_by: [STUDYID, USUBJID, LBSEQ]
 
 columns:
   - name: STUDYID

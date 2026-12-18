@@ -22,9 +22,12 @@ age, baseline height and the collected date and time of first exposure.
   seconds are collected for other subjects; empty when the seconds were
   collected or the subject was never treated.
 
-**Note:** in the transport file `TRTSDT` counts days and `TRTSDTM` seconds
-from 1 January 1960, shown as `DATE9.` and `DATETIME20.`, and the
-data-definition document describes both as eight-byte integers with those
-formats. Each text variable is exactly as wide as its longest value. The
-`project.yaml` guide declaration is ADaMIG 1.1; the data-definition
-document records it and points to the SAS Transport version 5 dataset.
+**Note:** `adsl.csv` holds each date as ISO 8601 text, such as
+`2025-01-08T08:30:00`. In the transport file `TRTSDT` counts days and
+`TRTSDTM` seconds from 1 January 1960, and SAS displays them with `DATE9.`
+and `DATETIME20.`, as `08JAN2025` and `08JAN2025:08:30:00`; `DATETIME16.`
+would cut the year to `08JAN25`. The data-definition document describes
+both as eight-byte integers with those formats. Each text variable is
+exactly as wide as its longest value. The `project.yaml` guide declaration
+is ADaMIG 1.1; the data-definition document records it and points to the
+SAS Transport version 5 dataset.
