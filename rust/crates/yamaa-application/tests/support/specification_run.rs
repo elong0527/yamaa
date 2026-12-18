@@ -1,4 +1,3 @@
-//! Original-document compiler and source-port integration contracts.
 // Reexports share the authored fixture types across automatically discovered feature tests.
 #![allow(unused_imports)]
 use super::ports::NoFunctions;
@@ -18,7 +17,6 @@ pub(crate) use yamaa_core::{
 
 pub(crate) use yamaa_core::dataset::{self, ResolvedPlan};
 
-/// Rows of a converted readable JSON fixture (formerly hex-encoded TSV).
 pub(crate) fn fixture_rows(truth: &str) -> Vec<yamaa_core::json::Value> {
     match yamaa_adapters::json_wire::decode(truth).unwrap() {
         yamaa_core::json::Value::Array(rows) => rows,
@@ -26,8 +24,8 @@ pub(crate) fn fixture_rows(truth: &str) -> Vec<yamaa_core::json::Value> {
     }
 }
 
-/// Exact bytes of a fixture text cell; the two non-UTF-8 cells in the whole
-/// fixture set are tagged as {"hex": "..."} objects instead of strings.
+/// The non-UTF-8 cells in the whole fixture set are tagged as {"hex": "..."}
+/// objects instead of strings.
 pub(crate) fn fixture_bytes(value: &yamaa_core::json::Value) -> Vec<u8> {
     if let Some(text) = value.as_str() {
         return text.as_bytes().to_vec();
@@ -39,7 +37,6 @@ pub(crate) fn fixture_bytes(value: &yamaa_core::json::Value) -> Vec<u8> {
         .collect()
 }
 
-/// The findings of a refused specification as the run report renders them.
 pub(crate) fn spec_findings(
     error: &yamaa_application::specification_run::Error,
     source: Option<&yamaa_core::specification::SourceDeclaration>,
@@ -54,8 +51,6 @@ pub(crate) fn spec_findings(
         })
 }
 
-/// A port that holds only the entry: every parent and dictionary it names
-/// is unavailable, and every path keeps the spelling its layer wrote.
 pub(crate) struct EntryOnly;
 impl yamaa_core::resolver::Resolver for EntryOnly {
     type Error = ();
@@ -89,12 +84,10 @@ impl yamaa_core::resolver::Resolver for EntryOnly {
         Ok(written.into())
     }
 }
-/// A specification without parents, prepared by the 1.0 closures the
-/// package ships (#3030 D76).
+/// Prepared by the 1.0 closures the package ships (#3030 D76).
 pub(crate) fn prepare(source: &[u8]) -> PreparedDocument {
     try_prepare(source).unwrap_or_else(|error| panic!("{error}"))
 }
-/// [`prepare`], or why the specification is refused.
 pub(crate) fn try_prepare(source: &[u8]) -> Result<PreparedDocument, String> {
     let source = Source {
         identity: "spec.yaml".into(),
@@ -103,16 +96,12 @@ pub(crate) fn try_prepare(source: &[u8]) -> Result<PreparedDocument, String> {
     yamaa_adapters::shipped_schema::prepare(source, "spec.yaml".into(), &mut EntryOnly)
         .map_err(|error| refusal(&error))
 }
-/// The findings a refused preparation reports, or the refusal itself when it
-/// reports none.
 fn refusal(error: &yamaa_adapters::specification_source::InheritanceError<()>) -> String {
     match yamaa_adapters::specification_diagnostics::inheritance_failure_ref(error) {
         Ok(rejection) => format!("{:?}", rejection.into_issues()),
         Err(_) => format!("{error:?}"),
     }
 }
-/// Compile a prepared specification without an environment or linked
-/// producers, from the tree its front end lowered (#3030 D76).
 pub(crate) fn compile(
     document: &PreparedDocument,
 ) -> Result<yamaa_core::specification::PreparedSpecification, yamaa_core::specification::PrepareError>
@@ -177,8 +166,7 @@ pub(crate) fn independent_failed_reports(
     let mut cases = 0;
     let mut findings = 0;
     // Converted fixtures are JSON rows; the remaining readable TSV fixtures
-    // keep their original three columns, with no exact source bytes. Both
-    // normalize to (case, source, expected, optional exact source bytes).
+    // keep their original three columns, with no exact source bytes.
     let rows: Vec<(String, String, Value, Option<Vec<u8>>)> =
         if fixture.trim_start().starts_with('[') {
             fixture_rows(fixture)
@@ -420,7 +408,6 @@ pub(crate) fn replay_source_selection_truth(truth: &str, prefix: &str, cases: us
             )
         });
         let expected: yamaa_core::json::Value = row["expected"].clone();
-        // Require the captured row-filter citations without changing any finding.
         let cited = match (prefix, case) {
             (
                 "row-filter",
@@ -469,7 +456,6 @@ pub(crate) fn replay_source_selection_truth(truth: &str, prefix: &str, cases: us
     }
     assert_eq!(count, cases);
 }
-/// [`prepare`], for a specification the port names `identity`.
 pub(crate) fn prepare_as(identity: &str, source: &[u8]) -> PreparedDocument {
     let source = Source {
         identity: identity.into(),

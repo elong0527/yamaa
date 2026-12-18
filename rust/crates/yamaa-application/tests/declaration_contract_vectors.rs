@@ -2,12 +2,9 @@
 //! Declaration contracts read from their authored truth: the grammar, regex
 //! and rounding vectors and the syntax controls, the ODM declaration
 //! projection's catalog and the original invalid intermediate verifications.
-//! The ODM declaration refusals and the other original intermediate
-//! verifications are cases of `fixtures/diagnostics/declaration_vectors.json`,
-//! which the replay reads.
 mod declaration {
     mod contract_vectors {
-        //! Direct native checks of unchanged authored grammar, regex and rounding truth.
+        //! Direct native checks of authored grammar, regex and rounding truth.
         use std::collections::BTreeSet;
         use yamaa_adapters::json;
         use yamaa_adapters::yaml_decode::decode_yaml;
@@ -292,7 +289,6 @@ mod declaration {
             }
         }
 
-        /// Expand the closed vocabularies into independent acceptance boundaries.
         /// The same expansion is staged for the installed host suites.
         fn expansions(document: &Json) -> Vec<Json> {
             let mut cases = Vec::new();
@@ -577,8 +573,6 @@ mod declaration {
                 }
             }
             assert!(replaced > 0, "no regex case records a replacement");
-            // Retain the original fixture-integrity coverage requirement alongside
-            // actual parser/matcher assertions, without a Python replay executable.
             for required in [
                 "anchors",
                 "capture-groups",
@@ -676,10 +670,9 @@ mod declaration {
             // Seam: a loop over authored truth, `fixtures/rounding_rational.tsv`,
             // observed through the rounding operation's float bits.
             use yamaa_core::{dataset::Rounding, table::ValueRef, value::Value};
-            // Original cb34f38a3:rust/tools/assess_rounding.py, using
-            // Fraction(abs(value)) and the exact FORMULA-16 half-minus-2^-26 threshold.
-            // All 2,936 unchanged boundary/range/seed-1585 inputs and expected bits
-            // were copied from that independent rational oracle, never a native run.
+            // Inputs and expected bits were copied from an independent rational oracle
+            // using Fraction(abs(value)) and the exact FORMULA-16 half-minus-2^-26
+            // threshold, never a native run.
             let mut seen = BTreeSet::new();
             for [id, input_bits, digits, expected_bits] in crate::support::tsv::cases(
                 include_str!("fixtures/rounding_rational.tsv"),
@@ -720,7 +713,6 @@ mod declaration {
         fn original_authored_syntax_controls_retain_complete_ast_metadata_and_diagnostics() {
             // Seam: a loop over authored truth, `fixtures/syntax_controls.json`,
             // observed through the syntax projections of `support::*_syntax`.
-            // Literal controls from cb34f38a3:rust/tools/native_syntax_checks.py.
             let cases: Vec<Json> = yamaa_adapters::json_wire::decode_array(include_str!(
                 "fixtures/syntax_controls.json"
             ))
@@ -921,8 +913,7 @@ mod declaration {
         }
     }
     mod odm_declaration_fixture {
-        //! The ODM declaration projection's catalog. Its refusals are cases of
-        //! `fixtures/diagnostics/declaration_vectors.json`.
+        //! The ODM declaration projection's catalog.
         use crate::support::odm_declaration as fixture;
         use yamaa_adapters::json;
         use yamaa_core::json::Value;
@@ -979,12 +970,8 @@ mod declaration {
         }
     }
     mod original_intermediate_verifications {
-        //! Shipped-schema successors for specification/test_intermediate_verification.py
-        //! retired in #2110. The admitted and absent verifications, the restated
-        //! list and the singular field are cases of
-        //! `fixtures/diagnostics/declaration_vectors.json`;
-        //! the invalid payloads stay here, private Python model instances replaced
-        //! by the native check boundary.
+        //! Shipped-schema successors for the invalid payloads of
+        //! specification/test_intermediate_verification.py, retired in #2110.
         use std::fs;
         use yamaa_adapters::json;
 

@@ -1,4 +1,3 @@
-//! Private typed string-template observations for independently authored fixtures.
 use yamaa_adapters::json;
 use yamaa_core::json::Value as JsonValue;
 use yamaa_core::json::Value;
@@ -34,8 +33,6 @@ pub fn observe(text: &str) -> Value {
     json!({"outcome":outcome})
 }
 
-/// Coalesce typed literal occurrences into author-facing text parts.
-/// Cursor arithmetic projects retained occurrence widths; it makes no syntax decisions.
 fn parts(parsed: &StringTemplate, text: &str) -> Vec<Value> {
     let mut output = Vec::new();
     let mut literal = String::new();

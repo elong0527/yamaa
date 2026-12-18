@@ -1,4 +1,3 @@
-//! Source-site projection for typed development observations, with no parsing.
 use yamaa_adapters::json;
 use yamaa_core::expression::{
     compile, CompileError, CompiledExpression, Context, Failure, Resource, SourceSpan,
@@ -27,12 +26,11 @@ pub fn operator(text: &str, start: usize, end: usize) -> Value {
     )
 }
 
-/// Compile one family's text in its context; observations never bind names.
+/// Observations never bind names.
 pub fn compiled(context: Context, text: &str) -> Result<CompiledExpression, CompileError> {
     compile(text, context, "columns.RESULT.derivation.expr")
 }
 
-/// The shared outcome of a refused text, in the family's established keys.
 pub fn refusal(error: &CompileError, message: bool) -> Value {
     match error {
         CompileError::Invalid {
@@ -71,7 +69,6 @@ pub fn refusal(error: &CompileError, message: bool) -> Value {
     }
 }
 
-/// A prohibited function's written name, which starts at the finding.
 pub fn function_name(error: &CompileError) -> Option<SourceSpan> {
     match error {
         CompileError::Invalid {

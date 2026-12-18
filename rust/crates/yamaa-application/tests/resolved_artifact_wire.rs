@@ -173,7 +173,6 @@ fn an_origin_reads_with_the_line_and_column_its_layer_wrote_or_without_either() 
             "{label}"
         );
     }
-    // Without a location, the same schema default reads.
     assert!(ResolvedArtifact::from_json(&TEXT.edit(WRITTEN, &default(""))).is_ok());
 }
 

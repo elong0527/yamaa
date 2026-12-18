@@ -1,13 +1,7 @@
 #![cfg(feature = "yaml")]
 //! API seams beyond the replay's complete call parity: ordered subsequences,
 //! the identity of the first issue, the original R-host comparisons, and save
-//! return values. Inputs and first-issue expectations remain
-//! owned by the migrated fixtures. Authored route contracts also retain the
-//! original domain/preparation distinction, output and save results, staged
-//! file preservation and completed bytes across repeated saves, the declared
-//! report a refused save publishes alone, and the calls a scripted
-//! host-functions port received, in order
-//! (`fixtures/function_call_contracts.json`).
+//! return values.
 use crate::support::diagnostic::{form, operations, replay};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -28,8 +22,6 @@ struct Calls {
     built: Result<file_application::Domain, Vec<Diagnostic>>,
 }
 
-/// The static check of a case's input, with the project it names if any,
-/// which leaves the staged study as it was.
 fn check_call(
     input: &Value,
     host: Language,
@@ -55,8 +47,6 @@ fn check_call(
     (study, checked)
 }
 
-/// The check and the build of a case's input, each with the project it
-/// names if any; the build publishes nothing.
 fn calls(input: &Value, host: Language, label: &str) -> Calls {
     let (study, checked) = check_call(input, host, label);
     let staged = operations::state(&study);
@@ -101,16 +91,14 @@ fn migrated_check_families_keep_first_issues_subsequences_and_both_hosts() {
         let Some(index) = FAMILIES.iter().position(|name| *name == family) else {
             continue;
         };
-        // These migrated execution cases called one route at a time;
-        // the two list-operation cases still prove complete call parity.
+        // These execution cases called one route at a time.
         if index == 3 && case.operations.len() == 1 {
             single_routes += 1;
             continue;
         }
         counts[index] += 1;
-        // The save cases moved from execution_row_phase_reads.rs keep their
-        // route and save results in migrated_api_contracts.json; their tests
-        // built and saved for the Python host alone, and called no check.
+        // The save cases keep their route and save results in
+        // migrated_api_contracts.json.
         if index == 2 && case.operations == ["save"] {
             row_phase_saves += 1;
             continue;
@@ -138,8 +126,7 @@ fn migrated_check_families_keep_first_issues_subsequences_and_both_hosts() {
         }
         // The host is read only for a project's environment, functions or
         // lock, and no check case names a project, so each case is stated
-        // once and the replay runs it for the default host. The tests of the
-        // first three families also called the R host, as this seam does.
+        // once. The tests of the first three families also called the R host.
         assert!(
             case.input.get("host").is_none(),
             "{}: a check case is stated once, for every host",
@@ -150,9 +137,7 @@ fn migrated_check_families_keep_first_issues_subsequences_and_both_hosts() {
             _ => &[Language::Python],
         };
         for &host in hosts {
-            // The shared replay now owns complete list-operation parity.
-            // This seam retains first positions, cross-case subsequences,
-            // and the original R-host calls.
+            // The shared replay owns complete list-operation parity.
             let original_r_call = matches!(host, Language::R);
             if !(first || subsequence || original_r_call) {
                 continue;
@@ -217,9 +202,7 @@ fn lookup_model_keeps_first_findings_and_successful_save_returns() {
         count += 1;
         let complete_parity = case.operations == ["check", "build"];
         // The two admitted variants called saved() without comparing bytes;
-        // every save case without issues also called saved() or unwrapped
-        // save(), which required Ok(true). A refused save's contract is in
-        // migrated_api_contracts.json.
+        // every save case without issues also required Ok(true).
         let must_save = (case.operations == ["save"] && case.issues.is_empty())
             || matches!(
                 case.label.split_once("::").unwrap().1,
@@ -269,14 +252,9 @@ fn lookup_model_keeps_first_findings_and_successful_save_returns() {
 
 /// Seam: the R-host calls of the tests that moved into `case_item_order.json`
 /// and `check_output_validation.json`, which ran each specification for the
-/// Python and the R host. The host is read only for a project's environment,
-/// functions or lock, and no case of the two names one, so the replay states
-/// each specification once, for the default host. This seam makes the R
-/// calls those tests made: the check and the build publish nothing, each
-/// operation a case names reports its rows, and a save returns `Ok(true)` and
-/// writes the bytes its case states. The lookup-placeholder case moved from
-/// the two-host check family to `completed_intermediates.json` keeps its R
-/// build here; Q2 removes only its old check finding (#3805).
+/// Python and the R host; the replay states each specification once, for the
+/// default host. The lookup-placeholder case of `completed_intermediates.json`
+/// keeps its R build here; Q2 removes only its old check finding (#3805).
 #[test]
 fn moved_two_host_families_keep_their_r_host_calls() {
     const SELECTED: [&str; 3] = [
@@ -338,8 +316,6 @@ fn moved_two_host_families_keep_their_r_host_calls() {
     );
 }
 
-/// The original Rust route/save requirements; fixture inputs and expected
-/// diagnostic/output bytes retain their existing owner.
 fn api_routes() -> Value {
     let routes =
         yamaa_adapters::json_wire::decode(include_str!("fixtures/migrated_api_contracts.json"))
@@ -364,9 +340,7 @@ fn saved_bytes(
     }
 }
 
-/// Read the published CSV, comparing the same authored report rows as the
-/// replay. CSV writes missing cells empty; other scalar cells retain their
-/// text. This checks the saved artifact independently of the in-memory report.
+/// CSV writes missing cells empty; other scalar cells retain their text.
 fn saved_report_rows(bytes: &[u8], expected: &BTreeMap<String, Vec<Value>>, label: &str) {
     let report = yamaa_adapters::csv_source::parse(bytes).expect("a saved report is CSV");
     let kind_at = report.names.iter().position(|name| name == "KIND").unwrap();
@@ -412,8 +386,6 @@ fn saved_report_rows(bytes: &[u8], expected: &BTreeMap<String, Vec<Value>>, labe
     }
 }
 
-/// A migrated build case whose original test saved only to read artifacts.
-/// Output bytes come from that test's literal; report rows stay in the replay.
 fn saved_build_artifacts(study: &crate::support::Scratch, case: &replay::Case, expected: &Value) {
     assert!(
         case.stated.report.is_some(),
@@ -488,8 +460,6 @@ fn migrated_execution_cases_keep_their_authored_api_contracts() {
             }
             other => panic!("{}: unknown save result {other:?}", case.label),
         };
-        // A build case whose test read a saved report states its rows in
-        // the replay, and names the published file here.
         let publishes = expected.get("publishes").map(replay::text);
         if publishes.is_some() {
             published_reports += 1;
@@ -521,7 +491,6 @@ fn migrated_execution_cases_keep_their_authored_api_contracts() {
         } else {
             "preparation"
         };
-        // A test that accepted either outcome pinned no route.
         if route != "either" {
             assert_eq!(route, actual_route, "{}: authored build route", case.label);
         }
@@ -538,8 +507,7 @@ fn migrated_execution_cases_keep_their_authored_api_contracts() {
                 "{}: accepted output presence",
                 case.label
             );
-            // The original save result is independent of a byte delta. A
-            // returned refused domain also retains FailedBuild (CHECK-2).
+            // A returned refused domain also retains FailedBuild (CHECK-2).
             if let Some(save) = save.or((!accepted_output).then_some(false)) {
                 let before = operations::state(&study);
                 let staged = operations::contents(&study);
@@ -551,13 +519,10 @@ fn migrated_execution_cases_keep_their_authored_api_contracts() {
                         "{}: expected Ok(true), got {result:?}",
                         case.label
                     );
-                    // A case whose own operation saves states the bytes; a
-                    // build case's test asserted the Ok(true) alone.
                     if let Some(expected) = case.stated.saved.as_ref() {
                         saved_bytes(&study, expected, &case.label);
                         // Save owns completed bytes, even after source inputs
-                        // change. Expectations still come from the fixture.
-                        // A benchmark's staged files are not the input's own.
+                        // change. A benchmark's staged files are not the input's own.
                         let files = case.input.get("files").map(replay::object);
                         for name in files.into_iter().flat_map(|files| files.keys()) {
                             if name.ends_with(".csv") && !expected.contains_key(name) {
@@ -575,13 +540,10 @@ fn migrated_execution_cases_keep_their_authored_api_contracts() {
                         saved_build_artifacts(&study, &case, expected);
                     }
                 } else {
-                    // A failed build refuses every save alike (CHECK-2): each
-                    // of two saves returns FailedBuild and leaves the build's
-                    // complete issue rows as they were. The first publishes
-                    // only the declared report (OUTPUT-10), the bytes its
-                    // case states as saved, whose whole delta the replay
-                    // compares; without one, every staged path stays. The
-                    // second leaves the study as the first left it.
+                    // A failed build refuses every save alike (CHECK-2). The
+                    // first publishes only the declared report (OUTPUT-10);
+                    // without one, every staged path stays. The second leaves
+                    // the study as the first left it.
                     let refused = |result: Result<bool, file_application::FailedBuild>,
                                    domain: &file_application::Domain,
                                    attempt: &str| {
@@ -600,8 +562,6 @@ fn migrated_execution_cases_keep_their_authored_api_contracts() {
                     refused(result, &domain, "first");
                     match case.stated.saved.as_ref().filter(|saved| !saved.is_empty()) {
                         Some(report) => saved_bytes(&study, report, &case.label),
-                        // The report whose rows the build case states is
-                        // the one file the refused save publishes.
                         None => match publishes {
                             Some(report) => {
                                 let published = form::saved(&staged, &operations::contents(&study));
@@ -651,8 +611,6 @@ fn migrated_execution_cases_keep_their_authored_api_contracts() {
 
 /// Seam: the composition's save return, held artifact order, capture counter
 /// and absent directories are independent of the replay's saved-file delta.
-/// A case's `built` specifications are built and saved first, as the replay's
-/// `define` builds them, and a refused composition plans no file to save.
 #[test]
 fn migrated_define_cases_keep_save_artifact_and_target_contracts() {
     let authored = resource_contracts();
@@ -877,9 +835,7 @@ fn host_function_cases_keep_the_calls_their_port_received() {
 /// Seam: the R-host calls of the language-header tests whose cases build,
 /// read a project's listings or compose a submission. The host is read only
 /// for a project's environment, functions or lock, so each case is stated
-/// once and the replay runs it for the default host; those tests also called
-/// the R host, so this seam runs each operation of those cases for R and
-/// compares what it reports with the case's rows.
+/// once and the replay runs it for the default host.
 #[test]
 fn language_header_cases_keep_their_r_host_calls() {
     let (mut cases, mut calls) = (0, 0);

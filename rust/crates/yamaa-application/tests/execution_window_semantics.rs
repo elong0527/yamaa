@@ -1,8 +1,7 @@
 #![cfg(feature = "yaml")]
-//! Window operations through the public file engine: the table a window
-//! orders by a source field counts that field against the fixed column
-//! limit. Numbering and rank (WINDOW-6), the window filter's operands, and
-//! baseline_flag's eligibility and tie-break terms (WINDOW-9) are cases of
+//! Window operations through the public file engine. Numbering and rank
+//! (WINDOW-6), the window filter's operands, and baseline_flag's eligibility
+//! and tie-break terms (WINDOW-9) are cases of
 //! `tests/fixtures/diagnostics/windows.json`.
 use std::fs;
 use yamaa_application::file_application;
@@ -29,7 +28,6 @@ impl Fixture {
             crate::support::study::identity("window-semantics", specification),
         )
     }
-    /// The run reports nothing and saves the artifact this returns.
     fn saved(&self) -> String {
         let mut domain = self.domain().unwrap_or_else(|issues| panic!("{issues:?}"));
         assert!(domain.issues().is_empty(), "{:?}", domain.issues());
@@ -46,8 +44,6 @@ fn baseline_tie_break_terms_reproduce_their_benchmark() {
     crate::support::benchmarks::reproduce("schema-baseline-tie-break");
 }
 
-/// `width` output columns: a literal key and literal fillers, then `W`, a
-/// column-level `row_number` ordered by the driver's source field `SRC.V`.
 fn wide(width: usize) -> String {
     let fillers = (0..width - 1)
         .map(|index| format!("C{index}"))

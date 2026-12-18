@@ -1,10 +1,7 @@
 #![cfg(feature = "yaml")]
 //! Declaration contracts: schema capture, a captured schema's named root
 //! class, schema diagnostic projection, the shipped schema route and the
-//! string template parser. The static declarations and the R declarations of
-//! benchmark projects are `fixtures/diagnostics/static_declarations.json`'s
-//! cases, and the custom class findings core `schema.json`'s `schema_types`
-//! cases.
+//! string template parser.
 mod declaration {
     mod schema_capture {
         use std::sync::Arc;
@@ -29,8 +26,6 @@ mod declaration {
                 bytes: bytes.as_bytes().to_vec(),
             }
         }
-        /// Admit `raw`, a 1.x document declaring `type: spec`, against
-        /// `schema` as the closure of its type.
         fn admit(
             schema: &Arc<CapturedSchema>,
             raw: Source,
@@ -308,8 +303,6 @@ mod declaration {
                 bytes: text.as_bytes().to_vec(),
             }
         }
-        /// The refusal of `raw`, a 1.x document declaring `type: spec`,
-        /// admitted against `schema` as the closure of its type.
         fn refused(schema: &Arc<CapturedSchema>, raw: Source) -> Error {
             let closures = Closures::shipped()
                 .unwrap()
@@ -526,8 +519,7 @@ mod declaration {
     }
     mod validator_r_declarations {
         //! Original R authoring declarations remain typed witnesses when R is absent.
-        //! This proves metadata admission only. The mandatory installed R replay owns
-        //! lock verification, activation, source binding, values and publication.
+        //! This proves metadata admission only.
         use crate::support::Edit as _;
         use std::{convert::Infallible, path::PathBuf};
         use yamaa_adapters::{
@@ -539,18 +531,15 @@ mod declaration {
         use yamaa_core::project_function::Language;
         use yamaa_core::resolver::{Captured, Failure, File, Located, Name, Resolver};
 
-        /// Serves the function files and the R lock the benchmark project
-        /// names (D8); every path resolves from the project file.
+        /// Every path resolves from the project file (D8).
         struct DeclaredProject {
             case: PathBuf,
             project: String,
             functions: usize,
             locks: usize,
-            /// The bytes of the file last located.
             held: Vec<u8>,
         }
         impl DeclaredProject {
-            /// The held source the double serves for the file a project names.
             fn answer(
                 &mut self,
                 kind: Kind,
@@ -570,8 +559,7 @@ mod declaration {
                     Kind::Lock => {
                         assert_eq!(written, "r/renv.lock");
                         self.locks += 1;
-                        // Static admission borrows only the declared lock format. This authored
-                        // codec fixture grants no installed-package or verification evidence.
+                        // Static admission borrows only the declared lock format.
                         Ok(Source {
                             identity: "typed-fixture/renv.lock".into(),
                             bytes: crate::support::ports::RENV_LOCK.as_bytes().to_vec(),
@@ -581,7 +569,6 @@ mod declaration {
                 }
             }
         }
-        /// A file is served when it is located; its capture reads the bytes served.
         impl Resolver for DeclaredProject {
             type Error = Infallible;
             fn inspect(&mut self, name: Name<'_>) -> Result<Located, Self::Error> {
@@ -614,7 +601,6 @@ mod declaration {
             }
         }
 
-        /// Check the resolver and environment metadata while admitting a specification.
         fn observe(name: &str, spec: &str) {
             let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../benchmarks");
             let case = root.join(name);
@@ -650,7 +636,6 @@ mod declaration {
 
         /// Seam: the R environment's retained host and language, its single
         /// function and R-lock captures, and no further captures on admission.
-        /// The public static_declarations cases own the resulting issue rows.
         #[test]
         fn r_declarations_keep_their_environment_and_capture_only_their_own_resources() {
             for (name, spec) in [

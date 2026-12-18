@@ -3,7 +3,7 @@
 //! diagnostics, project lock and project lock diagnostics.
 mod project {
     mod project_environment_projection {
-        //! Complete retained-attempt witnesses; expected reports are authored independently.
+        //! Complete retained-attempt witnesses.
         use std::{cell::Cell, rc::Rc};
         use yamaa_adapters::json;
         use yamaa_adapters::{
@@ -18,8 +18,6 @@ mod project {
         use yamaa_core::language::{FileType, LANGUAGE_VERSION};
         use yamaa_core::resolver::{self, Captured, File, Located, Name, Resolver};
         use yamaa_core::{project_environment::LockKind, project_function::Language};
-        /// The project lists one function file and holds the Python lock, each
-        /// relative to itself (D8).
         const LISTING: &str =
             "yamaa: '1.0'\ntype: project\nfunctions: [function.yaml]\nenvironments: {python: {lock: uv.lock}}\n";
         // Deliberately neither Clone, Debug nor Send; the exact held error remains owned.
@@ -33,7 +31,6 @@ mod project {
             lock_kind: LockKind,
             wide: bool,
             same_identity: bool,
-            /// The bytes of the file last located.
             held: Vec<u8>,
         }
         impl Port {
@@ -54,14 +51,10 @@ mod project {
                 bytes: text.as_bytes().to_vec(),
             }
         }
-        /// A function file defining `name`, whose one case returns `result`.
         fn function_file(name: &str, result: &str) -> String {
             format!("yamaa: '1.0'\ntype: function\nname: {name}\ndescription: Constant\nparams: []\nreturns: int\nimplementations: {{python: project.constant}}\ntests: [{{id: ordinary, covers: [normal, boundary], args: {{}}, result: {result}}}]\n")
         }
         impl Port {
-            /// The held source the double serves for the file a project names:
-            /// `function.yaml` defines `first`, and `functions/<name>.yaml`
-            /// defines `<name>`.
             fn answer(
                 &mut self,
                 kind: Kind,
@@ -111,7 +104,6 @@ mod project {
                 })
             }
         }
-        /// A file is served when it is located; its capture reads the bytes served.
         impl Resolver for Port {
             type Error = Opaque;
             fn inspect(&mut self, name: Name<'_>) -> Result<Located, Self::Error> {
@@ -214,8 +206,6 @@ mod project {
             assert_eq!(original.allocation.get(), 19);
         }
         /// The bounds of `int` beside a literal outside it (VALUE-5).
-        /// A literal outside int's range: its value as a number and as
-        /// written, and the range (VALUE-5).
         fn overflow(actual: &str) -> [(&'static str, Value); 4] {
             let number = |text: &str| -> Value { yamaa_adapters::json_wire::decode(text).unwrap() };
             [
@@ -465,8 +455,7 @@ mod project {
                 limit: Limits::SPEC_BYTES,
                 actual: Some(Limits::SPEC_BYTES + 1),
             };
-            // Supply the public retained codec-refusal shape directly: native
-            // fixed byte limits normally stop this at the resource reader.
+            // Native fixed byte limits normally stop this at the resource reader.
             rejected.sources[1].error = CaptureFailure::Structural(SourceError::Limit(expected));
             let error = ApplicationError::Project(file_project::Error::Environment(
                 Failure::Rejected(rejected),
@@ -760,11 +749,7 @@ mod project {
         #[test]
         fn actual_engine_failures_project_without_a_second_callback_or_payload_consumption() {
             // Seam: the original payload the invocation holds, which no
-            // replay compares, and the one call it made. The issue each
-            // failure reports, classified, is project_functions.json's
-            // a_classified_live_call_failure_fails_the_call_after_the_input_is_read
-            // and a_live_call_whose_result_its_host_rejects_fails_its_result,
-            // beside the results the engine refuses (FUNC-9).
+            // replay compares, and the one call it made (FUNC-9).
             use yamaa_core::function_invocation::{
                 invoke_project, Argument, FunctionPort, HostError,
             };
@@ -925,11 +910,9 @@ mod project {
 
         struct Capture {
             locks: usize,
-            /// The bytes of the file last located.
             held: Vec<u8>,
         }
         impl Capture {
-            /// The held source the double serves for the file a project names.
             fn answer(
                 &mut self,
                 kind: Kind,
@@ -952,7 +935,6 @@ mod project {
                 }
             }
         }
-        /// A file is served when it is located; its capture reads the bytes served.
         impl Resolver for Capture {
             type Error = std::convert::Infallible;
             fn inspect(&mut self, name: Name<'_>) -> Result<Located, Self::Error> {
@@ -1012,7 +994,6 @@ mod project {
                 "yamaa: '1.0'\ntype: project\nenvironments: {r: {lock: r/renv.lock}}\n"
             })
         }
-        /// The project declares no environment.
         fn without_environment() -> (CapturedEnvironment, Capture) {
             prepare("yamaa: '1.0'\ntype: project\n")
         }
@@ -1028,11 +1009,7 @@ mod project {
         #[test]
         fn classified_host_facts_project_from_the_held_lock_without_reading_it() {
             // Seam: the projection's reads and the held bytes it leaves in
-            // place, which a build's issues do not show. Each finding's row is
-            // project_functions.json's
-            // lock_findings_report_against_the_project_file_that_holds_the_lock,
-            // and the host's version spelling its
-            // a_lock_finding_keeps_the_host_s_version_spelling_without_comparing_versions.
+            // place, which a build's issues do not show.
             let (environment, capture) = environment(true);
             let root = environment.root().source().bytes.as_ptr();
             let lock = environment.lock().unwrap().source.bytes.as_ptr();

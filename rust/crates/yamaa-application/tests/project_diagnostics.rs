@@ -266,7 +266,6 @@ mod project {
                 bindings: 0,
             }
         }
-        /// The declared uv lock each activation verifies, with no captured bytes.
         fn lock() -> Lock<'static> {
             static REFERENCE: std::sync::LazyLock<LockReference> =
                 std::sync::LazyLock::new(|| LockReference {
@@ -293,9 +292,7 @@ mod project {
         #[test]
         fn held_case_failures_project_alike_twice_without_another_call() {
             // Seam: one set of held case failures projected twice, which no
-            // build does. The issues and calls of the build are
-            // project_activation.json's
-            // every_case_of_each_called_function_runs_and_each_mismatch_reports_in_listing_order.
+            // build does.
             let functions = [support::function("first"), support::function("second")];
             let mut port = port();
             let Failure::Tests(failures) =
@@ -314,10 +311,7 @@ mod project {
         #[test]
         fn actual_binding_and_invocation_errors_remain_original_non_send_payloads() {
             // Seam: the original payload each unclassified failure holds,
-            // which no replay compares. The issues of the classified failures
-            // are project_activation.json's
-            // each_called_function_s_binding_failure_reports_at_its_python_callable
-            // and each_case_a_host_exception_fails_reports_the_call_failure_it_held.
+            // which no replay compares.
             let functions = [support::function("first"), support::function("second")];
             let mut port = port();
             port.bindings_fail = true;
@@ -463,10 +457,7 @@ mod project {
         fn authored_float_bits_remain_exact() {
             // Seam: a forged case result whose expected value is the authored
             // zero's other sign, and the bits of the zero the issue holds,
-            // which a case's JSON numbers do not tell apart. The integer and
-            // text values a mismatch keeps are project_activation.json's
-            // a_conformance_failure_keeps_the_extreme_integers_it_compared and
-            // a_conformance_failure_keeps_the_escaped_text_it_compared.
+            // which a case's JSON numbers do not tell apart.
             let float = |value| Value::Float(FiniteFloat::new(value).unwrap());
             let function = Function::admit(
                 Language::Python,
@@ -556,8 +547,6 @@ mod project {
                 })
             }
         }
-        /// The 1.0 specification, prepared against its project as the 1.0
-        /// front end lowers it.
         fn compiled() -> PreparedSpecification {
             let document = spec("SEX", "str", None, false, None);
             let tree = yamaa_core::front_end::v1::spec::lower(&document, None).into_spec();
@@ -708,9 +697,7 @@ mod project {
         use yamaa_core::json::Value;
         use yamaa_core::project_function::Language;
         use yamaa_core::resolver::{self, Captured, File, Located, Name, Resolver};
-        /// The caller-supplied project file.
         const PROJECT: &str = "study/project.yaml";
-        /// The header and lock of a project that lists one function file.
         const LISTING: &str =
             "yamaa: '1.0'\ntype: project\nfunctions: [function.yaml]\nenvironments: {python: {lock: uv.lock}}\n";
         fn source(identity: &str, bytes: &str) -> Source {
@@ -725,7 +712,6 @@ mod project {
             reads: usize,
             wide: bool,
             shape: bool,
-            /// The bytes of the file last located.
             held: Vec<u8>,
         }
         fn port() -> Port {
@@ -739,7 +725,6 @@ mod project {
             }
         }
         impl Port {
-            /// The held source the double serves for the file a project names.
             fn answer(
                 &mut self,
                 kind: Kind,
@@ -766,7 +751,6 @@ mod project {
         })
             }
         }
-        /// A file is served when it is located; its capture reads the bytes served.
         impl Resolver for Port {
             type Error = Rc<()>;
             fn inspect(&mut self, name: Name<'_>) -> Result<Located, Self::Error> {
@@ -871,8 +855,6 @@ mod project {
         fn captured_external_document_ownership_does_not_depend_on_identity_text_equality() {
             // Seam: a function file served under the project file's own identity, which a study's
             // files cannot have.
-            // The function file reports the identity of the project file that
-            // lists it; it is still an external capture.
             let (rejected, _) = rejected(true);
             let issues = admission(&rejected).unwrap();
             let function = issues
@@ -900,8 +882,7 @@ mod project {
         #[test]
         fn root_scalar_issues_keep_arbitrary_integers_without_dependency_reads() {
             // Seam: a held root's scalar findings projected twice, with no
-            // file the root names read. The issue rows are project_files.json's
-            // inline_codelist_integers_outside_the_int_range_fail_in_the_project_before_any_file_is_read.
+            // file the root names read.
             use yamaa_application::project_environment_diagnostics::scalar_root;
             let body = format!("{LISTING}codelists: [{{codelists: [{{id: WIDE, name: Wide, data_type: integer, items: [{{value: 123456789012345678901234567890}}]}}]}}]\n");
             let mut port = port();
@@ -912,7 +893,6 @@ mod project {
             let issues = scalar_root(&root, &findings).unwrap();
             assert_eq!(issues.len(), 1);
             assert_eq!(scalar_root(&root, &findings).unwrap(), issues);
-            // A failed project root names nothing that is read.
             assert_eq!(port.reads, 0);
         }
 
@@ -992,7 +972,6 @@ mod project {
                 assert_eq!(context(issue)["environment_path"], "$");
             }
             assert_eq!(schema_root(&captured).unwrap(), issues);
-            // A failed project root names nothing that is read.
             assert_eq!(port.reads, 0);
         }
 

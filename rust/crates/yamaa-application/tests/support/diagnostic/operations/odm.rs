@@ -1,20 +1,9 @@
 //! The ODM XML reader's operation: one file of the study directory read into
 //! the clinical-item table (`odm_xml::read`).
 //!
-//! `read_odm` reads the study file `source` names, a path relative to the
-//! study directory that need not reach a file, under the read's `options`:
-//! the members of `odm_items::Options` the input writes (`archive_member`,
-//! `max_archive_members`, `max_expanded_bytes` and `max_xml_depth`), and the
-//! default of each other. It returns the one issue a refusal reports, naming
-//! the source by its path as a caller gives it (`odm_xml::Error::issue`), or
-//! none and the table it read. It takes the study a case stages
-//! ([`super::study`]).
-//!
-//! The reader is the `odm` feature's. A build without it compiles the
-//! reader, whose every read fails as the build's missing reader, which
-//! reports no issue and so refuses the input; the replay, which runs the
-//! cases, is built only with the feature (`tests/diagnostics.rs`). Its file
-//! stays declared in every build, so the cases the other seams read
+//! The reader is the `odm` feature's; the replay, which runs the cases, is
+//! built only with the feature (`tests/diagnostics.rs`). Its file stays
+//! declared in every build, so the cases the other seams read
 //! (`replay::cases`) are the same in each.
 use super::{path, rows, study, File, Reported, STUDY};
 use crate::support::diagnostic::{
@@ -56,7 +45,6 @@ pub(super) fn run(operation: &str, input: &Value) -> Option<Reported> {
     })
 }
 
-/// The read's options: each member written, and the default of each other.
 fn options(written: &Value) -> Options {
     let members = closed(
         written,

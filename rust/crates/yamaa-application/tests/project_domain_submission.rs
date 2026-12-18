@@ -34,8 +34,6 @@ mod project {
         /// declares it names its model (SUB-3), which requires the origin's
         /// source (SUB-15).
         const VALID: &str = "yamaa: \"1.0\"\ntype: spec\nmodel: SDTM\ndomain: TEST\nkeys: [ID]\ninput: {SRC: input.csv}\noutput: {path: output.csv, columns: [ID, VALUE]}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n  - name: VALUE\n    type: str\n    derivation: SRC.VALUE\n    submission: {length: 3, origins: [{type: Assigned, source: Sponsor}]}\n";
-        /// One closed CDISC vocabulary, in the order of the data file that
-        /// holds them all (P-VOC-1).
         fn vocabulary(name: &str) -> Vec<String> {
             use yamaa_core::schema::DocumentNode as N;
             let path = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -65,9 +63,7 @@ mod project {
         }
         /// Seam: the roles are read from the closed vocabulary's data file
         /// (P-VOC-1), so each value it lists is checked without a fixture
-        /// case copying the list. SUB-9: every role the data file lists is
-        /// admitted where the specification is read, and any other fails
-        /// there, as `submission.json`'s three refused roles do.
+        /// case copying the list (SUB-9).
         #[test]
         fn a_role_outside_the_nine_fails_where_the_specification_is_read() {
             let study = Study::new();
@@ -82,10 +78,7 @@ mod project {
         }
         /// Seam: the standard names are read from the closed vocabulary's
         /// data file (P-VOC-1), so each value it lists is checked without a
-        /// fixture case copying the list. CT-2: a terminology standard's name
-        /// is one of the standard names the data file lists, refused where
-        /// the project is read, before any document is generated, as
-        /// `submission.json`'s CDISC CT is.
+        /// fixture case copying the list (CT-2).
         #[test]
         fn a_terminology_standard_name_outside_the_vocabulary_fails_where_the_project_is_read() {
             let study = Study::new();
@@ -121,10 +114,9 @@ mod project {
         /// refused one included (CHECK-22), found as substrings. A case
         /// states a report kind's rows whole and a saved file's bytes whole,
         /// and CHECK-23 leaves the order of one column's check rows open,
-        /// so these rows cannot be authored as a case.
-        /// SUB-26: a `str` column's date or time data type is a form each
-        /// present completed value must have; an entry's data type decides
-        /// the rows its where clause selects, and the column's every other row.
+        /// so these rows cannot be authored as a case. SUB-26: an entry's
+        /// data type decides the rows its where clause selects, and the
+        /// column's every other row.
         #[test]
         fn date_and_time_data_types_check_each_completed_value_against_their_form() {
             fn domain(study: &Study, spec: &str, input: &str) -> file_application::Domain {
@@ -144,8 +136,7 @@ mod project {
             }
             const SPEC: &str = "yamaa: \"1.0\"\ntype: spec\nmodel: SDTM\ndomain: LB\nkeys: [ID, LBTESTCD]\ninput: {SRC: input.csv}\noutput: {path: output.csv, report: checks.csv, columns: [ID, LBTESTCD, LBDTC, LBORRES]}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n  - {name: LBTESTCD, type: str}\n  - {name: LBDTC, type: str, derivation: SRC.DTC, submission: {data_type: DTC_TYPE, origins: [{type: Collected, source: Investigator}]}}\n  - {name: LBORRES, type: str, derivation: SRC.RES, submission: {length: 20, origins: [{type: Collected, source: Investigator}], value_level: [{id: ONSET, where: {LBTESTCD: [ONSET]}, data_type: date}]}}\nrows:\n  - id: glucose\n    derivations: {LBTESTCD: \"'GLUC'\"}\n  - id: onset\n    derivations: {LBTESTCD: \"'ONSET'\"}\n";
             let study = Study::new();
-            // The column's type checks every row: a space is not ISO 8601, so
-            // the run fails as `submission.json` records it.
+            // The column's type checks every row: a space is not ISO 8601.
             let mut run = domain(
                 &study,
                 &SPEC.edit("DTC_TYPE", "partialDatetime"),
@@ -161,9 +152,7 @@ mod project {
                 "{checks}"
             );
             fs::remove_file(study.0.join("checks.csv")).unwrap();
-            // An entry's type checks only the rows its where clause selects
-            // (`submission.json`). Every value of its form, and a missing
-            // one, passes and saves.
+            // Every value of its form, and a missing one, passes and saves.
             let mut run = domain(
                 &study,
                 &SPEC.edit("DTC_TYPE", "incompleteDatetime"),
@@ -182,15 +171,14 @@ mod project {
             ] {
                 assert!(checks.contains(row), "{row}\n{checks}");
             }
-            // An entry selects its rows by comparing text, so its where
-            // column must be a declared `str` column (SUB-12): the refusal
-            // of an `int` one is `submission.json`'s.
+            // An entry's where column must be a declared `str` column (SUB-12):
+            // the refusal of an `int` one is `submission.json`'s.
         }
 
         const ROW_CT: &str = "yamaa: \"1.0\"\ntype: spec\nmodel: SDTM\ndomain: LB\nkeys: [ID, LBTESTCD]\ninput: {SRC: input.csv}\noutput: {path: output.csv, columns: [ID, RESULT, LBTESTCD]}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n  - {name: RESULT, type: str, derivation: SRC.VALUE, submission: {origins: [{type: Assigned, source: Sponsor}], codelist: DEFAULT, value_level: [{id: GLUC, where: {LBTESTCD: [GLUC]}, codelist: GLUCOSE}]}}\n  - {name: LBTESTCD, type: str}\nrows:\n  - id: glucose\n    derivations: {LBTESTCD: \"'GLUC'\"}\n  - id: creatinine\n    derivations: {LBTESTCD: \"'CREAT'\"}\n";
         const CT_PROJECT: &str = "yamaa: \"1.0\"\ntype: project\ncodelists:\n  - codelists:\n      - {id: DEFAULT, name: Default values, items: [{value: D}]}\n      - {id: GLUCOSE, name: Glucose values, items: [{value: G}]}\n      - {id: EXT, name: Extended values, extensible: true, items: [{value: X}]}\n      - {id: DICT, name: Dictionary, external: {dictionary: MedDRA, version: '27.1'}}\n";
-        /// Build one specification on the project route; its run calls no
-        /// project function, so the host-functions port is never entered.
+        /// Its run calls no project function, so the host-functions port is
+        /// never entered.
         fn project_domain(path: &str, project_path: &str) -> file_application::Domain {
             let project = yamaa_application::file_application::select(
                 Some(yamaa_core::project_function::Language::Python),
@@ -243,8 +231,6 @@ mod project {
                 panic!("retained exact length bound");
             };
             assert_eq!(maximum.decimal(), bound);
-            // This control tests the formatter's retained observation boundary without
-            // pretending a physical native string can exceed this configured bound.
             let records = [CheckRecord {
                 path: path.into(),
                 code: ConditionCode::VerificationMaxLengthFailed,
@@ -285,9 +271,7 @@ mod project {
             "yamaa: \"1.0\"\ntype: project\nsdtm:\n  specs: [catalog/renamed.yaml]\n";
         /// Seam: the selected project's inventory as values its API returns,
         /// the dataset names it holds and the documents it retained, which
-        /// no issue row, table or saved file states. The build of each
-        /// project and the value its inventory refuses are the
-        /// `the_inventory_...` cases of `submission.json`.
+        /// no issue row, table or saved file states.
         #[test]
         fn inventory_uses_inherited_declared_dataset_names_and_retained_original_metadata_in_both_hosts(
         ) {
@@ -450,8 +434,6 @@ mod project {
             )
             .unwrap()
         }
-        /// The SPEC_PATH, SEVERITY and CONDITION of each violated check row of a
-        /// run's report, in report order.
         fn violated_checks(
             report: &yamaa_adapters::public_table::PublicTable,
         ) -> Vec<(String, String, String)> {
@@ -480,13 +462,12 @@ mod project {
             }
             violated
         }
-        /// Entries over two where columns: one by test code, one by specimen;
-        /// nothing static rules out a glucose urine row.
+        /// Entries over two where columns: nothing static rules out a glucose
+        /// urine row.
         const SELECTED: &str = "yamaa: \"1.0\"\ntype: spec\nmodel: SDTM\ndomain: LB\nkeys: [ID, LBTESTCD]\ninput: {SRC: input.csv}\noutput: {path: output.csv, columns: [ID, LBTESTCD, LBSPEC, RESULT], report: report.csv}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n  - {name: LBTESTCD, type: str}\n  - {name: LBSPEC, type: str, derivation: SRC.SPEC}\n  - name: RESULT\n    type: str\n    derivation: SRC.VALUE\n    submission:\n      origins: [{type: Assigned, source: Sponsor}]\n      value_level:\n        - {id: GLUC, where: {LBTESTCD: [GLUC]}, mandatory: true}\n        - {id: URINE, where: {LBSPEC: [URINE]}, length: 2}\n        - {id: ALB, where: {LBTESTCD: [ALB], LBSPEC: [SERUM]}}\nrows:\n  - id: glucose\n    derivations: {LBTESTCD: \"'GLUC'\"}\n  - id: creatinine\n    derivations: {LBTESTCD: \"'CREAT'\"}\n";
         /// Seam: the refused save of a specification that declares a report
         /// still writes the report (CHECK-22), whose bytes a case would have
-        /// to state whole, and no output. The check that passes and the
-        /// failure naming both entries are `submission.json`'s.
+        /// to state whole, and no output.
         #[test]
         fn a_row_two_entries_select_fails_with_its_keys_and_both_entries() {
             let study = Study::new();
@@ -543,8 +524,8 @@ mod project {
             ] {
                 assert_eq!(report.matches(row).count(), 1, "{report}");
             }
-            // The glucose entry's `mandatory` decides the glucose rows alone
-            // (`submission.json`); its failure refuses the save.
+            // The glucose entry's `mandatory` decides the glucose rows alone;
+            // its failure refuses the save.
             let study = Study::new();
             let mut run = domain(&study, SELECTED, "ID,SPEC,VALUE\n1,SERUM,\n");
             assert!(run.save().is_err());

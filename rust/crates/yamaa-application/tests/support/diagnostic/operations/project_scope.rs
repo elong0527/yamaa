@@ -1,32 +1,11 @@
 //! A project's scope (`project_scope::Project`): the specifications its
-//! sections list, read for the `host` the input names, `python` unless
-//! written, from the study directory's `project` file, and what each
-//! question about them reports.
+//! sections list, read from the study directory's `project` file, and what
+//! each question about them reports.
 //!
-//! `read_project` reports what refuses the project file, and nothing when it
-//! is read. `project_check` reports what a check of the request naming the
-//! `specification` with the project file reports
-//! (`file_application::check_located`), which a project that cannot be read
-//! refuses as `read_project` does; `read_project` takes the same
-//! `specification` unread, so that one case states that both report the
-//! same rows. The others read the project first, which must succeed:
-//! `find_specification` reports what refuses the listed `name` and
-//! `duplicate_names` the names listed twice, each from the project read for
-//! its names alone (`project_scope::Names`), as selecting a specification by
-//! name reads it; `check_findings` a project
-//! check's findings, `plan_refusal` what refuses the run of the `section`'s
-//! scope (every section unless written), `refused_step` what refuses the
-//! step of that plan that runs the listed `name`, and `blocked_consumer`
-//! what the step running `name` reports when the producers that `failed`
-//! names by their listed names have failed, every producer unless written.
-//! A listing that cannot be read has no name, so two questions find it by
-//! its index among every listing, `listed` (section run order, then listing
-//! order): `listing_failure` reports the findings that fail it before its
-//! specification is read, each naming that specification as its source and
-//! entry, as a project check reports a member's findings
-//! (`project_scope::identify`), and `listing_step` what refuses the step of
-//! the whole project's plan that runs it, nothing when no step runs it. Each
-//! takes the study a case stages ([`super::study`]).
+//! `read_project` takes the same `specification` as `project_check` unread, so
+//! that one case states that both report the same rows. A listing that cannot
+//! be read has no name, so two questions find it by its index among every
+//! listing, `listed` (section run order, then listing order).
 use super::{host, path, section, study, File, Reported, STUDY};
 use crate::support::diagnostic::{
     form::Outcome,

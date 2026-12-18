@@ -1,14 +1,6 @@
-//! The readers of the operations the cases name (#3691, #3798). Each reads a
-//! case's `input` as the arguments of one adapters entry point, refusing a
-//! member it does not take, calls it and returns every issue it reports, in
-//! order, or none when it accepts the input, with the output table and run
-//! report it built and the files its save created, changed or removed. A
-//! reader asserts nothing about what it returns: the replay compares that
-//! with the case's authored rows.
-//! A reader may refuse an input whose setup fails, such as a producer named
-//! under `built` that does not build.
-//!
-//! Each module owns its readers and the fixture files its cases are in.
+//! The readers of the operations the cases name (#3691, #3798). A reader
+//! asserts nothing about what it returns: the replay compares that with the
+//! case's authored rows.
 use crate::support::diagnostic::{
     form::{self, Files, Outcome},
     replay::{edit, items, object, text},
@@ -48,14 +40,11 @@ mod project_scope;
 pub struct Reported {
     pub issues: Vec<Diagnostic>,
     pub study: Option<Scratch>,
-    /// The tables the operation built and the files its save created,
-    /// changed or removed.
     pub outcome: Outcome,
 }
 
 type Reader = fn(&str, &Value) -> Option<Reported>;
 
-/// Each module's readers, by the operations it names, and its files.
 const MODULES: [(Reader, &[File]); 6] = [
     (define::run, define::FILES),
     (file_route::run, file_route::FILES),
@@ -65,7 +54,6 @@ const MODULES: [(Reader, &[File]); 6] = [
     (project_scope::run, project_scope::FILES),
 ];
 
-/// What `operation` reports for `input`.
 pub fn run(operation: &str, input: &Value) -> Reported {
     MODULES
         .iter()
@@ -73,30 +61,22 @@ pub fn run(operation: &str, input: &Value) -> Reported {
         .unwrap_or_else(|| panic!("no reader for the operation {operation:?}"))
 }
 
-/// The calls the scripted host-functions port of `operation`, one of
-/// [`host_functions`]'s, received for `input`, and where its run started
-/// reading its study input, in order.
+/// The calls the scripted host-functions port of `operation` received for
+/// `input`, and where its run started reading its study input, in order.
 pub fn calls(operation: &str, input: &Value) -> Vec<String> {
     host_functions::logged(operation, input)
         .unwrap_or_else(|| panic!("{operation:?} runs no scripted host"))
         .1
 }
 
-/// Every fixture file the modules read.
 pub fn files() -> impl Iterator<Item = &'static File> {
     MODULES.iter().flat_map(|(_, files)| files.iter())
 }
 
-/// The members of an input that stage its study directory, which each
-/// reader's own members join.
 const STUDY: [&str; 4] = ["benchmark", "edits", "files", "directories"];
 
 /// A fresh study directory, named canonically, as the engine spells the
-/// paths it reports, holding what the input stages: the files of the
-/// benchmark `benchmark` names, each at its path in the benchmark
-/// (`support::benchmarks::stage`), with the `edits` the input maps it to;
-/// the input's `files` (each relative path and its text), none of them a
-/// file the benchmark stages; and its `directories` (empty ones).
+/// paths it reports, holding what the input stages.
 pub fn study(input: &Value) -> Scratch {
     let study = Scratch::canonical("diagnostics");
     let staged = input.get("benchmark").map_or_else(Vec::new, |name| {
@@ -125,10 +105,9 @@ pub fn study(input: &Value) -> Scratch {
 }
 
 /// Build and save, in order, each specification of `study` that `built`
-/// names, for the `host`, with the project file `environment` names as each
-/// request's environment, if any: each must build without an issue and save.
-/// A reader whose input names `built` calls this before its own call, and so
-/// does a sidecar that repeats that call.
+/// names: each must build without an issue and save. A reader whose input
+/// names `built` calls this before its own call, and so does a sidecar that
+/// repeats that call.
 pub fn build_first(study: &Scratch, built: &[Value], environment: Option<&str>, host: Language) {
     for name in built {
         let built = path(study, text(name));
@@ -146,7 +125,6 @@ pub fn build_first(study: &Scratch, built: &[Value], environment: Option<&str>, 
     }
 }
 
-/// The submission section `name` names: `sdtm`, `adam` or `send`.
 pub fn section(name: &Value) -> Submission {
     match text(name) {
         "sdtm" => Submission::Sdtm,
@@ -166,14 +144,11 @@ fn path(study: &Scratch, name: &str) -> String {
     path
 }
 
-/// Every file of `study` and its bytes, by its path there with forward
-/// slashes.
 pub fn contents(study: &Scratch) -> Files {
     state(study).files
 }
 
-/// A staged study's files and directories, including empty ones, so API
-/// seams retain the original path-existence assertions too.
+/// A staged study's files and directories, including empty ones.
 #[derive(Debug, PartialEq, Eq)]
 pub struct StudyState {
     files: Files,
@@ -206,15 +181,12 @@ pub fn state(study: &Scratch) -> StudyState {
     state
 }
 
-/// The rows of a public table as a case writes them.
 fn rows(table: &PublicTable) -> Vec<Value> {
     form::rows(table.names(), table.rows(), |row, column| {
         cell(table.column(column), row)
     })
 }
 
-/// The value at `row` of `column`, a date read from its days and a datetime
-/// from its seconds.
 fn cell(column: &PublicColumn, row: usize) -> ValueRef<'_> {
     use yamaa_adapters::epoch::{date_from_days, datetime_from_seconds, time_from_seconds};
     let missing = ValueRef::Missing;
@@ -239,7 +211,6 @@ fn cell(column: &PublicColumn, row: usize) -> ValueRef<'_> {
     }
 }
 
-/// The host language the input's `host` names, `python` unless written.
 fn host(input: &Value) -> Language {
     match input.get("host").map(text) {
         None | Some("python") => Language::Python,

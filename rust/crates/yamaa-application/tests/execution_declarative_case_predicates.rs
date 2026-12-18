@@ -4,9 +4,7 @@
 //! declarative output ordering and declarative row intermediates. Their cases
 //! that write files, run one specification and compare what it reports are
 //! cases of `tests/fixtures/diagnostics/declarative_case_predicates.json`
-//! (#3798). The tests here read what the replay does not: benchmarks, the
-//! truth files the installed hosts share, and a Parquet input rendered for
-//! the test.
+//! (#3798).
 mod execution {
     mod declarative_case_predicates {
         //! Independently authored full case reports and unchanged original CSV truth.
@@ -51,7 +49,7 @@ mod execution {
         }
         /// Seams the replay cannot express: the original build route, an
         /// absent output table, the save's return value and unchanged primary
-        /// bytes. Their authored contracts live beside the original fixtures.
+        /// bytes.
         #[test]
         fn refused_case_predicate_domains_have_no_output_and_fail_saves() {
             use std::collections::BTreeSet;
@@ -158,8 +156,7 @@ mod execution {
             }
         }
         /// A seam the replay cannot reach: these benchmarks' own files, run
-        /// by `support::benchmarks::reproduce`. They pin case predicates and
-        /// filtered sources in the bytes they save.
+        /// by `support::benchmarks::reproduce`.
         #[test]
         fn unchanged_original_case_and_filtered_source_truth_passes_in_full() {
             for name in [
@@ -178,10 +175,7 @@ mod execution {
 
         /// A seam the replay cannot reach: the native reader of
         /// `fixtures/case_predicates.json` and its dispositions, which the
-        /// installed Python and R suites read in the same format
-        /// (`tools/staging/stage_specification_inputs.py`). Each case is an
-        /// authored complete report, its findings or saved bytes, which no
-        /// benchmark states.
+        /// installed Python and R suites read in the same format.
         #[test]
         fn independently_authored_installed_host_truth_has_the_same_complete_native_observations() {
             let truth: yamaa_core::json::Value =
@@ -299,11 +293,7 @@ mod execution {
         /// The benchmarks run as they are written, in either language: their
         /// handler counts and findings are the same in both (#3422), but for
         /// an intermediate's absence, which a 1.0 file counts under `absent`
-        /// (D202). The captured truth holds for each benchmark's own
-        /// specification, and the capture's specification text is not
-        /// compared. Each benchmark pins the bytes it saves; what no
-        /// benchmark pins is the handler ledger each run reports, as
-        /// `flag_reference.json` captured it.
+        /// (D202).
         #[test]
         fn six_unchanged_original_positive_documents_match_csv_and_full_handlers() {
             let truth = reference();
@@ -331,11 +321,6 @@ mod execution {
         /// A seam the replay cannot reach: each benchmark's own files, and the
         /// native reader of `flag_reference.json`'s originals, which the
         /// installed Python and R suites also read.
-        /// Each benchmark's `error.yaml` states its first issue, which public
-        /// conformance compares in part; what no benchmark pins is each run's
-        /// complete findings as `flag_reference.json` captured them: the one
-        /// issue, with every context key (`negative-flag-condition`'s `expr`,
-        /// `negative-review-date-text`'s `actual`).
         #[test]
         fn unchanged_negative_originals_retain_complete_semantic_findings() {
             let truth = reference();
@@ -378,8 +363,6 @@ mod execution {
         /// A seam the replay cannot reach: the native reader of
         /// `flag_reference.json`'s witnesses, which the installed Python and R
         /// suites also read.
-        /// The witnesses are authored cases; no benchmark states their
-        /// complete results: findings, handler ledgers and saved bytes.
         #[test]
         fn captured_scope_presence_precedence_and_lazy_named_witnesses_match_full_result() {
             let truth = reference();
@@ -484,8 +467,7 @@ mod execution {
         }
         /// A seam the replay cannot reach: the native reader of
         /// `fixtures/intermediate_key_reference.json`, which the installed
-        /// Python and R suites also read. Each case is an authored complete
-        /// report, its findings or saved bytes, which no benchmark states.
+        /// Python and R suites also read.
         #[test]
         fn independent_original_language_captures_match_all_output_bytes_and_complete_findings() {
             let cases: yamaa_core::json::Value = yamaa_adapters::json_wire::decode(include_str!(
@@ -518,11 +500,7 @@ mod execution {
 
         /// A seam the replay cannot reach: the benchmark
         /// `schema-lookup-padded-expression-key`'s own files, run by
-        /// `support::benchmarks::reproduce`. It selects through a padded
-        /// expression key without a filter, checks clean and saves the bytes
-        /// it states. The twin with an integer filter beside an expression
-        /// key is `declarative_case_predicates.json`'s
-        /// `a_valid_expression_key_filter_selects_and_saves`.
+        /// `support::benchmarks::reproduce`.
         #[test]
         fn a_padded_expression_key_reproduces_its_benchmark() {
             crate::support::benchmarks::reproduce("schema-lookup-padded-expression-key");
@@ -557,9 +535,6 @@ mod execution {
         /// A seam the replay cannot reach: the benchmark's own files, and the
         /// finding its `expected/error.yaml` states, read with
         /// `support::benchmarks::error`.
-        /// The benchmark's own specification and inputs, compared with the
-        /// finding its `error.yaml` states; what no benchmark pins is that the
-        /// finding is the run's only issue, with an empty handler ledger.
         #[test]
         fn unchanged_bad_range_document_preserves_its_single_complete_historical_finding() {
             let f = Fixture::new();
@@ -583,8 +558,6 @@ mod execution {
                     value
                 })
                 .collect::<Vec<_>>();
-            // The one complete finding is what the benchmark's
-            // expected/error.yaml states, in the language it is written in.
             assert_eq!(
                 findings,
                 [crate::support::benchmarks::error(
@@ -651,8 +624,7 @@ mod execution {
             f
         }
         /// A seam the replay cannot reach: the benchmark's own files, run by
-        /// `support::benchmarks::reproduce`. The benchmark states the bytes
-        /// its ordering saves.
+        /// `support::benchmarks::reproduce`.
         #[test]
         fn original_ordering_artifact_matches_immutable_csv_truth() {
             crate::support::benchmarks::reproduce("schema-ordering");
@@ -676,9 +648,6 @@ mod execution {
         /// A seam the replay cannot reach: these benchmarks' own files, and
         /// the issue each one's `expected/error.yaml` states, read with
         /// `support::benchmarks::error`.
-        /// The benchmarks' own specifications, compared with the issue each
-        /// one's `error.yaml` states; what no benchmark pins is that it is the
-        /// run's only issue.
         #[test]
         fn ordering_and_unknown_profile_negatives_keep_registered_first_findings() {
             for name in [
@@ -707,9 +676,8 @@ mod execution {
 
         /// A seam the replay cannot reach: the benchmark's own files, and the
         /// issue its `expected/error.yaml` states, read with
-        /// `support::benchmarks::error`. What no benchmark pins is that it is
-        /// the run's only issue. An ordinal on the fixed ODM schema (INPUT-4)
-        /// is `declarative_case_predicates.json`'s
+        /// `support::benchmarks::error`. An ordinal on the fixed ODM schema
+        /// (INPUT-4) is `declarative_case_predicates.json`'s
         /// `an_ordinal_on_the_fixed_odm_schema_is_refused_before_capture`.
         #[test]
         fn ordinal_collision_and_fixed_odm_schema_have_complete_public_diagnostics() {
@@ -728,7 +696,7 @@ mod execution {
 
         /// A seam the replay cannot reach: a Parquet input the test renders
         /// with `parquet_artifact::render`, bytes a case's text files cannot
-        /// hold. No benchmark declares an ordinal on a Parquet input.
+        /// hold.
         #[test]
         #[cfg(feature = "parquet")]
         fn parquet_records_expose_identical_ordinal_policy_without_changing_stored_fields() {
@@ -753,7 +721,6 @@ columns:
                 ),
                 (b"ID\n", b"ID,POSITION\n"),
             ] {
-                // Known physical input; the expected generated positions above are authored independently.
                 let table = typed_csv::parse(input, &[]).unwrap();
                 let bytes = parquet_artifact::render(&table, &[0]).unwrap();
                 fs::write(fixture.0.join("source.parquet"), bytes).unwrap();
@@ -782,10 +749,6 @@ columns:
         /// A seam the replay cannot reach: the native reader of
         /// `fixtures/row_intermediate_reference.json`, which the installed
         /// Python and R suites also read.
-        /// The two originals copy `schema-lookup-padded-expression-key` and
-        /// `adam-adlb-end-of-treatment`, whose saved bytes their
-        /// `expected/adlb.csv` pins; what no benchmark pins is each run's
-        /// complete handler ledger, and the authored cases' complete reports.
         #[test]
         fn complete_independent_record_contexts_and_unchanged_original() {
             let reference: yamaa_core::json::Value = yamaa_adapters::json_wire::decode(

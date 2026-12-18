@@ -1,10 +1,7 @@
 #![cfg(feature = "yaml")]
 //! Dates read from their declared forms at run time (TIME-22), against the
-//! authored table of `fixtures/date_text_forms.json`: `date_text` reads each
-//! declared form into the collected date text that `impute` completes, a
-//! slashed date in the order of day and month its list names, and refuses
-//! text in no declared form unless `invalid` answers it (COLUMN-10,
-//! COLUMN-14).
+//! authored table of `fixtures/date_text_forms.json`: `date_text` refuses text
+//! in no declared form unless `invalid` answers it (COLUMN-10, COLUMN-14).
 use crate::support::study::{issues, Study};
 use yamaa_adapters::json;
 use yamaa_core::json::Value;
@@ -13,9 +10,6 @@ fn fixture() -> Value {
     yamaa_adapters::json_wire::decode(include_str!("fixtures/date_text_forms.json")).unwrap()
 }
 
-/// `RAW.TEXT` read by `date_text` over `forms` into `DTC`, which `impute`
-/// completes into the date `DT`, a month to its first day; `handler` is
-/// written after the forms.
 fn specification(forms: &Value, handler: &str) -> String {
     let forms = forms
         .as_array()
@@ -45,8 +39,6 @@ fn specification(forms: &Value, handler: &str) -> String {
     )
 }
 
-/// `raw.csv`: one record for each text, its `ID` counting from 1, and a
-/// missing text written as an empty field.
 fn input<'a>(texts: impl IntoIterator<Item = Option<&'a str>>) -> String {
     let mut csv = String::from("ID,TEXT\n");
     for (index, text) in texts.into_iter().enumerate() {
@@ -55,14 +47,9 @@ fn input<'a>(texts: impl IntoIterator<Item = Option<&'a str>>) -> String {
     csv
 }
 
-/// Each declared form reads into the collected date text it denotes, a
-/// slashed date in the order its list declares, and `impute` completes a
-/// month to its first day; a missing text gives missing, counted only where
-/// `impute` reads it (TIME-22, TIME-8).
-///
-/// `adam-adcm-free-text-start-date` pins the month-first readings, the month
-/// completed to its first day and the missing start. No benchmark pins the
-/// day-first order of the `dmy_slash` list or the `impute.missing` count.
+/// A missing text gives missing, counted only where `impute` reads it
+/// (TIME-22, TIME-8). No benchmark pins the day-first order of the `dmy_slash`
+/// list or the `impute.missing` count.
 #[test]
 fn each_declared_form_reads_into_collected_text_that_impute_completes() {
     let fixture = fixture();
@@ -107,13 +94,9 @@ fn each_declared_form_reads_into_collected_text_that_impute_completes() {
     }
 }
 
-/// Text in no declared form, a day outside its month among it, fails at the
-/// `impute` stage with its operation, source, value and record, whichever
-/// slash order the list declares (TIME-22).
-///
-/// `negative-date-text-no-form` pins the refusal of text in no form, with a
-/// list that names neither slash order. No benchmark pins the out-of-range
-/// `29FEB2001`, or either refusal under a list that names a slash order.
+/// Text in no declared form fails at the `impute` stage. No benchmark pins the
+/// out-of-range `29FEB2001`, or either refusal under a list that names a slash
+/// order.
 #[test]
 fn text_in_no_declared_form_fails_with_its_source_value_and_record() {
     let fixture = fixture();
@@ -134,11 +117,9 @@ fn text_in_no_declared_form_fails_with_its_source_value_and_record() {
     }
 }
 
-/// A declared `invalid` answers text in no declared form with its literal,
-/// counted for each record it answers (TIME-22, COLUMN-14).
-///
-/// No benchmark declares `invalid` on a `date_text`, so none pins its answer
-/// or its count.
+/// A declared `invalid` is counted for each record it answers (COLUMN-14). No
+/// benchmark declares `invalid` on a `date_text`, so none pins its answer or
+/// its count.
 #[test]
 fn a_declared_invalid_answers_text_in_no_declared_form() {
     let fixture = fixture();

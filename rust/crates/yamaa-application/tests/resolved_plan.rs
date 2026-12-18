@@ -23,9 +23,6 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
 
-/// Bind one benchmark against the schemas a run decodes before binding: the
-/// fixed ODM fields, or the CSV header with the declared input types.
-/// Binding returns the plan already resolved.
 fn bind(case: &str) -> ResolvedPlan {
     let root = root();
     let case = root.join("benchmarks").join(case);
@@ -111,7 +108,6 @@ fn a_derived_intermediate_resolves_its_donor_plan_as_its_own_region() {
     };
     assert_eq!(&*resolved.column(rrpair).name, "RRPAIR");
     assert_eq!(steps.len(), 15);
-    // AVAL is derived in every template's row phase, DTYPE in the column phase.
     let named = |name: &str| {
         resolved
             .region_columns(yamaa_core::dataset::resolved::RegionId::DATASET)
@@ -178,8 +174,6 @@ fn every_benchmark_node_carries_the_operation_of_its_kind() {
     assert!(resolved_cases > 200, "{resolved_cases} benchmarks bound");
 }
 
-/// Bind one benchmark when its specification prepares and binds against the
-/// headers of CSV inputs or the ODM fields; none otherwise.
 fn try_bind(case: &str) -> Option<ResolvedPlan> {
     let root = root();
     let case = root.join("benchmarks").join(case);

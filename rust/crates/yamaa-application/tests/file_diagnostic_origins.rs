@@ -1,9 +1,7 @@
 #![cfg(feature = "yaml")]
 //! File contracts: diagnostic origins, file application, file entry and file
-//! preparation. The cases a study directory states, with one call and its
-//! issues or saved files, are `tests/fixtures/diagnostics/file_origins.json`'s
-//! (#3778, #3798); the tests left here prove the seams their first comments
-//! name.
+//! preparation. The cases a study directory states are
+//! `tests/fixtures/diagnostics/file_origins.json`'s (#3778, #3798).
 mod file {
     mod diagnostic_origins {
         //! Native index paths resolve only through the exact held composed member IDs.
@@ -15,7 +13,6 @@ mod file {
             fn new() -> Self {
                 let directory = crate::support::Scratch::canonical("diagnostic-origins");
                 fs::create_dir_all(directory.join("parent")).unwrap();
-                // A minimal project, which declares no function.
                 fs::write(
                     directory.join("project.yaml"),
                     "yamaa: \"1.0\"\ntype: project\n",
@@ -109,8 +106,6 @@ mod file {
                 let path = path.replace('\\', "/");
                 path
             }
-            /// Write a minimal project, which declares no function, and return
-            /// the project path a caller passes.
             fn project(&self) -> String {
                 fs::write(
                     self.0.join("project.yaml"),
@@ -151,7 +146,6 @@ mod file {
             let path = study.text("spec.yaml");
             let prepared = crate::support::study::select(&path, None).unwrap();
             let mut run_scope = prepared.run_scope(None);
-            // The first build validates and holds the input's snapshot.
             assert!(prepared
                 .build(
                     &mut run_scope,
@@ -635,7 +629,7 @@ mod file {
             let spec = study.text("spec.yaml");
             let project_file = study.project();
             // At the cardinality boundary ordinary group validation still wins
-            // over the deferred invalid filter; one more group is refused above.
+            // over the deferred invalid filter.
             fs::write(
                 study.0.join("spec.yaml"),
                 format!(
@@ -701,7 +695,7 @@ mod file {
             )
             .unwrap();
             // Both templates independently reach 64 group keys and 1,025 row
-            // derivations, past the former 1,024-column limit (#4773).
+            // derivations (#4773).
             for environment in [None, Some(project_file.as_str())] {
                 let request = || Request {
                     specification: &spec,
@@ -726,9 +720,6 @@ mod file {
             assert!(domain.save().unwrap());
             assert_eq!(fs::read(study.0.join("output.csv")).unwrap(), b"ID\n1\n2\n");
 
-            // Native::project deliberately has no installed host. Exercise the
-            // environment build through the public project service and a host
-            // port that proves this functionless specification never activates.
             let project = yamaa_application::file_application::select(
                 Some(yamaa_core::project_function::Language::Python),
                 yamaa_core::domain_entry::Request {
@@ -847,8 +838,6 @@ mod file {
                 fs::create_dir_all(path.parent().unwrap()).unwrap();
                 fs::write(path, text).unwrap();
             }
-            /// Prepare `root.yaml` without a project, on the route every
-            /// host prepares a request.
             fn select(&self) -> Result<yamaa_application::file_workflow::Selected, SelectionError> {
                 yamaa_application::file_application::select(
                     Some(Language::Python),
@@ -987,8 +976,6 @@ mod file {
                     "unused.csv",
                 ),
             );
-            // The chain contributes origins/schema.yaml, then origins/path.yaml,
-            // then the entry.
             study.write(
                 "origins/path.yaml",
                 &yaml("{P: ../data/p.csv}", "P", "root.csv")
@@ -1298,9 +1285,8 @@ mod file {
             assert_eq!(prepared.capture_reads(), 2);
         }
 
-        /// A caller's resolver over a memory store, whose references are not
-        /// the files' locations. It refuses with `failure` the capture of
-        /// `stale` that holds a reference: the check of that file's snapshot.
+        /// It refuses with `failure` the capture of `stale` that holds a
+        /// reference: the check of that file's snapshot.
         struct Changing {
             store: MemoryResolver,
             stale: &'static str,
@@ -1321,12 +1307,8 @@ mod file {
         /// Seam: a caller's resolver double that refuses a snapshot's
         /// verification.
         ///
-        /// A file that changed or disappeared after it was read, found when
-        /// the entry's snapshots are verified before selection, fails with
-        /// its own condition at the field that declared it, the path as
-        /// written (FILE-10, FILE-7), through a caller's resolver whose
-        /// references are not the files' locations: the project file at
-        /// `environment` and the entry at `specification`.
+        /// A file that changed or disappeared after it was read fails with
+        /// its own condition at the field that declared it (FILE-10, FILE-7).
         #[test]
         fn a_file_changed_before_the_entry_is_verified_fails_at_its_field() {
             let changed = |field: &str, path: &str| {
@@ -1425,22 +1407,18 @@ mod file {
                 let path = path.replace('\\', "/");
                 path
             }
-            /// Write `source` as `entry/spec.yaml` and prepare it on the
-            /// route every host prepares a request.
             fn prepare(&self, source: &str) -> Result<FileSpecification, SelectionError> {
                 fs::write(self.0.join("entry/spec.yaml"), source).unwrap();
                 crate::support::study::select(&self.text("entry/spec.yaml"), None)
             }
         }
         const VALID: &str = "yamaa: \"1.0\"\ntype: spec\ndomain: TEST\nkeys: [ID]\ninput: {SRC: input.csv}\noutput: {path: output.csv, columns: [ID]}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n";
-        /// The report rows of the issues that refuse a preparation.
         fn failure(study: &Study, source: &str) -> Value {
             match study.prepare(source) {
                 Ok(_) => panic!("expected preparation failure"),
                 Err(error) => rejection(&error),
             }
         }
-        /// The report rows of the issues a refused selection reports.
         fn rejection(error: &SelectionError) -> Value {
             Value::Array(crate::support::rows(
                 &yamaa_application::project_application::selection_failure(error),
@@ -1530,7 +1508,6 @@ mod file {
                 VALID.as_bytes()
             );
             assert_eq!(prepared.run().source().path, "../parent/input.csv");
-            // No data file was needed for model preparation or declaration-only checking.
             assert!(yamaa_application::specification_check::issues(prepared.run()).is_empty());
             fs::write(study.0.join("parent/input.csv"), b"ID\n1\n").unwrap();
             let mut run_scope = prepared.run_scope(None);
@@ -1772,8 +1749,7 @@ mod file {
         }
         /// Seam: a symbolic link, which a case does not stage.
         ///
-        /// FILE-8: a linked dictionary fails at its authored field, as a
-        /// missing one or a directory does under FILE-7.
+        /// FILE-8: a linked dictionary fails at its authored field.
         #[cfg(unix)]
         #[test]
         fn dictionary_symlink_failure_names_authored_field_without_host_identity() {

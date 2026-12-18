@@ -1,12 +1,9 @@
 #![cfg(feature = "yaml")]
 //! Execution contracts for completed intermediates that read authored truth:
 //! the benchmarks of named intermediates and their refusals, and the
-//! completed lookup assertions both installed hosts read. The family's other
-//! cases, including the handlers of `adam-adtte-first-ae`'s case branch, are
-//! `fixtures/diagnostics/completed_intermediates.json`.
+//! completed lookup assertions both installed hosts read.
 mod execution {
     mod completed_intermediate_scopes {
-        //! Original committed YAML and independent expected artifacts remain the oracle.
         use std::{fs, path::Path};
         use yamaa_core::domain_entry::Request;
         struct Fixture(crate::support::Scratch);
@@ -95,7 +92,6 @@ mod execution {
     }
 
     mod completed_lookup_assertions {
-        //! Independent completed-row assertion scope, order and whole-record truth.
         use std::fs;
 
         use yamaa_core::diagnostic::Diagnostic;
@@ -117,12 +113,6 @@ mod execution {
         /// compares what the replay's operations do not report: each
         /// verification record of the observations, the empty artifact list,
         /// a second run of each case and a second save.
-        ///
-        /// `negative-verification-lookup-key` refuses an assertion's lookup
-        /// for its key before any record is read. No benchmark runs an
-        /// assertion that reads a lookup, whose `check` issues, run issues,
-        /// handler ledger and verification records the crate fixture's cases
-        /// state whole.
         #[test]
         fn complete_independent_lookup_assertions_keep_declaring_sites_and_prior_records() {
             let truth: yamaa_core::json::Value = yamaa_adapters::json_wire::decode(include_str!(

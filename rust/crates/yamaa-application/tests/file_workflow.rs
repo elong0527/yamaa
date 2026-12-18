@@ -48,7 +48,6 @@ mod file {
                 else {
                     panic!("original unavailable project path")
                 };
-                // Its issue names the path as given (`workflow.json`).
                 assert_eq!(path, &project);
                 assert_eq!(*error, yamaa_adapters::file_resources::Error::Missing);
                 assert_eq!(rejection.retained_sources().len(), 0);
@@ -74,8 +73,6 @@ mod file {
             else {
                 panic!("valid project precedes missing entry")
             };
-            // The missing entry is the caller's own path, named as given; the
-            // captured project stays held.
             assert!(matches!(
                 owner.error(),
                 yamaa_application::file_entry::Error::Caller {
@@ -95,7 +92,6 @@ mod file {
             fn new() -> Self {
                 let path = crate::support::Scratch::canonical("workflow-check");
                 let study = Self(path);
-                // A project that declares no function.
                 study.write("project.yaml", "yamaa: \"1.0\"\ntype: project\n");
                 study
             }
@@ -190,8 +186,6 @@ mod file {
         fn raw_schema_checks_keep_all_findings_and_public_checks_take_the_first_ten_thousand() {
             let study = Study::new();
             let mut source = yaml("{RAW: never-read.csv}", "RAW", "result.csv", false);
-            // Independent unknown root fields are all observed by schema validation.
-            // Payload compilers keep their separate first-invalid-prefix semantics.
             for index in 0..10_001 {
                 source.push_str(&format!("extra_{index:05}: true\n"));
             }
@@ -237,9 +231,6 @@ mod file {
             let study = Study::new();
             study.write("root.yaml", "\u{e9}\n");
             let owner = study.rejected();
-            // The non-ASCII entry fails at its first byte (`workflow.json`), as
-            // do an entry and a project file that are not YAML, at their root;
-            // the held findings outlive the study.
             let rows = preparation_issues(&owner).unwrap();
             assert_eq!(
                 rows,
@@ -284,9 +275,8 @@ mod file {
                 panic!("retained environment rejection")
             };
             // A file the project names that does not exist fails at the
-            // field that names it, naming the path as written, as any file a
-            // run reads does (FUNC-2, FILE-7, FILE-11, #3030 D107;
-            // `workflow.json`).
+            // field that names it, naming the path as written (FUNC-2,
+            // FILE-7, FILE-11, #3030 D107).
             assert_eq!(
                 preparation_issues(&error).unwrap(),
                 crate::support::study::check(
@@ -302,8 +292,6 @@ mod file {
             };
             assert_eq!(owner.capture_reads(), 1); // the project alone
             assert!(!study.0.join("root.yaml").exists());
-            // Files that exist but cannot be read as a lock or as YAML name
-            // their causes (`workflow.json`).
         }
 
         // A unit seam: the typed limit refusal and the owned source failures,
@@ -504,8 +492,6 @@ mod file {
                 let (_, bytes) = owner.captured_sources().next().unwrap();
                 assert_eq!(bytes, raw.as_bytes());
                 let held_bytes = bytes.as_ptr();
-                // The check's row, an engine refusal past the depth limit or
-                // the file's YAML finding at its root, is `workflow.json`'s.
                 let rows = crate::support::study::check(
                     Language::Python,
                     yamaa_core::domain_entry::Request {
@@ -563,8 +549,6 @@ mod file {
             // The project, the entry and its two distinct producers. The
             // producers are neither compiled nor followed to leaf.yaml.
             assert_eq!(project.capture_reads(), 4);
-            // Only the entry's own finding is reported (`workflow.json`), and it
-            // outlives the study.
             let rows = specification_check::issues(project.run());
             fs::remove_dir_all(&study.0).unwrap();
             assert_eq!(specification_check::issues(project.run()), rows);
@@ -592,8 +576,6 @@ mod file {
                     false,
                 ),
             );
-            // The restated type is refused (`workflow.json`), and the rows
-            // outlive the study.
             let error = study.compile_rejection();
             let rows = specification_check::rejected(error.run()).unwrap();
             fs::remove_dir_all(&study.0).unwrap();
@@ -607,7 +589,7 @@ mod file {
         #[test]
         fn a_link_compiles_the_consumers_own_path_and_reads_its_producer_once() {
             // A link supplies types only, so its path may differ from the
-            // producer's output path (`workflow.json`).
+            // producer's output path.
             let study = Study::new();
             study.write(
                 "leaf.yaml",
@@ -647,8 +629,6 @@ mod file {
                 "root.yaml",
                 "yamaa: \"1.0\"\ntype: spec\nparent: parent.yaml\ninput:\n  DM: {schema: producer/dm.yaml}\n",
             );
-            // The parent declares the restated type, which a check and a build
-            // refuse with the same rows (`workflow.json`).
             let error = study.compile_rejection();
             let rows = specification_check::rejected(error.run()).unwrap();
             assert_eq!(
@@ -688,8 +668,6 @@ mod file {
                         .edit("RAW.VALUE", "{function: {name: missing, args: {x: 1}}}")
                 };
                 study.write("leaf.yaml", &leaf);
-                // Neither fails the consumer (`workflow.json`): the producer is
-                // never compiled and its links are never followed.
                 let project = study.prepare();
                 assert_eq!(project.capture_reads(), 3);
             }
@@ -703,8 +681,6 @@ mod file {
                     false,
                 ),
             );
-            // A self link is refused (`workflow.json`) after the project and
-            // the entry are read.
             let error = study.compile_rejection();
             assert_eq!(error.capture_reads(), 2);
         }
@@ -730,7 +706,6 @@ mod file {
                 environment.captured_sources().next().unwrap().1,
                 raw.as_bytes()
             );
-            // Its issue names the path as written (`workflow.json`).
             fs::remove_dir_all(&study.0).unwrap();
             assert_eq!(
                 environment.captured_sources().next().unwrap().1,
@@ -756,7 +731,7 @@ mod file {
                 &yaml("{RAW: never-read.csv}", "RAW", "root.csv", false),
             );
             // The project file holds the lock at `environments.python.lock`,
-            // where its finding is reported (FUNC-3, `workflow.json`).
+            // where its finding is reported (FUNC-3).
             let error = study.rejected();
             let Error::Environment(environment) = &error else {
                 panic!("environment");
@@ -772,8 +747,6 @@ mod file {
                 "root.yaml",
                 "yamaa: \"1.0\"\ntype: spec\nparent: parent/base.yaml\ndomain: CHILD\n",
             );
-            // The parent's schema finding names the parent (`workflow.json`),
-            // and the findings outlive the study.
             let error = study.rejected();
             let rows = preparation_issues(&error).unwrap();
             fs::remove_dir_all(&study.0).unwrap();
@@ -806,7 +779,7 @@ mod file {
             let project = study.prepare();
             // The project, the entry, its parent and the one linked producer
             // with its own parent. The producer's invalid regex is never
-            // compiled (`workflow.json`).
+            // compiled.
             assert_eq!(project.capture_reads(), 5);
             let document = project.run().document();
             for dataset in ["P", "Q"] {
@@ -853,8 +826,6 @@ mod file {
             ));
             assert_eq!(entry.capture_reads(), 2);
             assert_eq!(entry.origin().unwrap().dataset, "P");
-            // A check reports the missing schema at its field
-            // (`workflow.json`); the entry stays held.
             assert!(
                 matches!(preparation_issues(&error), Err(IssueError::Original(original)) if std::ptr::eq(original, &error))
             );
@@ -881,11 +852,8 @@ mod file {
             let original = yaml("{RAW: never-read.csv}", "RAW", "leaf.csv", false)
                 .edit("    label: Reported value\n", "");
             study.write("leaf.yaml", &original);
-            // A producer column without a label is refused at the link
-            // (`workflow.json`).
             let error = study.compile_rejection();
             let rows = specification_check::rejected(error.run()).unwrap();
-            // The project's lock and function file resolve beside it (D8).
             study.write(
                 "project.yaml",
                 "yamaa: \"1.0\"\ntype: project\nfunctions: [python/broken.yaml]\nenvironments: {python: {lock: python/uv.lock}}\n",
@@ -897,7 +865,6 @@ mod file {
             let Error::Environment(environment) = &failure else {
                 panic!("original environment");
             };
-            // project, lock and the broken function file
             assert_eq!(environment.capture_reads(), 3);
             assert_eq!(
                 environment
@@ -907,8 +874,6 @@ mod file {
                     .1,
                 malformed.as_bytes()
             );
-            // The broken function file names its listing and the project
-            // (`workflow.json`).
             fs::remove_dir_all(&study.0).unwrap();
             assert!(error
                 .retained_sources()
@@ -1059,8 +1024,6 @@ mod file {
             };
             assert_eq!(entry.capture_reads(), 2);
             assert!(entry.document().is_none());
-            // The shipped schema's finding is `workflow.json`'s; it outlives the
-            // study, and projecting it again reads nothing more.
             let findings = preparation_issues(&rejection).unwrap();
             drop(study);
             let retained = entry.retained_sources();
@@ -1116,7 +1079,6 @@ mod file {
             assert_eq!(selected.capture_reads(), 2);
             assert!(!study.0.join("never-read.csv").exists());
             assert!(!study.0.join("root.csv").exists());
-            // An independent study source is first created and read after preparation.
             study.write("never-read.csv", "ID,VALUE\n1,alpha\n2,beta\n");
             let mut selected_scope = selected.run_scope(None);
             let selected_attempt =
@@ -1129,7 +1091,6 @@ mod file {
                 &[],
             )
             .unwrap();
-            // The rows the build reads and the save writes are `workflow.json`'s.
             assert!(!study.0.join("root.csv").exists());
             let retained = selected.run();
             fs::remove_dir_all(&study.0).unwrap();
@@ -1223,7 +1184,7 @@ mod file {
             assert_eq!(rejected.capture_reads(), 2);
             assert_eq!(rejected.entry(), "root.yaml");
             // The default project lists no function file, so the call names an
-            // unknown function (FUNC-4, #3030 D8, `workflow.json`).
+            // unknown function (FUNC-4, #3030 D8).
             let rows = yamaa_application::specification_check::rejected(rejected.run()).unwrap();
             fs::remove_dir_all(&study.0).unwrap();
             let held = rejected.retained_sources();
@@ -1260,8 +1221,6 @@ mod file {
                     false,
                 ),
             );
-            // The shipped schema refuses the link (`workflow.json`), and so
-            // does the restated type below.
             let SelectionError::Preparation(error @ Error::Entry(_)) = study.selection_rejection()
             else {
                 panic!("owned original metadata rejection");
@@ -1320,8 +1279,6 @@ mod file {
             assert_eq!(environment.capture_reads(), 1);
             study.write("project.yaml", "yamaa: \"1.0\"\ntype: project\n");
             study.write("root.yaml", "[");
-            // The raw root is refused as `workflow.json` records; its findings
-            // outlive the study.
             let SelectionError::Preparation(root @ Error::Entry(_)) = study.selection_rejection()
             else {
                 panic!("raw root rejection");
@@ -1364,13 +1321,11 @@ mod file {
                 study.write("leaf.yaml", &leaf);
                 if !unlabelled {
                     // A link back to the consumer is a producer fact the consumer
-                    // never compiles or follows, so it fails nothing
-                    // (`workflow.json`).
+                    // never compiles or follows, so it fails nothing.
                     let project = study.prepare();
                     assert_eq!(project.capture_reads(), 3);
                     continue;
                 }
-                // Each unlabelled column refuses the link (`workflow.json`).
                 let SelectionError::Compile(rejected) = study.selection_rejection() else {
                     panic!("whole contract rejection");
                 };
@@ -1402,8 +1357,6 @@ mod file {
             )
             .unwrap();
             assert_eq!(project.capture_reads(), 2); // project + root; no configuration
-                                                    // An empty project path is refused lexically, as the caller's own
-                                                    // path, before anything is captured.
             let refused = yamaa_application::file_application::select(
                 Some(Language::Python),
                 yamaa_core::domain_entry::Request {
@@ -1435,8 +1388,7 @@ mod file {
             let study = Study::new();
             // Nearby project and environment files are deliberately unreadable as
             // YAML. Absence must neither discover them nor convert either into an
-            // empty captured document, so a check reports nothing
-            // (`workflow.json`).
+            // empty captured document, so a check reports nothing.
             study.write("project.yaml", "[");
             study.write("environment.yaml", "[");
             study.write(
@@ -1494,8 +1446,6 @@ mod file {
                 "yamaa: \"1.0\"\ntype: spec\nparent: ../parent/base.yaml\n",
             );
             fs::create_dir_all(study.0.join("parent/input")).unwrap();
-            // A directory, a file and no file at the input's path are
-            // `workflow.json`'s findings; the symbolic link's is checked here.
             for kind in 0..4 {
                 let input = study.0.join("parent/input/unknown");
                 match kind {

@@ -1,4 +1,3 @@
-//! Private typed aggregate observations for independent differential fixtures.
 use super::numeric_syntax::{annotate, ast};
 use super::syntax_spans as spans;
 use yamaa_adapters::json;

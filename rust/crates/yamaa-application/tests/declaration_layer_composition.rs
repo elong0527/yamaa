@@ -2,19 +2,8 @@
 //! Composition of 1.0 specification layers (LAYER-1 to LAYER-10, LAYER-12,
 //! P-CLR-1, P-CLR-2, P-NULL-1).
 //!
-//! A layer's `clear` removes values it inherits before its own fields
-//! compose, YAML null is the missing value and never removes anything, and
-//! the resolved specification keeps the provenance of every value. A layer's
-//! fragments compose after its parent chain and before its own fields, each
-//! fragment read from its own directory.
-//!
 //! What the public check or save of a layered study reports is a case of
-//! `fixtures/diagnostics/layer_composition.json`: a refused null, `clear` or
-//! `include`, a keyed member without its identity, findings named by `id`, a
-//! resolved specification without `output`, the converted
-//! `negative-property-clear`, and the output of a window composed by name.
-//! The tests left here compare the resolved specification, the layer that
-//! declares each value, or the resolved artifact, which no case states.
+//! `fixtures/diagnostics/layer_composition.json`.
 mod declaration {
     mod layer_composition {
         use crate::support::Edit as _;
@@ -51,7 +40,6 @@ mod declaration {
             path.to_str().unwrap().replace('\\', "/")
         }
 
-        /// A path without `.` and `..` steps, without reading the filesystem.
         fn lexical(path: &Path) -> PathBuf {
             let mut result = PathBuf::new();
             for component in path.components() {
@@ -66,9 +54,8 @@ mod declaration {
             result
         }
 
-        /// Files resolved beside their declaring file. A relative path is
-        /// respelled from the entry's directory, so a resolved specification
-        /// shows the base each path took (LAYER-10).
+        /// A relative path is respelled from the entry's directory, so a
+        /// resolved specification shows the base each path took (LAYER-10).
         struct Files;
         impl Resolver for Files {
             type Error = std::io::Error;
@@ -124,8 +111,6 @@ mod declaration {
             }
         }
 
-        /// The 1.0 specification at `identity`, prepared by an engine that
-        /// reads 1.0.
         fn prepare(
             identity: &str,
         ) -> Result<PreparedSpecification, SpecificationError<std::io::Error>> {
@@ -140,7 +125,6 @@ mod declaration {
             }
         }
 
-        /// The resolved specification as JSON.
         fn resolved(prepared: &PreparedSpecification) -> Value {
             specification_value(prepared.resolved()).unwrap().0
         }
@@ -191,7 +175,6 @@ keys: [CODE]
 output: {path: out.csv, columns: [CODE, REASON]}
 "#;
 
-        /// The entry with `clear` and further fields after its header.
         fn entry(clear: &[&str], rest: &str) -> String {
             let mut text = ENTRY.to_string();
             if !clear.is_empty() {
@@ -239,24 +222,19 @@ output: {path: out.csv, columns: [CODE, REASON]}
             let prepared = prepare(&study.path("spec.yaml")).unwrap();
             let spec = resolved(&prepared);
             // An entry of a mapping derivation written bare is named through
-            // its shorthand; the other entry and the answer for a code
-            // without an entry stay.
+            // its shorthand.
             let mapping = at(&spec, "/columns/1/derivation/value/mapping");
             assert_eq!(at(mapping, "/dict"), &json(r#"{"AE":"ADVERSE EVENT"}"#));
             assert_eq!(at(mapping, "/unmapped"), &json(r#""OTHER""#));
-            // A cleared optional field is gone, and a mapping cleared and
-            // written in one layer is replaced instead of merged.
+            // A mapping cleared and written in one layer is replaced instead
+            // of merged.
             let code = at(&spec, "/columns/0").as_object().unwrap();
             assert!(!code.contains_key("label"));
             assert_eq!(code["metadata"], json(r#"{"owner":"study"}"#));
-            // A key of a root mapping no later layer writes is cleared, and
-            // the rest of the mapping is inherited.
             assert_eq!(at(&spec, "/metadata"), &json(r#"{"scope":"organization"}"#));
-            // Composition consumes `parent` and `clear`.
             let root = spec.as_object().unwrap();
             assert!(!root.contains_key("parent") && !root.contains_key("clear"));
             assert_eq!(root["yamaa"], json(r#""1.0""#));
-            // Each value keeps the layer that wrote it.
             let base = study.path("base.yaml");
             let entry = study.path("spec.yaml");
             for (path, layer) in [
@@ -290,7 +268,6 @@ output: {path: out.csv, columns: [CODE, REASON]}
             let entry = |clear: &[&str]| {
                 entry(clear, "").edit("parent: base.yaml", "parent: ../shared/base.yaml")
             };
-            // The inherited `relative_to: entry` reads the study's own file.
             study.write("study/spec.yaml", &entry(&[]));
             let spec = resolved(&prepare(&study.path("study/spec.yaml")).unwrap());
             assert_eq!(at(&spec, "/input/DS/relative_to"), &json(r#""entry""#));
@@ -323,8 +300,6 @@ output: {path: out.csv, columns: [CODE, REASON]}
             assert_eq!(at(mapping, "/unmapped"), &Value::Null);
             assert_eq!(at(mapping, "/source/variable"), &json(r#""DS.CODE""#));
             assert_eq!(at(mapping, "/dict").as_object().unwrap().len(), 3);
-            // `derivation: null` derives missing instead of removing the
-            // inherited derivation.
             assert_eq!(at(&spec, "/columns/0/derivation/value"), &Value::Null);
         }
 
@@ -356,8 +331,6 @@ output: {path: out.csv, columns: [CODE, REASON]}
                 "yamaa: \"1.0\"\ntype: spec\nparent: ../shared/base.yaml\nclear: [columns.CODE.label]\ndomain: TEST\nkeys: [CODE]\n",
             );
             let prepared = prepare(&study.path("study/spec.yaml")).unwrap();
-            // Each location is the written path read from its base's
-            // directory.
             let artifact = resolved_artifact::versioned(&prepared, None, |base, written| {
                 Ok::<_, yamaa_adapters::file_resources::Error>(identity(&lexical(
                     &Path::new(base).parent().unwrap().join(written),
@@ -369,8 +342,6 @@ output: {path: out.csv, columns: [CODE, REASON]}
             };
             let base = study.path("shared/base.yaml");
             let spec = study.path("study/spec.yaml");
-            // The entry records the chain's version, and its model is the
-            // resolved specification, without `parent` or `clear`.
             assert_eq!(entry.language_version, "1.0");
             assert_eq!(entry.layers, [base.clone(), spec.clone()]);
             assert_eq!(entry.specification, resolved(&prepared));
@@ -407,13 +378,11 @@ output: {path: out.csv, columns: [CODE, REASON]}
             ] {
                 assert_eq!(origin(pointer), expected, "the origin of {pointer:?}");
             }
-            // A default names its schema module and no location.
             let (_, line, column, kind) = origin("/output/relative_to");
             assert_eq!(
                 (line, column, kind),
                 (None, None, OriginKind::SchemaDefault)
             );
-            // Every value a layer wrote is located, and no other value is.
             for (pointer, origin) in &entry.origins {
                 let authored = origin.source_kind == OriginKind::Authored;
                 assert_eq!(
@@ -482,16 +451,12 @@ output: {path: out.csv, columns: [CODE, REASON]}
                     ),
                 ]
             );
-            // The artifact reads back as written, naming the language
-            // version and no bundle version.
             let json = artifact.to_json().unwrap();
             assert!(json.contains("\"language_version\":\"1.0\""));
             assert!(!json.contains("schema_version"));
             assert_eq!(ResolvedArtifact::from_json(&json).unwrap(), artifact);
         }
 
-        /// A parent whose `PREV` reads the previous `VAL` in the window
-        /// `VISITS`, and whose `RANK` numbers the rows in the window `OTHER`.
         const WINDOWED: &str = r#"yamaa: "1.0"
 type: spec
 domain: OUT
@@ -510,8 +475,6 @@ columns:
 output: {path: out.csv, columns: [ID, PREV, RANK]}
 "#;
 
-        /// The entry of a layered study: `base.yaml` as its parent, then
-        /// `header`, then its own fields.
         fn including(header: &str, rest: &str) -> String {
             ENTRY.edit(
                 "parent: base.yaml\n",
@@ -526,8 +489,6 @@ output: {path: out.csv, columns: [ID, PREV, RANK]}
         fn fragments_compose_after_the_parent_chain_and_before_their_layer() {
             let study = Study::new();
             study.write("base.yaml", BASE);
-            // The first fragment adds a column and reads the source from its
-            // own directory; the second changes what the first wrote.
             study.write(
                 "shared/first.yaml",
                 "yamaa: \"1.0\"\ntype: spec\ninput:\n  DS: data/ds.csv\ncolumns:\n  \
@@ -598,9 +559,7 @@ output: {path: out.csv, columns: [ID, PREV, RANK]}
         }
 
         /// Seam: the resolved specification's `metadata` once a fragment's
-        /// `clear` applies, which no case states. The same fragment on a base
-        /// without the scope fails in the fragment, the case
-        /// `layer_composition.json::a_fragment_clear_naming_nothing_inherited_fails_in_the_fragment`.
+        /// `clear` applies, which no case states.
         #[test]
         fn a_fragment_clear_applies_to_what_the_layers_before_it_compose() {
             let study = Study::new();
@@ -612,7 +571,6 @@ output: {path: out.csv, columns: [ID, PREV, RANK]}
                 "spec.yaml",
                 &including("include: [shared/unscoped.yaml]\n", ""),
             );
-            // On a base that writes the scope, the fragment clears it.
             study.write("base.yaml", BASE);
             let spec = resolved(&prepare(&study.path("spec.yaml")).unwrap());
             assert_eq!(at(&spec, "/metadata"), &json(r#"{"owner":"base"}"#));
@@ -697,9 +655,7 @@ output: {path: out.csv, columns: [ID, PREV, RANK]}
         }
 
         /// Seam: the composed window definitions the resolved specification
-        /// holds inline, which no case states. What the composed windows
-        /// save is the case
-        /// `layer_composition.json::a_named_window_merged_by_name_saves_every_reference_by_the_final_definition`.
+        /// holds inline, which no case states.
         /// A later definition of an inherited window merges with it by name,
         /// keeping the settings it does not write and the other inherited
         /// windows, and the inherited reference reads the composed definition
@@ -730,10 +686,7 @@ output: {path: out.csv, columns: [ID, PREV, RANK]}
         /// Seam: the resolved specification's `output`, which the parent
         /// contributes, and which no case states.
         /// Requiredness applies to the pruned resolved specification, never to
-        /// one layer (LAYER-12): an entry that omits `output` resolves when its
-        /// parent contributes it. When no layer contributes `output`, the
-        /// resolved specification fails at `output`, the case
-        /// `layer_composition.json::a_resolved_specification_no_layer_gives_output_misses_it_at_the_root`.
+        /// one layer (LAYER-12).
         #[test]
         fn an_entry_that_omits_output_resolves_with_the_output_its_parent_contributes() {
             let study = Study::new();

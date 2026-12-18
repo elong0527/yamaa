@@ -1,5 +1,3 @@
-//! Private typed observations of numeric text, read as text in an expression
-//! field, for independent differential fixtures.
 use super::syntax_spans as spans;
 use yamaa_adapters::json;
 use yamaa_core::expression::{CompiledExpression, Context, NodeKind};
@@ -72,8 +70,6 @@ pub fn observe(expression: &str) -> Value {
     json!({"outcome":outcome})
 }
 
-/// Serialize each tree occurrence once, eliding groups without changing association.
-/// Numbers keep their written spelling, a sign written before one included.
 pub(super) fn ast(compiled: &CompiledExpression, id: usize) -> Value {
     let syntax = compiled.syntax();
     let node = &syntax.nodes()[id];

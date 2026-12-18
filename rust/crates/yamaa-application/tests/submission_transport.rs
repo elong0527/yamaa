@@ -1,13 +1,9 @@
 #![cfg(feature = "yaml")]
 //! Transport benchmarks through the shared Define service.
 //!
-//! Every benchmark whose `benchmark.yaml` declares `define` runs that call over
-//! its independently authored published artifacts. A positive case must hold and
-//! save exactly the bytes of `expected/`; a negative case must fail with the first
-//! issue `expected/error.yaml` asserts and write nothing. The tests that staged a
-//! benchmark, composed it once and compared its issues, its document or its
-//! Dataset-JSON are define cases of `tests/fixtures/diagnostics/shared_define.json`
-//! (#3798); the tests left walk the benchmarks or read saved transport bytes.
+//! The tests that staged a benchmark, composed it once and compared its issues,
+//! its document or its Dataset-JSON are define cases of
+//! `tests/fixtures/diagnostics/shared_define.json` (#3798).
 mod transport {
     use crate::support::Edit as _;
     use std::{
@@ -73,8 +69,6 @@ mod transport {
         value(&document, document.root())
     }
 
-    /// Copy a case without its expected truth, then publish its expected tables
-    /// beside the specification, as the producing domain build saved them.
     fn stage(case: &Path) -> Temp {
         fn copy(from: &Path, to: &Path) {
             for entry in fs::read_dir(from).unwrap() {
@@ -241,9 +235,7 @@ mod transport {
     }
 
     /// Seam: the saved SAS Transport bytes read back through
-    /// `sas_source::parse`, which no reader of the replay calls. The written
-    /// transport files read back through the repository's own SAS Transport
-    /// reader profile as the published values.
+    /// `sas_source::parse`, which no reader of the replay calls.
     #[cfg(feature = "readstat")]
     #[test]
     fn written_transport_files_read_back_through_the_xport_reader() {

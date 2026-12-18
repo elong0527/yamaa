@@ -1,4 +1,3 @@
-//! Project only core-admitted findings from the retained authored arenas.
 use yamaa_adapters::json;
 use yamaa_adapters::{
     specification_source::{CapturedSchema, Source},
@@ -19,9 +18,8 @@ fn value(value: V<'_>) -> Value {
     }
 }
 
-/// The issues of validating `document` against the class `root` names, or
-/// the entry's root class, of the schema closure `modules`: the entry module
-/// first, each include identity spelt as authored.
+/// The schema closure `modules` holds the entry module first, each include
+/// identity spelt as authored.
 pub fn observe(modules: Vec<(String, String)>, document: &str, root: Option<&str>) -> Value {
     let sources = modules
         .into_iter()

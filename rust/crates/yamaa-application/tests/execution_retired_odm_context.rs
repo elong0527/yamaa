@@ -5,18 +5,12 @@
 //! other cases are in `tests/fixtures/diagnostics/`: `odm_source_reads.json`,
 //! `row_derivations.json`, `row_intermediate_operands.json` and
 //! `row_scopes.json` (#3798), the benchmark-copy cases among them, which
-//! stage a benchmark's files (#3875). The tests left here read shared
-//! benchmark or host-fixture truth, or prove the API and observation seams
-//! their comments name.
+//! stage a benchmark's files (#3875).
 mod execution {
     mod retired_odm_context {
         //! Original retired ODM-context operands through the shared public file engine.
         //! Generic source reads keep their ordinary relation semantics; only `odm`
         //! expressions select the fixed eleven-field ODM interpretation.
-        //!
-        //! Its other cases are `odm_source_reads.json`'s (#3798). The two
-        //! tests here stay beside the replay, each for the seam its first
-        //! comment names.
         use std::fs;
         use yamaa_adapters::json;
         use yamaa_application::file_application;
@@ -150,10 +144,6 @@ mod execution {
 
         /// A seam the replay cannot reach: the source table the run's
         /// observations record, which no replay operation reports.
-        /// `schema-odm-item-sample` reads schema names written in capitals
-        /// beside vendor fields. No benchmark states the source table a run
-        /// reports: the eleven schema fields under their own names, the vendor
-        /// field left out.
         #[test]
         fn original_fixed_odm_csv_canonicalizes_only_schema_names_and_ignores_vendor_fields() {
             let fixture = Fixture::new(
@@ -178,10 +168,6 @@ mod execution {
     }
     mod row_count_lookups {
         //! Original row-count verification lookups and declaration ordering.
-        //!
-        //! This stays beside the replay (#3798): its truth is a host-fixture
-        //! family both installed hosts read, and it compares the observations'
-        //! verification records, which no replay operation reports.
         use std::fs;
         use yamaa_application::file_application;
         use yamaa_core::domain_entry::Request;
@@ -275,11 +261,8 @@ mod execution {
         }
     }
     mod row_derivations {
-        //! Its other cases are `row_derivations.json`'s (#3798). This test
-        //! stays a benchmark reader through `support::benchmarks`, which
-        //! checks that benchmark's own authored expected files.
-        /// `sdtm-vs-units` builds its rows through row-template cases and
-        /// numeric branches, and states the CSV it saves.
+        //! This test stays a benchmark reader through `support::benchmarks`,
+        //! which checks that benchmark's own authored expected files.
         #[test]
         fn unchanged_vs_units_benchmark_runs_row_cases_and_numeric_branches() {
             crate::support::benchmarks::reproduce("sdtm-vs-units");
@@ -287,11 +270,6 @@ mod execution {
     }
     mod row_join_keys {
         //! Implicit row joins read raw driver keys; column and named lookups retain their own key scope.
-        //!
-        //! This stays beside the replay (#3798): its truth is a host-fixture
-        //! family both installed hosts read, and it checks each specification
-        //! before and after its inputs exist and runs each case twice, where a
-        //! replay case writes its files once and runs once.
         use std::fs;
 
         use yamaa_core::diagnostic::Diagnostic;
@@ -380,11 +358,9 @@ mod execution {
         }
     }
     mod scoped_windows_checks {
-        //! Its other cases are `row_scopes.json`'s (#3798), including the
-        //! runs of a benchmark's own files, edited or not, which stage the
-        //! benchmark (#3875). The tests here stay as benchmark readers, or as
-        //! a check of the observations' verification record, which no replay
-        //! operation reports.
+        //! The tests here stay as benchmark readers, or as a check of the
+        //! observations' verification record, which no replay operation
+        //! reports.
         use std::fs;
         use yamaa_application::file_application;
         use yamaa_core::domain_entry::Request;
@@ -408,17 +384,11 @@ mod execution {
             }
         }
         /// A benchmark reader (`support::benchmarks::reproduce`).
-        /// `schema-row-count-fractions` states the dataset it saves and its
-        /// report: row counts bounded by share, with and without groups, and
-        /// one at `warning`.
         #[test]
         fn original_row_count_fractions_keep_exact_primary_and_report_bytes() {
             crate::support::benchmarks::reproduce("schema-row-count-fractions");
         }
         /// A benchmark reader (`support::benchmarks::reproduce`).
-        /// Each benchmark builds its rows in its drivers' stored order,
-        /// numbered by a window or a source ordinal where it numbers them, and
-        /// states the CSV it saves.
         #[test]
         fn original_driver_order_and_ordinal_windows_match_unchanged_saved_outputs() {
             for name in [
@@ -436,9 +406,6 @@ mod execution {
         /// The observations' verification record, which no replay operation
         /// reports: the counts its issue display samples beside the ones it
         /// keeps.
-        /// `schema-row-count-fractions` reports a warning row count without
-        /// groups. No benchmark reports a grouped one, whose report keeps
-        /// every group's count while its issue samples them.
         #[test]
         fn grouped_warning_retains_all_counts_in_the_report_and_samples_only_issue_display() {
             let study = Study::new();
@@ -490,9 +457,6 @@ verifications:
         }
 
         /// A benchmark reader (`support::benchmarks::reproduce`).
-        /// Each benchmark filters a row template on a named lookup's state
-        /// after the template's candidate derivations, and states the CSV it
-        /// saves.
         #[test]
         fn original_row_filters_read_named_lookup_state_after_candidate_derivations() {
             for name in ["adam-adqs-missed-visit-locf", "adam-advs-windows"] {
@@ -501,9 +465,6 @@ verifications:
         }
 
         /// A benchmark reader (`support::benchmarks::reproduce`).
-        /// `adam-adae-serious-events` builds rows from a filtered named
-        /// intermediate in its records' stored order, and states the CSV it
-        /// saves.
         #[test]
         fn original_named_intermediate_driver_preserves_filtered_source_order_and_csv_truth() {
             crate::support::benchmarks::reproduce("adam-adae-serious-events");
@@ -511,10 +472,6 @@ verifications:
     }
     mod temporal_arithmetic {
         //! The same authored conformance vectors run through Rust, installed Python and R.
-        //!
-        //! This stays beside the replay (#3798): its truth is a host-fixture
-        //! family both installed hosts read, and it checks each specification
-        //! before its inputs exist, then runs it with them.
         use std::fs;
 
         use yamaa_core::diagnostic::Diagnostic;
@@ -612,10 +569,6 @@ verifications:
     }
     mod typed_intermediate_derivations {
         //! Independent YAML, donor bytes and exact saved truth for per-record aggregates.
-        //!
-        //! These stay beside the replay (#3798): their truth is a host-fixture
-        //! family both installed hosts read, which the second test edits, and
-        //! the first checks each specification before its inputs exist.
         use crate::support::Edit as _;
         use std::fs;
         use yamaa_application::file_application;
@@ -732,10 +685,9 @@ verifications:
         }
 
         /// No benchmark counts `unconvertible` answers, here through donor
-        /// counters three typed derivations deep; the specification edits the
-        /// host fixtures' `nested-conversion-ledger` case. A replacement that
-        /// can never convert is refused before any handler is reached
-        /// (VALUE-24, #5204), so the failure reports no handler count.
+        /// counters three typed derivations deep. A replacement that can never
+        /// convert is refused before any handler is reached (VALUE-24, #5204),
+        /// so the failure reports no handler count.
         #[test]
         fn transitive_nested_conversion_handlers_survive_success_and_failure() {
             let truth: yamaa_core::json::Value = yamaa_adapters::json_wire::decode(include_str!(
@@ -748,7 +700,6 @@ verifications:
                 .iter()
                 .find(|case| case["name"] == "nested-conversion-ledger")
                 .unwrap();
-            // QSV -> FIRST -> MIDDLE -> DEEP crosses several donor counters.
             let specification = case["spec"]
         .as_str()
         .unwrap()

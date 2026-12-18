@@ -2,15 +2,10 @@
 //! Text case: `str_case`'s `proper` mode through a specification (TEXT-5).
 //! The test reads the shared proper-case rows of
 //! `fixtures/text_case_reference.json`, which core's `scalar_sqrt.rs` reads
-//! through `yamaa_core::text_case` too, so both crates prove the same
-//! authored rows, and lays them out by code, one column for each delimiter
-//! list a row declares. The case form reads no shared row table, so this
-//! stays a function; the family's other cases are data in
-//! `tests/fixtures/diagnostics/text_case.json` (#3798), and the API
-//! sidecar `fixtures/migrated_api_contracts.json` holds what their refused
-//! runs return.
-/// `list` as a YAML double-quoted scalar. A list a row declares is
-/// printable ASCII or the tab, which the scalar writes as its escape.
+//! too, so both crates prove the same authored rows. The family's other cases
+//! are data in `tests/fixtures/diagnostics/text_case.json` (#3798).
+/// A list a row declares is printable ASCII or the tab, which the scalar
+/// writes as its escape.
 fn yaml_quoted(list: &str) -> String {
     let mut quoted = String::from('"');
     for scalar in list.chars() {
@@ -32,9 +27,8 @@ fn yaml_quoted(list: &str) -> String {
 /// read.
 #[test]
 fn proper_raises_the_first_scalar_and_each_scalar_after_a_delimiter() {
-    // The shared proper-case rows (TEXT-5), each read in the column
-    // of its list: P0 takes SAS PROPCASE's six delimiters, and each
-    // later column one list that a row declares.
+    // Each row is read in the column of its list: P0 takes SAS PROPCASE's six
+    // delimiters, and each later column one list that a row declares.
     let reference: yamaa_core::json::Value =
         yamaa_adapters::json_wire::decode(include_str!("fixtures/text_case_reference.json"))
             .unwrap();

@@ -35,7 +35,6 @@ mod project {
                 panic!("inline project has no resource authority")
             }
         }
-        /// A project with inline study metadata; these runs call no project function.
         fn environment(extra: &str) -> OwnedEnvironment {
             project_source::prepare(
                 Closures::shipped().unwrap(),
@@ -54,7 +53,6 @@ mod project {
             cached: BTreeMap<String, Arc<[u8]>>,
         }
         impl Study {
-            /// How many files the run read.
             fn reads(&self) -> usize {
                 self.cached.len()
             }
@@ -198,9 +196,7 @@ mod project {
         #[test]
         fn full_codelist_values_and_keys_survive_failed_output_and_repeated_reporting() {
             // Seam: the verification record of the report, built twice from
-            // one attempt, its absent output and the study's reads. The issue
-            // is project_run.json's
-            // a_codelist_failure_keeps_every_value_and_key_and_fails_the_output.
+            // one attempt, its absent output and the study's reads.
             let raw="yamaa: '1.0'\ntype: spec\nmodel: ADaM\ndomain: TEST\nkeys: [ID]\ninput: {SRC: {path: input.csv, types: {ID: int}}}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n  - {name: CODE, type: str, derivation: SRC.CODE, submission: {codelist: SEX, origins: [{type: Assigned}]}}\noutput: {path: output.csv, columns: [ID, CODE]}\n";
             let document =
                 crate::support::specification_run::prepare_as("spec.yaml", raw.as_bytes());
@@ -379,8 +375,7 @@ mod project {
         #[test]
         fn completed_codelist_check_survives_a_later_verification_declaration_failure() {
             // Seam: the verification record of the report and its absent
-            // output. The issue is project_run.json's
-            // a_completed_codelist_check_leaves_a_later_verification_declaration_s_failure_alone.
+            // output.
             let raw="yamaa: '1.0'\ntype: spec\nmodel: ADaM\ndomain: TEST\nkeys: [ID]\ninput: {SRC: {path: input.csv, types: {ID: int}}}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n  - {name: CODE, type: str, derivation: SRC.CODE, submission: {codelist: SEX, origins: [{type: Assigned}]}}\n  - {name: LATE, type: str, derivation: SRC.CODE, verifications: [{matches: {pattern: '('}}]}\noutput: {path: output.csv, columns: [ID, CODE]}\n";
             let document =
                 crate::support::specification_run::prepare_as("spec.yaml", raw.as_bytes());
@@ -449,11 +444,8 @@ mod project {
                 bytes: bytes.to_vec(),
             }
         }
-        /// The project lists three function files and holds the Python lock,
-        /// each path relative to the project file (D8).
         const PROJECT: &[u8] = b"yamaa: '1.0'\ntype: project\nfunctions: [functions/unused.yaml, functions/id.yaml, functions/pair.yaml]\nenvironments: {python: {lock: ../uv.lock}}\n";
-        /// The function files the project lists, by the path it writes: each
-        /// defines one function with its Python callable (FUNC-4, FUNC-8).
+        /// Each defines one function with its Python callable (FUNC-4, FUNC-8).
         const FUNCTIONS: [(&str, &str); 3] = [
             (
                 "functions/unused.yaml",
@@ -504,9 +496,7 @@ tests:
             held: Vec<u8>,
         }
         impl EnvironmentCapture {
-            /// The held source the double serves for the file a project names:
-            /// a listed function file, or the lock. Every path resolves from
-            /// the project file (D8).
+            /// Every path resolves from the project file (D8).
             fn answer(
                 &mut self,
                 kind: Kind,
@@ -533,7 +523,6 @@ tests:
                 }
             }
         }
-        /// A file is served when it is located; its capture reads the bytes served.
         impl Resolver for EnvironmentCapture {
             type Error = std::convert::Infallible;
             fn inspect(&mut self, name: Name<'_>) -> Result<Located, Self::Error> {
@@ -692,7 +681,6 @@ tests:
             inspections: usize,
         }
         impl Study {
-            /// How many files the run read.
             fn reads(&self) -> usize {
                 usize::from(self.captured)
             }
@@ -1122,9 +1110,7 @@ tests:
         #[test]
         fn complete_project_observations_borrow_the_exact_attempt_without_reactivation() {
             // Seam: the observation record of a completed project report and
-            // the snapshot its attempt holds, which no case states. Its
-            // issues, output, saved bytes and calls are
-            // `project_functions.json::a_saved_project_run_publishes_its_output_without_activating_again`.
+            // the snapshot its attempt holds, which no case states.
             let run =
                 PreparedRun::prepare_with_environment(document(Some("id")), environment()).unwrap();
             let (mut activation, mut study) = ports();
@@ -1183,9 +1169,7 @@ tests:
         fn project_reports_hold_original_opaque_and_boundary_failures_and_their_observations() {
             // Seam: the payload a refused report holds, by identity, and the
             // observation record of a classified failure's report, which no
-            // case states. The issues, saved files and calls of each failure
-            // are `project_functions.json`'s binding, case, live call,
-            // interrupt and panic cases.
+            // case states.
             use yamaa_application::{
                 project_function_diagnostics::HostDetails, project_report::Classified,
                 specification_report::Refusal as Error,
@@ -1354,11 +1338,7 @@ tests:
         fn lock_and_conformance_reports_hold_the_original_lock_payload_and_activation_record() {
             // Seam: the lock payload a refused report holds, by identity, and
             // the observation record of a lock or conformance report, which no
-            // case states. Their issues and calls are
-            // `project_functions.json::lock_findings_report_against_the_project_file_that_holds_the_lock`,
-            // `a_host_exception_while_verifying_the_lock_refuses_the_build_opaquely`,
-            // `a_lock_failure_classified_with_no_finding_refuses_the_report` and
-            // `a_case_result_that_differs_fails_conformance_in_the_function_file_that_defines_it`.
+            // case states.
             use yamaa_adapters::project_lock::{Finding, Reason};
             use yamaa_application::{
                 project_report::Classified, specification_report::Refusal as Error,

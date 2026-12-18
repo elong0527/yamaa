@@ -3,9 +3,7 @@
 //! check output validation and compiled model. The tests that write files,
 //! run one specification and compare what it reports are cases of
 //! `tests/fixtures/diagnostics/aggregate_record_operations.json`,
-//! `case_item_order.json` and `check_output_validation.json` (#3798); the
-//! tests left read benchmarks' own files, host-fixture truth, bound plans and
-//! the API results the replay does not state.
+//! `case_item_order.json` and `check_output_validation.json` (#3798).
 
 mod execution {
     mod aggregate_record_operations {
@@ -32,8 +30,7 @@ mod execution {
             }
         }
         /// A seam the replay cannot reach: these benchmarks' own files, run
-        /// by `support::benchmarks::reproduce`. They pin aggregates in the
-        /// bytes they save.
+        /// by `support::benchmarks::reproduce`.
         #[test]
         fn original_public_aggregate_fixtures_preserve_frozen_csv_bytes() {
             for name in [
@@ -54,9 +51,7 @@ mod execution {
         /// A seam the replay cannot reach: these benchmarks' own files, run
         /// by `support::benchmarks::reproduce`. Without row templates the
         /// base input builds every row, so a qualified `between.value` read
-        /// from the base input or from a column builds (#2904). The reads
-        /// of rows that row templates build are the `a_between_value_...`
-        /// cases of `aggregate_record_operations.json`.
+        /// from the base input or from a column builds (#2904).
         #[test]
         fn a_qualified_between_value_of_the_base_input_reproduces_its_benchmarks() {
             for name in [
@@ -75,12 +70,8 @@ mod execution {
             crate::support::benchmarks::reproduce("adam-adsl-treatment");
         }
         /// Seams the replay cannot express: the route a build takes and what
-        /// a save returns. Each case of `aggregate_record_operations.json`
-        /// that builds and reports no issue builds a domain, and one that
-        /// saves writes none of its files before the save, which returns
-        /// `Ok(true)`. A refused case may be refused before a domain exists,
-        /// as the moved tests accepted, but a domain it builds exposes no
-        /// output and fails its save.
+        /// a save returns. A refused case may be refused before a domain
+        /// exists.
         #[test]
         fn aggregate_record_cases_keep_their_build_routes_and_save_results() {
             use crate::support::diagnostic::{operations, replay};
@@ -220,10 +211,9 @@ mod execution {
         //! `check` reports the validation findings that `domain` reaches without
         //! study data, with the same first issue in both host routes, over the
         //! committed negative benchmarks, whose `expected/error.yaml` is the
-        //! oracle. The studies these tests' authors wrote, output declarations
-        //! (#2295), formula qualification and column order, fields written
-        //! empty and the CSV precision, are cases of
-        //! `check_output_validation.json`.
+        //! oracle. Output declarations (#2295), formula qualification and
+        //! column order, fields written empty and the CSV precision are cases
+        //! of `check_output_validation.json`.
         use crate::support::benchmarks;
         use std::{fs, path::Path};
         use yamaa_application::specification_report::Identity;
@@ -269,8 +259,6 @@ mod execution {
             }
         }
 
-        /// Run `check` and `domain` over one staged specification and return the
-        /// first issue each route reports.
         fn first_issues(
             specification: &str,
             example: &str,
@@ -333,10 +321,7 @@ mod execution {
         }
 
         /// A seam the replay cannot reach: a walk of the benchmark corpus, which
-        /// selects the negatives whose first issue comes from `output.*` and
-        /// pins how many there are, then compares each one's first issue in
-        /// `check` and `domain`, in both host routes, with its own
-        /// `expected/error.yaml`.
+        /// selects the negatives whose first issue comes from `output.*`.
         #[test]
         fn check_matches_domain_on_output_validation_benchmarks() {
             let selected = output_validation_benchmarks();
@@ -373,9 +358,6 @@ mod execution {
             }
         }
 
-        /// The partial oracle of `expected/error.yaml`: phase, condition and spec
-        /// paths exactly, the rule when one is written, and every written
-        /// context field.
         fn matches_oracle(
             oracle: &yamaa_core::json::Value,
             issue: &yamaa_core::json::Value,
@@ -400,12 +382,10 @@ mod execution {
                     .is_none_or(|context| subset(context, &issue["context"]))
         }
 
-        /// Validation negatives whose first issue `check` does not report, with
-        /// what decides it. `domain` reaches each of them once it reads or binds
-        /// the inputs. A case joins only when the input itself decides its
-        /// finding: the fields a file stores, whether it exists, or a value its
-        /// records hold, which no declaration states. A case that `check`
-        /// starts to report fails until it leaves this list.
+        /// Validation negatives whose first issue `check` does not report. A
+        /// case joins only when the input itself decides its finding: the
+        /// fields a file stores, whether it exists, or a value its records
+        /// hold, which no declaration states.
         const NOT_REPORTED_BY_CHECK: &[(&str, &str)] = &[
             (
                 "negative-linked-artifact-header",
@@ -446,7 +426,6 @@ mod execution {
             ),
         ];
 
-        /// Validation negatives this harness does not run, with the reason.
         const NOT_BUILT_HERE: [(&str, &str); 23] = [
             (
                 "negative-allowed-values-beside-codelist",
@@ -542,10 +521,8 @@ mod execution {
             ),
         ];
 
-        /// Every committed negative benchmark that conformance runs, with the
-        /// phase of its first issue. A Define benchmark fails in its study's
-        /// composition, which `submission_transport` runs; its domain build
-        /// succeeds.
+        /// A Define benchmark fails in its study's composition, which
+        /// `submission_transport` runs; its domain build succeeds.
         fn negative_benchmarks() -> Vec<(String, String)> {
             let root = benchmarks::path("");
             let mut selected = Vec::new();
@@ -571,13 +548,10 @@ mod execution {
 
         /// A seam the replay cannot reach: a walk of the benchmark corpus, each
         /// committed negative that conformance runs compared with its own
-        /// `expected/error.yaml`. `check` over every committed negative. One
-        /// that fails after validation needs the study's data, so `check`
-        /// reports nothing for it. Every validation negative has the same
-        /// first issue in `check` and `domain`, in both host routes, matching
-        /// `expected/error.yaml`, except the listed ones whose finding binding
-        /// decides from the inputs. Benchmarks run in place, so parents, links
-        /// and relative paths keep their authored meaning.
+        /// `expected/error.yaml`. One that fails after validation needs the
+        /// study's data, so `check` reports nothing for it. Benchmarks run in
+        /// place, so parents, links and relative paths keep their authored
+        /// meaning.
         #[test]
         fn check_matches_domain_on_negative_benchmarks() {
             let selected = negative_benchmarks();
@@ -718,7 +692,7 @@ mod execution {
     }
     mod compiled_model {
         //! Original YAML reaches core compilation; expectations are authored from the
-        //! six unchanged documents, not emitted by a compiler or the legacy plan codec.
+        //! six unchanged documents, not emitted by a compiler.
         use crate::support::table_schema as schema;
         use crate::support::Edit as _;
         use std::{fs, path::PathBuf};
@@ -810,8 +784,6 @@ mod execution {
             .unwrap();
             (document, parents)
         }
-        // Binding returns the resolved plan; its dataset region carries the
-        // bound plan's output, bindings, relations and checks.
         fn output_schema(plan: &ResolvedPlan) -> &TableSchema {
             &plan.region(RegionId::DATASET).output
         }
@@ -822,7 +794,6 @@ mod execution {
                 .map(|column| column.name.as_str())
                 .collect()
         }
-        /// The column-phase bindings, one per binding of the bound plan.
         fn columns(plan: &ResolvedPlan) -> Vec<&slots::Binding> {
             let mut previous = None;
             plan.region_bindings(RegionId::DATASET)
@@ -985,7 +956,6 @@ mod execution {
                 ),
             ]
         }
-        /// The output column types authored from the specification of `name`.
         fn output_types(name: &str) -> Vec<T> {
             match name {
                 "negative-zero-division" => {
@@ -1017,8 +987,6 @@ mod execution {
                 _ => unreachable!(),
             }
         }
-        /// `negative-zero-division` and `negative-integer-overflow`: the last
-        /// column computes its authored expression over the columns it names.
         fn numeric_derivation(name: &str, plan: &ResolvedPlan) {
             let last = columns(plan).last().unwrap().expr;
             let Op::Compute(numeric) = &plan.expr(last).op else {
@@ -1057,10 +1025,7 @@ mod execution {
             };
             assert_eq!(numeric.bindings(), bindings);
         }
-        /// `adam-adlb-ordered-sum`: the grouped template's total is the
-        /// authored SUM over the dataset's own input.
         fn ordered_sum(plan: &ResolvedPlan, template_ids: &[slots::TemplateId]) {
-            // Both templates are driven by the dataset's own input.
             for &template in template_ids {
                 let driver = &plan.template(template).driver;
                 assert_eq!((driver.source.index(), driver.named), (0, None));
@@ -1096,8 +1061,6 @@ mod execution {
                 yamaa_core::expression::ReductionOperand::Value("LB.LBSTRESN".into())
             );
         }
-        /// `schema-window-functions`: the window columns' kinds, in column
-        /// order.
         fn window_kinds(plan: &ResolvedPlan) {
             let kinds = columns(plan)
                 .into_iter()
@@ -1141,8 +1104,6 @@ mod execution {
                 ]
             );
         }
-        /// `schema-lookup`: the two intermediates, their keys, and the
-        /// secondary sources they read.
         fn lookup_intermediates(plan: &ResolvedPlan) {
             let intermediates = intermediates(plan);
             assert_eq!(
@@ -1187,8 +1148,6 @@ mod execution {
                 ["AE", "MEDDRA"]
             );
         }
-        /// `schema-inheritance`: the one source, and the layer that declares
-        /// a column's label and an input's types.
         fn inherited_layers(compiled: &PreparedSpecification, document: &PreparedDocument) {
             assert_eq!(
                 compiled
@@ -1214,10 +1173,8 @@ mod execution {
         fn all_six_original_yaml_documents_compile_against_independent_model_expectations() {
             for (name, schemas, output, keys, templates, checks) in cases() {
                 let (document, parents) = prepare(name, false);
-                // Only YAML parent captures are possible. No study bytes are supplied;
-                // binding receives independently enumerated immutable metadata. The
-                // chain is captured from the entry upward: the compound level names
-                // the organization level.
+                // The chain is captured from the entry upward: the compound level
+                // names the organization level.
                 assert_eq!(
                     parents.reads,
                     if name == "schema-inheritance" {
@@ -1329,7 +1286,6 @@ mod execution {
             let node = raw.field(input, "LB").unwrap();
             assert_eq!(raw.nodes()[node], N::Text("input/lb.xlsx".into()));
             let position = parent.raw().locations[node];
-            // The line the layer writes the input on, after its header.
             let line = std::str::from_utf8(&parent.source().bytes)
                 .unwrap()
                 .lines()
