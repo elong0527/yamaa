@@ -1,9 +1,7 @@
 """Public filesystem qualification with reference imports forbidden.
 
-The eight capture-stage partial reports and private cache/limit/Changed facts
-remain in typed native tests and installed_original_specifications.py. Public
-runs inspect all sources first, so physical missing/directory cases use the
-unchanged inspection truth and retain zero study reads.
+Public runs inspect all sources first, so physical missing/directory cases use
+the unchanged inspection truth and retain zero study reads.
 """
 
 import builtins
@@ -55,7 +53,6 @@ PATHS = TRUTH["lookup_paths"]
 
 
 def paths_of(*paths):
-    """The paths save() returns: absolute, with forward slashes, in order."""
     return [Path(path).resolve().as_posix() for path in paths]
 
 

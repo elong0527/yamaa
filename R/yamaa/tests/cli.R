@@ -1,10 +1,8 @@
 # Installed yamaa_cli(): the command line run as the R host (cli.entries of
-# rust/interface/bindings.yaml). The commands, what they print and their exit
-# statuses are the facade's cli module, which the yamaa binary's own tests
-# cover line by line; this checks the seam the binary cannot reach: the
+# rust/interface/bindings.yaml), at the seam the binary cannot reach: the
 # command runs over this R's engine, so it names this host, writes to R's
 # standard output and standard error, and calls the project functions
-# installed here, which the binary refuses. Python reads the same seam.
+# installed here, which the binary refuses.
 library(yamaa)
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped.
@@ -15,9 +13,8 @@ if (!requireNamespace("jsonlite", quietly = TRUE)) {
 host_fixture_root <- normalizePath("host-fixtures", winslash = "/", mustWork = TRUE)
 source(file.path(host_fixture_root, "assert.R"), local = TRUE)
 
-# yamaa_cli(arguments): its exit status, and what it wrote to standard output,
-# read back as text. Standard error is R's own stream, which the engine writes
-# through REprintf, so a sink does not divert it.
+# Standard error is R's own stream, which the engine writes through REprintf,
+# so a sink does not divert it.
 run <- function(arguments) {
   out <- tempfile("yamaa-cli-out-")
   on.exit(unlink(out))
@@ -62,10 +59,9 @@ for (arguments in list(NA_character_, 1, list("run"), NULL)) {
 }
 cat("arguments must be a character vector without missing values\n")
 
-# The binary refuses this run before it reads data, as unsupported_operation
-# (D110, D123): the R host runs it through base::signif, the installed
-# implementation the base-round study names, verifies the project's renv lock
-# first, and saves the authored bytes.
+# The binary refuses this run as unsupported_operation (D110, D123); the R
+# host runs it through base::signif, verifies the project's renv lock first,
+# and saves the authored bytes.
 root <- tempfile("yamaa-cli-")
 dir.create(root)
 stopifnot("the authored study is copied" = file.copy("project-base/base-round", root, recursive = TRUE))
@@ -90,9 +86,8 @@ expect_identical(bytes(output), bytes(file.path(study, "expected/test.csv")),
   "the project run saves the authored bytes")
 cat("a run calls the project functions installed here\n")
 
-# base::signif, wrapped to print on every call, as a project function may:
-# while the command runs, R's standard output is standard error, so what the
-# function prints leaves the JSON document on standard output whole.
+# While the command runs, R's standard output is standard error, so what a
+# project function prints leaves the JSON document on standard output whole.
 unlink(output)
 capabilities <- yamaa:::.yamaa_locked_host_capabilities()
 printing <- function(call, parameters) {
@@ -104,7 +99,6 @@ printing <- function(call, parameters) {
     invoke(arguments)
   })
 }
-# A message sink receives R's standard error, the function's printing among it.
 errors <- tempfile("yamaa-cli-err-")
 connection <- file(errors, "w")
 sink(connection, type = "message")

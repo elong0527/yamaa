@@ -1,5 +1,5 @@
 # Installed yamaa_read_odm: the clinical-item table and its refusals. The
-# reader's complete suite is native (odm_xml.rs); Python reads the same truth.
+# reader's complete suite is native (odm_xml.rs).
 library(yamaa)
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped.

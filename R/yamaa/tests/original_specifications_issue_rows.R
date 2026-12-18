@@ -2,8 +2,7 @@
 # admission, predicate suggestions, intermediate dependencies and row
 # drivers, unknown references, row-count lookups, baseline window types, row
 # join keys and key expressions. Each case's check and run equal its authored
-# issue rows on two attempts, and its output or refusal equals the truth;
-# Python reads the same cases.
+# issue rows on two attempts, and its output or refusal equals the truth.
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped before it changes anything.
 if (!requireNamespace("jsonlite", quietly = TRUE)) {
@@ -17,7 +16,6 @@ restore_path <- without_python()
 library(yamaa)
 source(file.path(host_fixture_root,"original.R"),local=TRUE)
 
-# A case directory holding its specification, and its inputs where `inputs`.
 # Row-count lookups name the specification by its normalized path.
 new_case <- function(family, truth, inputs = TRUE) {
   directory <- tempfile(paste0(gsub("_","-",family),"-")); dir.create(directory)
@@ -26,12 +24,10 @@ new_case <- function(family, truth, inputs = TRUE) {
   writeBin(charToRaw(truth$specification),file.path(directory,"spec.yaml"))
   directory
 }
-# A case without output: no output, a refused save and nothing written.
 expect_refused_run <- function(result, path, label) {
   stopifnot_case(label,"a refused run has no output"=is.null(result$output),"its save is refused"=save_refused(result),
     "nothing is written"=!file.exists(path))
 }
-# A case with output: its save writes the authored CSV.
 expect_saved_csv <- function(result, path, csv, label) {
   stopifnot_case(label,"the run saves"=saved(result))
   expect_identical(rawfile(path),charToRaw(csv),paste(label,"saves the authored CSV"))
@@ -65,9 +61,7 @@ local({
 })
 
 # Predicate suggestions, row drivers, row-count lookups and baseline window
-# types differ only in their truth: each case's inputs exist, and its check
-# and run issues, saved CSV or refusal, and for row-count lookups its
-# verifications and handler counts, equal the truth on two attempts.
+# types differ only in their truth.
 paired <- c(
   predicate_suggestions="original predicate qualified suggestions preserve unknown names and paired output",
   intermediate_row_drivers="source-only named row drivers preserve record order and governed lookup keys",

@@ -3,8 +3,6 @@
 # the object's paths still name the files they were compiled from and every one
 # is unchanged, and compiles again otherwise, so no run is stale and none runs a
 # study the paths no longer name (#3069). Inputs are read afresh by every run.
-# Inputs and truth come from the shared plan-reuse host fixtures, which Python
-# reads too.
 library(yamaa)
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped.
@@ -67,7 +65,6 @@ refused <- function(code) inherits(tryCatch({ force(code); NULL }, yamaa_error =
 # (assert.R): a truth row names its file relative to the study's directory,
 # `root`; a location names it by its absolute path (P-ISSUE-1).
 
-# Run `spec` on one study's input and check its saved output or its issues.
 spec_path <- file.path(root, "spec.yaml")
 run_study <- function(spec, study) {
   write_text(file.path(root, "input.csv"), study$input_csv)
@@ -152,7 +149,6 @@ qualify_changed_function_contract <- function() {
   restored <- spec$run()
   stopifnot("the restored contract compiles again" = compiled(restored),
     "it saves the authored CSV" = identical(saved(restored), expected))
-  # The project file changes: every plan it holds compiles again.
   project <- file.path(case, "project.yaml")
   write_text(project, paste0(read_text(project), "# reviewed\n"))
   stopifnot("a changed project file compiles again" = compiled(spec$run()),
@@ -192,15 +188,12 @@ qualify_project <- function() {
   }
   expect_identical(saved(), "USUBJID,AGE\nS1,30\nS2,41\n", "the first project run")
   expect_identical(saved(), "USUBJID,AGE\nS1,30\nS2,41\n", "the second project run")
-  # Each run reads the inputs afresh.
   write_text(file.path(study, "raw", "dm.csv"), "USUBJID,AGE\nS1,31\nS2,41\n")
   expect_identical(saved(), "USUBJID,AGE\nS1,31\nS2,41\n", "a project run reads a changed input")
-  # A changed specification runs as changed.
   write_text(file.path(study, "adam", "adsl.yaml"),
     sub("[USUBJID, AGE]}", "[AGE, USUBJID]}", adsl, fixed = TRUE))
   expect_identical(saved(), "AGE,USUBJID\n31,S1\n41,S2\n", "a project run of a changed specification")
   expect_identical(saved(), "AGE,USUBJID\n31,S1\n41,S2\n", "the next run of the changed specification")
-  # A spec object of the project keeps its own plan.
   spec <- project$spec("DM")
   expect_identical(c(compiled(spec$run()), compiled(spec$run())), c(TRUE, FALSE),
     "a project's spec object compiles once")
@@ -212,8 +205,7 @@ plain <- paste0('yamaa: "1.0"\ntype: spec\ndomain: TEST\nkeys: [ID]\n',
   "input: {SRC: {path: input.csv, types: {ID: int}}}\n",
   "output: {path: out.csv, columns: [ID]}\n",
   "columns:\n  - {name: ID, type: int, label: Identifier, derivation: SRC.ID}\n")
-# Studies A and B with the same file names; B has one more row. A section
-# lists only specifications of its model (SUB-3).
+# Studies A and B with the same file names; B has one more row.
 studies <- function(where) {
   for (name in c("a", "b")) {
     rows <- if (name == "a") "ID\n1\n2\n" else "ID\n1\n2\n3\n"
@@ -312,7 +304,6 @@ qualify_serialization <- function() {
       "its next run reuses the plan" = identical(plan_of(restored$spec$run()), "reused"),
       "its project builds the one row" = nrow(restored$project$run()[["DM"]]$output) == 1L)
   }
-  # The original keeps its own plan.
   stopifnot("the original keeps its plan" = identical(plan_of(spec$run()), "reused"))
   cat("restored objects start with nothing kept\n")
 }

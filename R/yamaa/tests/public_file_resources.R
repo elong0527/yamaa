@@ -111,7 +111,6 @@ failed <- function(actual,expected,case,label) {
   }
 }
 
-# Original capture-stage partial/cache reports remain unchanged in typed tests.
 # These eight physical configurations exercise public all-source preflight.
 for(i in seq_len(nrow(capture))) {
   row <- capture[i,,drop=FALSE]

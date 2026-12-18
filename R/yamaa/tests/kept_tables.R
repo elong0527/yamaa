@@ -2,13 +2,7 @@
 # table from Rust on its first read and answers later reads with that data
 # frame, until a method of the result runs. The seam no shared reader
 # reaches is whether a read reaches the native call, so each case counts the
-# calls of the native functions it reads through, each replaced in the
-# namespace by one that counts and calls it. A table converts once per
-# result; status reads every time; a refused save starts the memo again for
-# the result and the members made from it; a streamed run's output is a fresh
-# stream on each read and its status advances with the stream; and a run
-# restored by readRDS refuses each table as expired rather than answering
-# from what the original kept.
+# calls of the native functions it reads through.
 library(yamaa)
 # The truth is JSON, which jsonlite reads, and the streamed output is read
 # with arrow, both suggested packages: where one is not installed, the file is
@@ -23,9 +17,8 @@ source(file.path(host_fixture_root, "assert.R"), local = TRUE)
 lifetime <- read_host_fixture(host_fixture_root, "interface")$lifetime
 streaming <- read_host_fixture(host_fixture_root, "streaming")
 
-# A new directory holding the lifetime study, or with `records` the large
-# streaming study, whose IDs count from 1 and whose names are the prefix and
-# the ID.
+# A new directory holding the lifetime study, or with `records` the streaming
+# study, whose IDs count from 1 and whose names are the prefix and the ID.
 study <- function(records = NULL) {
   root <- tempfile("yamaa-kept-")
   dir.create(root)
@@ -41,8 +34,6 @@ study <- function(records = NULL) {
   }
   root
 }
-# Run `code` with each native function named in `natives` counting its
-# calls, and return the counts by name.
 counted <- function(natives, code) {
   calls <- setNames(integer(length(natives)), natives)
   namespace <- asNamespace("yamaa")
@@ -58,9 +49,7 @@ counted <- function(natives, code) {
   wrapped(1L)
   calls
 }
-# The value of the binding `name` of `object`, as `object$name` reads it.
 read <- function(object, name) get(name, envir = object, inherits = FALSE)
-# The message of the yamaa_error `code` signals, or NA when it signals none.
 refusal <- function(code) tryCatch({ code; NA_character_ }, yamaa_error = conditionMessage)
 
 check_once <- function() {
@@ -116,18 +105,15 @@ check_refused_save <- function() {
   # entry and source (rules/profiles/project.md), which a member's do not.
   output <- list(path = "output.csv")
   listed <- list(entry = "spec.yaml", path = "output.csv", source = "spec.yaml")
-  # Each result, the objects that read its issues (a project run and the
-  # member made from it share its memo), the context each names for the
-  # refused save, and the native function each reads.
+  # A project run and the member made from it share its memo.
   cases <- list(
     list(label = "a run", result = run, readers = list(run), contexts = list(output),
       natives = ".native_run_issues"),
     list(label = "a project run and its member", result = project_run,
       readers = list(project_run, project_run[["TEST"]]), contexts = list(listed, output),
       natives = c(".native_project_run_issues", ".native_project_run_member_issues")))
-  # The issues each reader answers with, each context decoded, and a
-  # specification it names as the file name, which is all a test can author
-  # of the path the engine spells.
+  # A specification an issue names is compared as the file name, which is all
+  # a test can author of the path the engine spells.
   issues <- function(readers) lapply(readers, function(reader) {
     frame <- reader$issues
     list(phase = frame$phase, condition = frame$condition, rule = frame$rule,

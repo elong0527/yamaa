@@ -1,8 +1,6 @@
 """Public controls for the installed YAML parser: compact flow verifications
 (#2196) and raw NUL refusal (#3125).
-
-The cases and their expected results are the `compact-yaml` family of the
-shared host truth, which the R `compact_yaml` suite reads too.
+The cases are the `compact-yaml` family of the shared host truth.
 """
 
 import tempfile

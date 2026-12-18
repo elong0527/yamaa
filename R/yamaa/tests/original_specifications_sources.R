@@ -1,7 +1,7 @@
 # Installed original specifications, source family: raw source filters and
 # record positions, independent source selection and completed-row selected
 # assertions, against exact records, findings, handler ledgers, reads and
-# retained saved bytes. Python reads the same truth.
+# retained saved bytes.
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped before it changes anything.
 if (!requireNamespace("jsonlite", quietly = TRUE)) {
@@ -55,9 +55,6 @@ local({
   cat("public raw source filter retains multiline record positions and internal presentation order with independent exact cached CSV twice without Python passed\n")
 })
 
-# Run one source-selection or completed-assertion case of `label`'s truth:
-# its check and run findings, handler ledger, reads and, for a case with
-# output, its typed cells and exact saved bytes after `changed` changes.
 run_selection_case <- function(label, truth, attempt, changed, normalize = FALSE) {
   where <- sprintf("the %s case %s, attempt %d",label,truth$directory,attempt)
   directory <- tempfile("yamaa-source-selection-");dir.create(directory)

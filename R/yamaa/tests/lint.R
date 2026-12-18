@@ -1,9 +1,6 @@
-# Installed yamaa_lint: the P-LINT-2 table, fixes, a partial restatement of an
-# inherited mapping and values restated as they are inherited, which read the
-# parent layer, a layer's pruned declarations and a project's uncalled
-# function, which resolve what a file names, and refusals. The lint's
-# complete suite is native (the adapters' and the facade's lint tests); Python
-# reads the same truth.
+# Installed yamaa_lint: the P-LINT-2 table, fixes, findings that read the
+# parent layer or resolve what a file names, and refusals. The lint's complete
+# suite is native (the adapters' and the facade's lint tests).
 library(yamaa)
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped.
@@ -82,12 +79,9 @@ expect_identical(read_text(path), truth[["fixed_yaml"]], "fix writes the proved 
 check_table(yamaa_lint(path), truth[["fixed_rows"]], "lint after fix")
 cat("fix rewrites the file and lists what remains\n")
 
-# A layer that restates its parent's row template without one derivation, one
-# that writes values as it inherits them, one that writes declarations its
-# resolved specification prunes, and a project that lists a function its
-# specification does not call: the findings read the files the linted file
-# names, and fix leaves the file as written. The window_tie cases, windows
-# whose terms leave out a declared key, have no fix either.
+# Layered findings read the files the linted file names, and fix leaves the
+# file as written. The window_tie cases, windows whose terms leave out a
+# declared key, have no fix either.
 layered <- c("partial_restatement", "restated_inherited_value", "unused_declaration", "uncalled_function",
   "window_tie", "window_tie_declared_keys", "window_tie_templates")
 for (key in layered) {

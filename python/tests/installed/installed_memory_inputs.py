@@ -212,7 +212,6 @@ class MemoryInputs(unittest.TestCase):
         runs += [("polars", case) for case in truth["cases"] if "csv" in case]
         for library, case in runs:
             with self.subTest(case=case["name"], frame=library):
-                # A case that declares its own specification runs it.
                 path.write_text(
                     case.get("specification", truth["specification"]), encoding="utf-8"
                 )

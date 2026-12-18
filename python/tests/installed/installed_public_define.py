@@ -86,7 +86,6 @@ class PublicDefine(unittest.TestCase):
         return document
 
     def metadata_only(self, directory):
-        """Compose Define-XML alone: the section no longer asks for Dataset-JSON."""
         self.edit_project(directory, lambda document: document["sdtm"].pop("transport"))
 
     def call(self, directory, created=TRUTH["created"], section="sdtm"):
@@ -550,8 +549,6 @@ class PublicDefine(unittest.TestCase):
                         xml.xpath("//o:ExternalCodeList/@Dictionary", namespaces=NS),
                         ["MedDRA"],
                     )
-                    # The dictionary-derived term is a synonym of the reported
-                    # term.
                     self.assertEqual(
                         xml.xpath(
                             "//o:ItemRef[@ItemOID='IT.AE.AEDECOD']/@Role", namespaces=NS
@@ -575,9 +572,7 @@ class PublicDefine(unittest.TestCase):
                         ),
                         ["partialDatetime"],
                     )
-                    # Each column's role, whether it is mandatory, and its
-                    # origin: type, source and document references. The
-                    # investigator collects the result and its date-time, and
+                    # The investigator collects the result and its date-time, and
                     # under Other each references the annotated form with no
                     # page. EPOCH is a permissible timing variable the sponsor
                     # derives from the subject's elements.
@@ -904,9 +899,9 @@ class PublicDefine(unittest.TestCase):
         define_sentinel.write_bytes(b"original Define sentinel")
         names = sorted(path.name for path in directory.iterdir())
         result = self.call(directory)
-        # The shared truth's row, which R compares too. Its context names the
-        # two files by their absolute paths, so it is compared by the file
-        # name both writers would write.
+        # The shared truth's row. Its context names the two files by their
+        # absolute paths, so it is compared by the file name both writers
+        # would write.
         expected = dict(TRUTH["transport_name_collision_issue"])
         shared = expected.pop("context_names")
         expected["file"] = (directory.resolve() / expected["file"]).as_posix()

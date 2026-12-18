@@ -1,8 +1,5 @@
 # Installed yamaa_conditions(): the condition catalogue as a data frame
-# (#3700). The facade's own tests check each entry against the registry;
-# Python and the command line read the same truth: every condition in name
-# order, and the authored rows whole, a list as a list-column cell holding a
-# character vector and a missing cell as NA.
+# (#3700), every condition in name order.
 library(yamaa)
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped.

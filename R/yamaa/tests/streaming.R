@@ -2,14 +2,9 @@
 # returns its output as an Arrow C stream, an external pointer of class
 # nanoarrow_array_stream, which produces the output as a reader pulls it, one
 # batch per pull; the run's other fields give its result once that stream has
-# ended, and run it whole when nobody has started to read it. The truth is
-# the shared streaming family: the rows and saved CSV of a study of every
-# column type, the batches of a 70,000-record study under the engine's
-# 65,536-record batches, and the texts of a cancelled streamed run. A
-# streamed output also equals the whole-table output of the same
-# specification. The end states are #3697's mid-stream row: a reader released
-# after its first batch and a project function's interrupt cancel the run,
-# which then has no result and publishes nothing.
+# ended, and run it whole when nobody has started to read it. A reader
+# released after its first batch and a project function's interrupt cancel
+# the run, which then has no result and publishes nothing.
 library(yamaa)
 # The truth is JSON, which jsonlite reads, and the stream is read with arrow,
 # both suggested packages: where one is not installed, the file is skipped.
@@ -41,7 +36,6 @@ study <- function(records = NULL) {
   }
   root
 }
-# A time's canonical text (VALUE-17) from its seconds since midnight.
 clock <- function(time) {
   seconds <- as.numeric(time, units = "secs")
   ifelse(is.na(seconds), NA_character_,
@@ -59,7 +53,6 @@ plain <- function(frame) {
     H = clock(frame$H)
   )
 }
-# The truth's rows as plain values.
 expected <- function() {
   cell <- function(row, column) if (is.null(row[[column]])) NA_character_ else row[[column]]
   list(
@@ -71,9 +64,7 @@ expected <- function() {
     H = vapply(truth$rows, cell, character(1L), column = "H")
   )
 }
-# Read a run's output stream to its end with arrow.
 read_stream <- function(stream) as.data.frame(arrow::RecordBatchReader$import_from_c(stream)$read_table())
-# The message of the yamaa_error `code` signals.
 refusal <- function(code) {
   seen <- tryCatch({ code; NULL }, yamaa_error = identity)
   if (is.null(seen)) return(NA_character_)

@@ -1,15 +1,8 @@
 # Project-run and project-function issue parity through the public R API.
-# Each case of the shared project-parity truth writes its files, makes one
-# call and compares every issue row it returns with the authored rows, all
-# twelve columns of D28 (#3030): the issues of a project check, a listed
-# specification's issues in a project run, the run of a specification the
-# project names, or a submission. A case that makes several calls on its
-# files lists each with its rows under calls. A case
+# Each case of the shared project-parity truth compares every issue row it
+# returns with the authored rows, all twelve columns of D28 (#3030). A case
 # whose files or rows depend on the host language names them under
-# host_files and under issues by language. {root} stands for the directory
-# the case is written in, normalized with forward slashes, and {version} for
-# the installed yamaa version. Python's installed_project_parity.py checks
-# the same truth.
+# host_files and under issues by language.
 library(yamaa)
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped.
@@ -23,7 +16,6 @@ source(file.path(host_fixture_root, "assert.R"), local = TRUE)
 truth <- read_host_fixture(host_fixture_root, "project-parity")
 host <- "r"
 
-# The issues the case's call returns.
 issues_of <- function(call, root) {
   path <- file.path(root, call$path)
   switch(call$operation,

@@ -1,10 +1,7 @@
 """Installed yamaa.info(): what the engine is and where it runs (D41).
 
-The facade's own tests cover each field (the info tests of the yamaa crate);
-this checks what the installed host returns for the shared truth, which R
-reads too. `info()` and a selftest's `info` are one construction in the
-binding, so they are equal; the selftest suite compares that record with the
-facts it derives from this interpreter.
+`info()` and a selftest's `info` are one construction in the binding, so they
+are equal.
 """
 
 import inspect

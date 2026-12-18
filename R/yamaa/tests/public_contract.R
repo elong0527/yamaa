@@ -1,4 +1,4 @@
-# Installed public API contracts; inputs and exact truth are independently authored.
+# Installed public API contracts.
 library(yamaa)
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped.
@@ -13,9 +13,8 @@ source(file.path(host_fixture_root,"reader.R"),local=TRUE)
 source(file.path(host_fixture_root,"assert.R"),local=TRUE)
 host_truth <- read_host_fixture(host_fixture_root,"public-contract")
 messages <- host_truth[["messages"]]
-# D39's error text the fixture authors under `key`, naming the path given
-# and `file`, the file its first issue is located in, as its location names
-# it (printed_file()).
+# D39's error text the fixture authors under `key`, naming the path given and
+# the file its first issue is located in.
 error_text <- function(key, path = NULL, file = NULL) {
   text <- messages[[key]]
   if (!is.null(file)) text <- sub("{file}", file, text, fixed = TRUE)
@@ -78,7 +77,6 @@ check_issues <- function(frame) {
       all(vapply(frame$operand_route, function(route) is.null(route) || is.character(route), logical(1))))
   frame
 }
-# A failed operation signals yamaa_error carrying the issues that explain it.
 refusal <- function(code) {
   seen <- tryCatch({ force(code); NULL }, yamaa_error = identity)
   stopifnot("the operation signals yamaa_error" = inherits(seen, "yamaa_error"),
@@ -87,8 +85,6 @@ refusal <- function(code) {
   check_issues(seen$issues)
   seen
 }
-# The one issue of a project run asked for ADSL, which it did not build;
-# `available` is the canonical JSON of the names it has.
 unknown_member <- function(error, available) {
   issue <- error$issues
   nrow(issue) == 1L && identical(issue$phase, "validation") &&
@@ -97,8 +93,6 @@ unknown_member <- function(error, available) {
     identical(issue$message, "the project has no specification named ADSL") &&
     identical(issue$context, paste0('{"available":', available, ',"name":"ADSL"}'))
 }
-# Whether a refusal carries exactly one issue equal to a shared truth row
-# that, like every project refusal, has no location and no geometry.
 one_truth_row <- function(error, row) {
   issue <- error$issues
   nrow(issue) == 1L && is.null(row$file) && is.null(row$line) && is.null(row$column) &&
@@ -110,15 +104,10 @@ one_truth_row <- function(error, row) {
         list(as.character(unlist(row$spec_paths))), NA_character_, NA_real_, NA_real_,
         row$message, row$context, list(NULL), list(NULL)))
 }
-# The one issue of a call that selects a section the project does not
-# declare: the shared truth under `key`, which Python compares too.
 unknown_section <- function(error, key)
   one_truth_row(error, host_truth[["unknown_section_issues"]][[key]])
-# The one issue of a save with nothing to write: the shared truth under `key`,
-# which Python compares too.
 nothing_to_save <- function(error, key)
   one_truth_row(error, host_truth[["nothing_to_save_issues"]][[key]])
-# Host argument refusals use yamaa_error and always carry issues.
 argument_failure <- function(code, package = TRUE) {
   seen <- tryCatch({ force(code); NULL }, error = identity)
   stopifnot("an argument mistake is an error" = inherits(seen, "error"),
@@ -206,7 +195,6 @@ qualify_signatures <- function() {
   }
   byte_path <- rawToChar(as.raw(233L)); Encoding(byte_path) <- "bytes"
   argument_failure(yamaa_spec(byte_path))
-  # The removed options are gone, not ignored.
   for (option in c("environment", "resolver")) {
     arguments <- setNames(list(NULL), option)
     argument_failure(do.call(yamaa_spec, c(list(file.path(root, "absent.yaml")), arguments)), FALSE)
@@ -391,7 +379,6 @@ run_contract <- function() {
     list(ID = c("warn", "fatal"), OUTCOME = c("violated", "violated"), COUNT = c(1, 1),
       TOTAL = c(3, 3), RULE = c("CHECK-7", "CHECK-7")),
     "the failed run's check rows")
-  # The file the failed run's issue is located in, as its location names it.
   failed_file <- printed_file(issues$file)
   unlink(path(c("spec.yaml", "input.csv"))); invisible(gc())
   # Every save rewrites the report, then raises: a deleted report comes back
@@ -513,7 +500,6 @@ qualify_callbacks <- function() {
   expect_identical(context$host_message, long_condition$message, "the host message is complete")
   stopifnot("the host details are not truncated" = is.null(context$host_details_truncated))
   refusal(long_failed$save())
-  # Public operations reenter from inside a project function callback.
   calls <- list()
   resolve_reentrant <- function(call, parameters) {
     resolved <- capabilities$resolve(call, parameters)
@@ -531,7 +517,6 @@ qualify_callbacks <- function() {
   outer <- with_capabilities(capabilities$verify, resolve_reentrant, project$spec("TEST")$run())
   stopifnot("the outer run has no issues" = nrow(check_issues(outer$issues)) == 0L,
     "every callback reentered" = length(calls) >= 3L)
-  # A condition whose details cannot be rendered stays an opaque host failure.
   original_condition <- structure(list(message = "held output formatter failure", call = NULL),
     class = c("public_contract_error", "error", "condition"))
   writeBin(charToRaw("ID,VALUE\n01,1.234\n"), file.path(case, "input", "source.csv"))
@@ -564,16 +549,11 @@ qualify_callbacks()
 
 # An interrupt a call kept reaches R as an interrupt, never as an error
 # (#4070), and takes the path of an unhandled Ctrl+C (onintr in R's
-# errors.c): an interrupt handler hears it once and an error handler never
-# takes it; then the `interrupt` option's function runs, R prints its
-# newline, the `error` option runs only when no `interrupt` option is set (a
-# function, or each step of an expression), and the call ends at the abort
-# restart. The seam is the reply envelope that every public call ends in. An
-# error handler takes the interrupt only where no interrupt handler exits
+# errors.c). The seam is the reply envelope that every public call ends in.
+# An error handler takes the interrupt only where no interrupt handler exits
 # first, and the runs above can show that only by aborting this script, so
 # `.reply()` is fed the reply and `withRestarts(abort = )` stands in for the
-# top level. The interrupt of R's SIGINT carries no message; a project
-# function's may carry one.
+# top level.
 qualify_interrupt_reply <- function() {
   previous <- options(interrupt = NULL, error = NULL)
   on.exit(options(previous), add = TRUE)
@@ -590,7 +570,6 @@ qualify_interrupt_reply <- function() {
     "a classed interrupt with a message" = structure(
       list(message = host_truth[["interrupt_message"]], call = NULL),
       class = c("public_contract_interrupt", "interrupt", "condition")))
-  # Each setting of the two options, and what runs after the handler.
   settings <- list(
     list(label = "no option", interrupt = NULL, error = NULL, runs = list()),
     list(label = "an error function", interrupt = NULL, error = error_function,
@@ -643,13 +622,11 @@ qualify_project_run_members <- function() {
   single <- project$spec("TEST")$run()
   expect_identical(members(member), expected_members("member_run"), "a member run's members")
   stopifnot("a member run names its members" = named(member, "member_run"))
-  # A project run names its specifications, and counts them.
   expect_identical(names(runs), runs$names, "a project run's names")
   expect_identical(length(runs), length(runs$names), "a project run's length")
   stopifnot("the member has no issues" = nrow(check_issues(member$issues)) == 0L)
   expect_identical(member$output, single$output, "the member's output is a single run's")
   expect_identical(member$report, single$report, "the member's report is a single run's")
-  # The project report stacks its members' reports in run order.
   expect_identical(runs$report, member$report, "the project report stacks its members'")
   locked(member, c(fixture_strings(host_truth[["read_only_views"]][["member_run"]]), "save"))
   error <- refusal(runs[["ADSL"]])
@@ -658,8 +635,6 @@ qualify_project_run_members <- function() {
   # A section the project does not declare refuses the run (PROJECT-14).
   stopifnot("an undeclared section refuses the run" =
     unknown_section(refusal(project$run("sdtm")), "sdtm"))
-  # A declared section that lists no specification builds nothing, and a run or
-  # a submission that built nothing has nothing to save.
   listing <- file.path(case, "project.yaml")
   cat("sdtm:\n  specs: []\n", file = listing, append = TRUE)
   error <- refusal(project$run("sdtm")$save())
@@ -860,9 +835,8 @@ qualify_issue_geometry <- function() {
       context = '{"actual":18446744073709551616,"maximum":9223372036854775807,"minimum":-9223372036854775808,"value":"18446744073709551616"}',
       source_span = list(NULL), operand_route = list(NULL)),
     "a literal beyond 64 bits keeps its exact digits and has no geometry")
-  # A division by zero fails at one node of the expression: the span
-  # covers that node's bytes and the route leads to it from the root, so a
-  # failure at the root has a present empty route, never NULL.
+  # A division by zero fails at one node of the expression, so a failure at
+  # the root has a present empty route, never NULL.
   writeBin(charToRaw("ID,VALUE,ZERO\na,2.5,0\n"), path("input.csv"))
   for (case in list(list(expression = "1 + VALUE / ZERO", route = "right"),
                     list(expression = "VALUE / ZERO", route = character(0)))) {
@@ -888,9 +862,8 @@ qualify_issue_geometry <- function() {
 }
 qualify_issue_geometry()
 
-# Python reads the same cases, and both hosts equal this one truth. The
-# context is compared as its canonical JSON text, so no JSON reader chooses a
-# number type; spans are doubles, routes character, and both NULL when absent.
+# The context is compared as its canonical JSON text, so no JSON reader chooses
+# a number type; spans are doubles, routes character, and both NULL when absent.
 qualify_issue_parity <- function() {
   root <- tempfile("yamaa-issue-parity-"); dir.create(root)
   on.exit(unlink(root, recursive = TRUE))
@@ -928,7 +901,8 @@ qualify_issue_parity()
 # A value-level entry that selects no row (SUB-13), text order between date
 # texts (CHECK-27) and a number wider than its declared length (SUB-29) are
 # each a warning in the run's report, never an issue, named as the case's
-# rows name it; Python compares the same rows.
+# each a warning in the run's report, never an issue, named as the case's rows
+# name it.
 # COUNT and TOTAL are doubles in R, and a missing cell is NA.
 qualify_report_warning <- function(key) {
   root <- tempfile("yamaa-report-warning-"); dir.create(root)

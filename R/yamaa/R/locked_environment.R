@@ -1,5 +1,4 @@
-# Host package metadata only. The Rust activation port supplies captured lock
-# versions and statically admitted callable names; no project code is imported.
+# Host package metadata only; no project code is imported.
 .yamaa_verify_locked_versions <- function(locked_versions, calls,
                                          version = utils::packageVersion,
                                          base_packages = NULL) {
@@ -61,7 +60,6 @@
   findings
 }
 
-# Normal installed namespace resolution follows the engine's successful lock gate.
 # Signature inspection never runs the function or substitutes host defaults.
 .yamaa_resolve_locked_function <- function(call, parameters,
                                            lookup = base::getExportedValue) {
@@ -87,10 +85,8 @@
   target
 }
 
-# Mechanical host capabilities. Native Rust decides when each may run.
-# A bound function receives plain R values named by its parameters and replies
-# with the plain value it returned; Rust converts that value by the declared
-# result type.
+# Mechanical host capabilities. Native Rust decides when each may run, and
+# converts a bound function's plain return value by the declared result type.
 .yamaa_locked_host_capabilities <- function() {
   text <- function(bytes) {
     value <- rawToChar(bytes)

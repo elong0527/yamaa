@@ -1,7 +1,7 @@
 # Installed original specifications, lookup family: completed-template SELF
 # donors, intermediate admission, donor grain, correlated donor filters, case
 # intermediates and case predicates, against exact CSV, complete findings and
-# handler accounting. Python reads the same truth.
+# handler accounting.
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped before it changes anything.
 if (!requireNamespace("jsonlite", quietly = TRUE)) {
@@ -15,8 +15,6 @@ restore_path <- without_python()
 library(yamaa)
 source(file.path(host_fixture_root,"original.R"),local=TRUE)
 
-# A run that saves `expected`, the exact bytes of its result.csv, and reports
-# the authored handler `ledger`.
 expect_lookup_run <- function(result, directory, expected, ledger, label) {
   stopifnot_case(label,"the run has no issues"=nrow(result$issues)==0L,"the run saves"=saved(result))
   expect_identical(rawfile(file.path(directory,"result.csv")),expected,paste(label,"saves the exact CSV"))

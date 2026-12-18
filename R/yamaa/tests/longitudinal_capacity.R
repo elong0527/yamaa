@@ -1,8 +1,4 @@
 # Installed public capacity acceptance for the approved longitudinal profile.
-# The profile's size, its value rule, its source and output formats and how a
-# run of it divides its input are the `longitudinal-capacity` family of the
-# shared host truth, which the Python `installed_longitudinal_capacity` suite
-# reads too.
 library(yamaa)
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped.
@@ -25,7 +21,6 @@ run <- function(path) yamaa_spec(path)$run()
 run_longitudinal_capacity <- function() {
   rows <- truth$rows
   names <- c(truth$id_column, sprintf(truth$value_column_name, seq_len(truth$value_columns)))
-  # The authored cells: the row index for the key, then the family's rule.
   # Integer columns are plain doubles, exact for these magnitudes (below 2^53).
   index <- as.double(seq_len(rows) - 1L)
   cells <- c(list(index), lapply(seq_len(truth$value_columns), function(column)

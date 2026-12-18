@@ -1,7 +1,6 @@
 # Installed original specifications, text family: string case, padding,
 # positional pieces and lengths, str_extract and str_template against
 # independent exact outputs, complete findings and reached handler ledgers.
-# Python reads the same truth.
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped before it changes anything.
 if (!requireNamespace("jsonlite", quietly = TRUE)) {
@@ -15,10 +14,7 @@ restore_path <- without_python()
 library(yamaa)
 source(file.path(host_fixture_root,"original.R"),local=TRUE)
 
-# An authored TSV under specification-original, every cell text.
 read_tsv <- function(name) read.delim(file.path(root,name),quote="",colClasses="character",check.names=FALSE)
-# A run's handler ledger, where the run has observations and `handlers`, the
-# TSV of each case's complete ledger, authors one for `name`.
 check_handlers <- function(result, handlers, name) {
   report <- domain_observations(result)
   expected <- handlers$handlers[handlers$case==name]
@@ -27,8 +23,7 @@ check_handlers <- function(result, handlers, name) {
     expect_ledger_twice(report,expected,name)
   }
 }
-# A one-issue static refusal of an original case, checked without its input;
-# a `layered` finding's context is compared without the layer it names.
+# A `layered` finding's context is compared without the layer it names.
 expect_original_refusal <- function(directory, case_name, expected, layered = FALSE) {
   stopifnot_case(case_name,"the case is copied"=file.copy(file.path(root,"cases",case_name),directory,recursive=TRUE))
   case <- file.path(directory,case_name);unlink(file.path(case,"input"),recursive=TRUE)
@@ -41,8 +36,6 @@ expect_original_refusal <- function(directory, case_name, expected, layered = FA
     "a static refusal has no observations"=is.null(domain_observations(rejected)),
     "its save is refused"=save_refused(rejected),"no input is created"=!file.exists(file.path(case,"input")))
 }
-# An original case that builds its benchmark's output: checked without its
-# input, run, and compared with its typed and exact expected output.
 expect_original_build <- function(directory, case_name, output, typed = identity, handlers = NULL) {
   stopifnot_case(case_name,"the case is copied"=file.copy(file.path(root,"cases",case_name),directory,recursive=TRUE))
   case <- file.path(directory,case_name);entry <- file.path(case,"spec.yaml")
@@ -59,7 +52,6 @@ expect_original_build <- function(directory, case_name, output, typed = identity
   expect_identical(rawfile(file.path(case,output)),rawfile(file.path(case,"expected",output)),
     paste(case_name,"saves its original bytes"))
 }
-# One authored refusal row of a TSV, for a case run with its input.
 expect_case_failure <- function(rejected, finding, label, checked = NULL) {
   expect_tsv_issue(rejected$issues,finding,label)
   if(!is.null(checked)) expect_identical(checked,rejected$issues,paste(label,"is found by the check"))
@@ -142,7 +134,6 @@ local({
       # A schema finding names the file its run loaded, and the staged truth
       # leaves out the file the capture loaded.
       context <- if(name=="width-noninteger") without_layer(actual$context) else actual$context
-      # Each captured padding cause has one independently authored full path.
       expect_identical(
         list(phase=actual$phase,condition=actual$condition,rule=actual$rule,context=context,
           spec_paths=vapply(actual$spec_paths,function(path) paste0('["',path,'"]'),character(1))),
@@ -228,7 +219,6 @@ local({
     "a static refusal has no observations"=is.null(domain_observations(result)),"its save is refused"=save_refused(result))
   failures <- read_tsv("text-template-diagnostics.tsv")
   failures$rule[!nzchar(failures$rule)] <- NA_character_
-  # Copy a template case into its own directory, named for the case.
   copy_case <- function(name) {
     stopifnot_case(name,"the case is copied"=file.copy(file.path(root,"text-template-cases",directories[[name]]),directory,recursive=TRUE))
     case <- file.path(directory,name)
@@ -268,9 +258,8 @@ local({
   cat("public str_template matches unchanged site bytes and complete ordered independent findings/handlers without Python passed\n")
 })
 
-# The positional text verbs, str_substr and str_length, from the shared truth
-# that Rust and Python replay too: each case's check before any input exists,
-# then its run, with the authored issue rows, saved CSV and missing answers.
+# The positional text verbs, str_substr and str_length, from the shared truth:
+# each case's check before any input exists, then its run.
 local({
   for(truth in host_truth[["text_positions"]]) {
     label <- truth$name

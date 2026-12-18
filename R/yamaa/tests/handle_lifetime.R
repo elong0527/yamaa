@@ -1,11 +1,8 @@
 # Installed native handle lifetime, counted by the binding's census,
-# yamaa:::.native_live_handles(), in the order of the shared truth's
-# interface.census_kinds, which Python reads too. Dropping a result releases
-# its handle, a run restored by readRDS refuses as expired, and a refused
-# conversion or a cancelled run or save leaves no handle behind. Each count
-# is derived from what a step makes: a lazy object's first run makes its
-# plans handle, and a result holds one handle of its kind; R copies tables
-# into data frames, so it holds no table handle.
+# yamaa:::.native_live_handles(). Each count is derived from what a step
+# makes: a lazy object's first run makes its plans handle, and a result holds
+# one handle of its kind; R copies tables into data frames, so it holds no
+# table handle.
 library(yamaa)
 # The truth is JSON, and jsonlite, which reads it, is a suggested package:
 # where it is not installed, the file is skipped.
@@ -20,7 +17,6 @@ source(file.path(host_fixture_root, "assert.R"), local = TRUE)
 truth <- read_host_fixture(host_fixture_root, "interface")
 lifetime <- truth$lifetime
 
-# The live native handles once every unreachable object is collected.
 live <- function() {
   invisible(gc())
   yamaa:::.reply(yamaa:::.native_live_handles())
@@ -29,7 +25,6 @@ plus <- function(counts, kind) {
   counts[[kind]] <- counts[[kind]] + 1L
   counts
 }
-# A new directory holding the lifetime study.
 study <- function() {
   root <- tempfile("yamaa-lifetime-")
   dir.create(root)

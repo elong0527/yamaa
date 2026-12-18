@@ -1,9 +1,7 @@
 """Installed Arrow C Stream handoff with independent values and buffer evidence.
 
 Every result table (output, issues and report) reaches Python through the
-Arrow C stream of the native run, never through IPC bytes. The binding's
-census of live native handles (installed_handle_lifetime.py) shows that early
-release, a failed conversion and repeated exports leave no handle behind.
+Arrow C stream of the native run, never through IPC bytes.
 """
 
 import gc
@@ -92,7 +90,6 @@ class ArrowBridge(unittest.TestCase):
         )
         # Each export is a fresh stream over the same held buffers.
         self.assertEqual(addresses(first), addresses(pa.table(run._native.output())))
-        # The public tables convert through the same bridge, without IPC.
         with (
             patch.object(
                 pl, "read_ipc_stream", side_effect=AssertionError("IPC host handoff")

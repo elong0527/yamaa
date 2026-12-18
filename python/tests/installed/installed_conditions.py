@@ -1,10 +1,8 @@
 """Installed yamaa.conditions(): the condition catalogue as a table (#3700).
 
-The facade's own tests check each entry against the registry (the conditions
-tests of the yamaa crate); this checks what the installed host returns for the
-shared truth, which R and the command line read too: every condition in name
-order, and the authored rows whole, their lists as Python lists and a missing
-cell as None.
+This checks what the installed host returns for the shared truth: every
+condition in name order, and the authored rows whole, their lists as Python
+lists and a missing cell as None.
 """
 
 import inspect
@@ -42,8 +40,7 @@ class Conditions(unittest.TestCase):
                 )
 
     def test_a_second_call_gives_the_same_catalogue(self):
-        # The catalogue is compared as a summary of its first difference
-        # (#3882).
+        # The catalogue is compared as a summary of its first difference (#3882).
         self.assertIsNone(first_difference(yamaa.conditions().to_pylist(), self.rows))
 
 

@@ -1,7 +1,7 @@
 """Installed read_odm: the clinical-item table and its refusals.
 
 The reader's complete suite is native (odm_xml.rs); this checks what the
-installed host returns for the same two documents, which R reads too.
+installed host returns for the same two documents.
 """
 
 import io
@@ -55,7 +55,6 @@ class ReadOdm(unittest.TestCase):
                 info = tarfile.TarInfo(member)
                 info.size = len(data)
                 stream.addfile(info, io.BytesIO(data))
-        # Sources the refusals read that are neither document nor archive.
         for name, value in TRUTH["files"].items():
             (self.root / name).write_bytes(fixture_bytes(value))
 

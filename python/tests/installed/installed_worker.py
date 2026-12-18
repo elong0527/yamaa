@@ -2,13 +2,8 @@
 command line runs its Python project functions through (`cli.worker` of
 rust/interface/bindings.yaml).
 
-The binary's own tests cover its side of the protocol, the codec of
-rust/crates/yamaa-cli/src/worker.rs; this drives the worker as the binary
-does, over its standard input and output, and checks what it answers: the
-installed engine's version, the installation's observations for the uv lock
-verification, a bound callable's results, and the failures it reports in
-the engine's own terms. The worker resolves and calls with the helpers the
-package's `run()` uses, so a function behaves as it does there.
+The binary's own tests cover its side of the protocol; this drives the worker
+as the binary does, over its standard input and output.
 """
 
 import datetime
@@ -39,7 +34,6 @@ def zero_division():
 
 
 def worker(lines):
-    """Send `lines`, then `exit`, and return the reply lines."""
     completed = subprocess.run(
         [sys.executable, "-m", "yamaa._worker"],
         input="".join(line + "\n" for line in [*lines, "exit"]),
@@ -229,8 +223,6 @@ class Worker(unittest.TestCase):
 
 
 def planted(code, lines):
-    """Run the worker after `code`, which plants callables on the json module
-    in the worker's own process, and send `lines`, then `exit`."""
     return subprocess.run(
         [
             sys.executable,

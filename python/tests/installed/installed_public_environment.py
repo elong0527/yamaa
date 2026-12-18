@@ -38,7 +38,6 @@ FUNCTION_SPEC = (
     "{function: {name: project_value, args: {x: SRC.VALUE}}}}\n"
     "output: {path: output.csv, columns: [ID, VALUE]}\n"
 )
-# The function file defining project_value, which FUNCTION_SPEC calls.
 FUNCTION_FILE = (
     'yamaa: "1.0"\ntype: function\nname: project_value\n'
     "description: Return the supplied numeric value.\n"
@@ -157,7 +156,6 @@ class PublicEnvironment(unittest.TestCase):
         return json.loads(result._native.observations())
 
     def assert_refused_project(self, project, expected):
-        """Project problems: issues of check() and of a run that built nothing."""
         self.assertEqual(project.check().issues.to_pylist(), expected)
         runs = project.run()
         self.assertEqual(runs.names, [])
@@ -447,8 +445,6 @@ class PublicEnvironment(unittest.TestCase):
         before = self.report(result)
         self.assertNotIn("yamaa-project.yaml", json.dumps(before))
         # Save uses the already serialized bytes and retained output location.
-        # No specification, project, environment or input reread can supply
-        # this truth.
         for name in tuple(TRUTH["inherited_source_files"]):
             Path(name).unlink()
         Path("shared/data.csv").write_text("ID\n8\n")
@@ -582,12 +578,10 @@ class PublicEnvironment(unittest.TestCase):
         # ordinary verification failure, not an exhausted step budget.
         os.chdir(self.directory)
         truth = TRUTH["catastrophic_pattern"]
-        # A section lists only specifications of its model (SUB-3).
         Path("spec.yaml").write_text(
             truth["specification"].replace("type: spec\n", "type: spec\nmodel: ADaM\n")
         )
         Path("input.csv").write_text(truth["source"])
-        # A project without project functions names no host environment (D110).
         Path("project.yaml").write_text(
             'yamaa: "1.0"\ntype: project\nadam: {specs: [spec.yaml]}\n'
         )

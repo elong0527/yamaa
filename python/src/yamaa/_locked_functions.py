@@ -1,11 +1,8 @@
 """Host metadata for locked environment activation.
 
-The shared engine reads a function's uv lock and compares versions. This module
-only reports what the interpreter has installed: the distributions that provide
-each called module, a distribution's installed version and the marker
-environment. It does not import project code, construct a semantic plan,
-install anything or cache activation success, and it imports no third-party
-module.
+The shared engine reads a function's uv lock and compares versions; this module
+only reports what the interpreter has installed. It does not import project
+code or cache activation success, and it imports no third-party module.
 """
 
 from __future__ import annotations
@@ -104,13 +101,11 @@ def _installed_providers(roots: Sequence[str]) -> Mapping[str, list[str]]:
 
 
 def is_standard_library(module: str) -> bool:
-    """Whether `module` names a module of the interpreter's standard library."""
     return module in sys.stdlib_module_names
 
 
 def installed_version(distribution: str) -> object:
-    """The installed version of `distribution`, as its metadata records it.
-
+    """The engine reports a value that is not text as an unreadable version, and
     The engine reports a value that is not text as an unreadable version, and
     `metadata.PackageNotFoundError` as a distribution that is not installed.
     Every other exception, and an interrupt, keeps its identity.
@@ -128,10 +123,7 @@ def integer_digits() -> int:
 
 
 def marker_environment() -> dict[str, str]:
-    """The values that PEP 508 markers name, read as Python's packaging reads them.
-
-    The engine evaluates a lock's `resolution-markers` against them.
-    """
+    """The values that PEP 508 markers name, read as Python's packaging reads them."""
     implementation = sys.implementation.version
     version = f"{implementation.major}.{implementation.minor}.{implementation.micro}"
     if implementation.releaselevel != "final":
@@ -210,8 +202,7 @@ def _concrete_signature(target: object, depth: int = 0) -> inspect.Signature:
 def resolve_callable(call: str, parameters: Sequence[str]):
     """Resolve normal installed code after the shared engine verifies its lock.
 
-    This host capability neither runs test cases nor supplies defaults. The engine
-    owns both, and will call this already-bound target with exact named scalars.
+    The engine calls this already-bound target with exact named scalars.
     Import exceptions and interrupts keep their identity. Unavailable concrete
     signatures are binding failures, with the original exception as their cause.
     """

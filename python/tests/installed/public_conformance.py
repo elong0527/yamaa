@@ -110,9 +110,8 @@ def domain_of(path):
 
 def stage_lock(case, project, lock):
     """Supply each layer's declared Python lock beside its declaring file.
-
-    Stage declared inputs without composing the project: the engine decides
-    which lock survives replacement or clear, and reports invalid parents.
+    The engine decides which lock survives replacement or clear, and reports
+    invalid parents.
     """
     path, seen = case / project, set()
     while path.resolve() not in seen:
@@ -269,7 +268,6 @@ def main(argv=None):
         parser.error(str(error))
 
     def through(case):
-        """A staged case as every call names it."""
         return named / case.relative_to(output)
 
     def observe(run, case):
@@ -305,15 +303,12 @@ def main(argv=None):
         }
 
     def plan_of(run):
-        """How the run got its plan, from its private observations:
-        compiled, refused or reused."""
         return json.loads(run._native.observations(True))["measurements"]["plan"]
 
     def build(case, entry, specification, repeat=False):
         # The runner stages and reads `case` itself; every call names it as
         # `called`, the same directory through --output-as when given.
         called = through(case)
-        # An entry's `environment` names the project file it runs with.
         project = entry["environment"]
         if project is None:
             spec = yamaa.spec(called / specification)
@@ -321,7 +316,6 @@ def main(argv=None):
             stage_lock(case, project, args.python_lock)
             try:
                 if specification == entry["specification"]:
-                    # A project names a specification by its entry's domain.
                     name = domain_of(case / entry["specification"])
                     spec = yamaa.project(called / project).spec(name)
                 else:
