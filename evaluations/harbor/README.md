@@ -138,11 +138,13 @@ remain unchanged. These checks exercise supported counterfactuals and do not
 prove generalization to every input.
 
 Reruns execute as an unprivileged user with no access to expected files or
-references. Inputs are restored between runs, outputs are removed, and
-remaining child processes are killed. A reference must first reproduce the
-original expected data. Its recomputed answer supplies expectations for
-cross-subject derivations; subject-local results use restricted expected
-data when the reference agrees. A reference failure is a verifier error.
+references. Only the program and the original inputs stay in `/app`, R
+reads no user profile or environment file, inputs are restored between
+runs, outputs are removed, and remaining child processes are killed. A
+reference must first reproduce the original expected data. Its recomputed
+answer supplies expectations for cross-subject derivations; subject-local
+results use restricted expected data when the reference agrees. A reference
+failure is a verifier error.
 
 Key cells match exactly, as values of their column type. In the other
 columns, integer cells compare exactly, other numbers within `1e-9` times

@@ -4,7 +4,8 @@ The privileged grader prepares original inputs and executes a single script
 as the unprivileged `nobody` account, which the base image already has, so
 the image needs no change. Grading files and temporary reference outputs stay
 private to root. Each rerun starts with clean output and worker scratch
-directories.
+directories, in an app directory that holds nothing the agent left beside its
+output, and loads no interpreter startup file the agent could write.
 """
 
 from __future__ import annotations
@@ -32,8 +33,13 @@ def prepare(app: Path, tests: Path, logs: Path) -> None:
     tests.chmod(0o700)
     logs.mkdir(parents=True, exist_ok=True)
     logs.chmod(0o700)
+    # Every rerun works in /app, so it keeps only the output directory and the
+    # original inputs: an interpreter reads startup files from its working
+    # directory, and one the agent left there would run in the reference too.
+    for path in app.iterdir():
+        if path.name != "output":
+            _remove(path)
     # Input artifacts are never trusted; restore the image's original fixtures.
-    _remove(app / "input")
     shutil.copytree(tests / "input", app / "input")
     for path in [app / "input", *(app / "input").rglob("*")]:
         os.chown(path, 0, 0)
@@ -76,6 +82,10 @@ def run(command: list[str], cwd: Path, timeout: float) -> tuple[int | None, str]
         "HOME": str(scratch),
         "TMPDIR": str(scratch),
         "LANG": "en_US.UTF-8",
+        # R otherwise runs a .Rprofile and reads a .Renviron from the working
+        # directory or HOME, which would put submitted code in a reference run.
+        "R_PROFILE_USER": os.devnull,
+        "R_ENVIRON_USER": os.devnull,
     }
     try:
         done = subprocess.run(
