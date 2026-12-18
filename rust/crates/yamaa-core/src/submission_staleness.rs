@@ -221,6 +221,7 @@ mod tests {
     fn each_mismatch_names_its_reason_and_the_facts_it_compared() {
         let guard = guard();
         let succeeded = recorded(Run::Succeeded { rows: 2 });
+        // The condition a failed run records, from the registry.
         let condition = ConditionCode::OutputDuplicateKeyFailed
             .definition()
             .condition;

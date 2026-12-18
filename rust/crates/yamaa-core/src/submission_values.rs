@@ -746,6 +746,7 @@ mod tests {
     fn an_exclusion_shares_the_values_it_does_not_list_and_the_missing_value() {
         let average = clause(&[("DTYPE", &["AVERAGE"])]);
         let observed = compared("DTYPE", Comparator::Ne, &["AVERAGE"]);
+        // `NE [X]` and `[X]` on one column share no value.
         assert!(!listed_overlap(&observed, &average));
         assert!(!listed_overlap(&average, &observed));
         let both = clause(&[("DTYPE", &["AVERAGE", "LOCF"])]);
@@ -811,6 +812,7 @@ mod tests {
     fn clauses_overlap_when_one_column_set_contains_the_other_and_shared_values_meet() {
         let paramcd = clause(&[("PARAMCD", &["ALT", "AST"])]);
         for (other, expected) in [
+            // Same columns: the values must meet.
             (clause(&[("PARAMCD", &["AST", "BILI"])]), true),
             (clause(&[("PARAMCD", &["BILI"])]), false),
             (
@@ -834,6 +836,7 @@ mod tests {
 
     #[test]
     fn static_findings_name_the_entry_column_and_fault() {
+        // PARAMCD's codelists admit X and Y; AVISIT binds none.
         let declared = |name: &str| match name {
             "PARAMCD" => Some(Declared {
                 output: true,

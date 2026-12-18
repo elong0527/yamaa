@@ -536,6 +536,8 @@ fn graded_attempt() -> ExecutionAttempt<Infallible> {
     }
 }
 
+/// Values, order, handler counts and check records of a partition-safe
+/// plan do not depend on how its input is divided.
 #[test]
 fn a_partition_safe_plan_has_its_whole_table_result_over_any_partitions() {
     let (plan, input) = graded();
@@ -726,6 +728,9 @@ fn the_key_grain_divides_between_runs_of_the_field_its_key_copies() {
     );
 }
 
+/// Output keys combine across partitions: the key 1 of the first and third
+/// candidates is one duplicate group however the input is divided, named by
+/// its first candidate.
 #[test]
 fn a_duplicate_key_split_across_partitions_fails_the_output_keys() {
     let source = schema(&[("ID", ColumnType::Int)]);
@@ -1524,6 +1529,12 @@ fn numbered() -> (DatasetPlan, Rows) {
     (plan, input)
 }
 
+/// Without the fallback, a partitioned run of a plan with a window fails at
+/// admission, naming the window's column binding, before any partition is
+/// decoded; it keeps nothing, and its observer exits admission as failed.
+/// With the fallback, the run reads the input whole and the window runs over
+/// every record, whatever the partitions' size: V orders the records 2, 1,
+/// 3, numbered 1 to 3.
 #[test]
 fn a_step_that_needs_the_whole_table_refuses_the_run_unless_it_falls_back() {
     let (plan, input) = numbered();

@@ -112,6 +112,8 @@ fn predicate_arithmetic_operands_are_typed_as_in_compute() {
             ])]),
         )])
     };
+    // Each non-numeric operand of arithmetic is reported once, and arithmetic
+    // over a faulty operand adds no comparison finding of its own.
     assert_eq!(
         binding_codes(
             case("TERM + 1 > 0 OR DAY - 1 < COUNT OR TERM * 2 = 1"),

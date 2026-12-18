@@ -2070,6 +2070,8 @@ mod tests {
     fn admitted_defaults_are_shared_once_across_templates() {
         let (rows, spec) = shared_default_rows();
         assert_eq!(rows.templates.len(), 3);
+        // BIG (column 1): templates 0 and 2 inherit the authored default and
+        // hold the very same immutable declaration and literal payload.
         let a_big = declaration(&rows, 0, 1);
         let c_big = declaration(&rows, 2, 1);
         assert!(std::sync::Arc::ptr_eq(a_big, c_big));
@@ -2091,6 +2093,7 @@ mod tests {
     #[test]
     fn authored_overrides_retain_their_own_payloads() {
         let (rows, spec) = shared_default_rows();
+        // Template 1 overrides BIG: its own declaration, path and payload.
         let b_big = declaration(&rows, 1, 1);
         assert!(!std::sync::Arc::ptr_eq(b_big, declaration(&rows, 0, 1)));
         assert_eq!(b_big.path, "rows.records-b.derivations.BIG");
@@ -2173,6 +2176,7 @@ mod tests {
                 .map(|binding| (binding.scope, binding.driver.to_string(), binding.templates))
                 .collect::<Vec<_>>()
         };
+        // Only a and c leave column 1; both are driven by SRC.
         assert_eq!(
             summary(rows.column_bindings(1, false, "SRC")),
             [(ColumnScope::Template, "SRC".to_string(), vec![0, 2])]

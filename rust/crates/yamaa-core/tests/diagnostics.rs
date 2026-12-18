@@ -422,6 +422,8 @@ mod diagnostics {
             assert_eq!(matches_offenders(&pattern, &values), [0]);
         }
 
+        /// A later nested error keeps its own span/route and full integer diagnostic,
+        /// independently of the surrounding successful operand and parentheses.
         #[test]
         fn nested_failure_retains_location_and_full_width_context() {
             let expression = "1 + (9223372036854775807 + 1)";

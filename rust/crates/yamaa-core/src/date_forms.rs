@@ -290,6 +290,8 @@ mod tests {
         }
     }
 
+    /// An admitted list keeps its written order and reads with its forms
+    /// only: without `monyyyy`, `MAR2001` is no date.
     #[test]
     fn an_admitted_list_reads_with_its_declared_forms_only() {
         use DateForm as F;

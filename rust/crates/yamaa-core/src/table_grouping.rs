@@ -546,6 +546,7 @@ mod tests {
 
     #[test]
     fn group_members_follow_item_order_whether_groups_are_runs_or_interleave() {
+        // A label, each item's group, how many groups, and their members.
         type Case = (&'static str, &'static [usize], usize, Vec<Vec<usize>>);
         let cases: [Case; 4] = [
             (

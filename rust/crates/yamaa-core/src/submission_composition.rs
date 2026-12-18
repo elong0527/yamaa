@@ -1359,6 +1359,8 @@ mod tests {
         assert_eq!(source_version(&section, "0.3.0"), None);
     }
 
+    /// An engine refusal at a submission path names its step and closed
+    /// code; a bound adds its resource facts, without an unknown size.
     #[test]
     fn engine_refusals_name_their_stage_code_and_bound() {
         use crate::json::Value as V;

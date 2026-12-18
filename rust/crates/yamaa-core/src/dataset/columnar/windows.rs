@@ -1089,6 +1089,8 @@ mod tests {
         );
         let tail = runs.grouping(&frame, &[0], 1..4).unwrap();
         assert_eq!(groups(&tail), [vec![0, 2], vec![1]], "rows 1 to 3");
+        // Another column written leaves the groupings; a key column written
+        // drops every grouping by it.
         frame.complete(0, 2, ValueRef::Int(1));
         runs.written(2);
         let kept = runs.grouping(&frame, &[0], 0..4).unwrap();

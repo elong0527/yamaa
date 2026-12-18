@@ -272,6 +272,10 @@ fn subject_rows() -> (DatasetPlan, Rows) {
     (plan, input)
 }
 
+/// Grouped rows' aggregates and a qualified aggregate of the driver input
+/// keyed by S and U have their whole-table results over key-bounded
+/// partitions: a has 2 visits, largest 20, summing 30; b 3, 7 and 18; c 1, 1
+/// and 1, in the order of each subject's first record.
 #[test]
 fn grouped_and_qualified_subject_aggregates_have_their_whole_table_results_over_key_bounded_partitions(
 ) {

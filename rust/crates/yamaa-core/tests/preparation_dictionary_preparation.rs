@@ -1424,6 +1424,7 @@ mod preparation {
                 Limits::PARENT_OCCURRENCES,
                 Limits::PARENT_OCCURRENCES + 1,
             ] {
+                // A chain entry -> p1 -> ... -> p{count} of distinct layers.
                 let mut port = Port::default();
                 for index in 1..=count {
                     let parent = (index < count).then(|| format!("p{}", index + 1));

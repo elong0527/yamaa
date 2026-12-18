@@ -333,6 +333,7 @@ mod tests {
     #[test]
     fn a_comparison_that_could_fail_is_left_to_the_records() {
         let range = range(true, true, Closed::Both);
+        // A value whose type no bound compares with.
         let found = order(&windows(), &range)
             .unwrap()
             .within(&range, ValueRef::Str("7"));

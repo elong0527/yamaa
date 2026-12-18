@@ -497,6 +497,7 @@ mod tests {
 
     #[test]
     fn an_expression_field_types_only_the_operands_of_its_arithmetic() {
+        // A name or a literal written alone keeps its own type.
         for text in ["A", "(A)", "'DM'", "DATE '2025-06-01'", "NULL", "N"] {
             assert_eq!(findings(text, Context::Derivation), Vec::new(), "{text}");
         }

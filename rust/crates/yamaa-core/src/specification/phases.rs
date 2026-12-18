@@ -633,6 +633,7 @@ mod tests {
             vec![
                 column("TOTAL", "int", derivation(sum())),
                 column("NUMBER", "int", derivation(window())),
+                // Not row local because it reads a window.
                 column("NEXT", "int", compute("NUMBER + 1")),
                 column("EARLIER", "int", source("PRIOR.ID")),
             ],
@@ -700,6 +701,7 @@ mod tests {
 
     #[test]
     fn a_row_phase_leaves_an_aggregate_in_a_case_result_to_the_column_phase() {
+        // `reads` reads TOTAL and PLAIN in its own derivation of SHARE.
         let rows = Tree::list(vec![row(
             "reads",
             vec![
@@ -796,6 +798,7 @@ mod tests {
         let sets = phases(
             vec![
                 column("ITEM", "str", derivation(op("odm", Tree::text("SRC.IT")))),
+                // Dictionary data and literal text read no ODM item.
                 column("MAPPED", "str", mapping),
                 column("TEXT", "str", literal("SRC.IT.TEST.OID")),
                 column("ORDER", "int", literal("1")),
