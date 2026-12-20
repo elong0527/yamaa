@@ -50,6 +50,7 @@ creats <- lb %>%
             SEQ = as.numeric(LBSEQ), VAL = as.numeric(LBSTRESN)) %>%
   filter(!is.na(VAL), !is.na(DT))
 
+# The latest result on or before the date; NA when there is none.
 latest <- function(results, usubjid, adt) {
   vapply(seq_along(usubjid), function(i) {
     r <- results %>%
@@ -59,12 +60,27 @@ latest <- function(results, usubjid, adt) {
   }, numeric(1))
 }
 
+# The first result dated after the date, which back-fills a record before
+# the subject's first result.
+following <- function(results, usubjid, adt) {
+  vapply(seq_along(usubjid), function(i) {
+    r <- results %>%
+      filter(USUBJID == usubjid[i], DT > adt[i]) %>%
+      arrange(DT, DTC, SEQ)
+    if (nrow(r) == 0) NA_real_ else r$VAL[1]
+  }, numeric(1))
+}
+
 adppk <- events %>%
-  mutate(WT = latest(weights, USUBJID, ADT),
-         CREAT = latest(creats, USUBJID, ADT)) %>%
+  mutate(WTON = latest(weights, USUBJID, ADT),
+         CREATON = latest(creats, USUBJID, ADT),
+         WT = coalesce(WTON, following(weights, USUBJID, ADT)),
+         CREAT = coalesce(CREATON, following(creats, USUBJID, ADT)),
+         COVBFFL = ifelse((is.na(WTON) & !is.na(WT)) |
+                            (is.na(CREATON) & !is.na(CREAT)), "Y", NA_character_)) %>%
   left_join(adsl %>% transmute(USUBJID, AGE = as.numeric(AGE), SEX), by = "USUBJID") %>%
   mutate(FACTOR = case_when(SEX == "M" ~ 1.23, SEX == "F" ~ 1.04, TRUE ~ NA_real_),
          CRCL = (140 - AGE) * WT * FACTOR / CREAT) %>%
-  select(STUDYID, USUBJID, ASEQ, ADTM, EVID, WT, CREAT, CRCL)
+  select(STUDYID, USUBJID, ASEQ, ADTM, EVID, WT, CREAT, CRCL, COVBFFL)
 
 write_csv(adppk, file.path("/app/output", "adppk.csv"), na = "")

@@ -15,17 +15,6 @@ fmt_text <- function(x) {
   sub("\\.?0+$", "", formatC(x, format = "f", digits = 10))
 }
 
-fmt_orres <- function(x) {
-  if (is.na(x) || x == "") {
-    return(NA_character_)
-  }
-  num <- suppressWarnings(as.numeric(x))
-  if (is.na(num)) {
-    return(x)
-  }
-  fmt_text(num)
-}
-
 raw <- read_csv(
   "/app/input/vs_raw.csv",
   col_types = cols(VSSEQ = col_integer(), .default = col_character())
@@ -34,7 +23,7 @@ raw <- read_csv(
 vs <- raw |>
   mutate(
     has_result = !is.na(VSORRES) & VSORRES != "",
-    VSORRES = vapply(VSORRES, fmt_orres, character(1)),
+    VSORRES = if_else(has_result, VSORRES, NA_character_),
     value = suppressWarnings(as.numeric(raw$VSORRES)),
     VSSTRESN = case_when(
       !has_result ~ NA_real_,

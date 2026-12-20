@@ -17,22 +17,22 @@ data firsts; set serious; by STUDYID USUBJID; if first.USUBJID; run;
 proc sql; create table joined as select a.*,b.AEDECOD as firstterm,b.AESEQ as firstseq from ae as a left join firsts as b on a.STUDYID=b.STUDYID and a.USUBJID=b.USUBJID; quit;
 proc sort data=joined; by STUDYID USUBJID astdtn AESEQ; run;
 data result;
-  length PRIOR_SAEFL $1 PRIOR_SAEDECOD FIRST_SAEDECOD PREV_AEDECOD lastterm prevterm $1024;
+  length PRSAEFL $1 PRSAEDCD FSAEDCD PRVAEDCD lastterm prevterm $1024;
   retain lastterm lastseq prevterm;
   set joined; by STUDYID USUBJID;
   if first.USUBJID then do; lastterm=''; lastseq=.; prevterm=''; end;
-  PREV_AEDECOD=prevterm;
+  PRVAEDCD=prevterm;
   /* Only a non-serious event carries the prior and first serious event. */
   if AESER='N' then do;
-    PRIOR_SAEDECOD=lastterm; PRIOR_SAESEQ=lastseq;
-    FIRST_SAEDECOD=firstterm; FIRST_SAESEQ=firstseq;
-    if not missing(lastseq) then PRIOR_SAEFL='Y';
+    PRSAEDCD=lastterm; PRSAESEQ=lastseq;
+    FSAEDCD=firstterm; FSAESEQ=firstseq;
+    if not missing(lastseq) then PRSAEFL='Y';
   end;
   if AESER='Y' then do; lastterm=AEDECOD; lastseq=AESEQ; end;
   prevterm=AEDECOD;
 run;
 
 proc sql;
-  create table final as select STUDYID, USUBJID, AESEQ, AEDECOD, AESER, ASTDT, PRIOR_SAEFL, PRIOR_SAEDECOD, PRIOR_SAESEQ, FIRST_SAEDECOD, FIRST_SAESEQ, PREV_AEDECOD from result;
+  create table final as select STUDYID, USUBJID, AESEQ, AEDECOD, AESER, ASTDT, PRSAEFL, PRSAEDCD, PRSAESEQ, FSAEDCD, FSAESEQ, PRVAEDCD from result;
 quit;
 proc export data=final outfile="/app/output/adae.csv" dbms=csv replace; run;

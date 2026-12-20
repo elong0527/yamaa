@@ -6,7 +6,7 @@
 
 import csv
 import os
-import re
+from datetime import datetime
 
 INPUT_DIR = "/app/input"
 OUTPUT_DIR = "/app/output"
@@ -17,29 +17,29 @@ OUT_FIELDS = [
 ]
 
 
-def main():
-    with open(os.path.join(INPUT_DIR, "ex.csv"), newline="") as f:
-        ex_rows = list(csv.DictReader(f))
-    with open(os.path.join(INPUT_DIR, "pp.csv"), newline="") as f:
-        pp_rows = list(csv.DictReader(f))
+def read(name):
+    with open(os.path.join(INPUT_DIR, name), newline="") as f:
+        return list(csv.DictReader(f))
 
-    # Index each subject's doses by their exact start date and time.
-    doses = {}
-    for ex in ex_rows:
-        key = (ex["STUDYID"], ex["USUBJID"], ex["EXSTDTC"])
-        doses[key] = ex
+
+def main():
+    adsl = {(r["STUDYID"], r["USUBJID"]): r for r in read("adsl.csv")}
+    # Each subject's doses by their exact start date and time.
+    doses = {(r["STUDYID"], r["USUBJID"], r["EXSTDTC"]): r for r in read("ex.csv")}
 
     out_rows = []
-    for pp in pp_rows:
+    for pp in read("pp.csv"):
+        subject = adsl[(pp["STUDYID"], pp["USUBJID"])]
+        reference = datetime.fromisoformat(pp["PPRFTDTC"])
+        aperiod = trta = ""
+        # The ADSL period whose start and end, both included, hold the time.
+        for number in (1, 2):
+            start = datetime.fromisoformat(subject[f"AP0{number}SDTM"])
+            end = datetime.fromisoformat(subject[f"AP0{number}EDTM"])
+            if start <= reference <= end:
+                aperiod, trta = str(number), subject[f"TRT0{number}A"]
+                break
         ex = doses.get((pp["STUDYID"], pp["USUBJID"], pp["PPRFTDTC"]))
-        if ex is not None:
-            match = re.search(r"\d+", ex["EPOCH"])
-            aperiod = match.group(0) if match else ""
-            trta = ex["EXTRT"]
-            dosea = ex["EXDOSE"]
-            doseu = ex["EXDOSU"]
-        else:
-            aperiod = trta = dosea = doseu = ""
         out_rows.append({
             "STUDYID": pp["STUDYID"],
             "USUBJID": pp["USUBJID"],
@@ -49,8 +49,8 @@ def main():
             "PPRFTDTC": pp["PPRFTDTC"],
             "APERIOD": aperiod,
             "TRTA": trta,
-            "DOSEA": dosea,
-            "DOSEU": doseu,
+            "DOSEA": ex["EXDOSE"] if ex else "",
+            "DOSEU": ex["EXDOSU"] if ex else "",
             "AVAL": pp["PPSTRESN"],
             "AVALU": pp["PPSTRESU"],
         })

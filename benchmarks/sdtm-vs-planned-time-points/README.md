@@ -24,7 +24,7 @@ datetime rides along on the dosing form `FO.EX`.
 - `VSTESTCD` is the test short name, looked up from the test
   dictionary by item: `PULSE`, `SYSBP`, or `DIABP`. Items with no
   dictionary entry (the datetime and dosing items) give no record.
-- `VSTEST` is the test name from the test dictionary: `Pulse`,
+- `VSTEST` is the test name from the test dictionary: `Pulse Rate`,
   `Systolic Blood Pressure`, or `Diastolic Blood Pressure`.
 - `VSORRES` is the result in original units, the value on the
   test's item row within the form.

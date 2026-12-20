@@ -24,18 +24,5 @@
       "",
       "dm.xpt"
     ]
-  },
-  {
-    "benchmark": "send-bw-sendig311",
-    "expected": [
-      "BW",
-      "Body Weight",
-      "FINDINGS",
-      "One record per test per observation time per subject",
-      "Tabulation",
-      "STUDYID, USUBJID, BWSEQ",
-      "",
-      "bw.xpt"
-    ]
   }
 ]

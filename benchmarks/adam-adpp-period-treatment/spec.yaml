@@ -5,6 +5,10 @@ domain: ADPP
 keys: [STUDYID, USUBJID, PARCAT1, PARAMCD, PPRFTDTC]
 input:
   PP: {path: input/pp.csv, types: {PPSTRESN: float}}
+  ADSL:
+    path: input/adsl.csv
+    types: {AP01SDTM: datetime, AP01EDTM: datetime, AP02SDTM: datetime,
+            AP02EDTM: datetime}
   EX: {path: input/ex.csv, types: {EXDOSE: float}}
 base: PP
 
@@ -13,25 +17,45 @@ output:
   columns: [STUDYID, USUBJID, PARCAT1, PARAMCD, PARAM, PPRFTDTC, APERIOD, TRTA,
             DOSEA, DOSEU, AVAL, AVALU]
 
-# The dose a parameter refers to: the same subject's exposure record that
-# starts at the parameter's reference date and time, compared in full as
-# written, so a dose earlier or later that day is not it. Each dose's period
-# is the number of its epoch (TREATMENT 1 or TREATMENT 2); a dose in any
-# other epoch stops the run, and so do two doses of one subject with one
-# start. A reference time at which no dose starts leaves the period,
-# treatment and dose empty.
 intermediates:
+  # The subject's analysis period whose start and end date-times, both
+  # included, hold the parameter's reference date and time, and the
+  # treatment actually given in that period. A subject missing from ADSL
+  # stops the run; a reference time outside both periods gives no period
+  # and no treatment.
+  - id: PERIOD
+    dataset: ADSL
+    key: [STUDYID, USUBJID]
+    require_match: true
+    derivations:
+      REFDTM:
+        type: datetime
+        derivation: PP.PPRFTDTC
+      APERIOD:
+        type: int
+        derivation:
+          case:
+            - when: "REFDTM >= AP01SDTM AND REFDTM <= AP01EDTM"
+              then: 1
+            - when: "REFDTM >= AP02SDTM AND REFDTM <= AP02EDTM"
+              then: 2
+      TRTA:
+        type: str
+        derivation:
+          case:
+            - when: "APERIOD = 1"
+              then: TRT01A
+            - when: "APERIOD = 2"
+              then: TRT02A
+
+  # The dose the parameter's profile follows, read only for its amount and
+  # unit: the same subject's exposure record that starts at the reference
+  # date and time, compared in full as written, so a dose earlier or later
+  # that day is not it. Two doses of one subject with one start stop the
+  # run; a reference time at which no dose starts leaves the dose empty.
   - id: DOSE
     dataset: EX
     key: {STUDYID: PP.STUDYID, USUBJID: PP.USUBJID, EXSTDTC: PP.PPRFTDTC}
-    derivations:
-      PERIODNO:
-        type: int
-        derivation:
-          str_extract:
-            source: EPOCH
-            pattern: '^TREATMENT ([0-9]+)$'
-            group: 1
     verifications:
       - unique: [STUDYID, USUBJID, EXSTDTC]
 
@@ -69,12 +93,12 @@ columns:
   - name: APERIOD
     type: int
     label: Period
-    derivation: DOSE.PERIODNO
+    derivation: PERIOD.APERIOD
 
   - name: TRTA
     type: str
     label: Actual Treatment
-    derivation: DOSE.EXTRT
+    derivation: PERIOD.TRTA
 
   - name: DOSEA
     type: float
@@ -100,7 +124,16 @@ verifications:
   - row_count:
       min: 18
       max: 18
-  # A record either has its dose or has none of its values.
+  # A record has both its period and treatment or neither, and both its
+  # dose and unit or neither.
   - all_or_none:
-      id: dose-values-come-together
-      columns: [APERIOD, TRTA, DOSEA, DOSEU]
+      id: period-and-treatment-together
+      columns: [APERIOD, TRTA]
+  - all_or_none:
+      id: dose-and-unit-together
+      columns: [DOSEA, DOSEU]
+  # A dose given at the reference time lies in one of the subject's periods.
+  - assert:
+      id: a-dose-lies-in-a-period
+      when: "DOSEA IS NOT NULL"
+      require: "APERIOD IS NOT NULL"

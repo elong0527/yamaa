@@ -34,12 +34,21 @@ def results(frame, testcd_col, testcd, value_col, date_col, seq_col):
     return {k: list(zip(g["date"], g["value"])) for k, g in rows.groupby("USUBJID")}
 
 
-def latest(history, subject, date):
+def covariate(history, subject, date):
+    """The latest result on or before the date, else the first later one.
+
+    Returns the value and whether it was back-filled from a later result.
+    """
     found = None
     for d, v in history.get(subject, []):
         if d <= date:
             found = v
-    return found
+    if found is not None:
+        return found, False
+    later = history.get(subject, [])
+    if later:
+        return later[0][1], True
+    return None, False
 
 
 def text(value):
@@ -84,11 +93,11 @@ adppk = adppk.sort_values(
 ).reset_index(drop=True)
 adppk["ASEQ"] = adppk.groupby("USUBJID").cumcount() + 1
 
-wt, creat, crcl = [], [], []
+wt, creat, crcl, covbffl = [], [], [], []
 for r in adppk.itertuples():
     date = r.ADTM[:10]
-    w = latest(weights, r.USUBJID, date)
-    c = latest(creats, r.USUBJID, date)
+    w, w_filled = covariate(weights, r.USUBJID, date)
+    c, c_filled = covariate(creats, r.USUBJID, date)
     age, sex = subjects.get(r.USUBJID, (None, ""))
     factor = {"M": 1.23, "F": 1.04}.get(sex)
     if w is None or c is None or factor is None or age is None or pd.isna(age):
@@ -98,11 +107,13 @@ for r in adppk.itertuples():
     wt.append(text(w))
     creat.append(text(c))
     crcl.append(text(cl))
+    covbffl.append("Y" if w_filled or c_filled else "")
 
 adppk["WT"] = wt
 adppk["CREAT"] = creat
 adppk["CRCL"] = crcl
+adppk["COVBFFL"] = covbffl
 
-adppk[["STUDYID", "USUBJID", "ASEQ", "ADTM", "EVID", "WT", "CREAT", "CRCL"]].to_csv(
-    OUT, index=False, lineterminator="\n"
-)
+adppk[
+    ["STUDYID", "USUBJID", "ASEQ", "ADTM", "EVID", "WT", "CREAT", "CRCL", "COVBFFL"]
+].to_csv(OUT, index=False, lineterminator="\n")

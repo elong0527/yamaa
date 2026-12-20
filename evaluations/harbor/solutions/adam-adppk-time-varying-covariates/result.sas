@@ -93,6 +93,19 @@ proc sql;
   from events as e left join creat as c
     on e.STUDYID = c.STUDYID and e.USUBJID = c.USUBJID and c.CDT <= e.ADT
   order by e.STUDYID, e.USUBJID, e.ASEQ, c.LBDTC, c.LBSEQ;
+
+  /* results dated after the record, to back-fill a record before the first */
+  create table nwt as
+  select e.STUDYID, e.USUBJID, e.ASEQ, w.VSDTC, w.VSSEQ, w.VSSTRESN
+  from events as e left join wt as w
+    on e.STUDYID = w.STUDYID and e.USUBJID = w.USUBJID and w.CDT > e.ADT
+  order by e.STUDYID, e.USUBJID, e.ASEQ, w.VSDTC, w.VSSEQ;
+
+  create table ncr as
+  select e.STUDYID, e.USUBJID, e.ASEQ, c.LBDTC, c.LBSEQ, c.LBSTRESN
+  from events as e left join creat as c
+    on e.STUDYID = c.STUDYID and e.USUBJID = c.USUBJID and c.CDT > e.ADT
+  order by e.STUDYID, e.USUBJID, e.ASEQ, c.LBDTC, c.LBSEQ;
 quit;
 
 data ewt;
@@ -115,23 +128,44 @@ proc sort data=adsl out=adsl_s(keep=STUDYID USUBJID AGE SEX);
   by STUDYID USUBJID;
 run;
 
+data nwt;
+  set nwt;
+  by STUDYID USUBJID ASEQ;
+  if first.ASEQ;
+  NWT = VSSTRESN;
+  keep STUDYID USUBJID ASEQ NWT;
+run;
+
+data ncr;
+  set ncr;
+  by STUDYID USUBJID ASEQ;
+  if first.ASEQ;
+  NCREAT = LBSTRESN;
+  keep STUDYID USUBJID ASEQ NCREAT;
+run;
+
 data adppk0;
-  merge events(in=ine) ewt ecr;
+  merge events(in=ine) ewt ecr nwt ncr;
   by STUDYID USUBJID ASEQ;
   if ine;
 run;
 
 data adppk;
-  retain STUDYID USUBJID ASEQ ADTM EVID WT CREAT CRCL;
+  retain STUDYID USUBJID ASEQ ADTM EVID WT CREAT CRCL COVBFFL;
+  length COVBFFL $1;
   merge adppk0(in=ine) adsl_s;
   by STUDYID USUBJID;
   if ine;
+  /* no result on or before the record: the first later one, flagged */
+  COVBFFL = ' ';
+  if missing(WT) and not missing(NWT) then do; WT = NWT; COVBFFL = 'Y'; end;
+  if missing(CREAT) and not missing(NCREAT) then do; CREAT = NCREAT; COVBFFL = 'Y'; end;
   CRCL = .;
   if not missing(WT) and not missing(CREAT) and not missing(AGE) then do;
     if SEX = 'M' then CRCL = (140 - AGE) * WT * 1.23 / CREAT;
     else if SEX = 'F' then CRCL = (140 - AGE) * WT * 1.04 / CREAT;
   end;
-  keep STUDYID USUBJID ASEQ ADTM EVID WT CREAT CRCL;
+  keep STUDYID USUBJID ASEQ ADTM EVID WT CREAT CRCL COVBFFL;
 run;
 
 proc sort data=adppk;
@@ -143,11 +177,12 @@ data _null_;
   set adppk;
   file '/app/output/adppk.csv';
   length line $400 cwt ccreat ccrcl $40;
-  if _n_ = 1 then put 'STUDYID,USUBJID,ASEQ,ADTM,EVID,WT,CREAT,CRCL';
+  if _n_ = 1 then put 'STUDYID,USUBJID,ASEQ,ADTM,EVID,WT,CREAT,CRCL,COVBFFL';
   if missing(WT) then cwt = ''; else cwt = strip(put(WT, best32.));
   if missing(CREAT) then ccreat = ''; else ccreat = strip(put(CREAT, best32.));
   if missing(CRCL) then ccrcl = ''; else ccrcl = strip(put(CRCL, best32.));
   line = catx(',', STUDYID, USUBJID, strip(put(ASEQ, best32.)), ADTM, strip(put(EVID, best32.)));
-  line = strip(line) || ',' || strip(cwt) || ',' || strip(ccreat) || ',' || strip(ccrcl);
+  line = strip(line) || ',' || strip(cwt) || ',' || strip(ccreat) || ',' || strip(ccrcl)
+         || ',' || strip(COVBFFL);
   put line;
 run;

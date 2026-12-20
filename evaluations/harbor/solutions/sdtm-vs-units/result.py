@@ -55,7 +55,7 @@ def main():
         if collected:
             value = float(collected)
             std_value = standardize(testcd, value, row["VSORRESU"])
-            orres = format_number(value)
+            orres = collected
             orresu = row["VSORRESU"]
             stresn = format_number(std_value)
             stresc = stresn

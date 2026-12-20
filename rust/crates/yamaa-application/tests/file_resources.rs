@@ -684,7 +684,7 @@ mod file {
             assert_eq!(xml.matches("<def:WhereClauseDef ").count(), 2);
             assert_eq!(xml.matches("<ItemDef ").count(), 13);
             for (code, source, list) in [
-                ("GLUC", "Vendor", "CL_GLUCOSE"),
+                ("GLUC", "Sponsor", "CL_GLUCOSE"),
                 ("CREAT", "Sponsor", "CL_CREATININE"),
             ] {
                 let begin = xml
