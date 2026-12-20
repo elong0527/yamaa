@@ -37,9 +37,10 @@ create table dates as select StudyOID,SubjectKey,StudyEventOID,StudyEventRepeatK
 create table joined as select a.*,b.SVSTDTC,b.SVENDTC,c.RFSTDTC from visits a inner join dates b on a.StudyOID=b.StudyOID and a.SubjectKey=b.SubjectKey and a.StudyEventOID=b.StudyEventOID and a.StudyEventRepeatKey=b.StudyEventRepeatKey left join dm c on a.StudyOID=c.STUDYID and a.SubjectKey=c.USUBJID; quit;
 data prepared; set joined; length DOMAIN $2 STUDYID USUBJID $1024; DOMAIN='SV'; STUDYID=StudyOID; USUBJID=SubjectKey; VISITNUM=input(VNUM,best32.); VISITDY=input(VDAY,best32.); TAETORD=input(ORD,best32.); SVSTDY=.; SVENDY=.; if not missing(RFSTDTC) then do; SVSTDY=input(SVSTDTC,yymmdd10.)-input(RFSTDTC,yymmdd10.); if SVSTDY>=0 then SVSTDY+1; SVENDY=input(SVENDTC,yymmdd10.)-input(RFSTDTC,yymmdd10.); if SVENDY>=0 then SVENDY+1; end; run;
 proc sort data=prepared; by STUDYID USUBJID SVSTDTC StudyEventOID StudyEventRepeatKey; run;
-data result; set prepared; by STUDYID USUBJID; retain SVSEQ UNSCH;
-if first.USUBJID then do; SVSEQ=0; UNSCH=0; end; SVSEQ+1;
-if StudyEventOID='UNSCH' then do; UNSCH+1; VISITNUM=99+UNSCH/10; VISITDY=.; TAETORD=.; end; else SVUPDES=''; run;
+/* An unscheduled visit keeps the visit number its study event carries. */
+data result; set prepared; by STUDYID USUBJID; retain SVSEQ;
+if first.USUBJID then SVSEQ=0; SVSEQ+1;
+if StudyEventOID='UNSCH' then do; VISITDY=.; TAETORD=.; end; else SVUPDES=''; run;
 proc sql;
   create table final as select STUDYID, DOMAIN, USUBJID, SVSEQ, VISIT, VISITNUM, VISITDY, SVSTDTC, SVENDTC, SVSTDY, SVENDY, TAETORD, EPOCH, SVUPDES from result;
 quit;
