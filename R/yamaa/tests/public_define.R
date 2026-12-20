@@ -107,7 +107,7 @@ expect_identical(vapply(c("<def:ValueListDef ", "<def:ValueListRef ", "<def:Wher
 stopifnot("the creation time given" = grepl('CreationDateTime="2026-09-11T00:00:00"', xml, fixed = TRUE),
   "the declared source system version" = grepl('SourceSystemVersion="1.0"', xml, fixed = TRUE),
   "LBORRESU references its value list" = grepl('<def:ValueListRef ValueListOID="VL.LB.LBORRESU"/>', xml, fixed = TRUE))
-for (case in list(list(i = 1L, code = "GLUC", source = "Vendor", list = "CL_GLUCOSE"),
+for (case in list(list(i = 1L, code = "GLUC", source = "Sponsor", list = "CL_GLUCOSE"),
   list(i = 2L, code = "CREAT", source = "Sponsor", list = "CL_CREATININE"))) {
   oid <- paste0("LB.LBORRESU.", case$code)
   item_start <- regexpr(paste0('<ItemDef OID="IT.', oid, '"'), xml, fixed = TRUE)[[1L]]
