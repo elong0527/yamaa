@@ -24,32 +24,17 @@ data relrec;
         RELID : $char40.;
 run;
 
-/* The events and the medications each relationship names, with their
-   numeric sequence numbers. Comparisons between identically named columns
-   of a self-join gave incorrect results, so the two member lists are
-   separate tables before joining. */
-data relae;
-  set relrec;
-  if RDOMAIN = 'AE' and IDVAR = 'AESEQ';
-  AESEQ = input(IDVARVAL, best32.);
-  keep STUDYID USUBJID RELID AESEQ;
-run;
-
-data relcm;
-  set relrec;
-  if RDOMAIN = 'CM' and IDVAR = 'CMSEQ';
-  CMSEQ = input(IDVARVAL, best32.);
-  keep STUDYID USUBJID RELID CMSEQ;
-run;
-
 proc sql;
   /* Every event of a relationship with every medication of the same
-     subject's same relationship. */
+     subject's same relationship, with their numeric sequence numbers. */
   create table pairs as
-    select e.STUDYID, e.USUBJID, e.AESEQ, m.CMSEQ, e.RELID
-    from relae as e inner join relcm as m
+    select e.STUDYID, e.USUBJID, input(e.IDVARVAL, best32.) as AESEQ,
+           input(m.IDVARVAL, best32.) as CMSEQ, e.RELID
+    from relrec as e inner join relrec as m
       on m.STUDYID = e.STUDYID and m.USUBJID = e.USUBJID
-         and m.RELID = e.RELID;
+         and m.RELID = e.RELID
+    where e.RDOMAIN = 'AE' and e.IDVAR = 'AESEQ'
+      and m.RDOMAIN = 'CM' and m.IDVAR = 'CMSEQ';
   /* The event's reported term. */
   create table aepairs as
     select p.STUDYID, p.USUBJID, p.AESEQ, a.AETERM, p.CMSEQ, p.RELID

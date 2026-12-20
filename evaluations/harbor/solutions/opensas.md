@@ -67,18 +67,17 @@ benchmark with no Harbor prompt, and run reports are not graded.
 ## Compatibility gaps and solution choices
 
 - **Blank search strings.** INDEX returns zero for a blank one-character
-  excerpt, so the proper-case reference compares the previous character
-  with each word separator in an IN list instead of searching a separator
-  string.
+  excerpt (kirha-ai/opensas#84), so the proper-case reference compares the
+  previous character with each word separator in an IN list instead of
+  searching a separator string.
 - **SQL join expressions.** A join's ON accepts function calls and IN
   lists since v0.7.2, so the SUPPLB key, the ADCM relationship members and
   the questionnaire scale members are matched in the join itself.
-- **Self-join column names.** Nadir values use separate historical date/value
-  columns, and unscheduled visits use a sorted carry-forward step. Comparisons
-  between identically named columns in self-joins produced incorrect results.
-- **Character aggregates.** Period dates are aggregated from filtered tables.
-  MIN over a character CASE expression returns the blank of its ELSE arm
-  instead of skipping it as missing.
+- **Self-join aggregates.** Nadir values use separate historical date/value
+  columns. An aggregate over the other table's column in a self-join, such as
+  `min(b.AVAL)`, returns incorrect values (kirha-ai/opensas#82). A self-join
+  that only compares its tables' columns, as the AE and CM members of a
+  RELREC relationship do, needs no copy.
 - **Export columns.** PROC EXPORT applies KEEP= and the other input
   dataset options since v0.7.1 (kirha-ai/opensas#20), so a program exports
   `data=result(keep=...)` directly. It writes attached formats since v0.7.2
@@ -88,14 +87,17 @@ benchmark with no Harbor prompt, and run reports are not graded.
   BEST32 exposed floating-point artifacts, and field width alone did not give
   the prompt's required significant-digit precision. The format reaches PUTN
   as the text `'32.10'`, because v0.7.5 formats `put(x, 32.10)` with one
-  decimal, as it would `32.1`.
+  decimal, as it would `32.1` (kirha-ai/opensas#85).
 
 Track the findings and future execution prerequisites in
-[issue #1875](https://github.com/elong0527/yamaa/issues/1875); the runtime
-differences behind the remaining choices are reported upstream in
-[kirha-ai/opensas#14](https://github.com/kirha-ai/opensas/issues/14), and
-those still open on v0.7.5 are listed in
-[issue #4055](https://github.com/elong0527/yamaa/issues/4055). No expected data
+[issue #1875](https://github.com/elong0527/yamaa/issues/1875). The runtime
+differences behind the remaining choices were first reported upstream in
+[kirha-ai/opensas#14](https://github.com/kirha-ai/opensas/issues/14).
+[Issue #4055](https://github.com/elong0527/yamaa/issues/4055) maps each one
+still open to its own upstream issue, kirha-ai/opensas#82 to
+kirha-ai/opensas#99. Upstream fixed and closed them after its v0.9.1
+release. The pin bump to a release that carries a fix removes the matching
+workaround above. No expected data
 or prompts were changed to accommodate runtime behavior.
 
 ## Licensing scope

@@ -19,17 +19,19 @@ data ex;
   if not missing(EXENDTC) then ENDDT=input(EXENDTC, yymmdd10.);
 run;
 
-/* The last exposure end counts every record, with or without a start. */
+/* Each period starts at the earliest exposure start of its epoch. The last
+   exposure end counts every record, with or without a start. */
 proc sql;
-  create table p1 as select USUBJID, min(STARTDT) as P1 from ex where EPOCH='TREATMENT 1' group by USUBJID;
-  create table p2 as select USUBJID, min(STARTDT) as P2 from ex where EPOCH='TREATMENT 2' group by USUBJID;
-  create table lastend as select USUBJID, max(ENDDT) as LASTEND from ex group by USUBJID;
+  create table dates as
+  select USUBJID,
+         min(case when EPOCH='TREATMENT 1' then STARTDT end) as P1,
+         min(case when EPOCH='TREATMENT 2' then STARTDT end) as P2,
+         max(ENDDT) as LASTEND
+  from ex group by USUBJID;
   create table subject as
-  select d.STUDYID, d.USUBJID, d.ORDER, a.P1, b.P2, c.LASTEND
+  select d.STUDYID, d.USUBJID, d.ORDER, a.P1, a.P2, a.LASTEND
   from dm as d
-  left join p1 as a on d.USUBJID=a.USUBJID
-  left join p2 as b on d.USUBJID=b.USUBJID
-  left join lastend as c on d.USUBJID=c.USUBJID
+  left join dates as a on d.USUBJID=a.USUBJID
   order by d.ORDER;
 quit;
 
