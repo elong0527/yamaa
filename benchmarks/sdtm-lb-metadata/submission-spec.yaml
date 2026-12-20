@@ -62,17 +62,18 @@ columns:
       length: 20
       origins: [{type: Collected, source: Vendor}]
 
-  # The unit's origin differs by test, so the column lists both and each
-  # value-level entry names the one its test takes.
+  # The sponsor assigns every unit, so the column and both value-level
+  # entries name that one origin; each entry restates it over the original
+  # declaration's and names its test's own codelist.
   - name: LBORRESU
     submission:
       core: Exp
       length: 8
-      origins: [{type: Assigned, source: Vendor}, {type: Assigned, source: Sponsor}]
+      origins: [{type: Assigned, source: Sponsor}]
       value_level:
         - id: GLUC
           where: {LBTESTCD: [GLUC]}
-          origins: [{type: Assigned, source: Vendor}]
+          origins: [{type: Assigned, source: Sponsor}]
           codelist: CL_GLUCOSE
         - id: CREAT
           where: {LBTESTCD: [CREAT]}

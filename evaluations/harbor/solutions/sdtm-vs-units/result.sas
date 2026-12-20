@@ -12,7 +12,7 @@ data result; set vs_raw; length DOMAIN $2 VSSTRESC VSSTRESU VSSTAT $1024; DOMAIN
 /* No result and no answer to whether the test was done: no record. */
 if missing(VSORRES) and VSPERF ne 'N' then delete;
 if missing(VSORRES) then do; VSSTAT='NOT DONE'; VSORRESU=''; end;
-else do; VALUE=input(VSORRES,best32.); VSORRES=strip(put(VALUE,best15.)); VSSTRESN=VALUE;
+else do; VALUE=input(VSORRES,best32.); VSORRES=strip(VSORRES); VSSTRESN=VALUE;
 if VSTESTCD='HEIGHT' then VSSTRESU='cm'; else if VSTESTCD='WEIGHT' then do; VSSTRESU='kg'; if VSORRESU='LB' then VSSTRESN=VALUE*0.45359237; end;
 else do; VSSTRESU='C'; if VSORRESU='F' then VSSTRESN=(VALUE-32)*5/9; end;
 /* Ten decimals, without trailing zeros or a bare decimal point. PUTN

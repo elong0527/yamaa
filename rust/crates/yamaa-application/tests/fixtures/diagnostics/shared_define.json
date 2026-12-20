@@ -46,7 +46,7 @@
         "benchmark": "sdtm-lb-metadata",
         "edits": {
           "submission-spec.yaml": [
-            {"from": "      value_level:\n        - id: GLUC\n          where: {LBTESTCD: [GLUC]}\n          origins: [{type: Assigned, source: Vendor}]\n          codelist: CL_GLUCOSE\n        - id: CREAT\n          where: {LBTESTCD: [CREAT]}\n          origins: [{type: Assigned, source: Sponsor}]\n          codelist: CL_CREATININE\n", "to": ""}
+            {"from": "      value_level:\n        - id: GLUC\n          where: {LBTESTCD: [GLUC]}\n          origins: [{type: Assigned, source: Sponsor}]\n          codelist: CL_GLUCOSE\n        - id: CREAT\n          where: {LBTESTCD: [CREAT]}\n          origins: [{type: Assigned, source: Sponsor}]\n          codelist: CL_CREATININE\n", "to": ""}
           ]
         },
         "files": {"lb.csv": {"file": "benchmarks/sdtm-lb-metadata/expected/lb.csv"}},

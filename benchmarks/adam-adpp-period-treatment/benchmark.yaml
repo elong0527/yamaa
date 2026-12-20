@@ -3,11 +3,16 @@ standard: ADaM
 domain: ADPP
 review:
   concerns:
-    - Crossover PK analyses need each parameter tied to the period, treatment
-      and dose of the profile it came from.
-    - Two subjects in a two-period crossover with a parent drug and a metabolite
-      cover tablet and solution doses at different clock times, and a profile
-      with no matching dose.
-    - The reference date and time must match a dose exactly, so subject S01's
-      profile on 2026-03-16 keeps its values but gets no period, treatment or
-      dose, rather than borrowing the most recent earlier dose.
+    - Crossover PK analyses summarise each parameter by the period and
+      actual treatment recorded for the subject in ADSL, with the dose given
+      in that period, so the period and treatment agree with every other
+      analysis dataset of the study.
+    - Two subjects in a two-period crossover with a parent drug and a
+      metabolite cover tablet and solution doses at different clock times,
+      a profile at the very end of a period with no dose at its reference
+      time, and a profile whose reference time falls in the washout.
+    - The period comes from ADSL and the dose only from an exact time match,
+      so subject S01's profile on 2026-03-16 at the end of period two gets
+      period two and its treatment but no dose, and subject S02's metabolite
+      profile at 08:00 on 2026-03-09, before that period's 08:30 dose, gets
+      no period, treatment or dose.

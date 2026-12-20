@@ -147,11 +147,11 @@ class DashboardTests(unittest.TestCase):
 
     def test_transport_files_have_no_preview_panes(self):
         # The display seam omits transport bytes without changing the fixtures.
-        benchmark = generate.BENCHMARKS / "send-bw-sendig311"
+        benchmark = generate.BENCHMARKS / "adam-adsl-xpt"
         page = generate.render_benchmark(benchmark).decode("ascii")
         self.assertEqual(
             [pane["aria-label"] for pane in DashboardContent(page).file_panes],
-            ["input/body_weights.csv", "expected/bw.csv", "expected/define.xml"],
+            ["input/adsl_raw.csv", "expected/adsl.csv", "expected/define.xml"],
         )
         fixtures = HERE / "fixtures/benchmark_docs"
         cases = json.loads((fixtures / "transport-previews.json").read_text())
@@ -177,19 +177,6 @@ class DashboardTests(unittest.TestCase):
         # column only where the dataset declares roles, a display format in
         # place of the length, and ISO 8601 for a date without a codelist.
         cases = [
-            (
-                "send-bw-sendig311",
-                "BWSTRESN",
-                [
-                    "BWSTRESN",
-                    "Standardized Result in Numeric Format",
-                    "float",
-                    "Result Qualifier",
-                    "8",
-                    "",
-                    "Derived; Sponsor\nThe collected result read as a number.",
-                ],
-            ),
             (
                 "schema-define-2-0",
                 "SUBJID",
@@ -807,24 +794,6 @@ class DashboardTests(unittest.TestCase):
                         "screening gets AFTER (subject 1004's gout), and only an "
                         "unanswered question with no end date gets no end "
                         "reference (subject 1003's diabetes).",
-                    ),
-                ],
-            ),
-            (
-                "send-bw-sendig311",
-                [
-                    task,
-                    inputs,
-                    concerns(
-                        "Body weight is a core in-life endpoint of toxicology "
-                        "studies, and a SEND submission needs the terminal weight "
-                        "told apart from routine weighings.",
-                        "Two animals each have two routine weighings and one "
-                        "terminal weighing, exported out of date order, all in grams.",
-                        "The sequence follows the weighing date, not the export "
-                        "order (animal 2001's 2026-03-09 weighing is BWSEQ 2), and the "
-                        "character result keeps one decimal place, so a collected "
-                        "281.0 stays 281.0 in BWSTRESC with no unit conversion.",
                     ),
                 ],
             ),
@@ -1776,7 +1745,6 @@ class DashboardTests(unittest.TestCase):
             ("schema-inheritance", "ADLB"),
             ("negative-version-mismatch", "ADSL"),
             ("sdtm-dm-race-ethnicity", "DM"),
-            ("send-bw-sendig311", "BW"),
         ):
             with self.subTest(name=name):
                 _, category = generate.describe_benchmark(generate.BENCHMARKS / name)

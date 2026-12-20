@@ -8,10 +8,10 @@ VSSTRESN, VSSTRESC, VSSTRESU, VSSTAT
 
 DOMAIN is "VS". VSTESTCD is the test code as collected: "HEIGHT",
 "WEIGHT", or "TEMP". VSTEST is the test name as collected: "Height",
-"Weight", or "Temperature". VSORRES is the collected result written
-back as text; read as a number it drops trailing zeros (a collected
-72.50 reads 72.5). VSSTRESC is rounded to ten decimals with trailing
-zeros dropped and no decimal point for a whole number. VSSTAT is
+"Weight", or "Temperature". VSORRES is the collected result exactly
+as collected, as text: a collected 37.0 stays 37.0. VSSTRESC is
+rounded to ten decimals with trailing zeros dropped and no decimal
+point for a whole number. VSSTAT is
 "NOT DONE" or has no value.
 
 Read the source datasets from /app/input and save the completed dataset as

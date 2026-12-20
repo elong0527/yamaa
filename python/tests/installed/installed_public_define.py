@@ -199,7 +199,7 @@ class PublicDefine(unittest.TestCase):
         self.assertEqual([ref.get("Mandatory") for ref in refs], ["No", "No"])
         self.assertEqual(len(xml.xpath("//o:ItemDef", namespaces=NS)), 13)
         for ordinal, code, source, codelist in [
-            (1, "GLUC", "Vendor", "CL_GLUCOSE"),
+            (1, "GLUC", "Sponsor", "CL_GLUCOSE"),
             (2, "CREAT", "Sponsor", "CL_CREATININE"),
         ]:
             identity = f"LB.LBORRESU.{code}"

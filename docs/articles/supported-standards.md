@@ -115,7 +115,6 @@ an independent reader. The generated XML is checked against CDISC's XSD.
 | ADaMIG 1.1 | [Laboratory analysis](https://elong0527.github.io/yamaa/benchmark/adam-adlb-adamig11.html) | BDS parameters, analysis dates from collected date-time text, subject-level treatment joins, relative days, a derived baseline flag, repeated baseline, change and absent baseline |
 | ADaMIG 1.1 | [Adverse-event analysis](https://elong0527.github.io/yamaa/benchmark/adam-adae-adamig11.html) | Occurrence data, partial onset times, imputation flags and numeric analysis date/time transport |
 | ADaMIG 1.2 | [Subject-level analysis](https://elong0527.github.io/yamaa/benchmark/adam-adsl-adamig12.html) | An explicit intermediate guide declaration with the same date/time transport contract |
-| SENDIG 3.1.1 | [Body weights](https://elong0527.github.io/yamaa/benchmark/send-bw-sendig311.html) | A nonclinical findings domain, routine and terminal weighings, standardized numeric results and unsourced collected origins |
 
 The existing submission benchmarks retain SDTMIG 3.4 and ADaMIG 1.3
 coverage. The new examples select the older content directly: MO is a 3.3

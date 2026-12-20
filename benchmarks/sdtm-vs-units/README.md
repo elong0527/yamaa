@@ -17,9 +17,9 @@ study, subject, sequence, and visit identifiers.
   or `TEMP`.
 - `VSTEST` is the test name as collected: `Height`, `Weight`, or
   `Temperature`.
-- `VSORRES` is the collected result written back as text; reading
-  it as a number drops trailing zeros (a collected `72.50` reads
-  `72.5`), but the value itself is never converted.
+- `VSORRES` is the collected result exactly as collected, as text:
+  a collected `37.0` stays `37.0`. Only the standardized results
+  read it as a number.
 - `VSORRESU` is the unit exactly as collected: `cm`, `kg`, `C`,
   `LB`, or `F`. Blank when no result was collected.
 - `VSSTRESN` is the result as a number in the test's standard

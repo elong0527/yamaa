@@ -15,13 +15,12 @@ define:
 review:
   concerns:
     - Define documents need value-level metadata, so each lab test can carry
-      its own unit codelist and origin; the define document is composed beside
-      the data, with the exchange file it points at.
+      its own unit codelist; the define document is composed beside the data,
+      with the exchange file it points at.
     - Two subjects with baseline glucose and creatinine, one without
       creatinine, run through a submission layer that completes the dataset
       and column metadata.
-    - Glucose units name a vendor origin and creatinine units a
-      sponsor-assigned origin, through a value list selected on LBTESTCD. The
-      LBORRESU variable lists both origins rather than one that would be
-      wrong for the other test, and the records are sorted by USUBJID and
-      LBSEQ (subject 001's creatinine is LBSEQ 1, its glucose LBSEQ 2).
+    - LBORRESU has one origin, assigned by the sponsor, and a value list
+      selected on LBTESTCD gives glucose and creatinine their own unit
+      codelists; the records are sorted by USUBJID and LBSEQ (subject 001's
+      creatinine is LBSEQ 1, its glucose LBSEQ 2).
