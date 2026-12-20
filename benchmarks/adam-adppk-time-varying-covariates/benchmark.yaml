@@ -13,6 +13,7 @@ review:
       creatinine, and results of other tests in the same files.
     - A result counts from its date onward whatever the time of day (subject
       001's 07:30 sample on 17 March takes the weight measured that day),
-      and a record before the first result has no value rather than the
-      first later one (subject 002 has no creatinine or clearance on
-      10 March, the day before her first result).
+      and a record before the first result takes the first later one,
+      flagged in COVBFFL (subject 002's two records on 10 March, the day
+      before her first creatinine, take 71 umol/L and a clearance of about
+      65.4 mL/min, with COVBFFL Y).

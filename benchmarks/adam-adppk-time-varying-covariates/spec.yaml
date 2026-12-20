@@ -23,11 +23,12 @@ input:
 
 output:
   path: adppk.csv
-  columns: [STUDYID, USUBJID, ASEQ, ADTM, EVID, WT, CREAT, CRCL]
+  columns: [STUDYID, USUBJID, ASEQ, ADTM, EVID, WT, CREAT, CRCL, COVBFFL]
   order_by: [STUDYID, USUBJID, ASEQ]
 
-# The latest result dated on or before the record's date. A record of the
-# test with no result is passed over.
+# The latest result dated on or before the record's date, and the first
+# result dated after it, which fills a record before the subject's first
+# result. A record of the test with no result is passed over.
 intermediates:
   - id: WEIGHT
     dataset: VS
@@ -37,6 +38,14 @@ intermediates:
     order_by: [VS.VSDTC, VS.VSSEQ]
     keep: last
 
+  - id: NEXTWEIGHT
+    dataset: VS
+    key: {STUDYID: STUDYID, USUBJID: USUBJID}
+    between: {value: ADT, upper: VSDTC, closed: neither}
+    filter: "VS.VSTESTCD = 'WEIGHT' AND VS.VSSTRESN IS NOT NULL"
+    order_by: [VS.VSDTC, VS.VSSEQ]
+    keep: first
+
   - id: CREATININE
     dataset: LB
     key: {STUDYID: STUDYID, USUBJID: USUBJID}
@@ -44,6 +53,14 @@ intermediates:
     filter: "LB.LBTESTCD = 'CREAT' AND LB.LBSTRESN IS NOT NULL"
     order_by: [LB.LBDTC, LB.LBSEQ]
     keep: last
+
+  - id: NEXTCREATININE
+    dataset: LB
+    key: {STUDYID: STUDYID, USUBJID: USUBJID}
+    between: {value: ADT, upper: LBDTC, closed: neither}
+    filter: "LB.LBTESTCD = 'CREAT' AND LB.LBSTRESN IS NOT NULL"
+    order_by: [LB.LBDTC, LB.LBSEQ]
+    keep: first
 
 columns:
   - name: STUDYID
@@ -73,15 +90,30 @@ columns:
       to_date:
         source: ADTM
 
+  # The results dated on or before the record, before any back-fill.
+  - name: WTON
+    type: float
+    label: Weight On or Before the Record
+    derivation: WEIGHT.VSSTRESN
+
+  - name: CREATON
+    type: float
+    label: Creatinine On or Before the Record
+    derivation: CREATININE.LBSTRESN
+
   - name: WT
     type: float
     label: Body Weight (kg)
-    derivation: WEIGHT.VSSTRESN
+    derivation:
+      first_available:
+        sources: [WTON, NEXTWEIGHT.VSSTRESN]
 
   - name: CREAT
     type: float
     label: Serum Creatinine (umol/L)
-    derivation: CREATININE.LBSTRESN
+    derivation:
+      first_available:
+        sources: [CREATON, NEXTCREATININE.LBSTRESN]
 
   - name: AGE
     type: int
@@ -103,6 +135,19 @@ columns:
           then: "(140 - AGE) * WT * 1.23 / CREAT"
         - when: "SEX = 'F'"
           then: "(140 - AGE) * WT * 1.04 / CREAT"
+
+  # Y when the weight or the creatinine came from a result dated after the
+  # record, because none is dated on or before it.
+  - name: COVBFFL
+    type: str
+    label: Covariate Back-Filled Flag
+    derivation:
+      flag: >-
+        (WT IS NOT NULL AND WTON IS NULL)
+        OR (CREAT IS NOT NULL AND CREATON IS NULL)
+    verifications:
+      - allowed_values:
+          values: [Y]
 
   - name: ASEQ
     type: int
