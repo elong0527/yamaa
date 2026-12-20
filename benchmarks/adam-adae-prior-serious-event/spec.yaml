@@ -8,9 +8,9 @@ input:
 
 output:
   path: adae.csv
-  columns: [STUDYID, USUBJID, AESEQ, AEDECOD, AESER, ASTDT, PRIOR_SAEFL,
-            PRIOR_SAEDECOD, PRIOR_SAESEQ, FIRST_SAEDECOD, FIRST_SAESEQ,
-            PREV_AEDECOD]
+  columns: [STUDYID, USUBJID, AESEQ, AEDECOD, AESER, ASTDT, PRSAEFL,
+            PRSAEDCD, PRSAESEQ, FSAEDCD, FSAESEQ,
+            PRVAEDCD]
 
 # Named intermediates reading completed records (dataset SELF): during
 # row construction, the records of earlier row templates; during column
@@ -99,29 +99,29 @@ columns:
     label: Analysis Start Date
     derivation: AE.AESTDTC
 
-  - name: PRIOR_SAEFL
+  - name: PRSAEFL
     type: str
     label: Prior Serious Event Flag
 
-  - name: PRIOR_SAEDECOD
+  - name: PRSAEDCD
     type: str
-    label: Prior Serious Event Dictionary-Derived Term
+    label: Prior Serious Event Derived Term
 
-  - name: PRIOR_SAESEQ
+  - name: PRSAESEQ
     type: int
     label: Prior Serious Event Sequence Number
 
-  - name: FIRST_SAEDECOD
+  - name: FSAEDCD
     type: str
-    label: First Serious Event Dictionary-Derived Term
+    label: First Serious Event Derived Term
 
-  - name: FIRST_SAESEQ
+  - name: FSAESEQ
     type: int
     label: First Serious Event Sequence Number
 
-  - name: PREV_AEDECOD
+  - name: PRVAEDCD
     type: str
-    label: Preceding Event Dictionary-Derived Term
+    label: Preceding Event Derived Term
     derivation: PREV_AE.AEDECOD
 
 rows:
@@ -131,11 +131,11 @@ rows:
   - id: serious
     filter: "AE.AESER = 'Y'"
     derivations:
-      PRIOR_SAEFL: null
-      PRIOR_SAEDECOD: null
-      PRIOR_SAESEQ: null
-      FIRST_SAEDECOD: null
-      FIRST_SAESEQ: null
+      PRSAEFL: null
+      PRSAEDCD: null
+      PRSAESEQ: null
+      FSAEDCD: null
+      FSAESEQ: null
 
   # One record per non-serious event, carrying the subject's most
   # recent earlier serious event and first serious event, read through
@@ -144,15 +144,15 @@ rows:
   - id: nonserious
     filter: "AE.AESER = 'N'"
     derivations:
-      PRIOR_SAEFL:
+      PRSAEFL:
         case:
           - when: "PRIOR_SAE.AESEQ IS NOT NULL"
             then: "'Y'"
           - otherwise: null
-      PRIOR_SAEDECOD: PRIOR_SAE.AEDECOD
-      PRIOR_SAESEQ: PRIOR_SAE.AESEQ
-      FIRST_SAEDECOD: FIRST_SAE.AEDECOD
-      FIRST_SAESEQ: FIRST_SAE.AESEQ
+      PRSAEDCD: PRIOR_SAE.AEDECOD
+      PRSAESEQ: PRIOR_SAE.AESEQ
+      FSAEDCD: FIRST_SAE.AEDECOD
+      FSAESEQ: FIRST_SAE.AESEQ
 
 verifications:
   - row_count:
@@ -160,5 +160,5 @@ verifications:
       max: 14
   - assert:
       id: prior-serious-flag-names-a-sequence
-      when: "PRIOR_SAEFL = 'Y'"
-      require: "PRIOR_SAESEQ IS NOT NULL"
+      when: "PRSAEFL = 'Y'"
+      require: "PRSAESEQ IS NOT NULL"

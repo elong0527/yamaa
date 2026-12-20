@@ -31,18 +31,18 @@ for _, group in ae.group_by("USUBJID", maintain_order=True):
                 "AEDECOD": row["AEDECOD"],
                 "AESER": row["AESER"],
                 "ASTDT": row["AESTDTC"],
-                "PRIOR_SAEFL": "Y"
+                "PRSAEFL": "Y"
                 if is_nonserious and last_serious is not None
                 else None,
-                "PRIOR_SAEDECOD": last_serious["AEDECOD"]
+                "PRSAEDCD": last_serious["AEDECOD"]
                 if is_nonserious and last_serious
                 else None,
-                "PRIOR_SAESEQ": last_serious["AESEQ"]
+                "PRSAESEQ": last_serious["AESEQ"]
                 if is_nonserious and last_serious
                 else None,
-                "FIRST_SAEDECOD": first["AEDECOD"] if is_nonserious and first else None,
-                "FIRST_SAESEQ": first["AESEQ"] if is_nonserious and first else None,
-                "PREV_AEDECOD": previous["AEDECOD"] if previous else None,
+                "FSAEDCD": first["AEDECOD"] if is_nonserious and first else None,
+                "FSAESEQ": first["AESEQ"] if is_nonserious and first else None,
+                "PRVAEDCD": previous["AEDECOD"] if previous else None,
             }
         )
         if row["AESER"] == "Y":
@@ -58,12 +58,12 @@ adae = pl.DataFrame(
         "AEDECOD": pl.String,
         "AESER": pl.String,
         "ASTDT": pl.String,
-        "PRIOR_SAEFL": pl.String,
-        "PRIOR_SAEDECOD": pl.String,
-        "PRIOR_SAESEQ": pl.Int64,
-        "FIRST_SAEDECOD": pl.String,
-        "FIRST_SAESEQ": pl.Int64,
-        "PREV_AEDECOD": pl.String,
+        "PRSAEFL": pl.String,
+        "PRSAEDCD": pl.String,
+        "PRSAESEQ": pl.Int64,
+        "FSAEDCD": pl.String,
+        "FSAESEQ": pl.Int64,
+        "PRVAEDCD": pl.String,
     },
 )
 

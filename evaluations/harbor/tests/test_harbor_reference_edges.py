@@ -364,14 +364,14 @@ def test_missing_seriousness_does_not_mean_nonserious(tmp_path, language):
     assert all(
         row[c] == ""
         for c in [
-            "PRIOR_SAEFL",
-            "PRIOR_SAEDECOD",
-            "PRIOR_SAESEQ",
-            "FIRST_SAEDECOD",
-            "FIRST_SAESEQ",
+            "PRSAEFL",
+            "PRSAEDCD",
+            "PRSAESEQ",
+            "FSAEDCD",
+            "FSAESEQ",
         ]
     )
-    assert row["PREV_AEDECOD"]
+    assert row["PRVAEDCD"]
 
 
 @pytest.mark.parametrize("answer", ["N", "", "UNKNOWN"])
