@@ -11,5 +11,6 @@ review:
     - 175 LB becomes 79.37866475 kg with no rounding, 98.6 F becomes 37 C, the
       temperature recorded as not done (VSPERF N) is NOT DONE with no unit,
       and the blank weight gives no record, as SDTMIG asks when Done/Not Done
-      was not captured; records are grouped by test rather than kept in
-      collection order.
+      was not captured; VSORRES keeps the collected text (subject 101's 37.0
+      C stays 37.0, while VSSTRESC is 37); records are grouped by test rather
+      than kept in collection order.

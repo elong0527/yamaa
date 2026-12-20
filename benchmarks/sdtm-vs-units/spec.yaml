@@ -4,7 +4,7 @@ model: SDTM
 domain: VS
 keys: [STUDYID, USUBJID, VSSEQ]
 input:
-  VS_RAW: {path: input/vs_raw.csv, types: {VSORRES: float}}
+  VS_RAW: {path: input/vs_raw.csv, types: {VSORRES: str}}
 
 output:
   path: vs.csv
@@ -59,6 +59,13 @@ columns:
     label: Result or Finding in Original Units
     derivation: VS_RAW.VSORRES
 
+  # The collected result read as a number, for the unit conversion only;
+  # VSORRES keeps the text as collected (37.0 stays 37.0).
+  - name: ORRESNUM
+    type: float
+    label: Collected Result as a Number
+    derivation: VS_RAW.VSORRES
+
   - name: VSORRESU
     type: str
     label: Original Units
@@ -111,7 +118,7 @@ rows:
       VSSTRESN:
         case:
           - when: "VS_RAW.VSORRESU = 'cm'"
-            then: VS_RAW.VSORRES
+            then: ORRESNUM
       VSSTRESU:
         case:
           - when: "VS_RAW.VSORRES IS NOT NULL AND VS_RAW.VSORRESU = 'cm'"
@@ -125,9 +132,9 @@ rows:
       VSSTRESN:
         case:
           - when: "VS_RAW.VSORRESU = 'LB'"
-            then: "VS_RAW.VSORRES * 0.45359237"
+            then: "ORRESNUM * 0.45359237"
           - when: "VS_RAW.VSORRESU = 'kg'"
-            then: VS_RAW.VSORRES
+            then: ORRESNUM
       VSSTRESU:
         case:
           - when: "VS_RAW.VSORRES IS NOT NULL AND (VS_RAW.VSORRESU = 'kg'
@@ -142,9 +149,9 @@ rows:
       VSSTRESN:
         case:
           - when: "VS_RAW.VSORRESU = 'F'"
-            then: "(VS_RAW.VSORRES - 32) * 5 / 9"
+            then: "(ORRESNUM - 32) * 5 / 9"
           - when: "VS_RAW.VSORRESU = 'C'"
-            then: VS_RAW.VSORRES
+            then: ORRESNUM
       VSSTRESU:
         case:
           - when: "VS_RAW.VSORRES IS NOT NULL AND (VS_RAW.VSORRESU = 'C'
@@ -163,7 +170,7 @@ verifications:
   - assert:
       id: unconverted-result-is-unchanged
       when: "VSORRESU = VSSTRESU"
-      require: "VSSTRESC = VSORRES"
+      require: "VSSTRESN = ORRESNUM"
   - assert:
       id: unit-checked-against-test
       when: "VSORRES IS NOT NULL"
