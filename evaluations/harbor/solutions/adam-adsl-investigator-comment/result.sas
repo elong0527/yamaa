@@ -105,7 +105,8 @@ run;
 
 /* Joined comments longer than 200 characters break after the last whole
    word within the first 200: a character that is not a space followed by
-   one that is. CMNT1 holds the rest, without the spaces at the break. */
+   one that is. CMNT1 holds the rest, without the spaces at the break;
+   comments that need a third piece stop the run. */
 data comments;
   set comments;
   length CMNT1 $2000 C1 C2 $1;
@@ -133,6 +134,7 @@ data comments;
     CMNT1LEN = CMNTLEN - START + 1;
     if CMNT1LEN > 0 then CMNT1 = substr(CMNT, START, CMNT1LEN);
     else CMNT1LEN = 0;
+    if CMNT1LEN > 200 then abort return 1;
     CMNT = substr(CMNT, 1, CUT);
     CMNTLEN = CUT;
   end;

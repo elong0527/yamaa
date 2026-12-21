@@ -21,6 +21,7 @@ co <- read_csv(
 
 # A text longer than 200 characters breaks after the last whole word
 # within the first 200; the second piece drops the spaces at the break.
+# Comments that need a third piece stop the run.
 split_text <- function(text, piece) {
   if (is.na(text) || nchar(text) <= 200) {
     return(if (piece == 1) text else NA_character_)
@@ -30,7 +31,9 @@ split_text <- function(text, piece) {
   if (piece == 1) {
     substr(text, 1, cut)
   } else {
-    sub("^\\s+", "", substr(text, cut + 1, nchar(text)))
+    rest <- sub("^\\s+", "", substr(text, cut + 1, nchar(text)))
+    if (nchar(rest) > 200) stop("the comments need more than CMNT and CMNT1 can hold")
+    rest
   }
 }
 

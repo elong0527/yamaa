@@ -25,7 +25,8 @@ LIMIT = 200
 
 def split(text):
     """The first piece of at most LIMIT characters, ending after the last
-    whole word that fits, and the rest without the spaces at the break."""
+    whole word that fits, and the rest without the spaces at the break.
+    Comments that need a third piece stop the run."""
     if len(text) <= LIMIT:
         return text, ""
     cut = next(
@@ -36,7 +37,10 @@ def split(text):
         ),
         LIMIT,
     )
-    return text[:cut], text[cut:].lstrip()
+    rest = text[cut:].lstrip()
+    if len(rest) > LIMIT:
+        raise ValueError("the comments need more than CMNT and CMNT1 can hold")
+    return text[:cut], rest
 
 
 def read(name):
