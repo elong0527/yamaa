@@ -1,0 +1,35 @@
+yamaa: "1.0"
+type: spec
+model: ADaM
+domain: ADLB
+keys: [STUDYID, USUBJID]
+input:
+  LB: {path: input/lb.csv, types: {AVAL: float}}
+
+output:
+  path: adlb.csv
+  columns: [STUDYID, USUBJID, AVAL, AVALC]
+
+columns:
+  - name: STUDYID
+    type: str
+    label: Study Identifier
+    derivation: LB.STUDYID
+
+  - name: USUBJID
+    type: str
+    label: Unique Subject Identifier
+    derivation: LB.USUBJID
+
+  - name: AVAL
+    type: float
+    label: Analysis Value
+    derivation: LB.AVAL
+
+  # TEXT-15: up to two places with trailing zeros dropped is the one rounding
+  # (FORMULA-16) written to a str column as shortest text (VALUE-3).
+  - name: AVALC
+    type: str
+    label: Analysis Value (C)
+    derivation:
+      round_half_away_from_zero: {source: AVAL, digits: 2}

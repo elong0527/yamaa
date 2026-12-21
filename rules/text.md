@@ -202,7 +202,7 @@ least `width` characters, a positive integer when declared; it never
 truncates. A missing source returns `missing`, or missing when it is omitted.
 
 Fails: `incompatible_input_type`, `invalid_field_type`, `engine_rejected`.
-Evidence: `adam-adlb-character-result-text`, `negative-str-decimal-text-source`, `negative-str-decimal-width-zero`, `rust/crates/yamaa-application/tests/fixtures/text_decimal_reference.json`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/text.json::str_decimal_refuses_both_counts_in_field_order`, `rust/crates/yamaa-application/tests/fixtures/text_decimal_reference.json::width_beyond_the_text_limit_refuse_a_present_value`, `rust/crates/yamaa-core/tests/text_value_limit.rs`.
+Evidence: `adam-adlb-character-result-text`, `schema-rounded-number-text`, `negative-str-decimal-text-source`, `negative-str-decimal-width-zero`, `rust/crates/yamaa-application/tests/fixtures/text_decimal_reference.json`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/text.json::str_decimal_refuses_both_counts_in_field_order`, `rust/crates/yamaa-application/tests/fixtures/text_decimal_reference.json::width_beyond_the_text_limit_refuse_a_present_value`, `rust/crates/yamaa-core/tests/text_value_limit.rs`.
 
 The rounding and the writing are those of CSV display precision
 ([CSV-9](reference/csv.md#csv-9)): a tie, a value within
@@ -258,6 +258,15 @@ presentation ([VALUE-9](values.md#value-9)): the source keeps its unrounded
 value for every other reader, arithmetic refuses the text
 ([FORMULA-12](formulas.md#formula-12)), and a value that must itself be
 rounded is rounded by `round_half_away_from_zero`.
+
+Text that keeps at most `n` places and drops trailing zeros and a bare point,
+`85`, `85.5` and `85.25` at two places, is not `str_decimal`'s. A `str` column
+whose derivation is `round_half_away_from_zero` with `digits: n` writes it: the
+rounded `float` converts to its shortest positional text
+([VALUE-3](values.md#value-3)), which is the rounded decimal without its
+trailing zeros whenever that decimal has at most fifteen significant digits,
+every magnitude below `10^13` at two places. A value that rounds to zero is
+`0`, and a minimum width is [TEXT-2](#text-2)'s `str_pad` over that column.
 
 ## String templates
 
