@@ -10,7 +10,7 @@ base: DM
 
 output:
   path: adsl.csv
-  columns: [STUDYID, USUBJID, CMNT, CMNTFL]
+  columns: [STUDYID, USUBJID, CMNT, CMNT1, CMNTFL]
   order_by: [USUBJID]
 
 columns:
@@ -28,10 +28,11 @@ columns:
   # a doubled quote and a line break inside it. A comment longer than 200
   # characters continues in COVAL1, split between words, so the two parts
   # join with one space; an empty COVAL1, quoted or not, adds nothing. A
-  # subject's comments join in COSEQ order.
-  - name: CMNT
+  # subject's comments join in COSEQ order. Not published: CMNT and CMNT1
+  # carry it.
+  - name: CMNTALL
     type: str
-    label: Investigator Comment
+    label: All Investigator Comments
     derivation:
       aggregate:
         derivations:
@@ -46,6 +47,29 @@ columns:
         order_by: [CO.COSEQ]
         separator: "; "
         expr: "STR_JOIN(COTEXT)"
+
+  # ADaM caps a text value at 200 characters, as SDTM does, so the joined
+  # comments continue in CMNT1. Each piece holds at most 200 characters and
+  # breaks after the last whole word that fits, so no word is split.
+  - name: CMNT
+    type: str
+    label: Investigator Comment
+    derivation:
+      str_substr: {source: CMNTALL, length: 200, piece: 1}
+
+  - name: CMNT1
+    type: str
+    label: Investigator Comment
+    derivation:
+      str_substr: {source: CMNTALL, length: 200, piece: 2}
+
+  # Comments that need a third piece stop the run instead of losing their
+  # end. Not published.
+  - name: CMNTREST
+    type: str
+    label: Investigator Comment Third Piece
+    derivation:
+      str_substr: {source: CMNTALL, length: 200, piece: 3}
 
   - name: CMNTFL
     type: str
@@ -64,3 +88,6 @@ verifications:
       id: flag-follows-collection
       when: "CMNTFL = 'N'"
       require: "CMNT IS NULL"
+  - assert:
+      id: comments-fit-two-pieces
+      require: "CMNTREST IS NULL"

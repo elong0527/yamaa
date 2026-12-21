@@ -19,6 +19,21 @@ co <- read_csv(
   trim_ws = FALSE
 )
 
+# A text longer than 200 characters breaks after the last whole word
+# within the first 200; the second piece drops the spaces at the break.
+split_text <- function(text, piece) {
+  if (is.na(text) || nchar(text) <= 200) {
+    return(if (piece == 1) text else NA_character_)
+  }
+  ends <- gregexpr("\\S(?=\\s)", substr(text, 1, 201), perl = TRUE)[[1]]
+  cut <- if (ends[1] == -1) 200 else max(ends)
+  if (piece == 1) {
+    substr(text, 1, cut)
+  } else {
+    sub("^\\s+", "", substr(text, cut + 1, nchar(text)))
+  }
+}
+
 # Each comment is COVAL, then COVAL1 after one space when it continues
 # there; a subject's comments join in COSEQ order with "; ".
 comments <- co |>
@@ -30,8 +45,12 @@ comments <- co |>
 
 adsl <- dm |>
   left_join(comments, by = "USUBJID") |>
-  mutate(CMNTFL = if_else(is.na(CMNT), "N", "Y")) |>
-  select(STUDYID, USUBJID, CMNT, CMNTFL) |>
+  mutate(
+    CMNTFL = if_else(is.na(CMNT), "N", "Y"),
+    CMNT1 = vapply(CMNT, split_text, character(1), piece = 2, USE.NAMES = FALSE),
+    CMNT = vapply(CMNT, split_text, character(1), piece = 1, USE.NAMES = FALSE)
+  ) |>
+  select(STUDYID, USUBJID, CMNT, CMNT1, CMNTFL) |>
   arrange(USUBJID)
 
 dir.create("/app/output", showWarnings = FALSE)
