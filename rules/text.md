@@ -264,9 +264,10 @@ Text that keeps at most `n` places and drops trailing zeros and a bare point,
 whose derivation is `round_half_away_from_zero` with `digits: n` writes it: the
 rounded `float` converts to its shortest positional text
 ([VALUE-3](values.md#value-3)), which is the rounded decimal without its
-trailing zeros whenever that decimal has at most fifteen significant digits,
-every magnitude below `10^13` at two places. A value that rounds to zero is
-`0`, and a minimum width is [TEXT-2](#text-2)'s `str_pad` over that column.
+trailing zeros whenever that decimal has at most fifteen significant digits
+and lies in the normal binary64 range, as every nonzero result below `10^13`
+does at two places. A value that rounds to zero is `0`, and a minimum width
+is [TEXT-2](#text-2)'s `str_pad` over that column.
 
 ## String templates
 
