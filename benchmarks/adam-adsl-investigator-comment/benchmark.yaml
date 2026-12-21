@@ -10,6 +10,8 @@ review:
       with a line break, a comment split across COVAL and COVAL1, a subject
       with two comments, and a subject with none.
     - Commas, quotes and line breaks pass through unchanged, a split comment
-      joins back with one space (subject 105), and two comments join in COSEQ
-      order with a semicolon (subject 106's comment 1 comes first though it is
-      the second record).
+      joins back with one space and two comments join in COSEQ order with a
+      semicolon (subject 106's comment 1 comes first though it is the second
+      record). Joined text over 200 characters splits again between words into
+      CMNT and CMNT1, as a transport file allows no longer value. Subject
+      105's first piece ends on a whole word exactly at the 200th character.

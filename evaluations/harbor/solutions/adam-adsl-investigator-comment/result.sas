@@ -103,30 +103,78 @@ data comments;
   if last.USUBJID then output;
 run;
 
+/* Joined comments longer than 200 characters break after the last whole
+   word within the first 200: a character that is not a space followed by
+   one that is. CMNT1 holds the rest, without the spaces at the break;
+   comments that need a third piece stop the run. */
+data comments;
+  set comments;
+  length CMNT1 $2000 C1 C2 $1;
+  keep USUBJID CMNT CMNTLEN CMNT1 CMNT1LEN;
+  CMNT1 = "";
+  CMNT1LEN = 0;
+  if CMNTLEN > 200 then do;
+    CUT = 200;
+    FOUND = 0;
+    do P = 200 to 1 by -1 while (not FOUND);
+      C1 = substr(CMNT, P, 1);
+      C2 = substr(CMNT, P + 1, 1);
+      if not (C1 in (" ", '0A'x, '09'x, '0D'x))
+         and C2 in (" ", '0A'x, '09'x, '0D'x) then do;
+        CUT = P;
+        FOUND = 1;
+      end;
+    end;
+    START = CUT + 1;
+    do while (START <= CMNTLEN);
+      C2 = substr(CMNT, START, 1);
+      if C2 in (" ", '0A'x, '09'x, '0D'x) then START + 1;
+      else leave;
+    end;
+    CMNT1LEN = CMNTLEN - START + 1;
+    if CMNT1LEN > 0 then CMNT1 = substr(CMNT, START, CMNT1LEN);
+    else CMNT1LEN = 0;
+    if CMNT1LEN > 200 then abort return 1;
+    CMNT = substr(CMNT, 1, CUT);
+    CMNTLEN = CUT;
+  end;
+run;
+
 proc sql;
   create table adsl as
   select d.STUDYID, d.USUBJID,
          case when c.CMNTLEN > 0 then c.CMNT else "" end as CMNT length=2000,
+         case when c.CMNT1LEN > 0 then c.CMNT1 else "" end as CMNT1 length=2000,
          case when c.CMNTLEN > 0 then "Y" else "N" end as CMNTFL length=1,
-         coalesce(c.CMNTLEN, 0) as CMNTLEN
+         coalesce(c.CMNTLEN, 0) as CMNTLEN,
+         coalesce(c.CMNT1LEN, 0) as CMNT1LEN
   from dm as d left join comments as c on d.USUBJID = c.USUBJID
   order by d.STUDYID, d.USUBJID;
 quit;
 
-/* Write the file directly: the comment quoted, with its quotation marks
-   doubled, at its recorded length. */
+/* Write the file directly: each comment piece quoted, with its quotation
+   marks doubled, at its recorded length. */
 data _null_;
   set adsl;
   file "/app/output/adsl.csv";
-  length QUOTED $4000 OUTLINE $4200;
-  if _n_ = 1 then put "STUDYID,USUBJID,CMNT,CMNTFL";
-  if CMNTLEN = 0 then
-    OUTLINE = trim(STUDYID) || "," || trim(USUBJID) || ",," || CMNTFL;
-  else do;
+  length QUOTED $4000 OUTLINE $8400;
+  if _n_ = 1 then put "STUDYID,USUBJID,CMNT,CMNT1,CMNTFL";
+  OUTLINE = trim(STUDYID) || "," || trim(USUBJID) || ",";
+  OLEN = lengthn(trim(STUDYID)) + lengthn(trim(USUBJID)) + 2;
+  if CMNTLEN > 0 then do;
     QUOTED = tranwrd(CMNT, '"', '""');
     QLEN = CMNTLEN + countc(CMNT, '"');
-    OUTLINE = trim(STUDYID) || "," || trim(USUBJID) || ',"'
-              || substr(QUOTED, 1, QLEN) || '",' || CMNTFL;
+    OUTLINE = substr(OUTLINE, 1, OLEN) || '"' || substr(QUOTED, 1, QLEN) || '"';
+    OLEN = OLEN + QLEN + 2;
   end;
+  OUTLINE = substr(OUTLINE, 1, OLEN) || ",";
+  OLEN = OLEN + 1;
+  if CMNT1LEN > 0 then do;
+    QUOTED = tranwrd(CMNT1, '"', '""');
+    QLEN = CMNT1LEN + countc(CMNT1, '"');
+    OUTLINE = substr(OUTLINE, 1, OLEN) || '"' || substr(QUOTED, 1, QLEN) || '"';
+    OLEN = OLEN + QLEN + 2;
+  end;
+  OUTLINE = substr(OUTLINE, 1, OLEN) || "," || CMNTFL;
   put OUTLINE;
 run;
