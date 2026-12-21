@@ -143,7 +143,7 @@ warned <- c(
   "absent/out.csv,run,output,,,,,,succeeded,,8,,,{}",
   'absent/out.csv,input,input.SRC,SRC,,,,,,,8,,,"{""bytes"":19,""path"":""input.csv"",""profile"":""csv""}"',
   "absent/out.csv,rows,base,SRC,,,,,,,8,8,,{}",
-  "absent/out.csv,column,columns.ID,ID,,,,,,,0,8,,{}",
+  'absent/out.csv,column,columns.ID,ID,,,,,,,0,8,,"{""distinct"":8,""max"":8,""min"":1}"',
   paste0("absent/out.csv,check,columns.ID.verifications[0].range,range,\u00e9,ID,CHECK-7,warning,violated,range_failed,8,8,\"",
     gsub('"','""',keys,fixed=TRUE),'","{""column"":""ID""}"'))
 warn <- yamaa_spec(entry)$run()
@@ -176,7 +176,7 @@ unchecked <- c(
   "absent/out.csv,run,output,,,,,,succeeded,,1,,,{}",
   'absent/out.csv,input,input.SRC,SRC,,,,,,,1,,,"{""bytes"":5,""path"":""input.csv"",""profile"":""csv""}"',
   "absent/out.csv,rows,base,SRC,,,,,,,1,1,,{}",
-  "absent/out.csv,column,columns.ID,ID,,,,,,,0,1,,{}")
+  'absent/out.csv,column,columns.ID,ID,,,,,,,0,1,,"{""distinct"":1,""max"":1,""min"":1}"')
 empty <- yamaa_spec(entry)$run()
 check_report_view(empty$report,report_view(rawToChar(report_csv(unchecked))),"an unchecked run's report")
 stopifnot("an unchecked run reports no check"=!any(empty$report$KIND=="check"))

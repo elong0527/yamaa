@@ -27,7 +27,8 @@ The run report (`adsl-checks.csv`) has one row per item the run handled,
 each naming the dataset (`ARTIFACT`), the kind of item (`KIND`), where the
 spec states it (`SPEC_PATH`) and its subject (`NAME`): the run and its
 outcome (`OUTCOME`), the subjects read and built, each output column with
-its missing values and longest text, then one row per check in the order
+its missing values, its distinct values and its longest text or its least
+and greatest values, then one row per check in the order
 the run evaluated them. A check row carries its label (`ID`), the rule it
 applies (`RULE`), its `SEVERITY`, and how many units failed out of how
 many it evaluated (`COUNT`, `TOTAL`): the group check evaluates two

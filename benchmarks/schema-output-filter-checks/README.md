@@ -23,7 +23,8 @@ Each run report has one row per item the run handled, each naming the
 dataset (`ARTIFACT`), the kind of item (`KIND`), where the spec states it
 (`SPEC_PATH`) and the item's name (`NAME`): the run and its outcome
 (`OUTCOME`), the findings read and built, each published variable with its
-missing values and longest text (`DETAILS`), then one row per check. A check
+missing values, its distinct values and its longest text or its least and
+greatest values (`DETAILS`), then one row per check. A check
 row carries no label (`ID`), the variable it covers (`TARGET`), the rule it
 applies (`RULE`), its `SEVERITY`, and how many records failed out of how many
 it examined (`COUNT`, `TOTAL`); every check holds, so `CONDITION` and `KEYS`

@@ -491,7 +491,7 @@ those [Values](values.md) types. A kind leaves missing each column the table
 gives it no value for. The report carries no version and no timestamp: the
 same specification and inputs give the same report bytes.
 
-Evidence: `schema-verification-log`, `schema-output-filter-checks`, `schema-parquet`, `schema-adsl-age-quality`, `schema-row-count-fractions`, `schema-not-missing-share`, `schema-lookup-intermediate-unique-warning`, `rust/crates/yamaa-application/tests/project_domain_submission.rs::date_and_time_data_types_check_each_completed_value_against_their_form`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/run_report.json::a_row_template_s_handler_rows_name_their_column_and_cite_their_surface_s_rule`.
+Evidence: `schema-verification-log`, `schema-output-filter-checks`, `schema-parquet`, `schema-adsl-age-quality`, `schema-row-count-fractions`, `schema-not-missing-share`, `schema-lookup-intermediate-unique-warning`, `rust/crates/yamaa-application/tests/project_domain_submission.rs::date_and_time_data_types_check_each_completed_value_against_their_form`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/run_report.json::a_row_template_s_handler_rows_name_their_column_and_cite_their_surface_s_rule`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/run_report.json::column_rows_count_distinct_values_and_their_least_and_greatest_in_every_type`, `rust/crates/yamaa/tests/partitioned_publication.rs::a_check_that_fires_in_two_partitions_saves_the_whole_table_report`.
 
 | Column | Type | Value |
 |---|---|---|
@@ -508,7 +508,7 @@ Evidence: `schema-verification-log`, `schema-output-filter-checks`, `schema-parq
 | `COUNT` | `int` | run: output rows, missing when failed; input: records read; rows: rows emitted; handler: records answered; column: missing values; check: offending rows or groups, `0` when held |
 | `TOTAL` | `int` | rows: driver records read; column: output rows; check: rows or groups evaluated; else missing |
 | `KEYS` | `str` | violated check: every offending key or group as canonical JSON; else missing |
-| `DETAILS` | `str` | canonical JSON: the condition context of a violated check, the input's file facts, a `str` column's longest value, else `{}` |
+| `DETAILS` | `str` | canonical JSON: the condition context of a violated check, the input's file facts, a column's value summary, else `{}` |
 
 `NAME` of a check is its registered name under [CHECK-1](#check-1), `unique`
 for an intermediate's check ([LOOKUP-17](lookup.md#lookup-17)), or
@@ -552,8 +552,21 @@ A row template's `TOTAL` is every record of its input dataset driver, or the
 records a named intermediate driver selects; `COUNT` is the rows it emitted
 after its filter. Both are missing for a row template that did not complete. A
 `column` row's `COUNT` is the column's missing values over the output rows in
-`TOTAL`, and a `str` column's `DETAILS` is `{"max_length": <n>}`, the longest
-present value in Unicode scalar values (`0` when none is present).
+`TOTAL`, and its `DETAILS` summarizes the column's present values:
+
+- `"distinct": <d>` counts the present values that differ under the
+  comparison of [VALUE-19](values.md#value-19);
+- a `str` column adds `"max_length": <n>`, its longest present value in
+  Unicode scalar values;
+- any other column adds `"min"` and `"max"`, its least and greatest present
+  values in its type's order ([VALUE-19](values.md#value-19),
+  [VALUE-21](values.md#value-21)), each in its canonical text
+  ([VALUE-8](values.md#value-8), [VALUE-17](values.md#value-17)): a number
+  as a JSON number and a date, datetime or time as a JSON string.
+
+With no present value, `distinct` and `max_length` are `0` and `min` and `max`
+are `null`. Each summary is exact and independent of the order of the rows,
+and the report of an output saved in partitions is the whole output's.
 
 A check's `COUNT` and `TOTAL` count the unit the check itself counts:
 

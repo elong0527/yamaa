@@ -2,10 +2,10 @@ ARTIFACT,KIND,SPEC_PATH,NAME,ID,TARGET,RULE,SEVERITY,OUTCOME,CONDITION,COUNT,TOT
 adsl.csv,run,output,,,,,,succeeded,,8,,,{}
 adsl.csv,input,input.DM,DM,,,,,,,8,,,"{""bytes"":103,""path"":""input/dm.csv"",""profile"":""csv""}"
 adsl.csv,rows,base,DM,,,,,,,8,8,,{}
-adsl.csv,column,columns.USUBJID,USUBJID,,,,,,,0,8,,"{""max_length"":3}"
-adsl.csv,column,columns.ARM,ARM,,,,,,,0,8,,"{""max_length"":1}"
-adsl.csv,column,columns.FLAG,FLAG,,,,,,,0,8,,"{""max_length"":1}"
-adsl.csv,column,columns.VAL,VAL,,,,,,,1,8,,{}
+adsl.csv,column,columns.USUBJID,USUBJID,,,,,,,0,8,,"{""distinct"":8,""max_length"":3}"
+adsl.csv,column,columns.ARM,ARM,,,,,,,0,8,,"{""distinct"":2,""max_length"":1}"
+adsl.csv,column,columns.FLAG,FLAG,,,,,,,0,8,,"{""distinct"":2,""max_length"":1}"
+adsl.csv,column,columns.VAL,VAL,,,,,,,1,8,,"{""distinct"":7,""max"":12,""min"":6}"
 adsl.csv,check,verifications[0].row_count,row_count,flagged-share-within-limit,,CHECK-13,error,held,,0,1,,{}
 adsl.csv,check,verifications[1].row_count,row_count,values-mostly-present,,CHECK-13,error,held,,0,1,,{}
 adsl.csv,check,verifications[2].row_count,row_count,flagged-share-by-arm,,CHECK-13,error,held,,0,2,,{}

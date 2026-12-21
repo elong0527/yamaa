@@ -26,8 +26,9 @@ pairs that built the rows, out of all pairs (`TOTAL`); then the doses left
 empty because they are not numbers, counted once for each pair that holds
 one. That count gives the rule its empty dose stands in for (`RULE`) and no
 output column (`TARGET`), since each pair's dose is read before any row is
-built. One row per output column follows, with its missing values and
-longest text. Nothing is checked, so no row has a label (`ID`), a
+built. One row per output column follows, with its missing values, its
+distinct values and its longest text or its least and greatest values.
+Nothing is checked, so no row has a label (`ID`), a
 `SEVERITY`, a `CONDITION` or `KEYS`.
 
 **Note:** a subject who reports the same term twice pairs each of its
