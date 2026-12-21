@@ -17,8 +17,9 @@ its record, and the run report (`adsl-violations.csv`) records the review.
 Each of its rows names the dataset (`ARTIFACT`), what kind of item it
 describes (`KIND`), where the spec states that item (`SPEC_PATH`) and its
 subject (`NAME`): the run and its outcome (`OUTCOME`), the demographics
-read, the subjects built, each output column with its missing values and
-longest text, and the age check. The check's row gives the column checked
+read, the subjects built, each output column with its missing values, its
+distinct values and its longest text or its least and greatest values, and
+the age check. The check's row gives the column checked
 (`TARGET`), the rule it applies (`RULE`), how serious a failure is
 (`SEVERITY`), the failure (`CONDITION`), how many subjects failed out of how
 many were checked (`COUNT`, `TOTAL`), every subject that failed (`KEYS`)

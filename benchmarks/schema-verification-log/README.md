@@ -18,8 +18,9 @@ outside the expected 18-to-100 range.
 The run report (`adsl-checks.csv`) has one row per item, named by its kind
 (`KIND`): the `run` with its outcome (`OUTCOME`) and output row count, the
 `input` with the records and bytes read, the `rows` built from the records
-read, one `column` row per output column with its missing values and
-longest text, and one `check` row per check. Every row names the dataset
+read, one `column` row per output column with its missing values, its
+distinct values and its longest text or its least and greatest values, and
+one `check` row per check. Every row names the dataset
 (`ARTIFACT`), its place in the spec (`SPEC_PATH`) and its subject
 (`NAME`). A check row also carries its optional label (`ID`), the column
 it covers (`TARGET`), the rule it applies (`RULE`), its `SEVERITY`, and how

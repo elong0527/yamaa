@@ -27,8 +27,9 @@ row source, reported event, column, or check): the run and its outcome
 of the exposure read: the subjects for which the latest record was chosen
 among several, and those for which no record was found. Each count names
 the column it feeds (`TARGET`) and the rule its answer stands in for
-(`RULE`). One row per output column follows, with its missing values and
-longest text, then the one check, which carries its label (`ID`), its
+(`RULE`). One row per output column follows, with its missing values, its
+distinct values and its longest text or its least and greatest values, then
+the one check, which carries its label (`ID`), its
 `RULE` and `SEVERITY`, the condition it found (`CONDITION`), and how many
 subjects repeat out of how many subjects the exposure records hold (`COUNT`,
 `TOTAL`). Its `KEYS` list each repeated subject once, in the order its first

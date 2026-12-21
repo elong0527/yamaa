@@ -975,13 +975,18 @@ mod relations {
                         name: "USUBJID".into(),
                         missing: 0,
                         rows: 8,
-                        max_length: Some(6),
+                        distinct: 8,
+                        extent: run_report::Extent::Text { max_length: 6 },
                     },
                     run_report::Column {
                         name: "AGE".into(),
                         missing: 1,
                         rows: 8,
-                        max_length: None,
+                        distinct: 6,
+                        extent: run_report::Extent::Ordered {
+                            min: Value::Int(21),
+                            max: Value::Int(64),
+                        },
                     },
                 ],
                 checks,
@@ -1085,9 +1090,19 @@ mod relations {
             assert_eq!(rows[4][10], PreparedCell::Count(0));
             assert_eq!(
                 rows[5][13],
-                PreparedCell::Details(BTreeMap::from([("max_length".into(), Json::from(6))]))
+                PreparedCell::Details(BTreeMap::from([
+                    ("distinct".into(), Json::from(8)),
+                    ("max_length".into(), Json::from(6)),
+                ]))
             );
-            assert_eq!(rows[6][13], PreparedCell::Details(BTreeMap::new()));
+            assert_eq!(
+                rows[6][13],
+                PreparedCell::Details(BTreeMap::from([
+                    ("distinct".into(), Json::from(6)),
+                    ("max".into(), Json::from(64)),
+                    ("min".into(), Json::from(21)),
+                ]))
+            );
             assert_eq!(rows[7][4], PreparedCell::Missing);
             assert_eq!(rows[7][8], PreparedCell::Text("held".into()));
             assert_eq!(rows[7][9], PreparedCell::Missing);

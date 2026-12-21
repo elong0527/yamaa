@@ -10,8 +10,8 @@ use yamaa_core::{
     dataset::{Check, Execution, TemplateRows, VerificationSeverity},
     run_report::{self as core, Facts},
     specification::SourceProfile,
-    table::{ColumnReader, TableAccess, ValueRef},
-    value::{ColumnType, Value as Scalar},
+    table::{ColumnReader, TableAccess},
+    value::Value as Scalar,
 };
 
 #[derive(Debug)]
@@ -310,9 +310,9 @@ fn handlers(report: &Value) -> Result<Vec<core::Handler>, Error> {
         .collect()
 }
 
-/// Combined over the output's partitions (D264): the counts add up and the
-/// longest value is the longest in any partition, so the facts, and the report,
-/// are the whole output's.
+/// Observed over the output's partitions (D264): each fact is exact and
+/// independent of row order, so the facts, and the report, are the whole
+/// output's.
 fn columns(run: &PreparedRun, execution: &Execution) -> Result<Vec<core::Column>, Error> {
     let dataset = &execution.dataset;
     let partitions = execution.output_partitions();
@@ -326,36 +326,17 @@ fn columns(run: &PreparedRun, execution: &Execution) -> Result<Vec<core::Column>
                 .iter()
                 .position(|column| &column.name == name)
                 .ok_or(Error::InvalidObservation)?;
-            let text = dataset.schema().columns()[index].kind == ColumnType::Str;
-            let mut column = core::Column {
-                name: name.clone(),
-                missing: 0,
-                rows: 0,
-                max_length: text.then_some(0),
-            };
+            let kind = dataset.schema().columns()[index].kind;
+            let mut column = core::ColumnObserver::new(name.clone(), kind);
             let reader = ColumnReader::new(dataset, index);
             for partition in &partitions {
-                let count = |value| {
-                    match value {
-                        ValueRef::Missing => column.missing += 1,
-                        ValueRef::Str(text) => {
-                            // A text has no more characters than bytes, so
-                            // one no longer in bytes than the longest so far
-                            // cannot pass it.
-                            if let Some(longest) = &mut column.max_length {
-                                if text.len() > *longest {
-                                    *longest = (*longest).max(text.chars().count());
-                                }
-                            }
-                        }
-                        _ => {}
-                    }
-                    Ok(())
-                };
-                reader.try_for_each(partition.clone(), count, |_| Error::InvalidObservation)?;
-                column.rows += partition.len();
+                reader.try_for_each(
+                    partition.clone(),
+                    |value| column.observe(value).map_err(|_| Error::InvalidObservation),
+                    |_| Error::InvalidObservation,
+                )?;
             }
-            Ok(column)
+            Ok(column.finish())
         })
         .collect()
 }
@@ -783,7 +764,11 @@ mod tests {
                 name: "AGE".into(),
                 missing: 1,
                 rows: 8,
-                max_length: None,
+                distinct: 6,
+                extent: core::Extent::Ordered {
+                    min: yamaa_core::value::Value::Int(21),
+                    max: yamaa_core::value::Value::Int(64),
+                },
             }],
             checks,
         }
@@ -844,7 +829,10 @@ mod tests {
             report.cell(1, 13).unwrap(),
             ValueRef::Str("{\"bytes\":120,\"path\":\"input/\\u00e9.csv\",\"profile\":\"csv\"}")
         );
-        assert_eq!(report.cell(3, 13).unwrap(), ValueRef::Str("{}"));
+        assert_eq!(
+            report.cell(3, 13).unwrap(),
+            ValueRef::Str("{\"distinct\":6,\"max\":64,\"min\":21}")
+        );
         assert_eq!(report.cell(4, 4).unwrap(), ValueRef::Missing);
         assert_eq!(report.cell(4, 8).unwrap(), ValueRef::Str("held"));
         assert_eq!(report.cell(4, 9).unwrap(), ValueRef::Missing);

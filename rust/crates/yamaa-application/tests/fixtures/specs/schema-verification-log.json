@@ -1,7 +1,7 @@
 {
   "artifacts": [
     {
-      "byte_length": 729,
+      "byte_length": 783,
       "columns": [
         "ARTIFACT",
         "KIND",
@@ -18,7 +18,7 @@
         "KEYS",
         "DETAILS"
       ],
-      "content": "ARTIFACT,KIND,SPEC_PATH,NAME,ID,TARGET,RULE,SEVERITY,OUTCOME,CONDITION,COUNT,TOTAL,KEYS,DETAILS\nadsl.csv,run,output,,,,,,succeeded,,3,,,{}\nadsl.csv,input,input.DM,DM,,,,,,,3,,,\"{\"\"bytes\"\":66,\"\"path\"\":\"\"input/dm.csv\"\",\"\"profile\"\":\"\"csv\"\"}\"\nadsl.csv,rows,base,DM,,,,,,,3,3,,{}\nadsl.csv,column,columns.USUBJID,USUBJID,,,,,,,0,3,,\"{\"\"max_length\"\":3}\"\nadsl.csv,column,columns.AGE,AGE,,,,,,,0,3,,{}\nadsl.csv,check,columns.AGE.verifications[0].not_missing,not_missing,,AGE,CHECK-5,error,held,,0,3,,{}\nadsl.csv,check,columns.AGE.verifications[1].range,range,,AGE,CHECK-7,warning,violated,range_failed,1,3,\"[{\"\"USUBJID\"\":\"\"S-2\"\"}]\",\"{\"\"column\"\":\"\"AGE\"\"}\"\nadsl.csv,check,verifications[0].row_count,row_count,,,CHECK-13,error,held,,0,1,,{}\n",
+      "content": "ARTIFACT,KIND,SPEC_PATH,NAME,ID,TARGET,RULE,SEVERITY,OUTCOME,CONDITION,COUNT,TOTAL,KEYS,DETAILS\nadsl.csv,run,output,,,,,,succeeded,,3,,,{}\nadsl.csv,input,input.DM,DM,,,,,,,3,,,\"{\"\"bytes\"\":66,\"\"path\"\":\"\"input/dm.csv\"\",\"\"profile\"\":\"\"csv\"\"}\"\nadsl.csv,rows,base,DM,,,,,,,3,3,,{}\nadsl.csv,column,columns.USUBJID,USUBJID,,,,,,,0,3,,\"{\"\"distinct\"\":3,\"\"max_length\"\":3}\"\nadsl.csv,column,columns.AGE,AGE,,,,,,,0,3,,\"{\"\"distinct\"\":3,\"\"max\"\":214,\"\"min\"\":30}\"\nadsl.csv,check,columns.AGE.verifications[0].not_missing,not_missing,,AGE,CHECK-5,error,held,,0,3,,{}\nadsl.csv,check,columns.AGE.verifications[1].range,range,,AGE,CHECK-7,warning,violated,range_failed,1,3,\"[{\"\"USUBJID\"\":\"\"S-2\"\"}]\",\"{\"\"column\"\":\"\"AGE\"\"}\"\nadsl.csv,check,verifications[0].row_count,row_count,,,CHECK-13,error,held,,0,1,,{}\n",
       "name": "adsl-checks",
       "profile": "csv",
       "records": [
@@ -26,8 +26,8 @@
         "adsl.csv,run,output,,,,,,succeeded,,3,,,{}",
         "adsl.csv,input,input.DM,DM,,,,,,,3,,,\"{\"\"bytes\"\":66,\"\"path\"\":\"\"input/dm.csv\"\",\"\"profile\"\":\"\"csv\"\"}\"",
         "adsl.csv,rows,base,DM,,,,,,,3,3,,{}",
-        "adsl.csv,column,columns.USUBJID,USUBJID,,,,,,,0,3,,\"{\"\"max_length\"\":3}\"",
-        "adsl.csv,column,columns.AGE,AGE,,,,,,,0,3,,{}",
+        "adsl.csv,column,columns.USUBJID,USUBJID,,,,,,,0,3,,\"{\"\"distinct\"\":3,\"\"max_length\"\":3}\"",
+        "adsl.csv,column,columns.AGE,AGE,,,,,,,0,3,,\"{\"\"distinct\"\":3,\"\"max\"\":214,\"\"min\"\":30}\"",
         "adsl.csv,check,columns.AGE.verifications[0].not_missing,not_missing,,AGE,CHECK-5,error,held,,0,3,,{}",
         "adsl.csv,check,columns.AGE.verifications[1].range,range,,AGE,CHECK-7,warning,violated,range_failed,1,3,\"[{\"\"USUBJID\"\":\"\"S-2\"\"}]\",\"{\"\"column\"\":\"\"AGE\"\"}\"",
         "adsl.csv,check,verifications[0].row_count,row_count,,,CHECK-13,error,held,,0,1,,{}"

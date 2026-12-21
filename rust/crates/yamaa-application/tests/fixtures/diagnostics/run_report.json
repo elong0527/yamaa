@@ -1,5 +1,5 @@
 {
-  "about": "Run report rows (CHECK-23, CHECK-24) and report publication (OUTPUT-10), moved from the run_report module of scalar_language.rs at a47519f5d, whose tests compared the saved report CSV line by line, the saved output CSV and the condition of the issues. A case whose test saved and read back every file it wrote states them as saved. One whose test read back only the output and some report rows builds and states the output table and the report rows of each kind its test compared, every column named: COUNT and TOTAL are int (CHECK-24), an empty cell is null, and an output cell takes its column's declared type. A failed run publishes only its report, keeping a primary file already there; a run that declares no report file writes none, though its report has the same rows as the declared run's, which its test compared equal; and a run that never read its input reports a missing count and null bytes. The schema-verification-log cases stage that benchmark with its spec.yaml edited, or its spec.yaml alone. Derived values: an undeclared run's out.csv is the CSV profile's header and one row, ID\\n1\\n; the grouped row_count's three check rows are the report's every check row, since the specification declares those three dataset verifications and no other check (CHECK-23); and a read that feeds another lookup or a predicate is two cases, one per column order of its test's loop. No engine output supplied these values.",
+  "about": "Run report rows (CHECK-23, CHECK-24) and report publication (OUTPUT-10), moved from the run_report module of scalar_language.rs at a47519f5d, whose tests compared the saved report CSV line by line, the saved output CSV and the condition of the issues. A case whose test saved and read back every file it wrote states them as saved. One whose test read back only the output and some report rows builds and states the output table and the report rows of each kind its test compared, every column named: COUNT and TOTAL are int (CHECK-24), an empty cell is null, and an output cell takes its column's declared type. A failed run publishes only its report, keeping a primary file already there; a run that declares no report file writes none, though its report has the same rows as the declared run's, which its test compared equal; and a run that never read its input reports a missing count and null bytes. The schema-verification-log cases stage that benchmark with its spec.yaml edited, or its spec.yaml alone. Derived values: an undeclared run's out.csv is the CSV profile's header and one row, ID\\n1\\n; the grouped row_count's three check rows are the report's every check row, since the specification declares those three dataset verifications and no other check (CHECK-23); a read that feeds another lookup or a predicate is two cases, one per column order of its test's loop; and a column row's distinct count, longest text and least and greatest values are counted from its case's input under the case's derivations. No engine output supplied these values.",
   "documents": {
     "one_column": "yamaa: \"1.0\"\ntype: spec\ndomain: TEST\nkeys: [ID]\ninput: {SRC: input/input.csv}\noutput: {path: out.csv, columns: [ID]}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n",
     "read_feeds": "yamaa: \"1.0\"\ntype: spec\ndomain: TEST\nbase: SRC\nkeys: [ID]\ninput:\n  SRC: {path: input/src.csv, types: {ID: int}}\n  BASE: {path: input/base.csv, types: {ID: int, REF: int}}\n  RNG: {path: input/rng.csv, types: {ID: int, LO: int, HI: int}}\noutput: {path: out.csv, columns: [ID, V, F], report: report.csv}\nintermediates:\n  - id: Q\n    dataset: BASE\n    key: [ID]\n    filter: \"BASE.REF IS NOT NULL\"\n  - id: P\n    dataset: RNG\n    key: [ID]\n    between: {value: Q.REF, lower: LO, upper: HI}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n  - {name: V, type: str, derivation: P.VAL}\n  - {name: F, type: str, derivation: {flag: {condition: \"P.VAL IS NOT NULL\", false_value: N, missing: N}}}\n"
@@ -48,7 +48,7 @@
         ],
         "column": [
           ["ARTIFACT", "SPEC_PATH", "NAME", "ID", "TARGET", "RULE", "SEVERITY", "OUTCOME", "CONDITION", "COUNT", "TOTAL", "KEYS", "DETAILS"],
-          ["out.csv", "columns.ID", "ID", null, null, null, null, null, null, 0, 1, null, "{}"]
+          ["out.csv", "columns.ID", "ID", null, null, null, null, null, null, 0, 1, null, "{\"distinct\":1,\"max\":1,\"min\":1}"]
         ],
         "check": [
           ["ARTIFACT", "SPEC_PATH", "NAME", "ID", "TARGET", "RULE", "SEVERITY", "OUTCOME", "CONDITION", "COUNT", "TOTAL", "KEYS", "DETAILS"]
@@ -68,7 +68,7 @@
       "issues": [],
       "saved": {
         "out.csv": "ID\n1\n",
-        "report.csv": "ARTIFACT,KIND,SPEC_PATH,NAME,ID,TARGET,RULE,SEVERITY,OUTCOME,CONDITION,COUNT,TOTAL,KEYS,DETAILS\nout.csv,run,output,,,,,,succeeded,,1,,,{}\nout.csv,input,input.SRC,SRC,,,,,,,1,,,\"{\"\"bytes\"\":5,\"\"path\"\":\"\"input/input.csv\"\",\"\"profile\"\":\"\"csv\"\"}\"\nout.csv,rows,base,SRC,,,,,,,1,1,,{}\nout.csv,column,columns.ID,ID,,,,,,,0,1,,{}\n"
+        "report.csv": "ARTIFACT,KIND,SPEC_PATH,NAME,ID,TARGET,RULE,SEVERITY,OUTCOME,CONDITION,COUNT,TOTAL,KEYS,DETAILS\nout.csv,run,output,,,,,,succeeded,,1,,,{}\nout.csv,input,input.SRC,SRC,,,,,,,1,,,\"{\"\"bytes\"\":5,\"\"path\"\":\"\"input/input.csv\"\",\"\"profile\"\":\"\"csv\"\"}\"\nout.csv,rows,base,SRC,,,,,,,1,1,,{}\nout.csv,column,columns.ID,ID,,,,,,,0,1,,\"{\"\"distinct\"\":1,\"\"max\"\":1,\"\"min\"\":1}\"\n"
       }
     },
     {
@@ -134,10 +134,10 @@
         ],
         "column": [
           ["ARTIFACT", "SPEC_PATH", "NAME", "ID", "TARGET", "RULE", "SEVERITY", "OUTCOME", "CONDITION", "COUNT", "TOTAL", "KEYS", "DETAILS"],
-          ["out.csv", "columns.ID", "ID", null, null, null, null, null, null, 0, 5, null, "{\"max_length\":2}"],
-          ["out.csv", "columns.KIND", "KIND", null, null, null, null, null, null, 0, 5, null, "{\"max_length\":5}"],
-          ["out.csv", "columns.LABEL", "LABEL", null, null, null, null, null, null, 1, 5, null, "{\"max_length\":5}"],
-          ["out.csv", "columns.N", "N", null, null, null, null, null, null, 0, 5, null, "{}"]
+          ["out.csv", "columns.ID", "ID", null, null, null, null, null, null, 0, 5, null, "{\"distinct\":5,\"max_length\":2}"],
+          ["out.csv", "columns.KIND", "KIND", null, null, null, null, null, null, 0, 5, null, "{\"distinct\":2,\"max_length\":5}"],
+          ["out.csv", "columns.LABEL", "LABEL", null, null, null, null, null, null, 1, 5, null, "{\"distinct\":2,\"max_length\":5}"],
+          ["out.csv", "columns.N", "N", null, null, null, null, null, null, 0, 5, null, "{\"distinct\":4,\"max\":10,\"min\":0}"]
         ],
         "check": [
           ["ARTIFACT", "SPEC_PATH", "NAME", "ID", "TARGET", "RULE", "SEVERITY", "OUTCOME", "CONDITION", "COUNT", "TOTAL", "KEYS", "DETAILS"]
@@ -154,7 +154,7 @@
       "issues": [],
       "saved": {
         "out.csv": "USUBJID,ARM,TRTSDT\nS-1,drug a,2025-01-10\nS-2,,\nS-3,,2025-02-01\n",
-        "report.csv": "ARTIFACT,KIND,SPEC_PATH,NAME,ID,TARGET,RULE,SEVERITY,OUTCOME,CONDITION,COUNT,TOTAL,KEYS,DETAILS\nout.csv,run,output,,,,,,succeeded,,3,,,{}\nout.csv,input,input.AE,AE,,,,,,,3,,,\"{\"\"bytes\"\":20,\"\"path\"\":\"\"input/ae.csv\"\",\"\"profile\"\":\"\"csv\"\"}\"\nout.csv,input,input.ADSL,ADSL,,,,,,,2,,,\"{\"\"bytes\"\":73,\"\"path\"\":\"\"input/adsl.csv\"\",\"\"profile\"\":\"\"csv\"\"}\"\nout.csv,rows,rows.event,AE,,,,,,,3,3,,{}\nout.csv,handler,rows.event.derivations.ARM.source.absent,absent,,ARM,LOOKUP-24,,,,2,,,{}\nout.csv,handler,rows.event.derivations.TRTSDT.source.absent,absent,,TRTSDT,LOOKUP-24,,,,1,,,{}\nout.csv,column,columns.USUBJID,USUBJID,,,,,,,0,3,,\"{\"\"max_length\"\":3}\"\nout.csv,column,columns.ARM,ARM,,,,,,,2,3,,\"{\"\"max_length\"\":6}\"\nout.csv,column,columns.TRTSDT,TRTSDT,,,,,,,1,3,,\"{\"\"max_length\"\":10}\"\n"
+        "report.csv": "ARTIFACT,KIND,SPEC_PATH,NAME,ID,TARGET,RULE,SEVERITY,OUTCOME,CONDITION,COUNT,TOTAL,KEYS,DETAILS\nout.csv,run,output,,,,,,succeeded,,3,,,{}\nout.csv,input,input.AE,AE,,,,,,,3,,,\"{\"\"bytes\"\":20,\"\"path\"\":\"\"input/ae.csv\"\",\"\"profile\"\":\"\"csv\"\"}\"\nout.csv,input,input.ADSL,ADSL,,,,,,,2,,,\"{\"\"bytes\"\":73,\"\"path\"\":\"\"input/adsl.csv\"\",\"\"profile\"\":\"\"csv\"\"}\"\nout.csv,rows,rows.event,AE,,,,,,,3,3,,{}\nout.csv,handler,rows.event.derivations.ARM.source.absent,absent,,ARM,LOOKUP-24,,,,2,,,{}\nout.csv,handler,rows.event.derivations.TRTSDT.source.absent,absent,,TRTSDT,LOOKUP-24,,,,1,,,{}\nout.csv,column,columns.USUBJID,USUBJID,,,,,,,0,3,,\"{\"\"distinct\"\":3,\"\"max_length\"\":3}\"\nout.csv,column,columns.ARM,ARM,,,,,,,2,3,,\"{\"\"distinct\"\":1,\"\"max_length\"\":6}\"\nout.csv,column,columns.TRTSDT,TRTSDT,,,,,,,1,3,,\"{\"\"distinct\"\":2,\"\"max_length\"\":10}\"\n"
       }
     },
     {
@@ -312,11 +312,50 @@
         ],
         "column": [
           ["ARTIFACT", "SPEC_PATH", "NAME", "ID", "TARGET", "RULE", "SEVERITY", "OUTCOME", "CONDITION", "COUNT", "TOTAL", "KEYS", "DETAILS"],
-          ["out.csv", "columns.ID", "ID", null, null, null, null, null, null, 0, 3, null, "{}"],
-          ["out.csv", "columns.START", "START", null, null, null, null, null, null, 2, 3, null, "{}"],
-          ["out.csv", "columns.STAMP", "STAMP", null, null, null, null, null, null, 2, 3, null, "{}"],
-          ["out.csv", "columns.SPAN", "SPAN", null, null, null, null, null, null, 1, 3, null, "{}"],
-          ["out.csv", "columns.PR", "PR", null, null, null, null, null, null, 2, 3, null, "{\"max_length\":6}"]
+          ["out.csv", "columns.ID", "ID", null, null, null, null, null, null, 0, 3, null, "{\"distinct\":3,\"max\":3,\"min\":1}"],
+          ["out.csv", "columns.START", "START", null, null, null, null, null, null, 2, 3, null, "{\"distinct\":1,\"max\":\"2025-03-01\",\"min\":\"2025-03-01\"}"],
+          ["out.csv", "columns.STAMP", "STAMP", null, null, null, null, null, null, 2, 3, null, "{\"distinct\":1,\"max\":\"2025-03-05T10:20:00\",\"min\":\"2025-03-05T10:20:00\"}"],
+          ["out.csv", "columns.SPAN", "SPAN", null, null, null, null, null, null, 1, 3, null, "{\"distinct\":2,\"max\":2,\"min\":1}"],
+          ["out.csv", "columns.PR", "PR", null, null, null, null, null, null, 2, 3, null, "{\"distinct\":1,\"max_length\":6}"]
+        ],
+        "check": [
+          ["ARTIFACT", "SPEC_PATH", "NAME", "ID", "TARGET", "RULE", "SEVERITY", "OUTCOME", "CONDITION", "COUNT", "TOTAL", "KEYS", "DETAILS"]
+        ]
+      }
+    },
+    {
+      "case": "column_rows_count_distinct_values_and_their_least_and_greatest_in_every_type",
+      "operation": "build",
+      "input": {
+        "files": {"spec.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: TEST\nkeys: [ID]\ninput: {SRC: {path: input/input.csv, types: {ID: int, F: float, D: date, DT: datetime, T: time, NONE: int}}}\noutput: {path: out.csv, columns: [ID, S, F, D, DT, T, NONE], report: report.csv}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n  - {name: S, type: str, derivation: SRC.S}\n  - {name: F, type: float, derivation: SRC.F}\n  - {name: D, type: date, derivation: SRC.D}\n  - {name: DT, type: datetime, derivation: SRC.DT}\n  - {name: T, type: time, derivation: SRC.T}\n  - {name: NONE, type: int, derivation: SRC.NONE}\n", "input/input.csv": "ID,S,F,D,DT,T,NONE\n1,b,-2.5,2025-03-01,2025-03-01T08:00:00,23:59:00,\n2,a,10,2024-12-31,2025-03-01T08:00:00,00:00:00,\n3,b,,2025-03-01,,09:30:15,\n4,,-0,2025-01-15,2024-02-29T23:59:59,,\n5,ab,0,2025-01-15,2025-03-01T08:00:01,09:30:15,\n"},
+        "specification": "spec.yaml"
+      },
+      "issues": [],
+      "report": {
+        "run": [
+          ["ARTIFACT", "SPEC_PATH", "NAME", "ID", "TARGET", "RULE", "SEVERITY", "OUTCOME", "CONDITION", "COUNT", "TOTAL", "KEYS", "DETAILS"],
+          ["out.csv", "output", null, null, null, null, null, "succeeded", null, 5, null, null, "{}"]
+        ],
+        "input": [
+          ["ARTIFACT", "SPEC_PATH", "NAME", "ID", "TARGET", "RULE", "SEVERITY", "OUTCOME", "CONDITION", "COUNT", "TOTAL", "KEYS", "DETAILS"],
+          ["out.csv", "input.SRC", "SRC", null, null, null, null, null, null, 5, null, null, "{\"bytes\":231,\"path\":\"input/input.csv\",\"profile\":\"csv\"}"]
+        ],
+        "rows": [
+          ["ARTIFACT", "SPEC_PATH", "NAME", "ID", "TARGET", "RULE", "SEVERITY", "OUTCOME", "CONDITION", "COUNT", "TOTAL", "KEYS", "DETAILS"],
+          ["out.csv", "base", "SRC", null, null, null, null, null, null, 5, 5, null, "{}"]
+        ],
+        "handler": [
+          ["ARTIFACT", "SPEC_PATH", "NAME", "ID", "TARGET", "RULE", "SEVERITY", "OUTCOME", "CONDITION", "COUNT", "TOTAL", "KEYS", "DETAILS"]
+        ],
+        "column": [
+          ["ARTIFACT", "SPEC_PATH", "NAME", "ID", "TARGET", "RULE", "SEVERITY", "OUTCOME", "CONDITION", "COUNT", "TOTAL", "KEYS", "DETAILS"],
+          ["out.csv", "columns.ID", "ID", null, null, null, null, null, null, 0, 5, null, "{\"distinct\":5,\"max\":5,\"min\":1}"],
+          ["out.csv", "columns.S", "S", null, null, null, null, null, null, 1, 5, null, "{\"distinct\":3,\"max_length\":2}"],
+          ["out.csv", "columns.F", "F", null, null, null, null, null, null, 1, 5, null, "{\"distinct\":3,\"max\":10,\"min\":-2.5}"],
+          ["out.csv", "columns.D", "D", null, null, null, null, null, null, 0, 5, null, "{\"distinct\":3,\"max\":\"2025-03-01\",\"min\":\"2024-12-31\"}"],
+          ["out.csv", "columns.DT", "DT", null, null, null, null, null, null, 1, 5, null, "{\"distinct\":3,\"max\":\"2025-03-01T08:00:01\",\"min\":\"2024-02-29T23:59:59\"}"],
+          ["out.csv", "columns.T", "T", null, null, null, null, null, null, 1, 5, null, "{\"distinct\":3,\"max\":\"23:59:00\",\"min\":\"00:00:00\"}"],
+          ["out.csv", "columns.NONE", "NONE", null, null, null, null, null, null, 5, 5, null, "{\"distinct\":0,\"max\":null,\"min\":null}"]
         ],
         "check": [
           ["ARTIFACT", "SPEC_PATH", "NAME", "ID", "TARGET", "RULE", "SEVERITY", "OUTCOME", "CONDITION", "COUNT", "TOTAL", "KEYS", "DETAILS"]

@@ -75,7 +75,8 @@ fn a_parquet_output_saved_in_partitions_that_divide_no_row_group_reads_back_as_t
 }
 
 /// A range check on AGE fires for ID 1, aged 17, and ID 4, aged 101: in each
-/// of the two partitions of two records.
+/// of the two partitions of two records. Each column's least and greatest
+/// values lie in different partitions, and its distinct count spans both.
 #[test]
 fn a_check_that_fires_in_two_partitions_saves_the_whole_table_report() {
     const SPEC: &str = "yamaa: \"1.0\"\ntype: spec\ndomain: TEST\nkeys: [ID]\ninput: {SRC: {path: input.csv, types: {ID: int, AGE: int}}}\noutput: {path: out.csv, columns: [ID, AGE], report: report.csv}\ncolumns:\n  - {name: ID, type: int, derivation: SRC.ID}\n  - name: AGE\n    type: int\n    derivation: SRC.AGE\n    verifications:\n      - range: {min: 18, max: 100, severity: warning}\n";
@@ -85,8 +86,8 @@ fn a_check_that_fires_in_two_partitions_saves_the_whole_table_report() {
         "out.csv,run,output,,,,,,succeeded,,4,,,{}\n",
         "out.csv,input,input.SRC,SRC,,,,,,,4,,,\"{\"\"bytes\"\":28,\"\"path\"\":\"\"input.csv\"\",\"\"profile\"\":\"\"csv\"\"}\"\n",
         "out.csv,rows,base,SRC,,,,,,,4,4,,{}\n",
-        "out.csv,column,columns.ID,ID,,,,,,,0,4,,{}\n",
-        "out.csv,column,columns.AGE,AGE,,,,,,,0,4,,{}\n",
+        "out.csv,column,columns.ID,ID,,,,,,,0,4,,\"{\"\"distinct\"\":4,\"\"max\"\":4,\"\"min\"\":1}\"\n",
+        "out.csv,column,columns.AGE,AGE,,,,,,,0,4,,\"{\"\"distinct\"\":4,\"\"max\"\":101,\"\"min\"\":17}\"\n",
         "out.csv,check,columns.AGE.verifications[0].range,range,,AGE,CHECK-7,warning,violated,range_failed,2,4,\"[{\"\"ID\"\":1},{\"\"ID\"\":4}]\",\"{\"\"column\"\":\"\"AGE\"\"}\"\n",
     );
     let expected = BTreeMap::from([

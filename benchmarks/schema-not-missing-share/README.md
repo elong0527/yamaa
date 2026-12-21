@@ -28,7 +28,8 @@ naming the dataset (`ARTIFACT`), the kind of item (`KIND`), where the spec
 states it (`SPEC_PATH`) and the item's name (`NAME`, identifying an input,
 row source, reported event, column, or check): the run and its outcome
 (`OUTCOME`), the events read and built, each output column with its missing
-values and longest text, then one row per check in column order. A check row
+values, its distinct values and its longest text or its least and greatest
+values, then one row per check in column order. A check row
 carries its label (`ID`), the column it covers (`TARGET`), the rule it
 applies (`RULE`), its `SEVERITY`, and how many events failed out of every
 event of the dataset (`COUNT`, `TOTAL`). A held check leaves `CONDITION`

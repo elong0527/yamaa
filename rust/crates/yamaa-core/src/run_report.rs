@@ -8,11 +8,13 @@ use crate::{
     diagnostic::ConditionCode,
     limits::{LimitExceeded, Limits},
     table::{CellError, Column as TableColumn, TableAccess, TableSchema, ValueRef},
-    value::{ColumnType, Value},
+    table_grouping::Key,
+    value::{compare_present, compare_present_refs, ColumnType, Value},
 };
 use std::convert::Infallible;
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    cmp::Ordering,
+    collections::{BTreeMap, BTreeSet, HashSet},
     vec,
 };
 
@@ -99,13 +101,116 @@ pub struct Handler {
     pub name: String,
     pub count: u64,
 }
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// One output column's facts (CHECK-24): what it holds, summarized so that a
+/// derivation that moves values without moving missingness changes its row.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Column {
     pub name: String,
     pub missing: usize,
     pub rows: usize,
-    /// The longest value in Unicode scalar values, for a `str` column only.
-    pub max_length: Option<usize>,
+    /// The present values that differ under grouping equality, the equality
+    /// `unique` partitions by.
+    pub distinct: usize,
+    pub extent: Extent,
+}
+/// How far a column's present values reach.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Extent {
+    /// A `str` column's longest value in Unicode scalar values, `0` when none
+    /// is present.
+    Text { max_length: usize },
+    /// Any other column's least and greatest present values under the order
+    /// `range` compares by, both missing when none is present.
+    Ordered { min: Value, max: Value },
+}
+/// Observes one output column's values, one call per output row. Each fact is
+/// exact and the same whatever order or partitioning the rows arrive in, so
+/// the facts of a partitioned output are the whole output's (D264).
+pub struct ColumnObserver<'a> {
+    name: String,
+    missing: usize,
+    rows: usize,
+    distinct: HashSet<Key<'a>, ahash::RandomState>,
+    extent: Observed<'a>,
+}
+enum Observed<'a> {
+    Text(usize),
+    Ordered(Option<(ValueRef<'a>, ValueRef<'a>)>),
+}
+impl<'a> ColumnObserver<'a> {
+    pub fn new(name: String, kind: ColumnType) -> Self {
+        Self {
+            name,
+            missing: 0,
+            rows: 0,
+            distinct: HashSet::with_hasher(Key::hasher()),
+            extent: match kind {
+                ColumnType::Str => Observed::Text(0),
+                _ => Observed::Ordered(None),
+            },
+        }
+    }
+    /// A value of another type than the column's is an execution defect.
+    pub fn observe(&mut self, value: ValueRef<'a>) -> Result<(), Error> {
+        self.rows += 1;
+        match (&mut self.extent, value) {
+            (_, ValueRef::Missing) => {
+                self.missing += 1;
+                return Ok(());
+            }
+            (Observed::Text(longest), ValueRef::Str(text)) => {
+                // A text has no more characters than bytes, so one no longer
+                // in bytes than the longest so far cannot pass it.
+                if text.len() > *longest {
+                    *longest = (*longest).max(text.chars().count());
+                }
+            }
+            (Observed::Ordered(None), _) => {
+                order(value, value)?;
+                self.extent = Observed::Ordered(Some((value, value)));
+            }
+            (Observed::Ordered(Some((min, max))), _) => {
+                if order(value, *min)? == Ordering::Less {
+                    *min = value;
+                }
+                if order(value, *max)? == Ordering::Greater {
+                    *max = value;
+                }
+            }
+            (Observed::Text(_), _) => return Err(Error::InvalidRecord),
+        }
+        self.distinct
+            .try_reserve(1)
+            .map_err(|_| Error::InvalidRecord)?;
+        self.distinct.insert(Key::from(value));
+        Ok(())
+    }
+    pub fn finish(self) -> Column {
+        Column {
+            name: self.name,
+            missing: self.missing,
+            rows: self.rows,
+            distinct: self.distinct.len(),
+            extent: match self.extent {
+                Observed::Text(max_length) => Extent::Text { max_length },
+                Observed::Ordered(bounds) => {
+                    let (min, max) = bounds
+                        .map_or((Value::Missing, Value::Missing), |(min, max)| {
+                            (min.into(), max.into())
+                        });
+                    Extent::Ordered { min, max }
+                }
+            },
+        }
+    }
+}
+/// The order `range` compares by; a `str` or `bool` value has no place in an
+/// ordered column's extent.
+fn order(left: ValueRef<'_>, right: ValueRef<'_>) -> Result<Ordering, Error> {
+    if matches!(left, ValueRef::Str(_) | ValueRef::Bool(_)) {
+        return Err(Error::InvalidRecord);
+    }
+    compare_present_refs(left, right).map_err(|_| Error::InvalidRecord)
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Failure {
@@ -466,10 +571,16 @@ pub fn prepare(facts: &Facts) -> Result<Vec<Vec<PreparedCell>>, Error> {
         ));
     }
     for column in &facts.columns {
-        let details = column
-            .max_length
-            .map(|length| BTreeMap::from([("max_length".into(), Json::from(length))]))
-            .unwrap_or_default();
+        let mut details = BTreeMap::from([("distinct".into(), Json::from(column.distinct))]);
+        match &column.extent {
+            Extent::Text { max_length } => {
+                details.insert("max_length".into(), Json::from(*max_length));
+            }
+            Extent::Ordered { min, max } => {
+                details.insert("max".into(), Json::from(max));
+                details.insert("min".into(), Json::from(min));
+            }
+        }
         rows.push(row(
             artifact,
             Row {
@@ -554,7 +665,7 @@ fn admit(facts: &Facts) -> Result<(), Error> {
         nonempty(&handler.name)?;
     }
     for column in &facts.columns {
-        nonempty(&column.name)?;
+        admit_column(column)?;
     }
     for check in &facts.checks {
         nonempty(&check.name)?;
@@ -585,6 +696,31 @@ fn admit(facts: &Facts) -> Result<(), Error> {
         }
     }
     Ok(())
+}
+
+/// A column's counts agree with each other: it has distinct values exactly
+/// when a value is present, never more than its present values, and an
+/// ordered extent is missing exactly when no value is present, its least value
+/// never above its greatest.
+fn admit_column(column: &Column) -> Result<(), Error> {
+    nonempty(&column.name)?;
+    let present = column
+        .rows
+        .checked_sub(column.missing)
+        .ok_or(Error::InvalidRecord)?;
+    require(column.distinct <= present && (column.distinct == 0) == (present == 0))?;
+    match &column.extent {
+        Extent::Text { max_length } => require(present > 0 || *max_length == 0),
+        Extent::Ordered {
+            min: Value::Missing,
+            max: Value::Missing,
+        } => require(present == 0),
+        Extent::Ordered { min, max } => require(
+            present > 0
+                && !matches!(min, Value::Str(_) | Value::Bool(_))
+                && compare_present(min, max).is_ok_and(|order| order != Ordering::Greater),
+        ),
+    }
 }
 
 /// Read back from the file a specification declares in `output.report`
