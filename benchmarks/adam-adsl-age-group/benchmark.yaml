@@ -8,5 +8,6 @@ review:
       CDISC fixes no cutoffs, so another SAP can choose others.
     - Ten subjects cover each group, the boundary ages 17, 18, 64 and 65, and a
       missing age.
-    - Boundary ages belong to the middle band (18 and 64 are both 18-64), and a
-      missing age reads Missing in the text but has no numeric rank.
+    - Boundary ages belong to the middle band (18 and 64 are both 18-64). A
+      missing age belongs to no group, so AGEGR1 and AGEGR1N are both empty
+      (subject 110), and a summary table adds its own Missing row.
