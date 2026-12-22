@@ -281,7 +281,7 @@ mod tests {
     /// (COLUMN-9), `unsupported_operation` on `hint` (ROW-2),
     /// `engine_rejected` on `actual` and then `limit` (LIMIT-1),
     /// `incompatible_input_type` on `hint` and then `left_type` (FORMULA-5)
-    /// and on `convert_to` (TEXT-1), `invalid_operation_count` on `hint`
+    /// and on `convert_to` (TEXT-1, and EXPR-11 in words of its own), `invalid_operation_count` on `hint`
     /// (SCHEMA-7), `prohibited_function` on `hint` (FORMULA-13),
     /// `invalid_field_type` on `hint` (SCHEMA-12), `unknown_field` on
     /// `hint` (LOOKUP-7), `missing_derivation` on `rows` (SPEC-5, not SPEC-4)
@@ -305,6 +305,7 @@ mod tests {
         let operations = vec![("registry", text("expressions")), ("count", number("2"))];
         let source = ["columns.V.derivation.first_available.sources[1]"];
         let placeholder = ["columns.P.derivation.str_template.template"];
+        let grade = ["columns.G.derivation.mapping.source"];
         let text_input = vec![
             ("source", text("H")),
             ("expected", text("str")),
@@ -456,6 +457,18 @@ mod tests {
                 &placeholder,
                 [text_input.clone(), vec![("convert_to", text("str"))]].concat(),
                 "columns.P.derivation.str_template.template reads a value of type float, which it does not accept (derive H with type: str first, and read the derived value here)",
+            ),
+            (
+                ConditionCode::MappingInput,
+                &grade,
+                text_input.clone(),
+                "columns.G.derivation.mapping.source reads a value of type float, which it does not accept",
+            ),
+            (
+                ConditionCode::MappingInput,
+                &grade,
+                [text_input.clone(), vec![("convert_to", text("str"))]].concat(),
+                "columns.G.derivation.mapping.source reads a value of type float, which it does not accept (derive H with type: str first, and read the derived value here; or read a coded number with decode and a codelist of the project)",
             ),
             (
                 ConditionCode::LookupSelectionReference,

@@ -265,6 +265,7 @@ pub(super) const VARIANTS: &[Variant] = &[
     ("incompatible_input_type", "hint", None, &["LOOKUP-29"], "{spec_path} reads a value of type {actual}, which it does not accept ({hint})"),
     ("incompatible_input_type", "hint", None, &[], "{spec_path} compares a value of type {left_type} with a value of type {right_type}, which cannot be compared ({hint})"),
     ("incompatible_input_type", "left_type", None, &[], "{spec_path} compares a value of type {left_type} with a value of type {right_type}, which cannot be compared"),
+    ("incompatible_input_type", "convert_to", None, &["EXPR-11"], "{spec_path} reads a value of type {actual}, which it does not accept (derive {source} with type: {convert_to} first, and read the derived value here; or read a coded number with decode and a codelist of the project)"),
     ("incompatible_input_type", "convert_to", None, &[], "{spec_path} reads a value of type {actual}, which it does not accept (derive {source} with type: {convert_to} first, and read the derived value here)"),
     ("incompatible_input_type", "declared", None, &[], "column {column} of {spec_path} has the type {found}, but the input types it {declared}"),
     ("invalid_expression", "literal_type", None, &[], "{expr} holds a {literal_type} literal whose text is not a {literal_type} ({temporal_error}; {hint})"),

@@ -1,0 +1,49 @@
+yamaa: "1.0"
+type: spec
+model: SDTM
+domain: AE
+keys: [STUDYID, USUBJID, AESEQ]
+input:
+  AE_RAW:
+    path: input/ae_raw.csv
+    types: {AESEQ: int, TOXGR: int}
+
+output:
+  path: ae.csv
+  columns: [STUDYID, DOMAIN, USUBJID, AESEQ, AETERM, AESEV]
+
+columns:
+  - name: STUDYID
+    type: str
+    label: Study Identifier
+    derivation: AE_RAW.STUDYID
+
+  - name: DOMAIN
+    type: str
+    label: Domain Abbreviation
+    derivation: "'AE'"
+
+  - name: USUBJID
+    type: str
+    label: Unique Subject Identifier
+    derivation: AE_RAW.USUBJID
+
+  - name: AESEQ
+    type: int
+    label: Sequence Number
+    derivation: AE_RAW.AESEQ
+
+  - name: AETERM
+    type: str
+    label: Reported Term for the Adverse Event
+    derivation: AE_RAW.AETERM
+
+  # The defect: a dictionary's entries are text, while the collected grade is
+  # an integer, so no grade could equal an entry.
+  - name: AESEV
+    type: str
+    label: Severity/Intensity
+    derivation:
+      mapping:
+        source: AE_RAW.TOXGR
+        dict: {"1": MILD, "2": MODERATE, "3": SEVERE}

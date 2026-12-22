@@ -202,14 +202,11 @@ impl Mapping {
         }
     }
     pub fn input_diagnostic(&self, actual: &str) -> Diagnostic {
-        diagnostic(
+        crate::text_position::needs_text(
             C::MappingInput,
-            &format!("{}.source", self.path),
-            [
-                ("source", text(&self.source)),
-                ("expected", text("str")),
-                ("actual", text(actual)),
-            ],
+            &self.source,
+            format!("{}.source", self.path),
+            actual,
         )
     }
 }

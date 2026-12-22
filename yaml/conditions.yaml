@@ -240,6 +240,10 @@ conditions:
         message: "{spec_path} compares a value of type {left_type} with a value of type {right_type}, which cannot be compared ({hint})"
       - when: left_type
         message: "{spec_path} compares a value of type {left_type} with a value of type {right_type}, which cannot be compared"
+      # A coded number has a second fix: a codelist whose codes are numbers.
+      - when: convert_to
+        rules: [EXPR-11]
+        message: "{spec_path} reads a value of type {actual}, which it does not accept (derive {source} with type: {convert_to} first, and read the derived value here; or read a coded number with decode and a codelist of the project)"
       - when: convert_to
         message: "{spec_path} reads a value of type {actual}, which it does not accept (derive {source} with type: {convert_to} first, and read the derived value here)"
       - when: declared
