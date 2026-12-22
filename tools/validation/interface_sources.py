@@ -13,22 +13,15 @@ a committed inventory.
 - `rules`: the ID of each rule card in `rules/**/*.md`. A removed card
   breaks, because numbers are never reused. A card may move to another rule
   file.
-- `benchmarks`: each benchmark directory of the baseline,
-  `benchmarks/<name>`, keeps its specification, project, input and expected
-  files, byte for byte. A symbolic link stays a link to the same target, as
-  Git stores it: a regular file in its place changes the case, even one that
-  holds the target's spelling (FILE-8). Executable bits are not compared. A
-  file removed, changed or added there breaks, each named by its path, so an
-  exception entry skips one file. A removed directory breaks as one element.
-  Its README files and its `benchmark.yaml` may change. A new directory is an
-  addition.
+
+The benchmarks of a release are not compared here, file by file: later edits
+of them are maintenance. `tools/conformance/released.py` instead runs the
+newest release's benchmarks on the current engine and requires the results
+they expect.
 """
 
-import os
 import re
-from pathlib import Path, PurePosixPath
 
-from tools.git import git
 from tools.rules.model import load, load_ref
 from tools.validation.check_diagnostics import cause_pattern, registry_lines
 from tools.validation.interface_manifests import Change, ManifestError
@@ -39,18 +32,12 @@ REGISTRIES = ("rust/crates/yamaa-core/src/diagnostic/mod.rs",)
 # A cause's rule as any release spells it.
 CAUSE = cause_pattern(re.compile(r"[A-Z]+-[0-9]+"))
 RULES = "rules"
-BENCHMARKS = "benchmarks"
-# The files of a benchmark directory that may change: README prose at any
-# depth, and the metadata file at its top.
-README = "README.md"
-METADATA = "benchmark.yaml"
 
 
 def compare(baseline, current):
     return [
         *_compare_identities(baseline, current),
         *_compare_cards(baseline, current),
-        *_compare_benchmarks(baseline, current),
     ]
 
 
@@ -113,109 +100,3 @@ def _compare_cards(baseline, current):
     for identifier in after:
         if identifier not in before:
             yield Change(RULES, identifier, "added", breaking=False)
-
-
-def benchmark_files(tree):
-    if tree.ref is None:
-        files = _working_files(tree, BENCHMARKS)
-    else:
-        files = _tag_files(tree, BENCHMARKS)
-    # A benchmark directory's file is benchmarks/<name>/<path>; the files
-    # beside the directories, such as benchmarks/README.md, are not compared.
-    return {path: data for path, data in files.items() if path.count("/") > 1}
-
-
-def _tag_files(tree, directory):
-    listed = git(
-        tree.root, "ls-tree", "--full-tree", "-r", "-z", tree.ref, "--", directory
-    )
-    paths, kinds, objects = [], [], []
-    # Each entry is `<mode> <type> <object>\t<path>`. A symbolic link is a
-    # blob of mode 120000 that holds its target; any other blob is a regular
-    # file, executable or not; a submodule, a commit, holds no file.
-    for entry in filter(None, listed.split(b"\0")):
-        fields, _, path = entry.partition(b"\t")
-        mode, kind, name = fields.split(b" ")
-        if kind == b"blob":
-            paths.append(path.decode("utf-8"))
-            kinds.append("symlink" if mode == b"120000" else "regular")
-            objects.append(name)
-    if not objects:
-        return {}
-    output = git(
-        tree.root,
-        "cat-file",
-        "--batch",
-        input=b"".join(name + b"\n" for name in objects),
-    )
-    # Each object is `<object> blob <size>\n`, its bytes, then `\n`.
-    offset, files = 0, {}
-    for path, kind, name in zip(paths, kinds, objects, strict=True):
-        end = output.find(b"\n", offset)
-        header = output[offset:end].split(b" ") if end >= 0 else []
-        if len(header) != 3 or header[:2] != [name, b"blob"]:
-            raise ManifestError(f"{path} at {tree}: git cat-file --batch read no blob")
-        start = end + 1
-        offset = start + int(header[2])
-        files[path] = (kind, output[start:offset])
-        offset += 1
-    return files
-
-
-def _working_files(tree, directory):
-    files = {}
-
-    def visit(folder):
-        with os.scandir(folder) as entries:
-            for entry in entries:
-                if entry.is_symlink():
-                    file = ("symlink", os.fsencode(os.readlink(entry.path)))
-                elif entry.is_dir():
-                    visit(entry.path)
-                    continue
-                elif entry.is_file():
-                    file = ("regular", Path(entry.path).read_bytes())
-                else:
-                    continue
-                files[Path(entry.path).relative_to(tree.root).as_posix()] = file
-
-    if (tree.root / directory).is_dir():
-        try:
-            visit(tree.root / directory)
-        except OSError as error:
-            raise ManifestError(f"{directory} in {tree}: {error}") from None
-    return files
-
-
-def _directory(path):
-    """The benchmark directory, `benchmarks/<name>`, of one of its files."""
-    return path[: path.index("/", len(BENCHMARKS) + 1)]
-
-
-def _frozen(path):
-    inside = path[len(_directory(path)) + 1 :]
-    return PurePosixPath(inside).name != README and inside != METADATA
-
-
-def _compare_benchmarks(baseline, current):
-    before, after = benchmark_files(baseline), benchmark_files(current)
-    known = {_directory(path) for path in before}
-    present = {_directory(path) for path in after}
-    breaks = [
-        Change(BENCHMARKS, directory, "removed", breaking=True)
-        for directory in known - present
-    ]
-    for path, file in before.items():
-        if _frozen(path) and _directory(path) in present:
-            if path not in after:
-                breaks.append(Change(BENCHMARKS, path, "removed", breaking=True))
-            elif after[path] != file:
-                breaks.append(Change(BENCHMARKS, path, "changed", breaking=True))
-    breaks += [
-        Change(BENCHMARKS, path, "added to a baseline benchmark", breaking=True)
-        for path in after
-        if _frozen(path) and _directory(path) in known and path not in before
-    ]
-    yield from sorted(breaks, key=lambda change: change.element)
-    for directory in sorted(present - known):
-        yield Change(BENCHMARKS, directory, "added", breaking=False)

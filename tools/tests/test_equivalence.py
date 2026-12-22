@@ -16,8 +16,10 @@ class GateRun:
 
     Every run works in the same directory, so two runs' steps compare."""
 
-    def __init__(self, statuses=(0, 0)):
+    def __init__(self, statuses=(0, 0), released=(0, 0)):
         self.statuses = list(statuses)
+        self.released = list(released)
+        self.released_work = []
         self.plans = []
         self.compared = []
         self.environment = {"R_LIBS": "fresh-library"}
@@ -29,6 +31,10 @@ class GateRun:
             return 0
         self.compared.append(Path(argv[argv.index("--observed") + 1]).parent.name)
         return self.statuses.pop(0)
+
+    def keep_released_results(self, work, conformance):
+        self.released_work.append(work.name)
+        return self.released.pop(0)
 
     def run(self, *argv):
         with (
@@ -45,6 +51,9 @@ class GateRun:
             ) as self.install_python,
             mock.patch.object(equivalence.subprocess, "run") as self.subprocess,
             mock.patch.object(equivalence.git, "revision", return_value="abc123"),
+            mock.patch.object(
+                equivalence.released, "run", side_effect=self.keep_released_results
+            ),
             mock.patch.object(equivalence, "run_installed_suites") as self.suites,
             mock.patch.object(
                 equivalence.r_tests,
@@ -61,6 +70,7 @@ class GateRun:
     def steps(self):
         return {
             "compared": self.compared,
+            "released": self.released_work,
             "commands": list(self.subprocess.call_args_list),
             "python installs": list(self.install_python.call_args_list),
             "python suites": list(self.suites.call_args_list),
@@ -81,6 +91,7 @@ class EquivalenceGateTests(unittest.TestCase):
             str(ROOT / "benchmarks"),
         )
         self.assertEqual(gate.compared, ["python", "r"])
+        self.assertEqual(gate.released_work, ["python-released", "r-released"])
         python_runner, project_install, test_r_runner, r_runner = (
             call.args[0] for call in gate.subprocess.call_args_list
         )
@@ -135,6 +146,14 @@ class EquivalenceGateTests(unittest.TestCase):
             gate.run()
         self.assertIn("R public", str(stopped.exception.code))
         gate.check.assert_not_called()
+
+    def test_a_changed_released_result_fails_the_gate(self):
+        for released, host in (((1,), "Python"), ((0, 1), "R")):
+            with self.subTest(host=host), self.assertRaises(SystemExit) as stopped:
+                GateRun(released=released).run()
+            self.assertEqual(
+                stopped.exception.code, f"{host} changes a released benchmark's result"
+            )
 
     def test_each_host_runs_its_half_alone(self):
         """`--hosts python` builds, compares and runs the suites of Python

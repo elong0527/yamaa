@@ -50,6 +50,7 @@ class HostChecks(unittest.TestCase):
         self.r_equivalence = replace(
             host_checks.equivalence, "r_conformance", return_value=0
         )
+        self.released = replace(host_checks.released, "run", return_value=0)
 
     def test_python_tests_and_equivalence_judge_the_same_fresh_wheel(self):
         self.assertEqual(host_checks.run("python", self.work, "uv", True), [])
@@ -64,6 +65,13 @@ class HostChecks(unittest.TestCase):
             "head-revision",
         )
         self.r_install.assert_not_called()
+        # The released benchmarks run on the same wheel.
+        work, conformance = self.released.call_args.args
+        self.assertEqual(work, self.work / "released")
+        conformance("run", "plan", "revision", "fixtures")
+        self.python_equivalence.assert_called_with(
+            "run", self.python, "plan", "revision", "fixtures"
+        )
 
     def test_r_check_and_equivalence_judge_the_same_fresh_source_install(self):
         self.assertEqual(host_checks.run("r", self.work, "uv", True), [])
@@ -80,6 +88,12 @@ class HostChecks(unittest.TestCase):
             "head-revision",
         )
         self.python_install.assert_not_called()
+        work, conformance = self.released.call_args.args
+        self.assertEqual(work, self.work / "released")
+        conformance("run", "plan", "revision", "fixtures")
+        self.r_equivalence.assert_called_with(
+            "run", self.environment, "plan", "revision", "fixtures"
+        )
 
     def test_ordinary_checks_without_equivalence_do_not_walk_the_benchmark_plan(self):
         for host in ("python", "r"):
@@ -91,6 +105,16 @@ class HostChecks(unittest.TestCase):
         self.r_suites.assert_called_once()
         self.python_equivalence.assert_not_called()
         self.r_equivalence.assert_not_called()
+        self.released.assert_not_called()
+
+    def test_a_changed_released_result_is_reported_for_each_host(self):
+        self.released.side_effect = [1, host_checks.ManifestError("no release tag")]
+        for host, label in (("python", "Python"), ("r", "R")):
+            with self.subTest(host=host), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(
+                    host_checks.run(host, self.work, "uv", True),
+                    [f"{label} released benchmarks"],
+                )
 
     def test_python_test_and_benchmark_failures_are_both_reported(self):
         self.python_tests.return_value = ["pytest"]

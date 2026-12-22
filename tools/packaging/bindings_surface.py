@@ -422,7 +422,13 @@ def _flag_facts(flag):
 
 
 def manifest_lines(definition):
-    """The frozen elements of values, tables, records and cli, one per line."""
+    """The frozen elements of values, tables, records and cli, one per line.
+
+    Each line states one fact, so an addition the stability contract allows
+    adds a line and changes none: a command gives its name, arguments, flags
+    and keys, without the synopsis that joins them. Documentation, such as
+    what an exit status means, and the private worker give no line.
+    """
     lines = []
     for name, vocabulary in definition["values"].items():
         lines.extend(f"values.{name}.{value}" for value in vocabulary["values"])
@@ -439,12 +445,8 @@ def manifest_lines(definition):
     cli = definition["cli"]
     if not cli:
         return lines
-    lines.extend(f"cli.synopsis: {line}" for line in cli["synopsis"])
     lines.extend(
         f"cli.entries.{host}: {entry}" for host, entry in cli.get("entries", {}).items()
-    )
-    lines.extend(
-        f"cli.worker.{host}: {worker}" for host, worker in cli.get("worker", {}).items()
     )
     for name, listed in cli.get("values", {}).items():
         lines.extend(f"cli.values.{name}.{value}" for value in listed)
@@ -452,13 +454,10 @@ def manifest_lines(definition):
         f"cli.global_flags.{flag['name']}: {_flag_facts(flag)}"
         for flag in cli["global_flags"]
     )
-    lines.extend(
-        f"cli.exit_status.{status}: {meaning}"
-        for status, meaning in sorted(cli["exit_status"].items())
-    )
+    lines.extend(f"cli.exit_status.{status}" for status in sorted(cli["exit_status"]))
     for command in cli["commands"]:
         prefix = f"cli.commands.{command['name']}"
-        lines.append(f"{prefix}: {command['synopsis']}")
+        lines.append(prefix)
         for index, argument in enumerate(command.get("args", [])):
             facts = argument.get("type", argument.get("values", "value"))
             if argument.get("repeat"):

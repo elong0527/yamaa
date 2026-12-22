@@ -10,6 +10,8 @@ installs both outside it, and runs on those installs:
   a repeat pass runs each entry's spec object a second time and requires it
   to reuse the plan its first run compiled, as its private observations
   record, with the same issues, tables and saved bytes (#2821);
+- the same conformance on the newest release's own benchmarks, whose results
+  a 1.x release keeps (tools/conformance/released.py);
 - the full installed Python and R suites, which carry the cross-host
   diagnostic parity truth and the host-fixture families, and `R CMD check`
   of the small smoke suite that the source package ships.
@@ -32,7 +34,7 @@ from tools.ci.toolchain import channel
 from tools.commands import r_tests
 from tools.commands.check_r import check
 from tools.commands.python_tests import run_installed_suites
-from tools.conformance import public_conformance
+from tools.conformance import public_conformance, released
 from tools.paths import ROOT
 
 FIXTURES = ROOT / "benchmarks"
@@ -207,12 +209,22 @@ def main(argv=None):
             python = install_python(work / "python-install", args.uv)
             if python_conformance(work / "python", python, plan, revision):
                 raise SystemExit("Python public benchmark conformance failed")
+            if released.run(
+                work / "python-released",
+                lambda run, *planned: python_conformance(run, python, *planned),
+            ):
+                raise SystemExit("Python changes a released benchmark's result")
             run_installed_suites(python, work / "python-suites")
         if "r" in hosts:
             archive, environment = r_tests.install(work / "r-install")
             r_tests.run_installed_suites(work / "r-suites", environment)
             if r_conformance(work / "r", environment, plan, revision):
                 raise SystemExit("R public benchmark conformance failed")
+            if released.run(
+                work / "r-released",
+                lambda run, *planned: r_conformance(run, environment, *planned),
+            ):
+                raise SystemExit("R changes a released benchmark's result")
             check(archive, work / "r-check", environment)
     print(f"equivalence gate passed on {', '.join(hosts)}")
 
