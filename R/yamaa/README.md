@@ -44,13 +44,23 @@ specification item means.
 
 ## Installation
 
-From 0.6.0 on, each
-[GitHub release](https://github.com/elong0527/yamaa/releases) carries binary
-packages for Windows x64 and macOS arm64, built for R-release and R-oldrel,
-today R 4.6 and R 4.5. They install without Rust, Rtools or a network, and
-the macOS ones need macOS 11 or later. A binary package works only with the
-R series that ends its file name, so download the one for your platform and
-R from the selected release, and install it with the line for that file:
+Install yamaa from CRAN:
+
+```r
+install.packages("yamaa")
+```
+
+CRAN serves a new version some days after its GitHub release, once CRAN has
+accepted and built it. Until then this command installs the previous version
+that CRAN holds.
+
+Each [GitHub release](https://github.com/elong0527/yamaa/releases) also
+carries binary packages for Windows x64 and macOS arm64, built for R-release
+and R-oldrel, today R 4.6 and R 4.5. They install without Rust, Rtools or a
+network, and the macOS ones need macOS 11 or later. A binary package works
+only with the R series that ends its file name, so download the one for your
+platform and R from the selected release, and install it with the line for
+that file:
 
 ```r
 # Windows x64
@@ -61,17 +71,12 @@ install.packages("yamaa_<version>-4.6.tgz", repos = NULL)  # R 4.6
 install.packages("yamaa_<version>-4.5.tgz", repos = NULL)  # R 4.5
 ```
 
-On Linux, with any other R series, such as R 4.2, and for 0.5.0 and
-earlier, install the source package `yamaa_<version>.tar.gz` from the same
-release:
+On Linux, and with any other R series, such as R 4.2, install the source
+package `yamaa_<version>.tar.gz` from the same release:
 
 ```r
 install.packages("yamaa_<version>.tar.gz", repos = NULL, type = "source")
 ```
-
-0.7.0, 0.8.0 and 0.9.0 are not submitted to CRAN, so install them from the
-GitHub release (#4064 D304, #4251, #4844). `install.packages("yamaa")`
-installs the older version that CRAN serves.
 
 Installing the source package compiles the Rust engine, so it needs R 4.2.0
 or later, a C compiler, and Cargo and rustc 1.82 or later, from

@@ -1,6 +1,6 @@
-# yamaa for Python <img src="https://raw.githubusercontent.com/elong0527/yamaa/yamaa-v0.9.0/docs/assets/logo.jpeg" align="right" width="120" alt="yamaa logo" />
+# yamaa for Python <img src="https://raw.githubusercontent.com/elong0527/yamaa/yamaa-v1.0.0/docs/assets/logo.jpeg" align="right" width="120" alt="yamaa logo" />
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/elong0527/yamaa/blob/yamaa-v0.9.0/LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/elong0527/yamaa/blob/yamaa-v1.0.0/LICENSE)
 [![Engine and Python coverage](https://img.shields.io/codecov/c/github/elong0527/yamaa?label=engine%20%2B%20python%20coverage)](https://codecov.io/gh/elong0527/yamaa "Line coverage of the Rust engine crates and the Python package and tools; the Python and R binding crates and the R package are not measured")
 [![CI](https://github.com/elong0527/yamaa/actions/workflows/ci.yml/badge.svg?branch=main&event=schedule)](https://github.com/elong0527/yamaa/actions/workflows/ci.yml)
 [![Release checks](https://img.shields.io/github/actions/workflow/status/elong0527/yamaa/native.yml?branch=main&label=release%20checks)](https://github.com/elong0527/yamaa/actions/workflows/native.yml "Builds and tests Python and R release packages on Linux, macOS, and Windows, and runs CRAN's incoming checks on the R source package")
@@ -11,7 +11,7 @@ standardization.
 
 Runs yamaa specifications that transform ODM XML data into SDTM and ADaM
 datasets, and generates define.xml, with the same Rust engine as the
-[R package](https://github.com/elong0527/yamaa/tree/yamaa-v0.9.0/R/yamaa):
+[R package](https://github.com/elong0527/yamaa/tree/yamaa-v1.0.0/R/yamaa):
 
 ```python
 import yamaa
@@ -39,8 +39,8 @@ specification language.
 
 ## Installation
 
-From 0.5.0 on, yamaa is published on
-[PyPI](https://pypi.org/project/yamaa/). Install the newest release with:
+yamaa is published on [PyPI](https://pypi.org/project/yamaa/). Install the
+newest release with:
 
 ```bash
 python -m pip install yamaa
@@ -56,31 +56,24 @@ arm64 and Windows x64. The Linux wheels are `manylinux_2_28` and need glibc
 builds the source archive, as described below.
 
 Every release is also published as assets of its
-[GitHub release](https://github.com/elong0527/yamaa/releases): from 0.5.0 on
-the same files that PyPI serves, and yamaa 0.4.0 only there. Download the
-wheel for your platform, then install it:
+[GitHub release](https://github.com/elong0527/yamaa/releases), the same files
+that PyPI serves. Download the wheel for your platform, then install it:
 
 ```bash
 python -m pip install ./yamaa-<version>-<wheel-tags>.whl
 ```
 
-The 0.4.0 Linux wheel is `manylinux_2_34` and needs glibc 2.34 or later.
-
 Or install the standalone source archive from the same release. Building it
-uses your default Rust toolchain, which must be Rust 1.90 or later for 0.4.0,
-and Rust 1.82 or later from 0.5.0 on, with Cargo and a C compiler, and for
-0.4.0 GNU make:
+uses your default Rust toolchain, which must be Rust 1.82 or later, with Cargo
+and a C compiler:
 
 ```bash
 python -m pip install ./yamaa-<version>.tar.gz
 ```
 
-From 0.6.0 on, the source archive carries the locked
-Rust crates, so the build reads nothing from crates.io; pip's build isolation
-still fetches `maturin`.
-To build offline, install `maturin` 1.9.6 and pass `--no-build-isolation`. The
-0.4.0 and 0.5.0 source archives download the locked crates from crates.io, so
-building them offline also needs the Cargo cache filled first.
+The source archive carries the locked Rust crates, so the build reads nothing
+from crates.io; pip's build isolation still fetches `maturin`. To build
+offline, install `maturin` 1.9.6 and pass `--no-build-isolation`.
 
 On a machine without internet access, install from an internal package index
 or from files carried in, as

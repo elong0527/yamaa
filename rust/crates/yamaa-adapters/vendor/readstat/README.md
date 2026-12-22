@@ -5,7 +5,7 @@ upstream commit `104ba03a8da116eb8c094abc18bc2530b733eda9` from
 <https://github.com/WizardMac/ReadStat>, with the later upstream fixes listed
 under [Upstream changes after 1.1.9](#upstream-changes-after-119), ported by
 hand. Upstream `dev` was last reviewed through commit
-`6576b5f79af6ceddf6b0d98bb976cada7228091c` (2026-11-19), the review baseline:
+`dec82a9da87598ac05a3a137b1dfc7155fad82df` (2026-12-07), the review baseline:
 every upstream commit up to it that changes a vendored file is listed there.
 The upstream license is in `LICENSE`.
 SAS writer/header-construction helpers are omitted from the shared upstream
@@ -188,6 +188,7 @@ reviews the commits after the baseline and moves it.
 | `d8ed8fa9` | The SAS RLE compressor computes its output pointer only after its null check. | Not ported: it changes only the compressor, which the vendored subset does not build. |
 | `f1f68265` | RDC decompression moves out of the SAS7BDAT reader into a shared RDC unit beside a new RDC compressor for the SAS writer; `readstat.h` documents the writer's RDC option. | Not ported: the move preserves the decompressor's behaviour, and the compressor and writer are not built. |
 | `758a6b68` | SAS writer fixes for 32-bit files and row compression, with a new error code, its message and an index-leaf page type in the shared headers. | Not ported: the writer helpers are omitted, and the SAS readers use neither the error code nor the page type. |
+| `dec82a9d` | In a 64-bit file, a page's unused-byte count or row bytes beyond the page size is refused before the deleted-row bitmap's offset is summed, so the sum cannot wrap. | Already covered by the local bounds, which hold each term to what remains of the page |
 
 ## Tests
 

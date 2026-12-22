@@ -12,7 +12,7 @@ resolver = "2"
 # its path (`version = "=X.Y.Z"`): crates.io receives a published crate
 # without its paths, and the engine crates behind the facade keep no interface
 # from one release to the next (tools/packaging/check_shared_release_versions.py).
-version = "0.9.0"
+version = "1.0.0"
 authors = [
     "Yilong Zhang <elong0527@gmail.com>",
     "Ming-Chun Chen",

@@ -131,15 +131,17 @@ The Python package installs no `yamaa` program: run the command line as
 
 ### R
 
-Install yamaa from the assets of its
-[GitHub release](https://github.com/elong0527/yamaa/releases/latest): a binary
-package for Windows or macOS and your R series, or the source package. The
-[R package page](R/yamaa/README.md#installation) gives every command.
-`install.packages("yamaa")` installs the older version that CRAN serves.
+Install yamaa from [CRAN](https://cran.r-project.org/package=yamaa), which
+serves a new version some days after its release:
 
 ```r
-install.packages("yamaa_<version>.tar.gz", repos = NULL, type = "source")
+install.packages("yamaa")
 ```
+
+For the newest version before CRAN has it, or for a machine without CRAN, take
+a binary or source package from the
+[GitHub release](https://github.com/elong0527/yamaa/releases/latest); the
+[R package page](R/yamaa/README.md#installation) gives every command.
 
 ```r
 library(yamaa)
