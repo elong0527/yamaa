@@ -53,14 +53,15 @@ def stage_project(case: Path, target: Path, written: str):
         written = posixpath.normpath(posixpath.join(base, parent))
 
 
-def stage_benchmarks(destination: Path):
-    """Stage every benchmark declaring a Define call, with a JSON manifest.
+def stage_benchmarks(destination: Path, fixtures: Path = ROOT / "benchmarks"):
+    """Stage every benchmark of `fixtures` declaring a Define call, with a JSON
+    manifest.
 
     The manifest carries the call and the expected error so hosts read no YAML.
     """
     destination.mkdir()
     cases = []
-    for case in directories(ROOT / "benchmarks"):
+    for case in directories(fixtures):
         define = load_metadata(case).get("define")
         if define is None:
             continue

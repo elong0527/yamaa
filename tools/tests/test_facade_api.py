@@ -139,6 +139,30 @@ class FacadeApiTests(unittest.TestCase):
             ["yamaa::api::Locker: pub struct Locker"], {"Lock"}
         )
 
+    def test_each_derived_trait_is_a_line_of_its_own(self):
+        entries = []
+        generator._parse_pub_item(
+            ("yamaa",),
+            [
+                '#[cfg(feature = "arrow")]',
+                "#[derive(Debug, Clone)]",
+                "#[non_exhaustive]",
+            ],
+            "pub enum Status { Failed }",
+            entries,
+            {},
+        )
+        self.assertEqual(
+            entries,
+            [
+                'yamaa::Status: pub enum Status [cfg(feature = "arrow")] '
+                "[non_exhaustive]",
+                'yamaa::Status: derive Clone [cfg(feature = "arrow")]',
+                'yamaa::Status: derive Debug [cfg(feature = "arrow")]',
+                "yamaa::Status::Failed: Failed",
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
