@@ -491,6 +491,29 @@ impl Locator {
         }
     }
 
+    /// The root of a file as it is written. A specification that prepared may
+    /// hold the file only as a layer, such as a parent that two listed
+    /// specifications share.
+    fn written(&mut self, identity: &str) -> Option<usize> {
+        if let Some(root) = self.roots.iter().position(|root| root.identity == identity) {
+            return Some(root);
+        }
+        let layer = self
+            .roots
+            .iter()
+            .flat_map(|root| &root.layers)
+            .find(|layer| self.files[layer.file] == identity)?;
+        let layer = Layer {
+            file: layer.file,
+            order: 0,
+            document: layer.document.clone(),
+            locations: layer.locations.clone(),
+            contribution: None,
+            links: Vec::new(),
+        };
+        Some(self.root(identity, vec![layer], None, Vec::new()))
+    }
+
     pub(crate) fn sources(&mut self, sources: &crate::file_resources::RetainedSources) {
         for (identity, bytes) in sources {
             if self.holds(identity) {
@@ -792,13 +815,8 @@ pub(crate) fn project<'a>(
         }
     }
     locator.sources(sources);
-    let held = unprepared.and_then(|(listing, declaring)| {
-        let root = locator
-            .roots
-            .iter()
-            .position(|root| root.identity == declaring)?;
-        Some((project?, listing, root))
-    });
+    let held = unprepared
+        .and_then(|(listing, declaring)| Some((project?, listing, locator.written(declaring)?)));
     if let Some((project, listing, target)) = held {
         locator.link(project, listing, target);
     }
