@@ -107,9 +107,9 @@ impl PreparedRun {
         };
         match checked {
             Ok(checked) => Ok(Self {
+                checked: checked.with_unread(document.specification().unread().cloned().collect()),
                 document,
                 captured,
-                checked,
             }),
             Err(mut rejection) => {
                 rejection.error = yamaa_core::source_profile_inspection::refine(

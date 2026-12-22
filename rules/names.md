@@ -73,8 +73,11 @@ out or replaced, or two neighbours exchanged. Names longer than 8 characters
 may differ by two edits, and names of 1 or 2 characters by none. No name is
 suggested when two known names are as near, when the digits of the two names
 differ, or when one name continues the other at its start or end, as `AVAL`
-and `AVALC` or `SUBJID` and `USUBJID` do. A suggestion is a question to the
-author; the name still fails. A field typed `variable` holds a qualified
+and `AVALC` or `SUBJID` and `USUBJID` do. A misspelled dataset or lookup is
+suggested only with a field it holds, where its fields are known. A declaration
+that nothing reads is still a known name, although
+[LAYER-11](inheritance.md#layer-11) prunes it. A suggestion is a question to
+the author; the name still fails. A field typed `variable` holds a qualified
 source variable or an unqualified constructed output column. The rule that owns
 a field may narrow the qualified variables it accepts: a `between` value
 qualified by an input dataset must name the current row's driver
