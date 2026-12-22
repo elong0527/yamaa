@@ -817,12 +817,19 @@ conditions:
     message_variants:
       - when: hint
         message: "{identifier} is not a known field or reference at {spec_path} ({hint})"
+      - when: suggestion
+        message: "{identifier} is not a known field or reference at {spec_path} (did you mean {suggestion}?)"
   unknown_intermediate_driver_type:
     phases: [validation]
     message: "intermediate {intermediate} drives rows but exposes fields without a known type: {columns}"
   unknown_operation:
     phases: [validation]
     message: "{operation} is not an operation of {registry}"
+    message_variants:
+      - when: hint
+        message: "{operation} is not an operation of {registry} ({hint})"
+      - when: suggestion
+        message: "{operation} is not an operation of {registry} (did you mean {suggestion}?)"
   unknown_project_function:
     phases: [validation]
     message: "project function {function} is not declared"

@@ -52,7 +52,12 @@ pub fn select(
 
 /// The static check of one request, as every host checks it. No study input is read.
 pub fn check(host: Language, request: Request<'_>) -> Vec<Diagnostic> {
-    file_application::check_located(Some(host), request, None).0
+    check_reading(host, request, false)
+}
+
+/// The static check of `request`, its inputs' headers read with `headers`.
+pub fn check_reading(host: Language, request: Request<'_>, headers: bool) -> Vec<Diagnostic> {
+    file_application::check_located(Some(host), request, headers, None).issues
 }
 
 pub fn identity<'a>(example: &'a str, specification: &'a str) -> Identity<'a> {

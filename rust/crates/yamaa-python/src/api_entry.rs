@@ -319,6 +319,9 @@ impl Check {
     fn issues(&self, py: Python<'_>) -> PyResult<Table> {
         self.result(py, |check| Table::from(&check.issues()))
     }
+    fn unverified(&self, py: Python<'_>) -> PyResult<Table> {
+        self.result(py, |check| Table::from(&check.unverified()))
+    }
     fn timings(&self, py: Python<'_>) -> PyResult<Table> {
         self.result(py, |check| Table::from(&check.timings().table()))
     }
@@ -328,20 +331,23 @@ impl Check {
 }
 
 /// The check of a specification, or, with `parent`, of a fragment composed on
-/// the specification `parent` names as its parent (#3694).
+/// the specification `parent` names as its parent (#3694), with the headers of
+/// its inputs read when `headers` says so.
 #[pyfunction]
-#[pyo3(signature=(specification, project=None, parent=None, settings=None))]
+#[pyo3(signature=(specification, project=None, parent=None, headers=false, settings=None))]
 pub fn _spec_check(
     py: Python<'_>,
     specification: &str,
     project: Option<&str>,
     parent: Option<&str>,
+    headers: bool,
     settings: Settings<'_>,
 ) -> PyResult<Check> {
     let (check, causes) = called(py, settings, |engine, token| {
         let request = engine
             .spec(specification)
             .set_project(project)
+            .headers(headers)
             .cancel_with(token);
         Ok(match parent {
             Some(parent) => request.check_on(parent)?,
@@ -1040,10 +1046,16 @@ pub fn _project_names(py: Python<'_>, project: &str) -> PyResult<Vec<String>> {
 }
 
 #[pyfunction]
-#[pyo3(signature=(project, settings=None))]
-pub fn _project_check(py: Python<'_>, project: &str, settings: Settings<'_>) -> PyResult<Check> {
+#[pyo3(signature=(project, headers=false, settings=None))]
+pub fn _project_check(
+    py: Python<'_>,
+    project: &str,
+    headers: bool,
+    settings: Settings<'_>,
+) -> PyResult<Check> {
     let (check, causes) = called(py, settings, |engine, token| {
-        Ok(engine.project(project).cancel_with(token).check()?)
+        let request = engine.project(project).headers(headers).cancel_with(token);
+        Ok(request.check()?)
     })?;
     Ok(Check::new(check, causes))
 }

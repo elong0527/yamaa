@@ -434,9 +434,16 @@ fn save(
 }
 
 /// The check of a specification, or, with `parent`, of a fragment composed on
-/// the specification `parent` names as its parent (#3694).
+/// the specification `parent` names as its parent (#3694), with the headers of
+/// its inputs read when `headers` says so.
 #[extendr]
-fn spec_check(specification: Raw, project: Robj, parent: Robj, settings: List) -> List {
+fn spec_check(
+    specification: Raw,
+    project: Robj,
+    parent: Robj,
+    headers: bool,
+    settings: List,
+) -> List {
     reply(|| {
         let project = optional_text(&project)?;
         let parent = optional_text(&parent)?;
@@ -445,6 +452,7 @@ fn spec_check(specification: Raw, project: Robj, parent: Robj, settings: List) -
             let request = engine
                 .spec(&specification)
                 .set_project(project.as_deref())
+                .headers(headers)
                 .cancel_with(token);
             match parent.as_deref() {
                 Some(parent) => request.check_on(parent),
@@ -463,6 +471,11 @@ fn check_status(handle: Robj) -> List {
 #[extendr]
 fn check_issues(handle: Robj) -> List {
     reply(|| table(Some(&read_check(&handle, yamaa::Check::issues)?)))
+}
+
+#[extendr]
+fn check_unverified(handle: Robj) -> List {
+    reply(|| table(Some(&read_check(&handle, yamaa::Check::unverified)?)))
 }
 
 #[extendr]
@@ -809,11 +822,15 @@ fn project_names(project: Raw, version: Raw) -> List {
 }
 
 #[extendr]
-fn project_check(project: Raw, settings: List) -> List {
+fn project_check(project: Raw, headers: bool, settings: List) -> List {
     reply(|| {
         let project = text(&project)?;
         let check = called(&settings, false, |engine, token| {
-            engine.project(&project).cancel_with(token).check()
+            engine
+                .project(&project)
+                .headers(headers)
+                .cancel_with(token)
+                .check()
         })?;
         store(Value::Check(Mutex::new(check)))
     })

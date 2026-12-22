@@ -21,6 +21,7 @@ mod case_api_contracts;
 mod diagnostics;
 
 mod ast_lowering;
+mod check_headers;
 mod declaration_contract_vectors;
 mod declaration_layer_composition;
 mod declaration_project_files;

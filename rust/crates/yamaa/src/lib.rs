@@ -64,6 +64,7 @@ pub mod selftest;
 pub mod stream;
 pub mod table;
 pub mod text;
+pub mod unverified;
 
 mod internal;
 mod members;
@@ -104,6 +105,7 @@ pub use table::{
 };
 pub use table::{InputFrame, Table};
 pub use text::Summary;
+pub use unverified::{UnverifiedField, UNVERIFIED_COLUMNS};
 
 /// Version of the shared core compiled into a native installation.
 pub const VERSION: &str = yamaa_core::VERSION;

@@ -22,6 +22,7 @@ yamaa: pub mod selftest
 yamaa: pub mod stream [cfg(feature = "arrow")]
 yamaa: pub mod table
 yamaa: pub mod text
+yamaa: pub mod unverified
 yamaa::Array: pub use yamaa::table::Array [cfg(feature = "arrow")]
 yamaa::Batches: pub use yamaa::stream::Batches [cfg(feature = "arrow")]
 yamaa::CONDITION_COLUMNS: pub use yamaa::conditions::CONDITION_COLUMNS
@@ -111,6 +112,8 @@ yamaa::TimeUnit: pub use yamaa::table::TimeUnit [cfg(feature = "arrow")]
 yamaa::TimestampSecondArray: pub use yamaa::table::TimestampSecondArray [cfg(feature = "arrow")]
 yamaa::Timing: pub use yamaa::progress::Timing
 yamaa::Timings: pub use yamaa::progress::Timings
+yamaa::UNVERIFIED_COLUMNS: pub use yamaa::unverified::UNVERIFIED_COLUMNS
+yamaa::UnverifiedField: pub use yamaa::unverified::UnverifiedField
 yamaa::VERSION: pub const VERSION: &str
 yamaa::api::Check: impl Check
 yamaa::api::Check: impl std::fmt::Debug for Check
@@ -120,6 +123,8 @@ yamaa::api::Check::issues: pub fn issues(&self) -> Table
 yamaa::api::Check::status: pub fn status(&self) -> Status
 yamaa::api::Check::summary: pub fn summary(&self) -> Summary
 yamaa::api::Check::timings: pub fn timings(&self) -> Timings
+yamaa::api::Check::unverified: pub fn unverified(&self) -> Table
+yamaa::api::Check::unverified_fields: pub fn unverified_fields(&self) -> &[UnverifiedField]
 yamaa::api::Engine: impl Engine
 yamaa::api::Engine::project: pub fn project<'a>(&'a self, path: &'a str) -> ProjectRequest<'a>
 yamaa::api::Engine::spec: pub fn spec<'a>(&'a self, path: &'a str) -> SpecRequest<'a>
@@ -135,6 +140,7 @@ yamaa::api::ProjectRequest: impl<'a> ProjectRequest<'a>
 yamaa::api::ProjectRequest: pub struct ProjectRequest<'a> [derive(Clone)] [non_exhaustive]
 yamaa::api::ProjectRequest::cancel_with: pub fn cancel_with(mut self, token: &'a CancellationToken) -> Self
 yamaa::api::ProjectRequest::check: pub fn check(&self) -> Result<Check, Failure>
+yamaa::api::ProjectRequest::headers: pub fn headers(mut self, read: bool) -> Self
 yamaa::api::ProjectRequest::host_languages: pub fn host_languages(&self) -> Result<Vec<HostLanguage>, Failure>
 yamaa::api::ProjectRequest::names: pub fn names(&self) -> Result<Vec<String>, Failure>
 yamaa::api::ProjectRequest::path: pub fn path(&self) -> &str
@@ -177,6 +183,7 @@ yamaa::api::SpecRequest: pub struct SpecRequest<'a> [derive(Clone)] [non_exhaust
 yamaa::api::SpecRequest::cancel_with: pub fn cancel_with(mut self, token: &'a CancellationToken) -> Self
 yamaa::api::SpecRequest::check: pub fn check(&self) -> Result<Check, Failure>
 yamaa::api::SpecRequest::check_on: pub fn check_on(&self, parent: &str) -> Result<Check, Failure>
+yamaa::api::SpecRequest::headers: pub fn headers(mut self, read: bool) -> Self
 yamaa::api::SpecRequest::inputs: pub fn inputs(mut self, inputs: impl IntoIterator<Item = (String, yamaa::InputFrame)>) -> Self
 yamaa::api::SpecRequest::path: pub fn path(&self) -> &str
 yamaa::api::SpecRequest::project: pub fn project(self, project: &'a str) -> Self
@@ -771,3 +778,8 @@ yamaa::text::Summary: impl Summary
 yamaa::text::Summary: impl fmt::Display for Summary
 yamaa::text::Summary: pub struct Summary [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
 yamaa::text::Summary::lines: pub fn lines(&self) -> impl Iterator<Item = &str>
+yamaa::unverified::UNVERIFIED_COLUMNS: pub const UNVERIFIED_COLUMNS: &[&str]
+yamaa::unverified::UnverifiedField: pub struct UnverifiedField [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::unverified::UnverifiedField::dataset: pub dataset: Option<String>
+yamaa::unverified::UnverifiedField::field: pub field: String
+yamaa::unverified::UnverifiedField::name: pub name: String

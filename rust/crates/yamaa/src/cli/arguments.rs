@@ -27,6 +27,7 @@ const fn flag(name: &'static str, takes: Takes) -> Flag {
 
 const SPEC: Flag = flag("--spec", Takes::Text);
 const PARENT: Flag = flag("--parent", Takes::Text);
+const HEADERS: Flag = flag("--headers", Takes::Nothing);
 const SECTION: Flag = flag("--section", Takes::Text);
 const CREATED: Flag = flag("--created", Takes::Text);
 const FIX: Flag = flag("--fix", Takes::Nothing);
@@ -61,10 +62,10 @@ pub(crate) struct Command {
 pub(crate) static COMMANDS: [Command; 9] = [
     Command {
         name: "check",
-        synopsis: "check PATH [--spec NAME | --parent PATH] [--threads N] [--verbose]",
+        synopsis: "check PATH [--spec NAME | --parent PATH] [--headers] [--threads N] [--verbose]",
         arguments: &["PATH"],
         repeats: false,
-        flags: &[SPEC, PARENT, THREADS, VERBOSE],
+        flags: &[SPEC, PARENT, HEADERS, THREADS, VERBOSE],
         exclusive: &["--spec", "--parent"],
     },
     Command {

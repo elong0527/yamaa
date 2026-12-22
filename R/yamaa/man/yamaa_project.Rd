@@ -72,8 +72,10 @@ An object with a read-only field and four methods:
     or that lists a name twice, raises.}
   \item{\code{$spec(name)}}{The listed specification whose \code{domain} is
     \code{name}, with the project's codelists and functions.}
-  \item{\code{$check()}}{Static findings for every listed specification, with
-    \code{$status} and \code{$issues}.}
+  \item{\code{$check(headers = FALSE)}}{Static findings for every listed
+    specification, with \code{$status}, \code{$issues} and
+    \code{$unverified}, which \code{\link{yamaa_spec}} describes with
+    \code{headers}.}
   \item{\code{$run(section = NULL)}}{Builds every specification of one section
     (\code{"sdtm"}, \code{"adam"} or \code{"send"}), or of all sections. The
     project run has \code{$status}, \code{"succeeded"} when every

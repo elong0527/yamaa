@@ -672,14 +672,22 @@ pub fn select(
     crate::file_workflow::select(request, None, host, resolver)
 }
 
-/// The static check of one request, with what locates its issues (P-ISSUE-1).
-/// No study input is read.
+/// The static check of one request: its issues, the fields it took on trust
+/// and what locates the issues (P-ISSUE-1).
+pub struct Checked {
+    pub issues: Failure,
+    pub unverified: Vec<yamaa_core::specification::UnverifiedField>,
+    pub locator: crate::issue_location::Locator,
+}
+/// The static check of one request. No study input is read, unless `headers`
+/// asks for the names and types of the fields its files store.
 pub fn check_located(
     host: Option<Language>,
     request: Request<'_>,
+    headers: bool,
     resolver: Option<std::sync::Arc<dyn crate::host_resources::Resolver>>,
-) -> (Failure, crate::issue_location::Locator) {
-    located(select(host, request, resolver))
+) -> Checked {
+    located(select(host, request, resolver), headers)
 }
 /// [`check_located`] of a fragment checked on the parent a caller names
 /// (#3694), composed as it would be in a file that names that parent,
@@ -690,31 +698,40 @@ pub fn check_fragment_located(
     host: Option<Language>,
     request: Request<'_>,
     parent: &str,
+    headers: bool,
     resolver: Option<std::sync::Arc<dyn crate::host_resources::Resolver>>,
-) -> Result<(Failure, crate::issue_location::Locator), Failure> {
-    let (issues, locator) = located(crate::file_workflow::select(
-        request,
-        Some(parent),
-        host,
-        resolver,
-    ));
-    match issues.as_slice() {
-        [refusal] if refusal.code == ConditionCode::InheritanceNotFragment => Err(issues),
-        _ => Ok((issues, locator)),
+) -> Result<Checked, Failure> {
+    let checked = located(
+        crate::file_workflow::select(request, Some(parent), host, resolver),
+        headers,
+    );
+    match checked.issues.as_slice() {
+        [refusal] if refusal.code == ConditionCode::InheritanceNotFragment => Err(checked.issues),
+        _ => Ok(checked),
     }
 }
 fn located(
     selected: Result<FileSpecification, crate::file_workflow::SelectionError>,
-) -> (Failure, crate::issue_location::Locator) {
+    headers: bool,
+) -> Checked {
     match selected {
-        Ok(prepared) => (
-            collect(crate::specification_check::issues(prepared.run())),
-            crate::issue_location::prepared(&prepared),
-        ),
-        Err(error) => (
-            collect(crate::project_application::selection_failure(&error)),
-            crate::issue_location::selection(&error),
-        ),
+        Ok(prepared) => {
+            let checked = if headers {
+                crate::input_headers::check(&prepared)
+            } else {
+                prepared.run().check()
+            };
+            Checked {
+                issues: collect(checked.diagnostics),
+                unverified: checked.unverified,
+                locator: crate::issue_location::prepared(&prepared),
+            }
+        }
+        Err(error) => Checked {
+            issues: collect(crate::project_application::selection_failure(&error)),
+            unverified: Vec::new(),
+            locator: crate::issue_location::selection(&error),
+        },
     }
 }
 /// The type the file `written` names declares, read before any call reads

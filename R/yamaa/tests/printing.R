@@ -54,8 +54,8 @@ cat("a lazy object prints the path it was given\n")
 
 result_of <- function(case, path) {
   switch(case[["call"]],
-    check = yamaa_spec(path)$check(),
-    project_check = yamaa_project(path)$check(),
+    check = yamaa_spec(path)$check(headers = isTRUE(case[["headers"]])),
+    project_check = yamaa_project(path)$check(headers = isTRUE(case[["headers"]])),
     run = yamaa_spec(path)$run(),
     project_run = yamaa_project(path)$run(case[["section"]]))
 }
@@ -69,6 +69,14 @@ for (case in truth[["cases"]]) {
       error = identity), "error"))
   expect_identical(result$status, case[["status"]], paste(label, "has the authored status"))
   printed(result, case[["lines"]], path, label)
+  if (is.null(case[["unverified"]])) next
+  # The input fields the check took on trust, one row each.
+  rows <- vapply(seq_along(truth[["unverified_columns"]]), function(column) {
+    list(vapply(case[["unverified"]], function(row) sub("{path}", path, row[[column]], fixed = TRUE),
+      character(1)))
+  }, list(1))
+  names(rows) <- fixture_strings(truth[["unverified_columns"]])
+  expect_identical(as.list(result$unverified), rows, paste(label, "lists what it took on trust"))
 }
 cat("every result has its status and prints its summary\n")
 

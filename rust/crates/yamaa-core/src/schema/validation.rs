@@ -4,6 +4,7 @@ use super::{
 };
 use crate::diagnostic::{ConditionCode, Definition};
 use crate::expression_table::{TemporalType, Verb};
+use crate::nearest_name::nearest;
 use std::vec;
 
 /// Value types whose bare string is the source shorthand `{source: <string>}`
@@ -254,7 +255,7 @@ pub(super) fn unknown_field_context(
 pub(super) fn unknown_field(
     path: &str,
     field: &str,
-    class: &str,
+    (class, fields): (&str, &[SchemaField]),
     later: Option<crate::language::LanguageVersion>,
 ) -> SchemaDiagnostic {
     let mut context = unknown_field_context(field, class);
@@ -263,7 +264,16 @@ pub(super) fn unknown_field(
             context.push(("since", SchemaContext::Text(since.to_string())));
             ConditionCode::SchemaUnknownFieldSince
         }
-        None => ConditionCode::SchemaUnknownField,
+        None => {
+            // A hint already says what to write instead.
+            let known = fields.iter().map(|field| field.name.as_str());
+            if let Some(name) =
+                nearest(field, known).filter(|_| context.iter().all(|&(key, _)| key != "hint"))
+            {
+                context.push(("suggestion", SchemaContext::Text(name.into())));
+            }
+            ConditionCode::SchemaUnknownField
+        }
     };
     diagnostic(path, code, context)
 }
@@ -868,7 +878,7 @@ impl Run<'_> {
                 };
                 let (key, index) = self.key(key)?;
                 let path = self.keyed(site.path, &key, index)?;
-                diagnostics.push(unknown_field(&path, &key, name, later));
+                diagnostics.push(unknown_field(&path, &key, (name, fields), later));
             }
         }
         Ok(diagnostics)
@@ -1290,6 +1300,12 @@ impl Run<'_> {
                                     format!("write {} with type: {}", verb.name(), kind.name());
                                 context.push(("hint", Self::text(hint)));
                             }
+                        }
+                        let known = registry.entries.iter().map(|entry| entry.name.as_str());
+                        if let Some(name) = nearest(&operation, known)
+                            .filter(|_| context.iter().all(|&(key, _)| key != "hint"))
+                        {
+                            context.push(("suggestion", Self::text(name)));
                         }
                         return Ok(vec![self.diagnostic(
                             site.child(site.value, &path),

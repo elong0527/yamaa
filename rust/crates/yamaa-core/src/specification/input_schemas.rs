@@ -86,6 +86,12 @@ impl InputSchema {
             _ => None,
         }
     }
+    pub(super) fn names(&self) -> impl Iterator<Item = &str> {
+        self.layout
+            .columns()
+            .iter()
+            .map(|column| column.name.as_str())
+    }
     pub(super) fn fields(&self) -> Vec<reference_binding::Field<'_>> {
         self.layout
             .columns()
@@ -113,6 +119,48 @@ impl InputSchemas {
     }
     pub(super) fn declared(prepared: &PreparedSpecification) -> Result<Self, BindError> {
         Self::from_declarations(prepared, true)
+    }
+    /// The declared schemas, with the one `stored` holds in place of each
+    /// input whose stored fields were read. A schema past the last input, or
+    /// a missing one, stands for nothing read.
+    pub(super) fn read(
+        prepared: &PreparedSpecification,
+        stored: &[Option<&TableSchema>],
+    ) -> Result<Self, BindError> {
+        let mut schemas = Self::declared(prepared)?;
+        for (schema, stored) in schemas.0.iter_mut().zip(stored) {
+            if let Some(stored) = stored {
+                *schema = InputSchema::exact(stored);
+            }
+        }
+        Ok(schemas)
+    }
+    /// The fields of every open input, whose file alone says what it stores:
+    /// those its `types` name, then those the specification reads. The
+    /// ordinal is the engine's own (INPUT-3).
+    pub(super) fn unverified(&self, sources: &[SourceDeclaration]) -> Vec<UnverifiedField> {
+        self.0
+            .iter()
+            .zip(sources)
+            .filter(|(schema, _)| !schema.closed)
+            .flat_map(|(schema, source)| {
+                schema
+                    .names()
+                    .filter(|field| source.ordinal.as_deref() != Some(*field))
+                    .map(|field| UnverifiedField {
+                        dataset: Some(source.name.clone()),
+                        field: field.to_owned(),
+                    })
+            })
+            .collect()
+    }
+    /// The inputs whose stored fields no declaration decides, by position.
+    pub(super) fn open(&self) -> impl Iterator<Item = usize> + '_ {
+        self.0
+            .iter()
+            .enumerate()
+            .filter(|(_, schema)| !schema.closed)
+            .map(|(index, _)| index)
     }
     /// The declared schemas without the `str` that INPUT-5 gives an
     /// undeclared field of a delimited input once it is read.

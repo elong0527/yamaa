@@ -57,7 +57,7 @@ such as `AVAL` refers to a column of the output dataset. A reference to an
 unknown dataset identifier or variable fails.
 
 Fails: `unknown_field`, `unresolvable_name`.
-Evidence: `schema-source-binding`, `negative-source-undeclared-field`, `schema-lookup-intermediate-nearest-donor`, `rust/crates/yamaa-application/tests/fixtures/binding_diagnostics.tsv`.
+Evidence: `schema-source-binding`, `negative-source-undeclared-field`, `schema-lookup-intermediate-nearest-donor`, `rust/crates/yamaa-application/tests/fixtures/binding_diagnostics.tsv`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/check_headers.json`.
 
 ```yaml
 derivation: DM.SEX
@@ -66,7 +66,15 @@ derivation: DM.SEX
 [Lookup and joins](lookup.md) defines record lookup resolution. An
 unresolved unqualified reference fails with `unknown_field`, or with
 `unresolvable_name` and the suggested qualified spelling when the bare name is
-a field of an in-scope dataset. A field typed `variable` holds a qualified
+a field of an in-scope dataset. An `unknown_field` finding names, as
+`suggestion`, the one known name that the unknown name most likely stands
+for. The two differ, letter case aside, by one edit: a character added, left
+out or replaced, or two neighbours exchanged. Names longer than 8 characters
+may differ by two edits, and names of 1 or 2 characters by none. No name is
+suggested when two known names are as near, when the digits of the two names
+differ, or when one name continues the other at its start or end, as `AVAL`
+and `AVALC` or `SUBJID` and `USUBJID` do. A suggestion is a question to the
+author; the name still fails. A field typed `variable` holds a qualified
 source variable or an unqualified constructed output column. The rule that owns
 a field may narrow the qualified variables it accepts: a `between` value
 qualified by an input dataset must name the current row's driver

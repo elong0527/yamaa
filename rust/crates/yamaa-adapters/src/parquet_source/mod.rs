@@ -276,8 +276,8 @@ pub fn decode_range(
 
 /// The table schema held bytes decode to, read from the footer alone (#3792).
 #[cfg(feature = "parquet")]
-pub fn schema(content: &[u8], odm: bool) -> Option<yamaa_core::table::TableSchema> {
-    reader::table_schema(content, odm, reader::NATIVE).ok()
+pub fn schema(content: &[u8], odm: bool) -> Result<yamaa_core::table::TableSchema, Error> {
+    Ok(reader::table_schema(content, odm, reader::NATIVE)?)
 }
 
 #[cfg(feature = "parquet")]
@@ -416,6 +416,6 @@ pub fn decode_range(scanned: &Scanned, _: std::ops::Range<usize>) -> Result<Colu
     match scanned.never {}
 }
 #[cfg(not(feature = "parquet"))]
-pub fn schema(_: &[u8], _: bool) -> Option<yamaa_core::table::TableSchema> {
-    None
+pub fn schema(_: &[u8], _: bool) -> Result<yamaa_core::table::TableSchema, Error> {
+    Err(Error::ReaderUnavailable)
 }
