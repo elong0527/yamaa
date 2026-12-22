@@ -459,9 +459,12 @@ class CommandLine(unittest.TestCase):
                 ["check", "project.yaml", "--verbose"], cwd=case
             )
             self.assertEqual(status, 0, stderr)
-            # The summary names the path as given.
+            # The summary names the path as given, and counts the four fields
+            # the specification reads of its CSV input: ID, NUM, DEN and ADJ.
             self.assertEqual(
-                stdout, "yamaa check of project.yaml: succeeded, 0 issues\n"
+                stdout,
+                "yamaa check of project.yaml: succeeded, 0 issues, "
+                "4 unverified fields\n",
             )
             lines = stderr.splitlines()
             self.assertEqual(lines[0], "TEST: preparation start")

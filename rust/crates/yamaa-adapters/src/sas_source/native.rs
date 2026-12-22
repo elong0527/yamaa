@@ -79,7 +79,16 @@ struct Context<'a> {
     rows: Vec<Vec<Value>>,
     declared_rows: Option<usize>,
     declared_columns: usize,
+    header: Header,
     error: Option<Error>,
+}
+/// How far a read goes: over every record, or to its last field, where the
+/// reader stops before it reads any record.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Header {
+    Passed,
+    Ends,
+    Read,
 }
 impl Context<'_> {
     fn declarations(&self) -> Result<(), Error> {
@@ -229,6 +238,12 @@ unsafe extern "C" fn variable(
             }
             context.names.insert(name.clone());
             context.columns.push(Column { name, kind });
+            if context.header == Header::Ends && context.columns.len() == context.declared_columns {
+                context.declarations()?;
+                context.header = Header::Read;
+                // Any error stops the reader; this one is never reported.
+                return Err(Error::Internal);
+            }
             Ok(())
         })
     }
@@ -423,11 +438,26 @@ pub fn parse(bytes: &[u8], source: &SourceDeclaration) -> Result<ColumnTable, Er
     parse_within(bytes, source, TRANSPORT_RECORDS)
 }
 
+/// The schema [`parse`] gives the table, read without any record.
+pub fn schema(bytes: &[u8], source: &SourceDeclaration) -> Result<TableSchema, Error> {
+    read_within(bytes, source, TRANSPORT_RECORDS, Header::Ends).map(|rows| rows.schema)
+}
+
 fn parse_within(
     bytes: &[u8],
     source: &SourceDeclaration,
     records: usize,
 ) -> Result<ColumnTable, Error> {
+    let rows = read_within(bytes, source, records, Header::Passed)?;
+    ColumnTable::from_access(&rows).map_err(|_| Error::Internal)
+}
+
+fn read_within(
+    bytes: &[u8],
+    source: &SourceDeclaration,
+    records: usize,
+    header: Header,
+) -> Result<Rows, Error> {
     if !(matches!(
         source.encoding.as_deref(),
         Some("utf-8" | "windows-1252" | "iso-8859-1" | "ascii")
@@ -468,6 +498,7 @@ fn parse_within(
         rows: Vec::new(),
         declared_rows: None,
         declared_columns: 0,
+        header,
         error: None,
     };
     let (mut refusal_resource, mut refusal_limit, mut refusal_actual, mut refusal_known) =
@@ -491,6 +522,12 @@ fn parse_within(
         )
     };
 
+    if context.header == Header::Read {
+        return Ok(Rows {
+            schema: TableSchema::new(context.columns).map_err(|_| Error::Invalid("header"))?,
+            rows: Vec::new(),
+        });
+    }
     if let Some(error) = context.error {
         return Err(error);
     }
@@ -547,11 +584,10 @@ fn parse_within(
     {
         return Err(Error::Invalid("truncated"));
     }
-    let rows = Rows {
+    Ok(Rows {
         schema: TableSchema::new(context.columns).map_err(|_| Error::Invalid("header"))?,
         rows: context.rows,
-    };
-    ColumnTable::from_access(&rows).map_err(|_| Error::Internal)
+    })
 }
 
 #[cfg(test)]
@@ -587,6 +623,7 @@ mod tests {
             rows: Vec::new(),
             declared_rows: None,
             declared_columns: 0,
+            header: Header::Passed,
             error: None,
         };
         // SAFETY: the context outlives the call, and the encoding pointer is

@@ -344,7 +344,7 @@ fn language_findings(
                 | V::Clear { .. }
                 | V::Copy { .. }
                 | V::Finding(_)
-                | V::Producer(P::Findings(_)) => true,
+                | V::Producer(P::Findings { .. }) => true,
                 // A producer that a copy entry or a `schema` link reads and
                 // that did not prepare reports its own findings (INPUT-10).
                 V::Producer(P::Preparation { error, .. }) => language_findings(error),

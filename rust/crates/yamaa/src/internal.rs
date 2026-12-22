@@ -271,19 +271,38 @@ fn classify(failure: &FunctionError) -> yamaa_application::file_application::Cla
     }
 }
 
-/// The static check of one specification. Only a cancelled token fails the
-/// call, with no issue.
+/// One specification's static check: its issues, the fields it took on trust
+/// and what locates the issues.
+pub(crate) struct Checked {
+    pub(crate) issues: Vec<yamaa_core::diagnostic::Diagnostic>,
+    pub(crate) unverified: Vec<yamaa_core::specification::UnverifiedField>,
+    pub(crate) locator: Arc<Locator>,
+}
+
+impl From<yamaa_application::file_application::Checked> for Checked {
+    fn from(checked: yamaa_application::file_application::Checked) -> Self {
+        Self {
+            issues: checked.issues,
+            unverified: checked.unverified,
+            locator: Arc::new(checked.locator),
+        }
+    }
+}
+
+/// The static check of one specification, its inputs' headers read with
+/// `headers`. Only a cancelled token fails the call, with no issue.
 pub(crate) fn run_check(
     shared: &EngineShared,
     specification: &str,
     environment: Option<&str>,
+    headers: bool,
     observed: &Observed<'_>,
     token: &CancellationToken,
-) -> Result<(Vec<yamaa_core::diagnostic::Diagnostic>, Arc<Locator>), Cancelled> {
+) -> Result<Checked, Cancelled> {
     if token.is_cancelled() {
         return Err(Cancelled);
     }
-    let (issues, locator) = observed.phase(
+    let checked = observed.phase(
         yamaa_core::application_observer::Phase::Preparation,
         || {
             yamaa_application::file_application::check_located(
@@ -292,12 +311,13 @@ pub(crate) fn run_check(
                     specification,
                     environment,
                 },
+                headers,
                 resolver_bridge(shared),
             )
         },
-        |(issues, _)| crate::outcome::fails(issues),
+        |checked| crate::outcome::fails(&checked.issues),
     );
-    Ok((issues, Arc::new(locator)))
+    Ok(checked.into())
 }
 
 /// [`run_check`] of a fragment checked on the parent a caller names (#3694).
@@ -307,15 +327,15 @@ pub(crate) fn run_check_on(
     shared: &EngineShared,
     specification: &str,
     environment: Option<&str>,
-    parent: &str,
+    (parent, headers): (&str, bool),
     observed: &Observed<'_>,
     token: &CancellationToken,
-) -> Result<(Vec<yamaa_core::diagnostic::Diagnostic>, Arc<Locator>), Failure> {
+) -> Result<Checked, Failure> {
     let action = Action::Read(specification);
     if token.is_cancelled() {
         return Err(Failure::cancelled(action));
     }
-    let (issues, locator) = observed
+    observed
         .phase(
             yamaa_core::application_observer::Phase::Preparation,
             || {
@@ -326,17 +346,18 @@ pub(crate) fn run_check_on(
                         environment,
                     },
                     parent,
+                    headers,
                     resolver_bridge(shared),
                 )
             },
             |checked| {
                 checked
                     .as_ref()
-                    .map_or(true, |(issues, _)| crate::outcome::fails(issues))
+                    .map_or(true, |checked| crate::outcome::fails(&checked.issues))
             },
         )
-        .map_err(|refusal| Failure::from_issues(action, &refusal))?;
-    Ok((issues, Arc::new(locator)))
+        .map(Checked::from)
+        .map_err(|refusal| Failure::from_issues(action, &refusal))
 }
 
 /// One compiled request. Either keeps what locates the issues of its runs

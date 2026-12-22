@@ -78,10 +78,17 @@ impl From<yamaa_core::limits::LimitExceeded> for Error {
 #[allow(unsafe_code)] // Reviewed ReadStat memory transport and callback ABI.
 mod native;
 #[cfg(feature = "readstat")]
-pub use native::parse;
+pub use native::{parse, schema};
 
 #[cfg(not(feature = "readstat"))]
 pub fn parse(_bytes: &[u8], _source: &SourceDeclaration) -> Result<ColumnTable, Error> {
+    Err(Error::Unavailable)
+}
+#[cfg(not(feature = "readstat"))]
+pub fn schema(
+    _bytes: &[u8],
+    _source: &SourceDeclaration,
+) -> Result<yamaa_core::table::TableSchema, Error> {
     Err(Error::Unavailable)
 }
 

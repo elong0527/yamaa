@@ -152,6 +152,9 @@ tables.conditions.columns[3]: rules: list<str>
 tables.conditions.columns[4]: message: optional<str>
 tables.conditions.columns[5]: renamed_from: optional<str>
 tables.conditions.columns[6]: retired_in: optional<str>
+tables.unverified.columns[0]: name: str
+tables.unverified.columns[1]: dataset: optional<str>
+tables.unverified.columns[2]: field: str
 tables.timings.columns[0]: name: str
 tables.timings.columns[1]: phase: str, values progress_phase
 tables.timings.columns[2]: started_ms: float
@@ -169,13 +172,8 @@ records.progress_event.fields[2]: kind: str, values progress_kind
 records.progress_event.fields[3]: outcome: optional<str>, values status
 records.progress_event.fields[4]: number: optional<int>
 records.progress_event.fields[5]: rows: optional<int>
-cli.synopsis: yamaa [--format text|json] COMMAND [ARGUMENTS]
-cli.synopsis: yamaa --version [--format text|json]
-cli.synopsis: yamaa --help
 cli.entries.python: python -m yamaa COMMAND [ARGUMENTS], or yamaa.cli(arguments)
 cli.entries.r: Rscript -e 'library(yamaa); quit(status = yamaa_cli(commandArgs(TRUE)))' COMMAND [ARGUMENTS], or yamaa_cli(arguments)
-cli.worker.python: python -m yamaa._worker, in the interpreter --interpreter names or python3, then python, on PATH
-cli.worker.r: Rscript -e running the package's internal .yamaa_worker(), in the Rscript --interpreter names or Rscript on PATH
 cli.values.output_format.text
 cli.values.output_format.json
 cli.values.host_language.python
@@ -183,13 +181,14 @@ cli.values.host_language.r
 cli.global_flags.--format: values output_format; default text
 cli.global_flags.--version: flag
 cli.global_flags.--help: flag
-cli.exit_status.0: the command completed and succeeded: its status is succeeded and any save wrote everything, or resolve, schema, --version or --help printed its output
-cli.exit_status.1: the command completed with findings: a status of failed or skipped, a refused save, remaining lint findings, a failed selftest case, or a refusal that carries issues
-cli.exit_status.2: the command could not run as asked: a usage error, an argument the facade cannot take, a PATH whose declared type the command does not take, or a failed write to standard output; a file problem the engine reports as an issue exits 1
-cli.commands.check: yamaa check PATH [--spec NAME | --parent PATH] [--threads N] [--verbose]
+cli.exit_status.0
+cli.exit_status.1
+cli.exit_status.2
+cli.commands.check
 cli.commands.check.args[0]: PATH: path
 cli.commands.check.flags.--spec: NAME
 cli.commands.check.flags.--parent: PATH
+cli.commands.check.flags.--headers: flag
 cli.commands.check.flags.--threads: N
 cli.commands.check.flags.--verbose: flag
 cli.commands.check.json_keys.command
@@ -197,7 +196,8 @@ cli.commands.check.json_keys.path
 cli.commands.check.json_keys.spec
 cli.commands.check.json_keys.status
 cli.commands.check.json_keys.issues
-cli.commands.run: yamaa run PATH [--spec NAME | --section SECTION] [--host python|r] [--interpreter PATH] [--threads N] [--verbose]
+cli.commands.check.json_keys.unverified
+cli.commands.run
 cli.commands.run.args[0]: PATH: path
 cli.commands.run.flags.--spec: NAME
 cli.commands.run.flags.--section: SECTION; values section
@@ -215,7 +215,7 @@ cli.commands.run.json_keys.members
 cli.commands.run.json_keys.issues
 cli.commands.run.json_keys.warnings
 cli.commands.run.json_keys.paths
-cli.commands.submission: yamaa submission PATH [--section SECTION] [--created TIME] [--threads N] [--verbose]
+cli.commands.submission
 cli.commands.submission.args[0]: PATH: path
 cli.commands.submission.flags.--section: SECTION; values section
 cli.commands.submission.flags.--created: TIME
@@ -228,7 +228,7 @@ cli.commands.submission.json_keys.created
 cli.commands.submission.json_keys.status
 cli.commands.submission.json_keys.issues
 cli.commands.submission.json_keys.paths
-cli.commands.resolve: yamaa resolve PATH [--spec NAME]
+cli.commands.resolve
 cli.commands.resolve.args[0]: PATH: path
 cli.commands.resolve.flags.--spec: NAME
 cli.commands.resolve.refusal_keys.command
@@ -236,7 +236,7 @@ cli.commands.resolve.refusal_keys.path
 cli.commands.resolve.refusal_keys.spec
 cli.commands.resolve.refusal_keys.status
 cli.commands.resolve.refusal_keys.issues
-cli.commands.read-odm: yamaa read-odm SOURCE OUT [--archive-member NAME] [--max-archive-members N] [--max-expanded-bytes N] [--max-xml-depth N]
+cli.commands.read-odm
 cli.commands.read-odm.args[0]: SOURCE: path
 cli.commands.read-odm.args[1]: OUT: path
 cli.commands.read-odm.flags.--archive-member: NAME
@@ -249,7 +249,7 @@ cli.commands.read-odm.json_keys.rows
 cli.commands.read-odm.json_keys.status
 cli.commands.read-odm.json_keys.issues
 cli.commands.read-odm.json_keys.paths
-cli.commands.lint: yamaa lint [--fix] PATH...
+cli.commands.lint
 cli.commands.lint.args[0]: PATH: path, repeated
 cli.commands.lint.flags.--fix: flag
 cli.commands.lint.json_keys.command
@@ -261,17 +261,17 @@ cli.commands.lint.refusal_keys.status
 cli.commands.lint.refusal_keys.findings
 cli.commands.lint.refusal_keys.issues
 cli.commands.lint.refusal_keys.paths
-cli.commands.schema: yamaa schema TYPE
+cli.commands.schema
 cli.commands.schema.args[0]: TYPE: file_type
 cli.commands.schema.refusal_keys.command
 cli.commands.schema.refusal_keys.type
 cli.commands.schema.refusal_keys.status
 cli.commands.schema.refusal_keys.issues
-cli.commands.conditions: yamaa conditions
+cli.commands.conditions
 cli.commands.conditions.json_keys.command
 cli.commands.conditions.json_keys.status
 cli.commands.conditions.json_keys.conditions
-cli.commands.selftest: yamaa selftest
+cli.commands.selftest
 cli.commands.selftest.json_keys.command
 cli.commands.selftest.json_keys.status
 cli.commands.selftest.json_keys.cases
@@ -316,13 +316,13 @@ cli.json.info_keys.features
 cli.json.info_keys.host
 cli.json.info_keys.host_version
 cli.json.info_keys.platform
-public.types.path: python str or os.PathLike, unannotated; r character(1)
-public.types.path_list: python a path or a list of paths, unannotated; r character()
-public.types.optional_path: python str or os.PathLike or None, unannotated; r character(1) or NULL
+public.types.path: python str or os.PathLike; r character(1)
+public.types.path_list: python a path or a list of paths; r character()
+public.types.optional_path: python str or os.PathLike or None; r character(1) or NULL
 public.types.text: python str; r character(1)
 public.types.optional_text: python str | None; r character(1) or NULL
 public.types.progress: python a callable of one dict, keys in records.progress_event order, or None; r a function of one named list, names in records.progress_event order, or NULL
-public.types.threads: python a positive int, or None for the fewer of 4 and the cores the process may use; r one positive whole number, or NULL for the fewer of 4 and the cores the process may use
+public.types.threads: python a positive int or None; r one positive whole number or NULL
 public.types.input_frames: python dict[str, object] or None; frames export Arrow PyCapsule streams, pandas through pyarrow; r named list of data.frames or NULL
 public.types.count: python int; r numeric(1), a whole number
 public.types.flag: python bool; r logical(1)
@@ -377,6 +377,7 @@ public.functions.cli.args[0]: arguments: arguments
 public.classes.Check: python yamaa.Check; r yamaa_check
 public.classes.Check.status: property; returns status
 public.classes.Check.issues: property; returns table; table issues; raises refusal
+public.classes.Check.unverified: property; returns table; table unverified; raises refusal
 public.classes.Check.timings: property; returns table; table timings
 public.classes.Check.summary: printing; python __repr__; r print, format; raises refusal
 public.classes.Run: python yamaa.Run; r yamaa_run
@@ -419,6 +420,7 @@ public.classes.Spec.check: method; returns Check; raises refusal
 public.classes.Spec.check.args[0]: parent: optional_path = None
 public.classes.Spec.check.args[1]: progress: progress = None; keyword-only
 public.classes.Spec.check.args[2]: threads: threads = None; keyword-only
+public.classes.Spec.check.args[3]: headers: flag = false; keyword-only
 public.classes.Spec.resolve: method; returns tree; raises refusal
 public.classes.Spec.run: method; returns Run; raises refusal
 public.classes.Spec.run.args[0]: stream: flag = false; keyword-only
@@ -433,6 +435,7 @@ public.classes.Project.names: property; returns names; raises refusal
 public.classes.Project.check: method; returns Check; raises refusal
 public.classes.Project.check.args[0]: progress: progress = None; keyword-only
 public.classes.Project.check.args[1]: threads: threads = None; keyword-only
+public.classes.Project.check.args[2]: headers: flag = false; keyword-only
 public.classes.Project.run: method; returns ProjectRun; raises refusal
 public.classes.Project.run.args[0]: section: optional_text = None
 public.classes.Project.run.args[1]: progress: progress = None; keyword-only
@@ -465,7 +468,14 @@ public.classes.Table.to_pylist: method; returns rows; raises refusal
 public.classes.Table.to_arrow: method; returns arrow_table; raises refusal; imports pyarrow
 public.classes.Table.to_polars: method; returns polars_frame; raises refusal; imports polars
 public.classes.Table.to_pandas: method; returns pandas_frame; raises refusal; imports pandas, pyarrow
-public.errors.refusal: python yamaa.Error(Exception) with issues: table, paths: paths_written; r yamaa_error, error, condition with message: text, call: NULL, issues: table, paths: paths_written, parent: host_condition
+public.errors.refusal: python yamaa.Error(Exception); r yamaa_error, error, condition
+public.errors.refusal.python.attributes.issues: table
+public.errors.refusal.python.attributes.paths: paths_written
+public.errors.refusal.r.fields.message: text
+public.errors.refusal.r.fields.call: NULL
+public.errors.refusal.r.fields.issues: table
+public.errors.refusal.r.fields.paths: paths_written
+public.errors.refusal.r.fields.parent: host_condition
 public.errors.refusal.state: python yamaa.StateError; r yamaa_state_error
 public.errors.refusal.python.picklable: true
 public.python.exports.Error
@@ -490,15 +500,27 @@ public.r.exports.yamaa_conditions
 public.r.exports.yamaa_info
 public.r.exports.yamaa_selftest
 public.r.exports.yamaa_cli
-public.r.s3methods.yamaa_check.names: status, issues, timings
+public.r.s3methods.yamaa_check.names[0]: status
+public.r.s3methods.yamaa_check.names[1]: issues
+public.r.s3methods.yamaa_check.names[2]: unverified
+public.r.s3methods.yamaa_check.names[3]: timings
 public.r.s3methods.yamaa_check.length
 public.r.s3methods.yamaa_check.print
 public.r.s3methods.yamaa_check.format
-public.r.s3methods.yamaa_run.names: status, output, issues, report, timings, save
+public.r.s3methods.yamaa_run.names[0]: status
+public.r.s3methods.yamaa_run.names[1]: output
+public.r.s3methods.yamaa_run.names[2]: issues
+public.r.s3methods.yamaa_run.names[3]: report
+public.r.s3methods.yamaa_run.names[4]: timings
+public.r.s3methods.yamaa_run.names[5]: save
 public.r.s3methods.yamaa_run.length
 public.r.s3methods.yamaa_run.print
 public.r.s3methods.yamaa_run.format
-public.r.s3methods.yamaa_member_run.names: status, output, issues, report, timings
+public.r.s3methods.yamaa_member_run.names[0]: status
+public.r.s3methods.yamaa_member_run.names[1]: output
+public.r.s3methods.yamaa_member_run.names[2]: issues
+public.r.s3methods.yamaa_member_run.names[3]: report
+public.r.s3methods.yamaa_member_run.names[4]: timings
 public.r.s3methods.yamaa_member_run.length
 public.r.s3methods.yamaa_member_run.print
 public.r.s3methods.yamaa_member_run.format
@@ -507,7 +529,11 @@ public.r.s3methods.yamaa_project_run.length
 public.r.s3methods.yamaa_project_run.[[
 public.r.s3methods.yamaa_project_run.print
 public.r.s3methods.yamaa_project_run.format
-public.r.s3methods.yamaa_submission.names: status, created, issues, timings, save
+public.r.s3methods.yamaa_submission.names[0]: status
+public.r.s3methods.yamaa_submission.names[1]: created
+public.r.s3methods.yamaa_submission.names[2]: issues
+public.r.s3methods.yamaa_submission.names[3]: timings
+public.r.s3methods.yamaa_submission.names[4]: save
 public.r.s3methods.yamaa_submission.length
 public.r.s3methods.yamaa_submission.print
 public.r.s3methods.yamaa_submission.format
@@ -515,11 +541,15 @@ public.r.s3methods.yamaa_spec.print
 public.r.s3methods.yamaa_spec.format
 public.r.s3methods.yamaa_project.print
 public.r.s3methods.yamaa_project.format
-public.r.s3methods.yamaa_lint_result.names: status, findings, paths
+public.r.s3methods.yamaa_lint_result.names[0]: status
+public.r.s3methods.yamaa_lint_result.names[1]: findings
+public.r.s3methods.yamaa_lint_result.names[2]: paths
 public.r.s3methods.yamaa_lint_result.length
 public.r.s3methods.yamaa_lint_result.print
 public.r.s3methods.yamaa_lint_result.format
-public.r.s3methods.yamaa_selftest.names: status, cases, info
+public.r.s3methods.yamaa_selftest.names[0]: status
+public.r.s3methods.yamaa_selftest.names[1]: cases
+public.r.s3methods.yamaa_selftest.names[2]: info
 public.r.s3methods.yamaa_selftest.length
 public.r.s3methods.yamaa_selftest.print
 public.r.s3methods.yamaa_selftest.format

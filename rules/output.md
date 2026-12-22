@@ -141,7 +141,7 @@ repeated depends on the rows, so this rule fails when a run builds them, or
 when a project submission that requests a transport rechecks a published
 artifact's rows at `datasets.<dataset>.keys[<n>]` or `datasets.<dataset>.keys`
 ([JSON-5](profiles/dataset-json.md#json-5)), never at `check()`, which reads no
-data.
+row.
 
 ## Profiles
 

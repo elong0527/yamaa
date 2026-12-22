@@ -118,7 +118,12 @@ impl SchemaStructure {
                 // An integer or Boolean name takes the bracketed path spelling.
                 _ => (format!("[{label}]"), None),
             };
-            findings.push(unknown_field(&path, &label, &class.name, later));
+            findings.push(unknown_field(
+                &path,
+                &label,
+                (&class.name, &class.fields),
+                later,
+            ));
         }
         findings.extend(repeated_identifiers(input));
         Ok(findings)

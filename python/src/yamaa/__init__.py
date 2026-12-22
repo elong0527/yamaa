@@ -37,7 +37,7 @@ _INTERFACE_FIELDS = (
     "missing_features",
 )
 _INTERFACE_REQUEST = {
-    "version": 9,
+    "version": 10,
     "required": ["structured_records", "arrow_c_stream", "plan_reuse"],
     "optional": ["format_yaml", "format_parquet", "format_readstat", "format_odm"],
 }
@@ -139,6 +139,11 @@ class Check:
     @property
     def issues(self) -> Table:
         return self._native.issues()
+
+    @property
+    def unverified(self) -> Table:
+        """The input fields the check took on trust, one row each; a check with headers reads them."""
+        return self._native.unverified()
 
     @property
     def timings(self) -> Table:
@@ -316,11 +321,17 @@ class Spec(_Lazy):
         self._project = project
         self._plans = _native._plans()
 
-    def check(self, parent=None, *, progress=None, threads=None) -> Check:
-        """Report problems without reading study data or running project code; with `parent`, check this fragment as if the specification at that path were its parent; `progress` is called with each progress event."""
+    def check(
+        self, parent=None, *, progress=None, threads=None, headers: bool = False
+    ) -> Check:
+        """Report problems without reading study data or running project code; with `parent`, check this fragment as if the specification at that path were its parent; with `headers`, read the field names and types of its inputs, and none of their records; `progress` is called with each progress event."""
         return Check(
             _native._spec_check(
-                self._path, self._project, _optional_fspath(parent), (progress, threads)
+                self._path,
+                self._project,
+                _optional_fspath(parent),
+                _flag(headers, "headers"),
+                (progress, threads),
             )
         )
 
@@ -368,8 +379,13 @@ class Project(_Lazy):
         """The listed specifications by `domain` name, in run order, read without study data."""
         return _native._project_names(self._path)
 
-    def check(self, *, progress=None, threads=None) -> Check:
-        return Check(_native._project_check(self._path, (progress, threads)))
+    def check(self, *, progress=None, threads=None, headers: bool = False) -> Check:
+        """Check every listed specification without reading study data; with `headers`, read the field names and types of their inputs, and none of their records."""
+        return Check(
+            _native._project_check(
+                self._path, _flag(headers, "headers"), (progress, threads)
+            )
+        )
 
     def run(
         self, section: str | None = None, *, progress=None, threads=None

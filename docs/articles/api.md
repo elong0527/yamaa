@@ -18,6 +18,7 @@ functions included: it calls them through a worker of the host package.
 | One specification of a project | `project$spec("DM")` | `project.spec("DM")` |
 | A project's specifications | `project$names` | `project.names` |
 | Check without data | `spec$check()$issues` | `spec.check().issues` |
+| Check against the input files' field names | `spec$check(headers = TRUE)$issues` | `spec.check(headers=True).issues` |
 | Build one dataset in memory | `run <- spec$run()` | `run = spec.run()` |
 | Did it succeed? | `run$status` | `run.status` |
 | Save it, and get the paths written | `paths <- run$save()` | `paths = run.save()` |
@@ -434,9 +435,11 @@ same with or without them. The command line prints both under `--verbose`
 ## Check a specification without data
 
 `check()` reports problems in a specification without reading study data or
-running project code. It does not open the input datasets, so some problems,
-such as a column name that no input has, or a key value that is missing or
-repeated ([OUTPUT-3](../../rules/output.md#output-3)), appear only when you call `run()`.
+running project code. It does not open the input datasets, so some problems
+appear only when you call `run()`, such as a key value that is missing or
+repeated ([OUTPUT-3](../../rules/output.md#output-3)). A field name that no input
+has is another, unless the check
+[reads the inputs' headers](#check-the-fields-an-input-stores).
 The pattern of a `str_extract` or `str_replace` is one of them when only the
 data gives its source's type, such as a field of a Parquet, SAS or ODM input
 that `types` does not declare: `run()` then reports either the source's type
@@ -491,7 +494,7 @@ package's Suggests, so install it if you have not; it reads an integer beyond
     ```
 
 The column is text, not a nested value, so that a host needs no JSON library
-to give it to you (#3030 D28). A nested value would not reach you whole
+to give it to you. A nested value would not reach you whole
 either: an R table refuses an integer beyond 2^53 ([Tables](#tables)), which
 a context may hold; and Arrow, through which a Python table converts to
 Polars, pandas or PyArrow, holds JSON only as text, so those libraries would
@@ -499,8 +502,8 @@ receive text anyway. The command line's `--format json` gives the same facts
 as an object ([JSON documents](#json-documents)).
 
 A fragment, a specification that a layer lists under `include`, names no
-template of its own, so a check of the fragment alone fails at the first
-value its template would give. `check(parent = )` checks it as if the
+template of its own, so a check of the fragment alone reports each required
+field its template would give as missing. `check(parent = )` checks it as if the
 template you name were its parent, before any study file lists it: the
 fragment composes as it would in a file that names that template as its
 `parent`, lists the fragment under `include` and writes nothing else, and the
@@ -525,6 +528,56 @@ project's `check()` take no `parent`.
     yamaa.spec("fragments/ae-duration.yaml").check(parent="templates/adae.yaml").issues
     ```
 
+A name that is one letter away from a known one, or has two neighbouring
+letters exchanged, is most often misspelled. The issue's `context` then holds
+the known name as `suggestion`, and its message asks `did you mean
+DM.USUBJID?`. yamaa never applies a suggestion, and gives none when two known
+names are as near, or when one name continues the other, as `AVAL` and `AVALC`
+do ([NAME-3](../../rules/names.md#name-3)).
+
+### Check the fields an input stores
+
+A specification does not say which fields a CSV, Parquet, SAS or Dataset-JSON
+input stores, unless its `schema` links the specification that produced it or
+`fixed_width` declares its fields. The check then cannot tell whether a field the specification reads exists.
+`unverified` lists each of these fields once, by the specification's `name`,
+the input `dataset` and the `field`, and the check's summary line counts
+them: `yamaa check of sdtm/dm.yaml: succeeded, 0 issues, 12 unverified
+fields`. An unverified field is not an issue and does not change the check's
+`status`. A name written without a dataset that is no output column is listed
+too, with its `dataset` missing: it may be a field written without its
+dataset, or a misspelled column, and `run()` fails on it either way.
+
+`check(headers = TRUE)`, or `check(headers=True)` in Python, verifies them. It
+reads the field names, and the types a file stores, from the header of each
+such input, and reports what `run()` would report from them: a field no input
+stores, a `types` entry for one, or an operation on a field of the wrong
+type. It opens each file as a run does, but decodes no record, so a problem in
+the values still appears only in `run()`.
+
+=== "R"
+
+    ```r
+    check <- yamaa_spec("sdtm/dm.yaml")$check(headers = TRUE)
+    check$issues
+    check$unverified   # the fields of any input that could not be read
+    ```
+
+=== "Python"
+
+    ```python
+    check = yamaa.spec("sdtm/dm.yaml").check(headers=True)
+    check.issues
+    check.unverified   # the fields of any input that could not be read
+    ```
+
+An input that is missing or unreadable is an issue, as in a run, and its
+fields stay in `unverified`; the check still verifies the other inputs. An
+input that links a `schema` is not opened, since the producing specification
+gives its fields. A project's `check()` and a fragment's `check(parent = )`
+take `headers` too. In a project, an input that another listed specification
+writes must link its `schema`, so no dataset has to be built first.
+
 ## Status and printed results
 
 Every result has a `status`. A check succeeds when it finds no issue, and a
@@ -535,7 +588,10 @@ project run that did not run, because a specification it reads from did not
 complete, is `skipped`.
 
 Printing a result shows its status, its size, its issue count and its first
-issue with its location. A run whose report holds violated `warning` checks
+issue with its location. A check that could not verify a field adds the count,
+as in `0 issues, 3 unverified fields`
+([Check the fields an input stores](#check-the-fields-an-input-stores)).
+A run whose report holds violated `warning` checks
 adds their count, as in `0 issues, 1 warning`; the checks are rows of its
 `report` ([CHECK-2](../../rules/verification.md#check-2)). The engine writes
 the text, so R, Python and the command line print the same words. A project
@@ -740,7 +796,7 @@ as its `parent`:
 yamaa: "1.0"
 type: project
 parent: ../study/project.yaml
-clear: [adam.originator]
+clear: [sdtm]
 
 adam:
   define: define.xml
@@ -750,7 +806,9 @@ The package keeps everything its parent declares and changes only the fields
 it writes: `study`, `environments` and each section merge field by field, so
 this `adam` keeps the parent's `specs` and `standards`, and a list such as
 `functions`, `codelists` or a section's `specs` replaces the inherited one
-whole. `clear` removes an inherited value. Each path resolves from the file
+whole. `clear` removes an inherited value, here the study's SDTM section, which
+this ADaM package leaves out; a path that nothing declares fails as
+`invalid_clear`. Each path resolves from the file
 that writes it, so the `specs` this package inherits name the specifications
 beside `../study/project.yaml`. A project file names at most one parent,
 which may name its own, and you open the package by its own project file
@@ -896,7 +954,13 @@ specification's dataset without linking it through `schema`. When none of
 that is an error, it composes the submission metadata of each section that
 names `define`, as `submission()` does but without reading any dataset, and
 reports what `submission()` would refuse from the metadata alone, such as a
-fact the selected Define-XML release cannot record.
+fact the selected Define-XML release cannot record. With `headers`, it reads
+the header of every listed specification's inputs, as
+[Check the fields an input stores](#check-the-fields-an-input-stores) says.
+The project above names `define`, and its short `sdtm/dm.yaml` declares no
+`submission` metadata, so its check reports `submission_metadata_missing`
+until the specification declares them
+([Create define.xml](#create-definexml-and-submission-datasets)).
 
 ## Project execution
 
@@ -1359,7 +1423,7 @@ usage whatever else is given. Both exit 0.
 ### Commands
 
 ```text
-yamaa check PATH [--spec NAME | --parent PATH] [--threads N] [--verbose]
+yamaa check PATH [--spec NAME | --parent PATH] [--headers] [--threads N] [--verbose]
 yamaa run PATH [--spec NAME | --section SECTION] [--host python|r] [--interpreter PATH] [--threads N] [--verbose]
 yamaa submission PATH [--section SECTION] [--created TIME] [--threads N] [--verbose]
 yamaa resolve PATH [--spec NAME]
@@ -1372,7 +1436,7 @@ yamaa selftest
 
 | Command | What it does | In R and Python |
 |---|---|---|
-| `check` | Checks a specification or a project without reading data, or with `--parent` a fragment on a template | `check()`, `check(parent = )` |
+| `check` | Checks a specification or a project without reading data, or with `--parent` a fragment on a template; with `--headers`, also reads the inputs' field names and types | `check()`, `check(parent = )`, `check(headers = )` |
 | `run` | Builds a specification or a project, then saves what it built and prints each path written; with `--host` or a project that names one language, calls its project functions through that language's worker | `run()`, then `save()` |
 | `submission` | Composes a project's define.xml and transport files, then saves them and prints each path written | `submission()`, then `save()` |
 | `resolve` | Prints the resolved specification as canonical JSON | `resolve()` |
@@ -1419,13 +1483,14 @@ calls project functions starts one, a worker of the host package, and runs
 them there ([Project functions from the standalone binary](#project-functions-from-the-standalone-binary)).
 `--host` names the language, `python` or `r`, and `--interpreter` the
 interpreter; without `--host`, the one language the project names runs
-them. A project that names no one language, or a run of a specification
-alone, runs no project function: it reads no project's `environments`
-entry, so it checks no lock, and a run of a specification that calls a
-project function fails before it reads any input, with
-`unsupported_operation` at the first derivation that calls one, in the
-order a formatted file writes them (the intermediates', then the columns',
-then the row templates'). Every other build runs as it does in R and
+them. A project that names no one language runs no project function: it
+checks no lock, and a run of one of its specifications that calls a project
+function fails before it reads any input, with `unsupported_operation` at the
+first derivation that calls one, in the order a formatted file writes them
+(the intermediates', then the columns', then the row templates'). A
+specification run alone has no project to name its functions, so one that
+calls a project function fails with `project_binding_missing`, as it does in R
+and Python. Every other build runs as it does in R and
 Python, and `check` checks every specification, since it runs no project
 code.
 
@@ -1574,7 +1639,7 @@ outcome, such as `sdtm/dm.yaml: derivation end: succeeded`. Then, for each
 run, they write how it divided its driver input, as
 `<name>: partitions <strategy> <count>`, where the strategy is
 `whole_table`, `key_bounded` or `consecutive`, such as
-`sdtm/dm.yaml: partitions key_bounded 1`. Last comes the timings table of
+`sdtm/dm.yaml: partitions whole_table 1`. Last comes the timings table of
 the result, its column names and one line per phase, each cell separated by
 a tab ([Progress and timings](#progress-and-timings)).
 Standard output is the same with or without `--verbose`.
@@ -1607,7 +1672,7 @@ same keys, except where the table names a refusal's.
 
 | Command | Keys |
 |---|---|
-| `check` | `command`, `path`, `spec`, `status`, `issues` |
+| `check` | `command`, `path`, `spec`, `status`, `issues`, `unverified` |
 | `run` | `command`, `path`, `spec`, `section`, `host`, `status`, `members`, `issues`, `warnings`, `paths` |
 | `submission` | `command`, `path`, `section`, `created`, `status`, `issues`, `paths` |
 | `resolve` | the resolved specification; a refusal: `command`, `path`, `spec`, `status`, `issues` |
@@ -1636,6 +1701,10 @@ same keys, except where the table names a refusal's.
   whose `context` is an object rather than the JSON text that the Python and
   R tables hold
   ([Check a specification without data](#check-a-specification-without-data)).
+* `unverified` lists the input fields a `check` could not verify, each as an
+  object with its specification's `name`, its `dataset` and its `field`
+  ([Check the fields an input stores](#check-the-fields-an-input-stores));
+  a refusal's is empty.
 * `paths` lists the files written, as the text prints them.
 * `warnings` holds each violated warning of a `run`, of every member of a
   project run in run order, as an object with the keys of an issue whose

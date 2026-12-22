@@ -690,8 +690,11 @@ Neither failure renames the other's fields. A value of one record of a named
 intermediate's `derivations` that does not convert or leaves the `int` range
 names that record the same way: `key` lists the intermediate's key fields and
 `intermediate_key` the record's value of each. The intermediate builds its
-records before a row reads them, so the failure names no `keys`, and an
-intermediate that writes `key: none` names no record. Handler accounting follows
+records before a row reads them, so the failure names no `keys`. An
+intermediate that matches no key against the current row names no record: one
+that writes `key: none`, drives a row template or is a pair relation. Neither
+does one whose key reads a derived name written after the derivation that
+fails. Handler accounting follows
 [COLUMN-14](columns.md#column-14), whose counts are `handler` rows of the run
 report: a `keep` that chose among surviving records, or a `nearest` that
 chose among several with a distance ([LOOKUP-26](#lookup-26)), counts one

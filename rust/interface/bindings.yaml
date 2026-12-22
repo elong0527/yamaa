@@ -301,6 +301,17 @@ tables:
       - name: retired_in
         type: optional<str>
         meaning: the release that retired it, such as 0.6.0; missing for a condition the engine may report
+  # What a check took on trust: the fields it could not verify, because only
+  # an input's file says which fields the input stores.
+  unverified:
+    rust: yamaa::UNVERIFIED_COLUMNS
+    order: the inputs in the order the specification declares them, a project check's specifications in run order
+    columns:
+      - name: name
+        type: str
+        meaning: "a listed specification's name in a project check, or else the specification's path as given"
+      - {name: dataset, type: optional<str>, meaning: "the input that must store the field; missing for a bare name no output column takes"}
+      - {name: field, type: str, meaning: "a field the specification reads or types"}
   # #3762: the phases a result ran. Timings live on the result alone; no saved
   # file holds them (P10).
   timings:
@@ -364,9 +375,9 @@ public:
 
   # Host projections of the type tokens used below.
   types:
-    path: {python: "str or os.PathLike, unannotated", r: "character(1)"}
-    path_list: {python: "a path or a list of paths, unannotated", r: "character()"}
-    optional_path: {python: "str or os.PathLike or None, unannotated", r: "character(1) or NULL"}
+    path: {python: "str or os.PathLike", r: "character(1)"}
+    path_list: {python: "a path or a list of paths", r: "character()"}
+    optional_path: {python: "str or os.PathLike or None", r: "character(1) or NULL"}
     text: {python: str, r: "character(1)"}
     optional_text: {python: "str | None", r: "character(1) or NULL"}
     # #3762: called with each progress event of the operation, on the calling
@@ -376,10 +387,10 @@ public:
       r: "a function of one named list, names in records.progress_event order, or NULL"
     # #4193: how many partitions of one partitioned run derive at once, each
     # on a thread of its own; 1 is the serial run. The result, its issues,
-    # its report and the progress events do not depend on it.
-    threads:
-      python: "a positive int, or None for the fewer of 4 and the cores the process may use"
-      r: "one positive whole number, or NULL for the fewer of 4 and the cores the process may use"
+    # its report and the progress events do not depend on it, so the number
+    # that None or NULL chooses, the fewer of 4 and the cores the process may
+    # use, is not frozen.
+    threads: {python: "a positive int or None", r: "one positive whole number or NULL"}
     input_frames: {python: "dict[str, object] or None; frames export Arrow PyCapsule streams, pandas through pyarrow", r: "named list of data.frames or NULL"}
     count: {python: int, r: "numeric(1), a whole number"}
     flag: {python: bool, r: "logical(1)"}
@@ -525,6 +536,13 @@ public:
           calls: check_status
           doc: "`failed` when the check found an issue, and `succeeded` otherwise."
         - {name: issues, kind: property, returns: table, table: issues, calls: check_issues, raises: refusal}
+        - name: unverified
+          kind: property
+          returns: table
+          table: unverified
+          calls: check_unverified
+          raises: refusal
+          doc: The input fields the check took on trust, one row each; a check with headers reads them.
         - name: timings
           kind: property
           returns: table
@@ -701,14 +719,15 @@ public:
       members:
         - name: check
           kind: method
-          args: {parent: optional_path = None, progress: progress = None, threads: threads = None}
-          keyword_only: [progress, threads]
+          args: {parent: optional_path = None, progress: progress = None, threads: threads = None, headers: flag = false}
+          keyword_only: [progress, threads, headers]
           returns: Check
           raises: refusal
           calls: spec_check
           doc: >-
             Report problems without reading study data or running project code;
             with `parent`, check this fragment as if the specification at that path were its parent;
+            with `headers`, read the field names and types of its inputs, and none of their records;
             `progress` is called with each progress event.
         - name: resolve
           kind: method
@@ -750,11 +769,14 @@ public:
           doc: The listed specifications by `domain` name, in run order, read without study data.
         - name: check
           kind: method
-          args: {progress: progress = None, threads: threads = None}
-          keyword_only: [progress, threads]
+          args: {progress: progress = None, threads: threads = None, headers: flag = false}
+          keyword_only: [progress, threads, headers]
           returns: Check
           raises: refusal
           calls: project_check
+          doc: >-
+            Check every listed specification without reading study data;
+            with `headers`, read the field names and types of their inputs, and none of their records.
         - name: run
           kind: method
           args: {section: optional_text = None, progress: progress = None, threads: threads = None}
@@ -952,7 +974,7 @@ cli:
     # declares. A type the command does not take, at all or with the flags
     # given, is a usage error (exit status 2).
     - name: check
-      synopsis: yamaa check PATH [--spec NAME | --parent PATH] [--threads N] [--verbose]
+      synopsis: yamaa check PATH [--spec NAME | --parent PATH] [--headers] [--threads N] [--verbose]
       args:
         - {name: PATH, type: path, meaning: "a spec, or a project, as its type: header declares"}
       flags:
@@ -962,11 +984,12 @@ cli:
           meaning: the specification the fragment is checked on, as its parent
           valid_when: "PATH declares type: spec, without --spec"
           host: Spec.check(parent)
+        - {name: --headers, meaning: "read the field names and types of the inputs, and none of their records", host: Spec.check(headers)}
         - {name: --threads, value: N, meaning: "the most partitions of one run that derive at once, at least 1", host: Spec.check(threads)}
         - {name: --verbose, meaning: "write each progress event, then the timings table, to standard error", host: Spec.check(progress)}
       operations: [spec_check, project_check, project_spec]
       text: the summary line, then each issue's line
-      json_keys: [command, path, spec, status, issues]
+      json_keys: [command, path, spec, status, issues, unverified]
     - name: run
       synopsis: yamaa run PATH [--spec NAME | --section SECTION] [--host python|r] [--interpreter PATH] [--threads N] [--verbose]
       args:
@@ -1176,6 +1199,7 @@ python:
       methods:
         - {name: status, args: {}, returns: text}
         - {name: issues, args: {}, returns: Table}
+        - {name: unverified, args: {}, returns: Table}
         - {name: timings, args: {}, returns: Table}
         - {name: summary, args: {}, returns: text}
     - kind: class
@@ -1246,6 +1270,7 @@ python:
         specification: text
         project: "optional<text> = None"
         parent: "optional<text> = None"
+        headers: "bool = false"
         settings: "optional<tuple<optional<host_callback>, optional<host_object>>> = None"
       returns: _Check
     - kind: function
@@ -1289,6 +1314,7 @@ python:
       rust: api_entry::_project_check
       args:
         project: text
+        headers: "bool = false"
         settings: "optional<tuple<optional<host_callback>, optional<host_object>>> = None"
       returns: _Check
     - kind: function
@@ -1390,10 +1416,11 @@ r:
       source: rust/crates/yamaa-r/src/api_entry.rs
       functions:
         - name: spec_check
-          args: {specification: raw, project: robj, parent: robj, settings: r_list}
+          args: {specification: raw, project: robj, parent: robj, headers: bool, settings: r_list}
           returns: r_reply
         - {name: check_status, args: {handle: robj}, returns: r_reply}
         - {name: check_issues, args: {handle: robj}, returns: r_reply}
+        - {name: check_unverified, args: {handle: robj}, returns: r_reply}
         - {name: check_timings, args: {handle: robj}, returns: r_reply}
         - {name: check_summary, args: {handle: robj}, returns: r_reply}
         - {name: spec_summary, args: {specification: raw}, returns: r_reply}
@@ -1422,7 +1449,7 @@ r:
         - {name: project_spec, args: {project: raw, name: raw, version: raw}, returns: r_reply}
         - {name: project_summary, args: {project: raw}, returns: r_reply}
         - {name: project_names, args: {project: raw, version: raw}, returns: r_reply}
-        - {name: project_check, args: {project: raw, settings: r_list}, returns: r_reply}
+        - {name: project_check, args: {project: raw, headers: bool, settings: r_list}, returns: r_reply}
         - name: project_run
           args: {project: raw, section: robj, plans: robj, settings: r_list}
           returns: r_reply
@@ -1481,6 +1508,7 @@ operations:
   spec_check: {python: [_spec_check], r: [spec_check]}
   check_status: {python: [_Check.status], r: [check_status]}
   check_issues: {python: [_Check.issues], r: [check_issues]}
+  check_unverified: {python: [_Check.unverified], r: [check_unverified]}
   check_timings: {python: [_Check.timings], r: [check_timings]}
   check_summary: {python: [_Check.summary], r: [check_summary]}
   spec_summary: {python: [_spec_summary], r: [spec_summary]}

@@ -17,6 +17,7 @@ pub(super) const FILES: &[File] = &[
     fixture!("aggregate_record_operations.json"),
     fixture!("case_item_order.json"),
     fixture!("calculated_history.json"),
+    fixture!("check_headers.json"),
     fixture!("check_keyless_donor.json"),
     fixture!("check_output_validation.json"),
     fixture!("check_predicate_types.json"),
@@ -89,7 +90,7 @@ pub(super) const FILES: &[File] = &[
 
 pub(super) fn run(operation: &str, input: &Value) -> Option<Reported> {
     let members = match operation {
-        "check" => &["specification", "project", "host"][..],
+        "check" | "check_headers" => &["specification", "project", "host"][..],
         "build" | "save" => &["built", "specification", "project", "host"][..],
         _ => return None,
     };
@@ -100,13 +101,14 @@ pub(super) fn run(operation: &str, input: &Value) -> Option<Reported> {
     let specification = path(&study, text(field(input, "specification")));
     let identity = crate::support::study::identity("diagnostics", &specification);
     let (issues, outcome) = match operation {
-        "check" => (
-            crate::support::study::check(
+        "check" | "check_headers" => (
+            crate::support::study::check_reading(
                 host,
                 Request {
                     specification: &specification,
                     environment: project.as_deref(),
                 },
+                operation == "check_headers",
             ),
             Outcome::default(),
         ),

@@ -30,6 +30,7 @@ mod file_inventory;
 pub mod file_preparation;
 pub mod file_project;
 pub mod file_workflow;
+mod input_headers;
 pub mod issue_location;
 pub mod publication;
 pub mod resolved_artifact;

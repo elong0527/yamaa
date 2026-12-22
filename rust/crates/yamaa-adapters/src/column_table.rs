@@ -251,7 +251,9 @@ impl Column {
             Self::DateTime(values) => (ColumnValues::DateTime(values), None),
             Self::Time(values) => (ColumnValues::Time(values), None),
         };
-        ColumnRef::new(values, validity)
+        // Every `Text` is built with bounds that address its arena, and the
+        // row replay of a failed unit asks for the column once per row.
+        ColumnRef::lend(values, validity)
     }
 
     fn finite(&self) -> Option<Self> {

@@ -5568,7 +5568,8 @@
         "check": [
           "issues",
           "status",
-          "timings"
+          "timings",
+          "unverified"
         ],
         "run": [
           "issues",
@@ -5622,7 +5623,8 @@
         "spec.check": [
           "parent",
           "progress",
-          "threads"
+          "threads",
+          "headers"
         ],
         "spec.resolve": [],
         "spec.run": [
@@ -5636,7 +5638,8 @@
         ],
         "project.check": [
           "progress",
-          "threads"
+          "threads",
+          "headers"
         ],
         "project.run": [
           "section",
@@ -5917,6 +5920,7 @@
         "check": [
           "status",
           "issues",
+          "unverified",
           "timings"
         ],
         "run": [
@@ -7749,6 +7753,8 @@
         "adsl.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: ADSL\nkeys: [USUBJID]\ninput:\n  DM: {path: dm.csv, types: {AGE: int}}\noutput: {path: adsl.csv, columns: [USUBJID, AGE]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: DM.USUBJID}\n  - {name: AGE, type: int, label: Age, derivation: DM.AGE}\n",
         "adae.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: ADAE\nkeys: [USUBJID]\ninput:\n  AE: {path: ae.csv, types: {TRTSDT: int}}\noutput: {path: adae.csv, columns: [USUBJID, ASTDY, TRTSDT]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: AE.USUBJID}\n  - {name: ASTDY, type: int, label: Study Day, derivation: \"TRTSDT + 1\"}\n  - {name: TRTSDT, type: int, label: Start, derivation: AE.TRTSDT}\n",
         "adtte.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: ADTTE\nkeys: [USUBJID]\ninput:\n  ADAE: {path: adae.csv, schema: adae.yaml}\noutput: {path: adtte.csv, columns: [USUBJID]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: ADAE.USUBJID}\n",
+        "misspelled.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: ADSL\nkeys: [USUBJID]\ninput:\n  DM: dm.csv\noutput: {path: out.csv, columns: [USUBJID]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: DM.USUBJD}\n",
+        "unread.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: ADSL\nkeys: [USUBJID]\ninput:\n  DM: {path: missing.csv}\noutput: {path: out.csv, columns: [USUBJID]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: DM.USUBJID}\n",
         "project.yaml": "yamaa: \"1.0\"\ntype: project\nadam:\n  specs: [adsl.yaml, adae.yaml, adtte.yaml]\n"
       },
       "lazy": {
@@ -7765,6 +7771,7 @@
           ]
         }
       },
+      "unverified_columns": ["name", "dataset", "field"],
       "cases": [
         {
           "name": "check",
@@ -7772,7 +7779,11 @@
           "path": "adsl.yaml",
           "status": "succeeded",
           "lines": [
-            "yamaa check of {path}: succeeded, 0 issues"
+            "yamaa check of {path}: succeeded, 0 issues, 2 unverified fields"
+          ],
+          "unverified": [
+            ["{path}", "DM", "AGE"],
+            ["{path}", "DM", "USUBJID"]
           ]
         },
         {
@@ -7781,8 +7792,12 @@
           "path": "adae.yaml",
           "status": "failed",
           "lines": [
-            "yamaa check of {path}: failed, 1 issue",
+            "yamaa check of {path}: failed, 1 issue, 2 unverified fields",
             "first issue: {root}/adae.yaml:10:48: column ASTDY reads TRTSDT, which is declared after it [forward_reference, COLUMN-5]"
+          ],
+          "unverified": [
+            ["{path}", "AE", "TRTSDT"],
+            ["{path}", "AE", "USUBJID"]
           ]
         },
         {
@@ -7791,9 +7806,76 @@
           "path": "project.yaml",
           "status": "failed",
           "lines": [
+            "yamaa check of {path}: failed, 1 issue, 4 unverified fields",
+            "first issue: {root}/adae.yaml:10:48: column ASTDY reads TRTSDT, which is declared after it [forward_reference, COLUMN-5]"
+          ],
+          "unverified": [
+            ["ADSL", "DM", "AGE"],
+            ["ADSL", "DM", "USUBJID"],
+            ["ADAE", "AE", "TRTSDT"],
+            ["ADAE", "AE", "USUBJID"]
+          ]
+        },
+        {
+          "name": "check of a misspelled field",
+          "call": "check",
+          "path": "misspelled.yaml",
+          "status": "succeeded",
+          "lines": [
+            "yamaa check of {path}: succeeded, 0 issues, 1 unverified field"
+          ],
+          "unverified": [
+            ["{path}", "DM", "USUBJD"]
+          ]
+        },
+        {
+          "name": "check with headers",
+          "call": "check",
+          "path": "adsl.yaml",
+          "headers": true,
+          "status": "succeeded",
+          "lines": [
+            "yamaa check of {path}: succeeded, 0 issues"
+          ],
+          "unverified": []
+        },
+        {
+          "name": "check of a misspelled field with headers",
+          "call": "check",
+          "path": "misspelled.yaml",
+          "headers": true,
+          "status": "failed",
+          "lines": [
+            "yamaa check of {path}: failed, 1 issue",
+            "first issue: {root}/misspelled.yaml:9:48: DM.USUBJD is not a known field or reference at columns.USUBJID.derivation.source (did you mean DM.USUBJID?) [unknown_field, NAME-3]"
+          ],
+          "unverified": []
+        },
+        {
+          "name": "check of a missing input with headers",
+          "call": "check",
+          "path": "unread.yaml",
+          "headers": true,
+          "status": "failed",
+          "lines": [
+            "yamaa check of {path}: failed, 1 issue, 1 unverified field",
+            "first issue: {root}/unread.yaml:6:8: missing.csv does not exist [resource_path_missing, FILE-7]"
+          ],
+          "unverified": [
+            ["{path}", "DM", "USUBJID"]
+          ]
+        },
+        {
+          "name": "project check with headers",
+          "call": "project_check",
+          "path": "project.yaml",
+          "headers": true,
+          "status": "failed",
+          "lines": [
             "yamaa check of {path}: failed, 1 issue",
             "first issue: {root}/adae.yaml:10:48: column ASTDY reads TRTSDT, which is declared after it [forward_reference, COLUMN-5]"
-          ]
+          ],
+          "unverified": []
         },
         {
           "name": "run",
@@ -8303,6 +8385,170 @@
             "condition": "missing_required_field",
             "spec_path": "domain",
             "file": "prodsl.yaml",
+            "line": 1,
+            "column": 1
+          }
+        },
+        {
+          "name": "a_listed_specifications_copied_producer_that_is_missing_at_the_link",
+          "files": {
+            "project.yaml": "yamaa: \"1.0\"\ntype: project\nstudy: {id: S, name: S, description: A study, protocol_name: S}\nadam:\n  standards: [{name: ADaMIG, version: \"1.3\", status: Final}]\n  specs: [adae.yaml]\n  define: define.xml\n  transport: dataset_json\n",
+            "adae.yaml": "yamaa: \"1.0\"\ntype: spec\nmodel: ADaM\ndomain: ADAE\nkeys: [USUBJID]\ninput:\n  DM: {path: dm.csv, schema: dm.yaml, key: [USUBJID]}\n  AE: ae.csv\nbase: AE\noutput: {path: adae.csv, columns: [USUBJID, AGE]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: AE.USUBJID}\n  - copy: {dataset: DM, columns: [AGE]}\n"
+          },
+          "call": {"operation": "submission", "path": "project.yaml", "section": "adam", "created": "2026-09-11T00:00:00"},
+          "issue": {
+            "condition": "resource_path_missing",
+            "spec_path": "adam.specs[0].input.DM.schema",
+            "file": "adae.yaml",
+            "line": 7,
+            "column": 22
+          }
+        },
+        {
+          "name": "a_listed_specifications_copied_producer_of_a_newer_version_at_the_link",
+          "files": {
+            "project.yaml": "yamaa: \"1.0\"\ntype: project\nstudy: {id: S, name: S, description: A study, protocol_name: S}\nadam:\n  standards: [{name: ADaMIG, version: \"1.3\", status: Final}]\n  specs: [adae.yaml]\n  define: define.xml\n  transport: dataset_json\n",
+            "adae.yaml": "yamaa: \"1.0\"\ntype: spec\nmodel: ADaM\ndomain: ADAE\nkeys: [USUBJID]\ninput:\n  DM: {path: dm.csv, schema: dm.yaml, key: [USUBJID]}\n  AE: ae.csv\nbase: AE\noutput: {path: adae.csv, columns: [USUBJID, AGE]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: AE.USUBJID}\n  - copy: {dataset: DM, columns: [AGE]}\n",
+            "dm.yaml": "yamaa: \"1.9\"\ntype: spec\n"
+          },
+          "call": {"operation": "submission", "path": "project.yaml", "section": "adam", "created": "2026-09-11T00:00:00"},
+          "issue": {
+            "condition": "unsupported_language_version",
+            "spec_path": "adam.specs[0].input.DM.schema",
+            "file": "adae.yaml",
+            "line": 7,
+            "column": 22
+          }
+        },
+        {
+          "name": "a_listed_specifications_copied_producer_of_another_type_at_the_link",
+          "files": {
+            "project.yaml": "yamaa: \"1.0\"\ntype: project\nstudy: {id: S, name: S, description: A study, protocol_name: S}\nadam:\n  standards: [{name: ADaMIG, version: \"1.3\", status: Final}]\n  specs: [adae.yaml]\n  define: define.xml\n  transport: dataset_json\n",
+            "adae.yaml": "yamaa: \"1.0\"\ntype: spec\nmodel: ADaM\ndomain: ADAE\nkeys: [USUBJID]\ninput:\n  DM: {path: dm.csv, schema: dm.yaml, key: [USUBJID]}\n  AE: ae.csv\nbase: AE\noutput: {path: adae.csv, columns: [USUBJID, AGE]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: AE.USUBJID}\n  - copy: {dataset: DM, columns: [AGE]}\n",
+            "dm.yaml": "yamaa: \"1.0\"\ntype: project\n"
+          },
+          "call": {"operation": "submission", "path": "project.yaml", "section": "adam", "created": "2026-09-11T00:00:00"},
+          "issue": {
+            "condition": "unexpected_file_type",
+            "spec_path": "adam.specs[0].input.DM.schema",
+            "file": "adae.yaml",
+            "line": 7,
+            "column": 22
+          }
+        },
+        {
+          "name": "a_listed_specifications_producer_of_another_type_at_the_link",
+          "files": {
+            "project.yaml": "yamaa: \"1.0\"\ntype: project\nstudy: {id: S, name: S, description: A study, protocol_name: S}\nadam:\n  standards: [{name: ADaMIG, version: \"1.3\", status: Final}]\n  specs: [adae.yaml]\n  define: define.xml\n  transport: dataset_json\n",
+            "adae.yaml": "yamaa: \"1.0\"\ntype: spec\nmodel: ADaM\ndomain: ADAE\nkeys: [USUBJID]\ninput:\n  DM: {path: dm.csv, schema: dm.yaml, key: [USUBJID]}\n  AE: ae.csv\nbase: AE\noutput: {path: adae.csv, columns: [USUBJID, AGE]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: AE.USUBJID}\n  - {name: AGE, type: int, label: Age, derivation: DM.AGE}\n",
+            "dm.yaml": "yamaa: \"1.0\"\ntype: project\n"
+          },
+          "call": {"operation": "submission", "path": "project.yaml", "section": "adam", "created": "2026-09-11T00:00:00"},
+          "issue": {
+            "condition": "unexpected_file_type",
+            "spec_path": "adam.specs[0].input.DM.schema",
+            "file": "adae.yaml",
+            "line": 7,
+            "column": 22
+          }
+        },
+        {
+          "name": "a_listed_specifications_copied_producer_of_another_type_at_the_link_its_parent_writes",
+          "files": {
+            "project.yaml": "yamaa: \"1.0\"\ntype: project\nstudy: {id: S, name: S, description: A study, protocol_name: S}\nadam:\n  standards: [{name: ADaMIG, version: \"1.3\", status: Final}]\n  specs: [adae.yaml]\n  define: define.xml\n  transport: dataset_json\n",
+            "adae.yaml": "yamaa: \"1.0\"\ntype: spec\nparent: base.yaml\ndomain: ADAE\nkeys: [USUBJID]\nbase: AE\noutput: {path: adae.csv, columns: [USUBJID, AGE]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: AE.USUBJID}\n  - copy: {dataset: DM, columns: [AGE]}\n",
+            "base.yaml": "yamaa: \"1.0\"\ntype: spec\nmodel: ADaM\ninput:\n  DM: {path: dm.csv, schema: dm.yaml, key: [USUBJID]}\n  AE: ae.csv\n",
+            "dm.yaml": "yamaa: \"1.0\"\ntype: project\n"
+          },
+          "call": {"operation": "submission", "path": "project.yaml", "section": "adam", "created": "2026-09-11T00:00:00"},
+          "issue": {
+            "condition": "unexpected_file_type",
+            "spec_path": "adam.specs[0].input.DM.schema",
+            "file": "base.yaml",
+            "line": 5,
+            "column": 22
+          }
+        },
+        {
+          "name": "a_listed_specifications_producer_of_another_type_at_the_link_its_parent_writes",
+          "files": {
+            "project.yaml": "yamaa: \"1.0\"\ntype: project\nstudy: {id: S, name: S, description: A study, protocol_name: S}\nadam:\n  standards: [{name: ADaMIG, version: \"1.3\", status: Final}]\n  specs: [adae.yaml]\n  define: define.xml\n  transport: dataset_json\n",
+            "adae.yaml": "yamaa: \"1.0\"\ntype: spec\nparent: base.yaml\ndomain: ADAE\nkeys: [USUBJID]\nbase: AE\noutput: {path: adae.csv, columns: [USUBJID, AGE]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: AE.USUBJID}\n  - {name: AGE, type: int, label: Age, derivation: DM.AGE}\n",
+            "base.yaml": "yamaa: \"1.0\"\ntype: spec\nmodel: ADaM\ninput:\n  DM: {path: dm.csv, schema: dm.yaml, key: [USUBJID]}\n  AE: ae.csv\n",
+            "dm.yaml": "yamaa: \"1.0\"\ntype: project\n"
+          },
+          "call": {"operation": "submission", "path": "project.yaml", "section": "adam", "created": "2026-09-11T00:00:00"},
+          "issue": {
+            "condition": "unexpected_file_type",
+            "spec_path": "adam.specs[0].input.DM.schema",
+            "file": "base.yaml",
+            "line": 5,
+            "column": 22
+          }
+        },
+        {
+          "name": "a_listed_specifications_copied_producer_of_another_type_at_the_link_a_shared_parent_writes",
+          "files": {
+            "project.yaml": "yamaa: \"1.0\"\ntype: project\nstudy: {id: S, name: S, description: A study, protocol_name: S}\nadam:\n  standards: [{name: ADaMIG, version: \"1.3\", status: Final}]\n  specs: [adsl.yaml, adae.yaml]\n  define: define.xml\n  transport: dataset_json\n",
+            "base.yaml": "yamaa: \"1.0\"\ntype: spec\nmodel: ADaM\ninput:\n  DM: {path: dm.csv, schema: dm.yaml, key: [USUBJID]}\n  AE: ae.csv\n",
+            "adsl.yaml": "yamaa: \"1.0\"\ntype: spec\nparent: base.yaml\ndomain: ADSL\nkeys: [USUBJID]\nbase: DM\ninput:\n  DM: {path: dm.csv, schema: prod.yaml, key: [USUBJID]}\noutput: {path: adsl.csv, columns: [USUBJID, AGE]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: DM.USUBJID}\n  - {name: AGE, type: int, label: Age, derivation: DM.AGE}\n",
+            "adae.yaml": "yamaa: \"1.0\"\ntype: spec\nparent: base.yaml\ndomain: ADAE\nkeys: [USUBJID]\nbase: AE\noutput: {path: adae.csv, columns: [USUBJID, AGE]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: AE.USUBJID}\n  - copy: {dataset: DM, columns: [AGE]}\n",
+            "dm.yaml": "yamaa: \"1.0\"\ntype: project\n",
+            "prod.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: DM\nkeys: [USUBJID]\ninput: {RAW: raw.csv}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: RAW.USUBJID}\n  - {name: AGE, type: int, label: Age, derivation: RAW.AGE}\noutput: {path: dm.csv, columns: [USUBJID, AGE]}\n"
+          },
+          "call": {"operation": "submission", "path": "project.yaml", "section": "adam", "created": "2026-09-11T00:00:00"},
+          "issue": {
+            "condition": "unexpected_file_type",
+            "spec_path": "adam.specs[1].input.DM.schema",
+            "file": "base.yaml",
+            "line": 5,
+            "column": 22
+          }
+        },
+        {
+          "name": "a_copied_producer_that_is_empty_at_its_first_line",
+          "files": {
+            "project.yaml": "yamaa: \"1.0\"\ntype: project\nstudy: {id: S, name: S, description: A study, protocol_name: S}\nadam:\n  standards: [{name: ADaMIG, version: \"1.3\", status: Final}]\n  specs: [adae.yaml]\n  define: define.xml\n  transport: dataset_json\n",
+            "adae.yaml": "yamaa: \"1.0\"\ntype: spec\nmodel: ADaM\ndomain: ADAE\nkeys: [USUBJID]\ninput:\n  DM: {path: dm.csv, schema: dm.yaml, key: [USUBJID]}\n  AE: ae.csv\nbase: AE\noutput: {path: adae.csv, columns: [USUBJID, AGE]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: AE.USUBJID}\n  - copy: {dataset: DM, columns: [AGE]}\n",
+            "dm.yaml": ""
+          },
+          "call": {"operation": "submission", "path": "project.yaml", "section": "adam", "created": "2026-09-11T00:00:00"},
+          "issue": {
+            "condition": "invalid_field_type",
+            "spec_path": "$",
+            "file": "dm.yaml",
+            "line": 1,
+            "column": 1
+          }
+        },
+        {
+          "name": "a_copied_producer_that_holds_a_list_at_its_first_line",
+          "files": {
+            "project.yaml": "yamaa: \"1.0\"\ntype: project\nstudy: {id: S, name: S, description: A study, protocol_name: S}\nadam:\n  standards: [{name: ADaMIG, version: \"1.3\", status: Final}]\n  specs: [adae.yaml]\n  define: define.xml\n  transport: dataset_json\n",
+            "adae.yaml": "yamaa: \"1.0\"\ntype: spec\nmodel: ADaM\ndomain: ADAE\nkeys: [USUBJID]\ninput:\n  DM: {path: dm.csv, schema: dm.yaml, key: [USUBJID]}\n  AE: ae.csv\nbase: AE\noutput: {path: adae.csv, columns: [USUBJID, AGE]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: AE.USUBJID}\n  - copy: {dataset: DM, columns: [AGE]}\n",
+            "dm.yaml": "- DM\n"
+          },
+          "call": {"operation": "submission", "path": "project.yaml", "section": "adam", "created": "2026-09-11T00:00:00"},
+          "issue": {
+            "condition": "invalid_field_type",
+            "spec_path": "$",
+            "file": "dm.yaml",
+            "line": 1,
+            "column": 1
+          }
+        },
+        {
+          "name": "a_linked_producer_that_holds_a_list_at_its_first_line",
+          "files": {
+            "project.yaml": "yamaa: \"1.0\"\ntype: project\nstudy: {id: S, name: S, description: A study, protocol_name: S}\nadam:\n  standards: [{name: ADaMIG, version: \"1.3\", status: Final}]\n  specs: [adae.yaml]\n  define: define.xml\n  transport: dataset_json\n",
+            "adae.yaml": "yamaa: \"1.0\"\ntype: spec\nmodel: ADaM\ndomain: ADAE\nkeys: [USUBJID]\ninput:\n  DM: {path: dm.csv, schema: dm.yaml, key: [USUBJID]}\n  AE: ae.csv\nbase: AE\noutput: {path: adae.csv, columns: [USUBJID, AGE]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: AE.USUBJID}\n  - {name: AGE, type: int, label: Age, derivation: DM.AGE}\n",
+            "dm.yaml": "- DM\n"
+          },
+          "call": {"operation": "submission", "path": "project.yaml", "section": "adam", "created": "2026-09-11T00:00:00"},
+          "issue": {
+            "condition": "invalid_field_type",
+            "spec_path": "$",
+            "file": "dm.yaml",
             "line": 1,
             "column": 1
           }

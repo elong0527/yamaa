@@ -304,13 +304,15 @@ same comparison beside the shipped-schema check.
 each value, each column and record field with its position and type, each
 public type projection, function, class, member and argument with its
 position, default and result, the refusal, each exported name and S3 method,
-and the command line's synopses, output formats, global flags and exit
+and the command line's entries, output formats, global flags and exit
 statuses, each command with its arguments, flags and JSON keys, a refusal's
 included, and the keys of each object its documents hold. It leaves out the
-private native sections, documentation and implementation details such as
-`holds` and `calls`. The interface check of
-[the stability contract](#stability-contract) compares
-these lines with the newest final release of the same major: a removed or
+private native sections, documentation, such as a synopsis or what an exit
+status means, and implementation details, such as `holds`, `calls` and the
+worker that runs a standalone run's project functions. Each line states one
+fact, so an addition that [the stability contract](#stability-contract) allows
+adds lines and changes none. The contract's interface check compares these
+lines with the newest final release of the same major: a removed or
 changed line is a break, and an added line an addition. A stale manifest fails
 the read-only comparison like any other generated file.
 
@@ -618,9 +620,10 @@ Release candidates are not covered: the freeze starts at 1.0.0 (#3030 D1).
   `bindings.yaml`, as `manifest.txt` lists them (see
   [Outputs and the manifest](#outputs-and-the-manifest)).
 - The Rust facade: the public items of the `yamaa` crate, as
-  `rust/crates/yamaa/public-api.txt` lists them. The internal crates and the
-  native modules (`yamaa._native` and the R package's registered routines)
-  are not covered (#3679), nor is the facade's host-internal seam
+  `rust/crates/yamaa/public-api.txt` lists them, with the traits each type
+  derives. The internal crates and the native modules (`yamaa._native` and
+  the R package's registered routines) are not covered (#3679), nor is the
+  facade's host-internal seam
   `yamaa::host_internal` (#5080): the helpers the bindings and the command
   line share with the facade, declared once as the one `#[doc(hidden)]`
   module of the crate, which the inventory leaves out and names in its
@@ -638,7 +641,12 @@ Release candidates are not covered: the freeze starts at 1.0.0 (#3030 D1).
   ([PARQUET-4](../../rules/reference/parquet.md#parquet-4)). A Parquet file's
   bytes are not kept: its encoding, compression, page and row-group sizes,
   statistics and `created_by` may change in any 1.x release (#4184 D305,
-  which reverses that part of #3030 D160).
+  which reverses that part of #3030 D160). A Define-XML or Dataset-JSON file
+  states when it was made and, where its section omits
+  `source_system_version`, the installed yamaa version
+  ([DEFINE-12](../../rules/profiles/define-xml.md#define-12)), so those two
+  values follow the run; with `created` given and `source_system_version`
+  declared, every byte is kept.
 - Printed text: the labels, order and separators of every summary line (a
   run's, a project run's, a submission's, a check's and a selftest's, with
   its `first failure:`, `not covered:` and information lines), the layout of
@@ -659,9 +667,8 @@ Rust, and its notes announce it; a patch release never does.
 **A new conformance check is opt-in.** A 1.x release adds a CDISC conformance
 check only through a new optional field that a file sets to ask for it, never
 as a new refusal or run-report row for a file an earlier 1.x release
-admitted: the checks that refuse a file without such a field are exactly
-those of 0.7.0. Every condition has error severity (#3030 D28), so a warning
-is no way around this (#4064 D298).
+admitted: the checks that refuse a file without such a field, and those that
+report a `warning` row, are exactly those of 1.0.0 (#4064 D298).
 
 **A patch release may change** defect fixes, documentation, packaging and
 platform support, and message text. A change a repository such as CRAN asks
@@ -674,6 +681,10 @@ a default; report a different condition or rule for an existing failure;
 change the results or bytes of an admitted file; or refuse a file that an
 earlier 1.x release admitted.
 
+**Tuning is not frozen.** How many threads a run uses when its caller names
+none may change in any release: no result, issue, report or saved byte depends
+on it.
+
 **Messages are not frozen.** Every `message` column, error text, the message
 in a printed summary and the cells of a table preview may change in any
 release. Programs match `condition` and `rule`, never `message`, and read
@@ -682,8 +693,8 @@ release. Programs match `condition` and `rule`, never `message`, and read
 **Defect fixes.** Behavior that contradicts a rule is a defect, and fixing it
 is not a break, even when bytes change. Each fix names the rule it restores,
 adds a benchmark that pins the corrected bytes, and is listed in the release
-notes. A fix that must change a frozen element, or a file of a benchmark the
-previous release had, adds an entry to
+notes. A fix that must change a frozen element, or the result of a benchmark
+the previous release had, adds an entry to
 `tools/validation/interface_exceptions.yaml` (#3442) naming the rule and the
 issue that records the owner's decision; nothing else is exempt. A wrong rule
 waits for 2.0, or changes in 1.x through a new optional field.
@@ -693,10 +704,15 @@ waits for 2.0, or changes in 1.x through a new optional field.
 release of the same major and refuses a break in `yaml/conditions.yaml`,
 `manifest.txt`, `public-api.txt`, the JSON Schemas' named types and fields,
 the grammars (#3444), the core diagnostic registry's (phase, condition, rule)
-triples, the rule card IDs, and the specification, input or expected files of
-a benchmark present at that tag (#3445). It enforces nothing while the major
+triples and the rule card IDs (#3445). It enforces nothing while the major
 is 0; for the first release of a new major it lists every break against the
 previous major, for that release's notes, and passes.
+`tools.conformance.released`, a step of both hosts' equivalence in CI, keeps
+the results: it runs the benchmarks of that same newest release, from its tag,
+on the freshly installed package, and requires each result, first diagnostic
+and saved byte that the release expected. Its Python half also composes each
+benchmark's submission and compares the define.xml and transport files. The
+benchmarks on `main` stay free to change.
 `rust/crates/yamaa-adapters/tests/table_parquet_readback.rs` keeps what a
 saved Parquet file reads back as
 ([PARQUET-4](../../rules/reference/parquet.md#parquet-4)).

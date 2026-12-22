@@ -665,8 +665,25 @@ pub(crate) fn source_schema(
     interpretation: yamaa_core::specification::SourceInterpretation,
 ) -> Option<yamaa_core::table::TableSchema> {
     use yamaa_core::specification::SourceProfile;
+    matches!(source.profile, SourceProfile::Csv | SourceProfile::Parquet)
+        .then(|| header_schema(source, bytes, interpretation).ok())
+        .flatten()
+}
+
+/// The schema `source`'s held bytes decode to, read from what names and types
+/// its fields and never from a record: a CSV header, a Parquet footer, the
+/// variable list of a SAS file or the `columns` of a Dataset-JSON file. A
+/// finding is one [`decode_source`] reports of the same bytes, unless one in
+/// the records comes first.
+pub fn header_schema(
+    source: &SourceDeclaration,
+    bytes: &[u8],
+    interpretation: yamaa_core::specification::SourceInterpretation,
+) -> Result<yamaa_core::table::TableSchema, Error> {
+    use yamaa_core::specification::SourceProfile;
     use yamaa_core::table::TableAccess;
-    match source.profile {
+    let odm = interpretation == yamaa_core::specification::SourceInterpretation::Odm;
+    let schema = match source.profile {
         // The header alone decodes as the whole source does, to no records,
         // and so do a positional source's skipped lines (CSV-18).
         SourceProfile::Csv => {
@@ -674,23 +691,27 @@ pub(crate) fn source_schema(
                 Some(layout) => &bytes[..csv_source::positional_start(bytes, layout)],
                 None => &bytes[..csv_source::header_end(bytes)],
             };
-            let table = decode_source(source, header, interpretation, None).ok()?;
-            Some(table.schema().clone())
+            return decode_source(source, header, interpretation, None)
+                .map(|table| table.schema().clone());
         }
         SourceProfile::Parquet => {
-            let odm = interpretation == yamaa_core::specification::SourceInterpretation::Odm;
-            let schema = crate::parquet_source::schema(bytes, odm)?;
-            match yamaa_core::source_ordinal::prepare(source, &schema, 0) {
-                Ok(Some(ordinal)) => Some(ordinal.schema().clone()),
-                Ok(None) => Some(schema),
-                Err(_) => None,
-            }
+            crate::parquet_source::schema(bytes, odm).map_err(parquet_error)?
         }
-        SourceProfile::Xport
-        | SourceProfile::Sas7bdat
-        | SourceProfile::OdmXml
-        | SourceProfile::DatasetJson
-        | SourceProfile::DatasetNdjson => None,
+        SourceProfile::Xport | SourceProfile::Sas7bdat if !odm => {
+            crate::sas_source::schema(bytes, source).map_err(Error::SasSource)?
+        }
+        SourceProfile::DatasetJson | SourceProfile::DatasetNdjson if !odm => {
+            crate::dataset_json_source::schema(bytes, source).map_err(Error::DatasetJsonSource)?
+        }
+        // The fields are the profile's or the ODM interpretation's own.
+        _ => {
+            return decode_source(source, bytes, interpretation, None)
+                .map(|table| table.schema().clone())
+        }
+    };
+    match yamaa_core::source_ordinal::prepare(source, &schema, 0).map_err(Error::Ordinal)? {
+        Some(ordinal) => Ok(ordinal.schema().clone()),
+        None => Ok(schema),
     }
 }
 

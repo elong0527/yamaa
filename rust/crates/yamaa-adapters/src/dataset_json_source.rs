@@ -236,46 +236,57 @@ const COLUMN_MEMBERS: &[&str] = &["itemOID", "name", "label", "dataType"];
 
 pub fn parse(bytes: &[u8], source: &SourceDeclaration) -> Result<ColumnTable, Error> {
     Limits::source_bytes(bytes.len())?;
-    match source.profile {
-        SourceProfile::DatasetJson => {
-            let mut reader = serde_json::Deserializer::from_slice(bytes);
-            let object = ObjectSeed(MEMBERS)
-                .deserialize(&mut reader)
-                .and_then(|object| reader.end().map(|()| object))
-                .map_err(|_| Invalid::Malformed)?;
-            let mut table = Table::new(&object, source, false)?;
-            if let Some(rows) = object.values[ROWS] {
-                let mut reader = serde_json::Deserializer::from_str(rows.get());
-                let read = RowsSeed(&mut table).deserialize(&mut reader);
-                table.settle(read)?;
-            }
-            table.finish()
-        }
-        SourceProfile::DatasetNdjson => {
-            // Each line ends in U+000A, which the last may omit, and a
-            // U+000D before it belongs to the line ending (JSON-13).
-            let body = bytes.strip_suffix(b"\n").unwrap_or(bytes);
-            let mut lines = body
-                .split(|&byte| byte == b'\n')
-                .map(|line| line.strip_suffix(b"\r").unwrap_or(line));
-            let first = lines.next().unwrap_or_default();
-            let mut reader = serde_json::Deserializer::from_slice(first);
-            let object = ObjectSeed(MEMBERS)
-                .deserialize(&mut reader)
-                .and_then(|object| reader.end().map(|()| object))
-                .map_err(|_| Invalid::Malformed)?;
-            let mut table = Table::new(&object, source, true)?;
-            for line in lines {
-                let mut reader = serde_json::Deserializer::from_slice(line);
-                let read = RowSeed(&mut table)
-                    .deserialize(&mut reader)
-                    .and_then(|()| reader.end());
-                table.settle(read)?;
-            }
-            table.finish()
-        }
-        _ => unreachable!("{} is not a Dataset-JSON input", source.path),
+    let lines = source.profile == SourceProfile::DatasetNdjson;
+    let (first, rest) = first_line(bytes, lines);
+    let object = object(first)?;
+    let mut table = Table::new(&object, source, lines)?;
+    if let Some(rows) = object.values[ROWS] {
+        let mut reader = serde_json::Deserializer::from_str(rows.get());
+        let read = RowsSeed(&mut table).deserialize(&mut reader);
+        table.settle(read)?;
     }
+    for line in rest {
+        let mut reader = serde_json::Deserializer::from_slice(line);
+        let read = RowSeed(&mut table)
+            .deserialize(&mut reader)
+            .and_then(|()| reader.end());
+        table.settle(read)?;
+    }
+    table.finish()
+}
+
+/// The schema [`parse`] gives the table, read without any row.
+pub fn schema(bytes: &[u8], source: &SourceDeclaration) -> Result<TableSchema, Error> {
+    Limits::source_bytes(bytes.len())?;
+    let lines = source.profile == SourceProfile::DatasetNdjson;
+    let (first, _) = first_line(bytes, lines);
+    Table::new(&object(first)?, source, lines)?.schema()
+}
+
+/// The bytes of the file's object, and the lines of its rows when each row is
+/// a line. Each line ends in U+000A, which the last may omit, and a U+000D
+/// before it belongs to the line ending (JSON-13).
+fn first_line(bytes: &[u8], lines: bool) -> (&[u8], impl Iterator<Item = &[u8]>) {
+    let body = if lines {
+        bytes.strip_suffix(b"\n").unwrap_or(bytes)
+    } else {
+        bytes
+    };
+    let mut rest = body
+        .split(move |&byte| lines && byte == b'\n')
+        .map(move |line| match line.strip_suffix(b"\r") {
+            Some(line) if lines => line,
+            _ => line,
+        });
+    (rest.next().unwrap_or_default(), rest)
+}
+
+fn object(bytes: &[u8]) -> Result<Object<'_>, Invalid> {
+    let mut reader = serde_json::Deserializer::from_slice(bytes);
+    ObjectSeed(MEMBERS)
+        .deserialize(&mut reader)
+        .and_then(|object| reader.end().map(|()| object))
+        .map_err(|_| Invalid::Malformed)
 }
 
 fn member(index: usize) -> Invalid {
@@ -438,17 +449,20 @@ impl<'s> Table<'s> {
                 }
             }
         }
-        let schema = TableSchema::new(
+        ColumnTable::new(self.schema()?, self.columns, self.rows).map_err(Error::Table)
+    }
+
+    fn schema(&self) -> Result<TableSchema, Error> {
+        TableSchema::new(
             self.fields
-                .into_iter()
+                .iter()
                 .map(|field| table::Column {
-                    name: field.name,
+                    name: field.name.clone(),
                     kind: field.target,
                 })
                 .collect(),
         )
-        .map_err(|_| Error::Table(TableError::SchemaMismatch { batch: 0 }))?;
-        ColumnTable::new(schema, self.columns, self.rows).map_err(Error::Table)
+        .map_err(|_| Error::Table(TableError::SchemaMismatch { batch: 0 }))
     }
 }
 

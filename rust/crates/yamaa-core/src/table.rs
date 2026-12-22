@@ -208,9 +208,10 @@ impl<'a> ColumnRef<'a> {
     }
 
     /// [`ColumnRef::new`] for storage whose text bounds always address its
-    /// arena (#4201): only the parts' lengths are checked. A bound that did
-    /// not address the arena would panic on read, never lend other bytes.
-    pub(crate) fn lend(values: ColumnValues<'a>, validity: Option<&'a [u64]>) -> Option<Self> {
+    /// arena (#4201): only the parts' lengths are checked, so lending a column
+    /// for each row read costs nothing per row it holds (#5683). A bound that
+    /// did not address the arena would panic on read, never lend other bytes.
+    pub fn lend(values: ColumnValues<'a>, validity: Option<&'a [u64]>) -> Option<Self> {
         let len = values.len()?;
         if validity.is_some_and(|words| words.len() < len.div_ceil(64)) {
             return None;

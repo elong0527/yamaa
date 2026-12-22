@@ -157,7 +157,7 @@ check_gate <- function() {
   path <- charToRaw("missing.yaml")
   r_version <- charToRaw(as.character(getRversion()))
   settings <- list(r_version, list(), NULL, NULL)
-  handles <- c("check_status", "check_issues", "check_timings", "check_summary", "plans", "run_status",
+  handles <- c("check_status", "check_issues", "check_unverified", "check_timings", "check_summary", "plans", "run_status",
     "run_output", "run_issues", "run_report", "run_timings", "run_save", "run_summary",
     "project_run_status", "project_run_names", "project_run_issues", "project_run_report",
     "project_run_timings", "project_run_save", "project_run_summary", "submission_status",
@@ -170,7 +170,7 @@ check_gate <- function() {
     setNames(rep(list(list(NULL)), length(handles)), handles),
     setNames(rep(list(list(NULL, charToRaw("TEST"))), length(members)), members),
     list(run_observations = list(NULL, FALSE),
-      spec_check = list(path, NULL, NULL, settings),
+      spec_check = list(path, NULL, NULL, FALSE, settings),
       spec_summary = list(path),
       spec_run = list(path, NULL, NULL, FALSE, NULL, settings),
       spec_resolve = list(path, NULL, r_version),
@@ -178,7 +178,7 @@ check_gate <- function() {
       project_spec = list(path, charToRaw("TEST"), r_version),
       project_summary = list(path),
       project_names = list(path, r_version),
-      project_check = list(path, settings),
+      project_check = list(path, FALSE, settings),
       project_run = list(path, NULL, NULL, settings),
       project_submission = list(path, NULL, NULL, settings),
       lint = list(list(path), FALSE),

@@ -12,6 +12,14 @@
 #     rule: <the card ID>
 #     issue: <the issue number>
 #
+# A fix that changes the released result of a benchmark names the benchmark,
+# which tools/conformance/released.py then reports instead of refusing:
+#
+#   - manifest: benchmarks
+#     element: benchmarks/<name>
+#     rule: <the card ID>
+#     issue: <the issue number>
+#
 # Each entry is reviewed like a golden change and listed in the release
 # notes. Remove an entry once the newest release tag carries its fix; the
 # check then reports it as unused.

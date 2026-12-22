@@ -216,7 +216,8 @@ impl Project {
             )
         })?;
         let identity = environment.root().source().identity.clone();
-        let located = || crate::issue_location::project((&environment).into(), [], &Vec::new());
+        let located =
+            || crate::issue_location::project((&environment).into(), [], None, &Vec::new());
         let declarations = environment
             .project()
             .and_then(|project| project.submission.as_ref().ok())
@@ -269,6 +270,7 @@ impl Project {
             listings
                 .iter()
                 .map(|(listing, document)| (listing.as_str(), *document)),
+            None,
             &resources.retain_metadata_sources(),
         );
         Ok(Self {

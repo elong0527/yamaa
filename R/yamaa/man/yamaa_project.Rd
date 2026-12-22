@@ -72,8 +72,10 @@ An object with a read-only field and four methods:
     or that lists a name twice, raises.}
   \item{\code{$spec(name)}}{The listed specification whose \code{domain} is
     \code{name}, with the project's codelists and functions.}
-  \item{\code{$check()}}{Static findings for every listed specification, with
-    \code{$status} and \code{$issues}.}
+  \item{\code{$check(headers = FALSE)}}{Static findings for every listed
+    specification, with \code{$status}, \code{$issues} and
+    \code{$unverified}, which \code{\link{yamaa_spec}} describes with
+    \code{headers}.}
   \item{\code{$run(section = NULL)}}{Builds every specification of one section
     (\code{"sdtm"}, \code{"adam"} or \code{"send"}), or of all sections. The
     project run has \code{$status}, \code{"succeeded"} when every
@@ -137,14 +139,20 @@ model: SDTM
 domain: DM
 keys: [USUBJID]
 input: {RAW: {path: input.csv, types: {USUBJID: str, AGE: int}}}
+
 output: {path: dm.csv, columns: [USUBJID, AGE]}
 
 columns:
-  - {name: USUBJID, type: str, derivation: RAW.USUBJID}
-  - {name: AGE, type: int, derivation: RAW.AGE}
+  - name: USUBJID
+    type: str
+    label: Unique Subject Identifier
+    derivation: RAW.USUBJID
+
+  - {name: AGE, type: int, label: Age, derivation: RAW.AGE}
 ', file.path(study, "dm.yaml"))
 writeLines('yamaa: "1.0"
 type: project
+
 sdtm: {specs: [dm.yaml]}
 ', file.path(study, "project.yaml"))
 

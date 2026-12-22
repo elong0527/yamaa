@@ -1,5 +1,6 @@
 //! A study directory through the file route every host takes: the static
-//! check, then preparation and a run, through an in-memory resolver. Each
+//! check, without and with its inputs' headers read, then preparation and a
+//! run, through an in-memory resolver. Each
 //! input is a directory: the entry specification `spec.yaml`, then each
 //! other file as a NUL byte, its path from the directory, a line feed and its
 //! bytes (YAML text holds no NUL, nor does the small text data a run reads).
@@ -66,8 +67,14 @@ fuzz_target!(|data: &[u8]| {
         specification: ENTRY,
         environment: files.contains_key(PROJECT).then_some(PROJECT),
     };
-    let _ =
-        file_application::check_located(Some(Language::Python), request(), Some(resolver.clone()));
+    for headers in [false, true] {
+        let _ = file_application::check_located(
+            Some(Language::Python),
+            request(),
+            headers,
+            Some(resolver.clone()),
+        );
+    }
     let Ok(prepared) = file_application::select(Some(Language::R), request(), Some(resolver))
     else {
         return;

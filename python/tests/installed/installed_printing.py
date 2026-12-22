@@ -40,10 +40,11 @@ class Printing(unittest.TestCase):
         self.assertTrue(text.isascii())
 
     def result(self, case, path):
+        headers = case.get("headers", False)
         if case["call"] == "check":
-            return yamaa.spec(path).check()
+            return yamaa.spec(path).check(headers=headers)
         if case["call"] == "project_check":
-            return yamaa.project(path).check()
+            return yamaa.project(path).check(headers=headers)
         if case["call"] == "run":
             return yamaa.spec(path).run()
         return yamaa.project(path).run(case["section"])
@@ -70,6 +71,31 @@ class Printing(unittest.TestCase):
                 self.printed(result, case["lines"], path)
                 with self.assertRaises(AttributeError):
                     result.status = "succeeded"
+
+    def test_a_check_lists_the_input_fields_it_took_on_trust(self):
+        for case in TRUTH["cases"]:
+            if "unverified" not in case:
+                continue
+            with self.subTest(case=case["name"]):
+                path = self.root / case["path"]
+                unverified = self.result(case, path).unverified
+                self.assertEqual(unverified.column_names, TRUTH["unverified_columns"])
+                self.assertEqual(
+                    [list(row.values()) for row in unverified.to_pylist()],
+                    [
+                        [text.replace("{path}", os.fspath(path)) for text in row]
+                        for row in case["unverified"]
+                    ],
+                )
+
+    def test_headers_is_a_flag(self):
+        for check in (
+            yamaa.spec(self.root / "adsl.yaml").check,
+            yamaa.project(self.root / "project.yaml").check,
+        ):
+            with self.assertRaises(yamaa.Error) as refused:
+                check(headers="yes")
+            self.assertEqual(str(refused.exception), "headers must be a Boolean")
 
     def test_a_project_run_member_prints_as_a_run_under_its_name(self):
         [case] = [case for case in TRUTH["cases"] if "members" in case]

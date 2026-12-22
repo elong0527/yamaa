@@ -15,13 +15,14 @@
   object$.handle <- native
   .read_only(object, "status", function() .reply(.native_check_status(native)))
   .kept(object, "issues", memo, function() .reply(.native_check_issues(native)))
+  .kept(object, "unverified", memo, function() .reply(.native_check_unverified(native)))
   .kept(object, "timings", memo, function() .reply(.native_check_timings(native)))
   .object(object, "yamaa_check")
 }
 
-names.yamaa_check <- function(x) c("status", "issues", "timings")
+names.yamaa_check <- function(x) c("status", "issues", "unverified", "timings")
 
-length.yamaa_check <- function(x) 3L
+length.yamaa_check <- function(x) 4L
 
 print.yamaa_check <- function(x, ...) {
   cat(format(x), sep = "\n")
@@ -172,11 +173,12 @@ format.yamaa_submission <- function(x, ...) {
   plans <- NULL
   object <- new.env(parent = emptyenv())
   object$.path <- path
-  object$check <- function(parent = NULL, progress = NULL, threads = NULL) {
+  object$check <- function(parent = NULL, progress = NULL, threads = NULL, headers = FALSE) {
     .check(.reply(.native_spec_check(
       path,
       project,
       .optional_path(parent, "parent"),
+      .flag(headers, "headers"),
       list(.version(), .capabilities(), .progress(progress, "progress"), threads)
     )))
   }
@@ -214,9 +216,11 @@ format.yamaa_spec <- function(x, ...) {
     .spec(.text(.reply(.native_project_spec(path, .text(name, "name"), .version())), "path"), path)
   }
   .read_only(object, "names", function() .reply(.native_project_names(path, .version())))
-  object$check <- function(progress = NULL, threads = NULL) {
+  object$check <- function(progress = NULL, threads = NULL, headers = FALSE) {
     .check(.reply(.native_project_check(
-      path, list(.version(), .capabilities(), .progress(progress, "progress"), threads)
+      path,
+      .flag(headers, "headers"),
+      list(.version(), .capabilities(), .progress(progress, "progress"), threads)
     )))
   }
   object$run <- function(section = NULL, progress = NULL, threads = NULL) {

@@ -22,6 +22,7 @@ mod declaration_v1_schema;
 mod odm_xml;
 mod renv_lock;
 mod report_storage;
+mod source_headers;
 // The file wraps its tests in a module of its own name.
 #[allow(clippy::module_inception)]
 mod submission_encoders;

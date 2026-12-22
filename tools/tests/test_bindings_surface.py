@@ -310,12 +310,11 @@ class ManifestTests(unittest.TestCase):
         for expected in (
             "records.info.fields[0]: version: str",
             "records.info.fields[2]: features: list<str>, values feature",
-            "cli.synopsis: yamaa --help",
             "cli.values.output_format.json",
             "cli.global_flags.--format: values output_format; default text",
             "cli.global_flags.--help: flag",
-            "cli.exit_status.2: " + definition["cli"]["exit_status"][2],
-            "cli.commands.lint: yamaa lint [--fix] PATH...",
+            "cli.exit_status.2",
+            "cli.commands.lint",
             "cli.commands.lint.args[0]: PATH: path, repeated",
             "cli.commands.schema.args[0]: TYPE: file_type",
             "cli.commands.read-odm.flags.--max-xml-depth: N; default 64",
@@ -325,12 +324,17 @@ class ManifestTests(unittest.TestCase):
         ):
             with self.subTest(expected=expected):
                 self.assertIn(expected, lines)
+        # A flag added to a command changes no line, so no line joins several
+        # facts; the worker is private.
+        self.assertFalse(
+            [line for line in lines if re.match(r"cli\.(synopsis|worker)", line)]
+        )
         # The resolved specification has no fixed keys, so only its refusal's
         # keys give lines.
         self.assertEqual(
-            [line for line in lines if re.match(r"cli\.commands\.resolve[.:]", line)],
+            [line for line in lines if re.match(r"cli\.commands\.resolve\b", line)],
             [
-                "cli.commands.resolve: yamaa resolve PATH [--spec NAME]",
+                "cli.commands.resolve",
                 "cli.commands.resolve.args[0]: PATH: path",
                 "cli.commands.resolve.flags.--spec: NAME",
                 "cli.commands.resolve.refusal_keys.command",

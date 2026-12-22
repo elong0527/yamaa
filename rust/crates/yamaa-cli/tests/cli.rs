@@ -59,6 +59,18 @@ fn json(issues: &[Diagnostic]) -> String {
     format!("[{}]", objects.join(","))
 }
 
+/// The JSON rows of `(name, dataset, field)`, each a field a check took on
+/// trust.
+fn unverified(fields: &[(&str, &str, &str)]) -> String {
+    let objects = fields
+        .iter()
+        .map(|(name, dataset, field)| {
+            format!("{{\"dataset\":\"{dataset}\",\"field\":\"{field}\",\"name\":\"{name}\"}}")
+        })
+        .collect::<Vec<_>>();
+    format!("[{}]", objects.join(","))
+}
+
 struct Study(Scratch);
 
 /// DM builds; ADAE fails its own check: ASTDY reads TRTSDT, which is
@@ -154,7 +166,7 @@ fn help_prints_every_command_and_wins_over_other_arguments() {
          yamaa --version [--format text|json]\n       yamaa --help\n"
     ));
     for synopsis in [
-        "  check PATH [--spec NAME | --parent PATH] [--threads N] [--verbose]\n",
+        "  check PATH [--spec NAME | --parent PATH] [--headers] [--threads N] [--verbose]\n",
         "  run PATH [--spec NAME | --section SECTION] [--host python|r] [--interpreter PATH] \
          [--threads N] [--verbose]\n",
         "  submission PATH [--section SECTION] [--created TIME] [--threads N] [--verbose]\n",
@@ -483,7 +495,7 @@ fn a_spec_path_is_checked_run_and_resolved_alone() {
         outcome(&yamaa_in(&study.0, &["check", "sdtm/dm.yaml"])),
         printed(
             0,
-            "yamaa check of sdtm/dm.yaml: succeeded, 0 issues\n".to_owned()
+            "yamaa check of sdtm/dm.yaml: succeeded, 0 issues, 2 unverified fields\n".to_owned()
         )
     );
     assert_eq!(
@@ -494,7 +506,9 @@ fn a_spec_path_is_checked_run_and_resolved_alone() {
         printed(
             0,
             "{\"command\":\"check\",\"issues\":[],\"path\":\"sdtm/dm.yaml\",\"spec\":null,\
-             \"status\":\"succeeded\"}\n"
+             \"status\":\"succeeded\",\"unverified\":[\
+             {\"dataset\":\"RAW\",\"field\":\"AGE\",\"name\":\"sdtm/dm.yaml\"},\
+             {\"dataset\":\"RAW\",\"field\":\"USUBJID\",\"name\":\"sdtm/dm.yaml\"}]}\n"
                 .to_owned()
         )
     );
@@ -723,7 +737,7 @@ fn a_project_path_is_checked_and_run_whole() {
         printed(
             1,
             format!(
-                "yamaa check of {project}: failed, 1 issue\n{}",
+                "yamaa check of {project}: failed, 1 issue, 4 unverified fields\n{}",
                 lines(&found)
             )
         )
@@ -734,8 +748,14 @@ fn a_project_path_is_checked_and_run_whole() {
             1,
             format!(
                 "{{\"command\":\"check\",\"issues\":{},\"path\":\"{project}\",\"spec\":null,\
-                 \"status\":\"failed\"}}\n",
-                json(&found)
+                 \"status\":\"failed\",\"unverified\":{}}}\n",
+                json(&found),
+                unverified(&[
+                    ("DM", "RAW", "AGE"),
+                    ("DM", "RAW", "USUBJID"),
+                    ("ADAE", "AE", "TRTSDT"),
+                    ("ADAE", "AE", "USUBJID"),
+                ])
             )
         )
     );
@@ -858,6 +878,60 @@ fn a_path_whose_type_the_command_does_not_take_exits_with_status_2() {
     assert!(study.files("out").is_empty());
 }
 
+/// `check --headers` reads each input's field names, so it reports a field
+/// the file does not store and leaves none unverified, of a spec, a listed
+/// one, a project and a fragment alike. The fragment's AGE is no output
+/// column, so neither a check nor a run reads its field.
+#[test]
+fn check_with_headers_reports_a_field_no_input_stores() {
+    let directory = Scratch::new("check-headers");
+    directory.write("raw.csv", "USUBJID,AGE\nS1,40\n");
+    directory.write(
+        "dm.yaml",
+        "yamaa: \"1.0\"\ntype: spec\ndomain: DM\nkeys: [USUBJID]\ninput: {RAW: raw.csv}\n\
+         output: {path: dm.csv, columns: [USUBJID]}\ncolumns:\n  \
+         - {name: USUBJID, type: str, label: Subject, derivation: RAW.USUBJD}\n",
+    );
+    directory.write(
+        "project.yaml",
+        "yamaa: \"1.0\"\ntype: project\nsdtm: {specs: [dm.yaml]}\n",
+    );
+    directory.write(
+        "age.yaml",
+        "yamaa: \"1.0\"\ntype: spec\ncolumns:\n  \
+         - {name: AGE, type: str, label: Age, derivation: RAW.AGE}\n",
+    );
+    let spec = format!("{}/dm.yaml", directory.spelled(""));
+    // `  - {name: USUBJID, type: str, label: Subject, ` is 47 characters.
+    let issue = "dm.yaml:8:48: RAW.USUBJD is not a known field or reference at \
+                 columns.USUBJID.derivation.source (did you mean RAW.USUBJID?) \
+                 [unknown_field, NAME-3]";
+    for (arguments, name) in [
+        (&["check", "dm.yaml"][..], "dm.yaml"),
+        (&["check", "project.yaml"], "project.yaml"),
+        (&["check", "project.yaml", "--spec", "DM"], &spec),
+        (&["check", "age.yaml", "--parent", "dm.yaml"], "age.yaml"),
+    ] {
+        assert_eq!(
+            outcome(&yamaa_in(&directory, arguments)),
+            printed(
+                0,
+                format!("yamaa check of {name}: succeeded, 0 issues, 1 unverified field\n")
+            ),
+            "{arguments:?}"
+        );
+        assert_eq!(
+            outcome(&yamaa_in(&directory, &[arguments, &["--headers"]].concat())),
+            printed(
+                1,
+                format!("yamaa check of {name}: failed, 1 issue\n{issue}\n")
+            ),
+            "{arguments:?} --headers"
+        );
+    }
+    assert!(!directory.join("dm.csv").exists());
+}
+
 /// `check PATH --parent PARENT` checks the fragment PATH composed on the
 /// specification PARENT as its parent (#3694). PARENT is a path given from
 /// the current directory, as PATH is, not from the fragment's directory.
@@ -883,7 +957,7 @@ fn check_with_a_parent_checks_the_fragment_composed_on_the_parent_it_names() {
         )),
         printed(
             0,
-            "yamaa check of fragments/age.yaml: succeeded, 0 issues\n".into()
+            "yamaa check of fragments/age.yaml: succeeded, 0 issues, 2 unverified fields\n".into()
         )
     );
     assert_eq!(
@@ -893,9 +967,14 @@ fn check_with_a_parent_checks_the_fragment_composed_on_the_parent_it_names() {
         )),
         printed(
             0,
-            "{\"command\":\"check\",\"issues\":[],\"path\":\"fragments/age.yaml\",\
-             \"spec\":null,\"status\":\"succeeded\"}\n"
-                .into()
+            format!(
+                "{{\"command\":\"check\",\"issues\":[],\"path\":\"fragments/age.yaml\",\
+                 \"spec\":null,\"status\":\"succeeded\",\"unverified\":{}}}\n",
+                unverified(&[
+                    ("fragments/age.yaml", "RAW", "USUBJID"),
+                    ("fragments/age.yaml", "RAW", "AGE"),
+                ])
+            )
         )
     );
 }
@@ -977,7 +1056,7 @@ fn a_file_written_in_language_version_0_5_is_refused_with_exit_status_1() {
             1,
             format!(
                 "{{\"command\":\"check\",\"issues\":{},\"path\":\"{project}\",\"spec\":\"DM\",\
-                 \"status\":\"failed\"}}\n",
+                 \"status\":\"failed\",\"unverified\":[]}}\n",
                 json(&refused.diagnostics)
             )
         )
@@ -1362,7 +1441,10 @@ fn check_of_a_listed_specification_prints_its_summary_and_every_issue() {
         outcome(&yamaa(&["check", &project, "--spec", "DM"])),
         printed(
             0,
-            format!("yamaa check of {}: succeeded, 0 issues\n", dm.path())
+            format!(
+                "yamaa check of {}: succeeded, 0 issues, 2 unverified fields\n",
+                dm.path()
+            )
         )
     );
     assert_eq!(
@@ -1373,7 +1455,8 @@ fn check_of_a_listed_specification_prints_its_summary_and_every_issue() {
             0,
             format!(
                 "{{\"command\":\"check\",\"issues\":[],\"path\":\"{project}\",\"spec\":\"DM\",\
-                 \"status\":\"succeeded\"}}\n"
+                 \"status\":\"succeeded\",\"unverified\":{}}}\n",
+                unverified(&[(dm.path(), "RAW", "AGE"), (dm.path(), "RAW", "USUBJID")])
             )
         )
     );
@@ -1385,7 +1468,7 @@ fn check_of_a_listed_specification_prints_its_summary_and_every_issue() {
         printed(
             1,
             format!(
-                "yamaa check of {}: failed, 1 issue\n{}",
+                "yamaa check of {}: failed, 1 issue, 2 unverified fields\n{}",
                 adae.path(),
                 lines(&issues)
             )
@@ -1399,8 +1482,12 @@ fn check_of_a_listed_specification_prints_its_summary_and_every_issue() {
             1,
             format!(
                 "{{\"command\":\"check\",\"issues\":{},\"path\":\"{project}\",\"spec\":\"ADAE\",\
-                 \"status\":\"failed\"}}\n",
-                json(&issues)
+                 \"status\":\"failed\",\"unverified\":{}}}\n",
+                json(&issues),
+                unverified(&[
+                    (adae.path(), "AE", "TRTSDT"),
+                    (adae.path(), "AE", "USUBJID")
+                ])
             )
         )
     );
@@ -1488,7 +1575,7 @@ fn a_refused_call_prints_its_error_text_and_exits_1() {
             "check",
             format!(
                 "{{\"command\":\"check\",\"issues\":{issues},\"path\":\"{project}\",\
-                 \"spec\":\"ADXX\",\"status\":\"failed\"}}"
+                 \"spec\":\"ADXX\",\"status\":\"failed\",\"unverified\":[]}}"
             ),
         ),
         (
@@ -1594,7 +1681,7 @@ fn a_refusal_with_two_issues_prints_the_second_after_its_error_text() {
             1,
             format!(
                 "{{\"command\":\"check\",\"issues\":{},\"path\":\"{project}\",\
-                 \"spec\":\"DM\",\"status\":\"failed\"}}\n",
+                 \"spec\":\"DM\",\"status\":\"failed\",\"unverified\":[]}}\n",
                 json(&refusal.diagnostics)
             )
         )
@@ -2257,7 +2344,10 @@ fn the_engine_reads_no_host_lock_and_refuses_a_run_that_calls_a_function() {
             outcome(&yamaa(&["check", &project, "--spec", name])),
             printed(
                 0,
-                format!("yamaa check of {}: succeeded, 0 issues\n", spec.path())
+                format!(
+                    "yamaa check of {}: succeeded, 0 issues, 2 unverified fields\n",
+                    spec.path()
+                )
             ),
             "{name}"
         );

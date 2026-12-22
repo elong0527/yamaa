@@ -22,6 +22,7 @@ yamaa: pub mod selftest
 yamaa: pub mod stream [cfg(feature = "arrow")]
 yamaa: pub mod table
 yamaa: pub mod text
+yamaa: pub mod unverified
 yamaa::Array: pub use yamaa::table::Array [cfg(feature = "arrow")]
 yamaa::Batches: pub use yamaa::stream::Batches [cfg(feature = "arrow")]
 yamaa::CONDITION_COLUMNS: pub use yamaa::conditions::CONDITION_COLUMNS
@@ -111,6 +112,8 @@ yamaa::TimeUnit: pub use yamaa::table::TimeUnit [cfg(feature = "arrow")]
 yamaa::TimestampSecondArray: pub use yamaa::table::TimestampSecondArray [cfg(feature = "arrow")]
 yamaa::Timing: pub use yamaa::progress::Timing
 yamaa::Timings: pub use yamaa::progress::Timings
+yamaa::UNVERIFIED_COLUMNS: pub use yamaa::unverified::UNVERIFIED_COLUMNS
+yamaa::UnverifiedField: pub use yamaa::unverified::UnverifiedField
 yamaa::VERSION: pub const VERSION: &str
 yamaa::api::Check: impl Check
 yamaa::api::Check: impl std::fmt::Debug for Check
@@ -120,21 +123,26 @@ yamaa::api::Check::issues: pub fn issues(&self) -> Table
 yamaa::api::Check::status: pub fn status(&self) -> Status
 yamaa::api::Check::summary: pub fn summary(&self) -> Summary
 yamaa::api::Check::timings: pub fn timings(&self) -> Timings
+yamaa::api::Check::unverified: pub fn unverified(&self) -> Table
+yamaa::api::Check::unverified_fields: pub fn unverified_fields(&self) -> &[UnverifiedField]
 yamaa::api::Engine: impl Engine
 yamaa::api::Engine::project: pub fn project<'a>(&'a self, path: &'a str) -> ProjectRequest<'a>
 yamaa::api::Engine::spec: pub fn spec<'a>(&'a self, path: &'a str) -> SpecRequest<'a>
+yamaa::api::Plans: derive Default
 yamaa::api::Plans: impl Plans
 yamaa::api::Plans: impl std::fmt::Debug for Plans
-yamaa::api::Plans: pub struct Plans [derive(Default)]
+yamaa::api::Plans: pub struct Plans
 yamaa::api::Plans::clear: pub fn clear(&self)
 yamaa::api::Plans::is_empty: pub fn is_empty(&self) -> bool
 yamaa::api::Plans::len: pub fn len(&self) -> usize
 yamaa::api::Plans::new: pub fn new() -> Self
+yamaa::api::ProjectRequest: derive Clone
 yamaa::api::ProjectRequest: impl std::fmt::Debug for ProjectRequest<'_>
 yamaa::api::ProjectRequest: impl<'a> ProjectRequest<'a>
-yamaa::api::ProjectRequest: pub struct ProjectRequest<'a> [derive(Clone)] [non_exhaustive]
+yamaa::api::ProjectRequest: pub struct ProjectRequest<'a> [non_exhaustive]
 yamaa::api::ProjectRequest::cancel_with: pub fn cancel_with(mut self, token: &'a CancellationToken) -> Self
 yamaa::api::ProjectRequest::check: pub fn check(&self) -> Result<Check, Failure>
+yamaa::api::ProjectRequest::headers: pub fn headers(mut self, read: bool) -> Self
 yamaa::api::ProjectRequest::host_languages: pub fn host_languages(&self) -> Result<Vec<HostLanguage>, Failure>
 yamaa::api::ProjectRequest::names: pub fn names(&self) -> Result<Vec<String>, Failure>
 yamaa::api::ProjectRequest::path: pub fn path(&self) -> &str
@@ -171,12 +179,14 @@ yamaa::api::Run::summary: pub fn summary(&self) -> Summary
 yamaa::api::Run::timings: pub fn timings(&self) -> Timings
 yamaa::api::SECTIONS: pub const SECTIONS: &[&str]
 yamaa::api::STATUSES: pub const STATUSES: &[&str]
+yamaa::api::SpecRequest: derive Clone
 yamaa::api::SpecRequest: impl std::fmt::Debug for SpecRequest<'_>
 yamaa::api::SpecRequest: impl<'a> SpecRequest<'a>
-yamaa::api::SpecRequest: pub struct SpecRequest<'a> [derive(Clone)] [non_exhaustive]
+yamaa::api::SpecRequest: pub struct SpecRequest<'a> [non_exhaustive]
 yamaa::api::SpecRequest::cancel_with: pub fn cancel_with(mut self, token: &'a CancellationToken) -> Self
 yamaa::api::SpecRequest::check: pub fn check(&self) -> Result<Check, Failure>
 yamaa::api::SpecRequest::check_on: pub fn check_on(&self, parent: &str) -> Result<Check, Failure>
+yamaa::api::SpecRequest::headers: pub fn headers(mut self, read: bool) -> Self
 yamaa::api::SpecRequest::inputs: pub fn inputs(mut self, inputs: impl IntoIterator<Item = (String, yamaa::InputFrame)>) -> Self
 yamaa::api::SpecRequest::path: pub fn path(&self) -> &str
 yamaa::api::SpecRequest::project: pub fn project(self, project: &'a str) -> Self
@@ -185,8 +195,13 @@ yamaa::api::SpecRequest::reusing: pub fn reusing(mut self, plans: &'a Plans) -> 
 yamaa::api::SpecRequest::run: pub fn run(&self) -> Result<Run, Failure>
 yamaa::api::SpecRequest::set_project: pub fn set_project(mut self, project: Option<&'a str>) -> Self
 yamaa::api::SpecRequest::stream: pub fn stream(&self) -> Result<Streamed, Failure> [cfg(feature = "arrow")]
+yamaa::api::Status: derive Clone
+yamaa::api::Status: derive Copy
+yamaa::api::Status: derive Debug
+yamaa::api::Status: derive Eq
+yamaa::api::Status: derive PartialEq
 yamaa::api::Status: impl Status
-yamaa::api::Status: pub enum Status [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::api::Status: pub enum Status [non_exhaustive]
 yamaa::api::Status::Failed: Failed
 yamaa::api::Status::Skipped: Skipped
 yamaa::api::Status::Succeeded: Succeeded
@@ -201,26 +216,38 @@ yamaa::api::Submission::save: pub fn save(&mut self, token: &CancellationToken) 
 yamaa::api::Submission::status: pub fn status(&self) -> Status
 yamaa::api::Submission::summary: pub fn summary(&self) -> Summary
 yamaa::api::Submission::timings: pub fn timings(&self) -> Timings
+yamaa::api::SubmissionOptions: derive Clone
+yamaa::api::SubmissionOptions: derive Debug
+yamaa::api::SubmissionOptions: derive Eq
+yamaa::api::SubmissionOptions: derive PartialEq
 yamaa::api::SubmissionOptions: impl SubmissionOptions
-yamaa::api::SubmissionOptions: pub struct SubmissionOptions [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::api::SubmissionOptions: pub struct SubmissionOptions [non_exhaustive]
 yamaa::api::SubmissionOptions::created: pub created: Option<String>
 yamaa::api::SubmissionOptions::installed_version: pub installed_version: String
 yamaa::api::SubmissionOptions::new: pub fn new(installed_version: impl Into<String>) -> Self
 yamaa::api::SubmissionOptions::with_created: pub fn with_created(mut self, created: impl Into<String>) -> Self
+yamaa::cancel::CancellationToken: derive Clone
+yamaa::cancel::CancellationToken: derive Default
 yamaa::cancel::CancellationToken: impl CancellationToken
 yamaa::cancel::CancellationToken: impl std::fmt::Debug for CancellationToken
-yamaa::cancel::CancellationToken: pub struct CancellationToken [derive(Clone, Default)] [non_exhaustive]
+yamaa::cancel::CancellationToken: pub struct CancellationToken [non_exhaustive]
 yamaa::cancel::CancellationToken::cancel: pub fn cancel(&self)
 yamaa::cancel::CancellationToken::is_cancelled: pub fn is_cancelled(&self) -> bool
 yamaa::cancel::CancellationToken::new: pub fn new() -> Self
 yamaa::cancel::CancellationToken::with_probe: pub fn with_probe(probe: impl Fn() -> bool + Send + Sync + 'static) -> Self
 yamaa::cli::FINDINGS: pub const FINDINGS: u8
-yamaa::cli::Functions: pub struct Functions<'a> [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::cli::Functions: derive Clone
+yamaa::cli::Functions: derive Copy
+yamaa::cli::Functions: derive Debug
+yamaa::cli::Functions: derive Eq
+yamaa::cli::Functions: derive PartialEq
+yamaa::cli::Functions: pub struct Functions<'a> [non_exhaustive]
 yamaa::cli::Functions::interpreter: pub interpreter: Option<&'a str>
 yamaa::cli::Functions::language: pub language: HostLanguage
 yamaa::cli::NOT_RUN: pub const NOT_RUN: u8
+yamaa::cli::Neutral: derive Debug
 yamaa::cli::Neutral: impl Runtime for Neutral
-yamaa::cli::Neutral: pub struct Neutral [derive(Debug)]
+yamaa::cli::Neutral: pub struct Neutral
 yamaa::cli::Reporter: pub type Reporter = Arc<dyn Fn(&str) + Send + Sync>
 yamaa::cli::Runtime: pub trait Runtime: Send + Sync
 yamaa::cli::Runtime::host: fn host(&self) -> (Host, Option<String>) [required]
@@ -231,8 +258,12 @@ yamaa::cli::SUCCEEDED: pub const SUCCEEDED: u8
 yamaa::cli::run: pub fn run(arguments: &[OsString], runtime: &dyn Runtime, stdout: &mut dyn Write, stderr: &mut dyn Write, token: &CancellationToken) -> u8
 yamaa::conditions: pub use yamaa::conditions::conditions
 yamaa::conditions::CONDITION_COLUMNS: pub const CONDITION_COLUMNS: &[&str]
+yamaa::conditions::Condition: derive Clone
+yamaa::conditions::Condition: derive Debug
+yamaa::conditions::Condition: derive Eq
+yamaa::conditions::Condition: derive PartialEq
 yamaa::conditions::Condition: impl Condition
-yamaa::conditions::Condition: pub struct Condition [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::conditions::Condition: pub struct Condition [non_exhaustive]
 yamaa::conditions::Condition::condition: pub condition: ConditionCode
 yamaa::conditions::Condition::message: pub message: Option<&'static str>
 yamaa::conditions::Condition::phases: pub phases: Vec<Phase>
@@ -242,19 +273,34 @@ yamaa::conditions::Condition::rules: pub rules: Vec<&'static str>
 yamaa::conditions::Condition::severity: pub severity: Severity
 yamaa::conditions::Condition::text: pub fn text(&self) -> String
 yamaa::conditions::Condition::to_value: pub fn to_value(&self) -> ContextValue
+yamaa::conditions::ConditionCode: derive Clone
+yamaa::conditions::ConditionCode: derive Copy
+yamaa::conditions::ConditionCode: derive Debug
+yamaa::conditions::ConditionCode: derive Eq
+yamaa::conditions::ConditionCode: derive Hash
+yamaa::conditions::ConditionCode: derive Ord
+yamaa::conditions::ConditionCode: derive PartialEq
+yamaa::conditions::ConditionCode: derive PartialOrd
 yamaa::conditions::ConditionCode: impl ConditionCode
 yamaa::conditions::ConditionCode: impl std::fmt::Display for ConditionCode
-yamaa::conditions::ConditionCode: pub struct ConditionCode [derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+yamaa::conditions::ConditionCode: pub struct ConditionCode
 yamaa::conditions::ConditionCode::as_str: pub fn as_str(self) -> &'static str
 yamaa::conditions::ConditionCode::parse: pub fn parse(name: &str) -> Option<Self>
+yamaa::conditions::Conditions: derive Clone
+yamaa::conditions::Conditions: derive Debug
+yamaa::conditions::Conditions: derive Eq
+yamaa::conditions::Conditions: derive PartialEq
 yamaa::conditions::Conditions: impl Conditions
-yamaa::conditions::Conditions: pub struct Conditions [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::conditions::Conditions: pub struct Conditions [non_exhaustive]
 yamaa::conditions::Conditions::entries: pub fn entries(&self) -> &[Condition]
 yamaa::conditions::Conditions::lines: pub fn lines(&self) -> Vec<String>
 yamaa::conditions::Conditions::table: pub fn table(&self) -> Table
 yamaa::conditions::conditions: pub fn conditions() -> Conditions
+yamaa::diagnostic::ContextValue: derive Clone
+yamaa::diagnostic::ContextValue: derive Debug
+yamaa::diagnostic::ContextValue: derive PartialEq
 yamaa::diagnostic::ContextValue: impl ContextValue
-yamaa::diagnostic::ContextValue: pub enum ContextValue [derive(Clone, Debug, PartialEq)] [non_exhaustive]
+yamaa::diagnostic::ContextValue: pub enum ContextValue [non_exhaustive]
 yamaa::diagnostic::ContextValue::Bool: Bool(bool)
 yamaa::diagnostic::ContextValue::Float: Float(f64)
 yamaa::diagnostic::ContextValue::Int: Int(i64)
@@ -264,8 +310,11 @@ yamaa::diagnostic::ContextValue::Null: Null
 yamaa::diagnostic::ContextValue::Text: Text(String)
 yamaa::diagnostic::ContextValue::Wide: Wide(String)
 yamaa::diagnostic::ContextValue::to_json: pub fn to_json(&self) -> String
+yamaa::diagnostic::Diagnostic: derive Clone
+yamaa::diagnostic::Diagnostic: derive Debug
+yamaa::diagnostic::Diagnostic: derive PartialEq
 yamaa::diagnostic::Diagnostic: impl Diagnostic
-yamaa::diagnostic::Diagnostic: pub struct Diagnostic [derive(Clone, Debug, PartialEq)] [non_exhaustive]
+yamaa::diagnostic::Diagnostic: pub struct Diagnostic [non_exhaustive]
 yamaa::diagnostic::Diagnostic::code: pub code: ConditionCode
 yamaa::diagnostic::Diagnostic::context: pub context: DiagnosticContext
 yamaa::diagnostic::Diagnostic::location: pub location: Option<Location>
@@ -278,21 +327,36 @@ yamaa::diagnostic::Diagnostic::source_span: pub source_span: Option<SourceSpan>
 yamaa::diagnostic::Diagnostic::spec_paths: pub spec_paths: Vec<String>
 yamaa::diagnostic::Diagnostic::text: pub fn text(&self) -> String
 yamaa::diagnostic::Diagnostic::to_value: pub fn to_value(&self) -> ContextValue
+yamaa::diagnostic::DiagnosticContext: derive Clone
+yamaa::diagnostic::DiagnosticContext: derive Debug
+yamaa::diagnostic::DiagnosticContext: derive PartialEq
 yamaa::diagnostic::DiagnosticContext: impl DiagnosticContext
-yamaa::diagnostic::DiagnosticContext: pub struct DiagnosticContext [derive(Clone, Debug, PartialEq)] [non_exhaustive]
+yamaa::diagnostic::DiagnosticContext: pub struct DiagnosticContext [non_exhaustive]
 yamaa::diagnostic::DiagnosticContext::get: pub fn get(&self, key: &str) -> Option<&ContextValue>
 yamaa::diagnostic::DiagnosticContext::is_empty: pub fn is_empty(&self) -> bool
 yamaa::diagnostic::DiagnosticContext::iter: pub fn iter(&self) -> impl Iterator<Item = (&String, &ContextValue)>
 yamaa::diagnostic::DiagnosticContext::len: pub fn len(&self) -> usize
 yamaa::diagnostic::DiagnosticContext::to_json: pub fn to_json(&self) -> &str
 yamaa::diagnostic::ISSUE_COLUMNS: pub const ISSUE_COLUMNS: &[&str]
-yamaa::diagnostic::Location: pub struct Location [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::diagnostic::Location: derive Clone
+yamaa::diagnostic::Location: derive Debug
+yamaa::diagnostic::Location: derive Eq
+yamaa::diagnostic::Location: derive PartialEq
+yamaa::diagnostic::Location: pub struct Location [non_exhaustive]
 yamaa::diagnostic::Location::file: pub file: String
 yamaa::diagnostic::Location::position: pub position: Option<Position>
 yamaa::diagnostic::PHASES: pub const PHASES: &[&str]
+yamaa::diagnostic::Phase: derive Clone
+yamaa::diagnostic::Phase: derive Copy
+yamaa::diagnostic::Phase: derive Debug
+yamaa::diagnostic::Phase: derive Eq
+yamaa::diagnostic::Phase: derive Hash
+yamaa::diagnostic::Phase: derive Ord
+yamaa::diagnostic::Phase: derive PartialEq
+yamaa::diagnostic::Phase: derive PartialOrd
 yamaa::diagnostic::Phase: impl Phase
 yamaa::diagnostic::Phase: impl std::fmt::Display for Phase
-yamaa::diagnostic::Phase: pub enum Phase [derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)] [non_exhaustive]
+yamaa::diagnostic::Phase: pub enum Phase [non_exhaustive]
 yamaa::diagnostic::Phase::Convert: Convert
 yamaa::diagnostic::Phase::Derivation: Derivation
 yamaa::diagnostic::Phase::Engine: Engine
@@ -307,29 +371,46 @@ yamaa::diagnostic::Phase::Validation: Validation
 yamaa::diagnostic::Phase::Verification: Verification
 yamaa::diagnostic::Phase::as_str: pub fn as_str(self) -> &'static str
 yamaa::diagnostic::Phase::parse: pub fn parse(text: &str) -> Option<Self>
-yamaa::diagnostic::Position: pub struct Position [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::diagnostic::Position: derive Clone
+yamaa::diagnostic::Position: derive Copy
+yamaa::diagnostic::Position: derive Debug
+yamaa::diagnostic::Position: derive Eq
+yamaa::diagnostic::Position: derive PartialEq
+yamaa::diagnostic::Position: pub struct Position [non_exhaustive]
 yamaa::diagnostic::Position::column: pub column: usize
 yamaa::diagnostic::Position::line: pub line: usize
 yamaa::diagnostic::REPORT_COLUMNS: pub const REPORT_COLUMNS: &[&str]
 yamaa::diagnostic::REPORT_KINDS: pub const REPORT_KINDS: &[&str]
 yamaa::diagnostic::REPORT_OUTCOMES: pub const REPORT_OUTCOMES: &[&str]
 yamaa::diagnostic::SEVERITIES: pub const SEVERITIES: &[&str]
+yamaa::diagnostic::Severity: derive Clone
+yamaa::diagnostic::Severity: derive Copy
+yamaa::diagnostic::Severity: derive Debug
+yamaa::diagnostic::Severity: derive Eq
+yamaa::diagnostic::Severity: derive PartialEq
 yamaa::diagnostic::Severity: impl Severity
-yamaa::diagnostic::Severity: pub enum Severity [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::diagnostic::Severity: pub enum Severity [non_exhaustive]
 yamaa::diagnostic::Severity::Error: Error
 yamaa::diagnostic::Severity::Warning: Warning
 yamaa::diagnostic::Severity::as_str: pub fn as_str(self) -> &'static str
-yamaa::diagnostic::SourceSpan: pub struct SourceSpan [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::diagnostic::SourceSpan: derive Clone
+yamaa::diagnostic::SourceSpan: derive Copy
+yamaa::diagnostic::SourceSpan: derive Debug
+yamaa::diagnostic::SourceSpan: derive Eq
+yamaa::diagnostic::SourceSpan: derive PartialEq
+yamaa::diagnostic::SourceSpan: pub struct SourceSpan [non_exhaustive]
 yamaa::diagnostic::SourceSpan::end: pub end: usize
 yamaa::diagnostic::SourceSpan::start: pub start: usize
 yamaa::diagnostic::issues: pub fn issues(diagnostics: &[Diagnostic]) -> Table
+yamaa::engine::Engine: derive Clone
 yamaa::engine::Engine: impl Engine
 yamaa::engine::Engine: impl std::fmt::Debug for Engine
-yamaa::engine::Engine: pub struct Engine [derive(Clone)]
+yamaa::engine::Engine: pub struct Engine
 yamaa::engine::Engine::new: pub fn new(options: EngineOptions) -> Self
+yamaa::engine::EngineOptions: derive Default
 yamaa::engine::EngineOptions: impl EngineOptions
 yamaa::engine::EngineOptions: impl std::fmt::Debug for EngineOptions
-yamaa::engine::EngineOptions: pub struct EngineOptions [derive(Default)] [non_exhaustive]
+yamaa::engine::EngineOptions: pub struct EngineOptions [non_exhaustive]
 yamaa::engine::EngineOptions::functions: pub functions: Option<Arc<dyn ProjectFunctions>>
 yamaa::engine::EngineOptions::host_language: pub host_language: Option<HostLanguage>
 yamaa::engine::EngineOptions::neutral: pub fn neutral(runtime_name: String, runtime_version: String) -> Self
@@ -343,8 +424,13 @@ yamaa::engine::EngineOptions::with_functions: pub fn with_functions(mut self, fu
 yamaa::engine::EngineOptions::with_partitions: pub fn with_partitions(mut self, partitions: Partitions) -> Self
 yamaa::engine::EngineOptions::with_progress: pub fn with_progress(mut self, progress: impl Fn(&ProgressEvent) -> Result<(), FunctionError> + Send + Sync + 'static) -> Self
 yamaa::engine::EngineOptions::with_resolver: pub fn with_resolver(mut self, resolver: Arc<dyn ResourceResolver>) -> Self
+yamaa::engine::Partitions: derive Clone
+yamaa::engine::Partitions: derive Copy
+yamaa::engine::Partitions: derive Debug
+yamaa::engine::Partitions: derive Eq
+yamaa::engine::Partitions: derive PartialEq
 yamaa::engine::Partitions: impl Partitions
-yamaa::engine::Partitions: pub struct Partitions [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::engine::Partitions: pub struct Partitions [non_exhaustive]
 yamaa::engine::Partitions::by_keys: pub fn by_keys(keys: NonZeroUsize, rows: NonZeroUsize) -> Self
 yamaa::engine::Partitions::client_default: pub fn client_default() -> Self
 yamaa::engine::Partitions::leading_keys: pub leading_keys: Option<NonZeroUsize>
@@ -354,34 +440,49 @@ yamaa::engine::Partitions::threads: pub threads: NonZeroUsize
 yamaa::engine::Partitions::whole_table_fallback: pub whole_table_fallback: bool
 yamaa::engine::Partitions::with_threads: pub fn with_threads(mut self, threads: NonZeroUsize) -> Self
 yamaa::engine::Partitions::with_whole_table_fallback: pub fn with_whole_table_fallback(mut self) -> Self
+yamaa::error::Failure: derive Clone
+yamaa::error::Failure: derive Debug
 yamaa::error::Failure: impl Failure
 yamaa::error::Failure: impl std::error::Error for Failure
 yamaa::error::Failure: impl std::fmt::Display for Failure
-yamaa::error::Failure: pub struct Failure [derive(Clone, Debug)] [non_exhaustive]
+yamaa::error::Failure: pub struct Failure [non_exhaustive]
 yamaa::error::Failure::diagnostics: pub diagnostics: Vec<Diagnostic>
 yamaa::error::Failure::issues: pub issues: Table
 yamaa::error::Failure::kind: pub kind: FailureKind
 yamaa::error::Failure::message: pub message: String
 yamaa::error::Failure::paths: pub paths: Vec<String>
+yamaa::error::FailureKind: derive Clone
+yamaa::error::FailureKind: derive Debug
+yamaa::error::FailureKind: derive Eq
+yamaa::error::FailureKind: derive PartialEq
 yamaa::error::FailureKind: impl FailureKind
-yamaa::error::FailureKind: pub enum FailureKind [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::error::FailureKind: pub enum FailureKind [non_exhaustive]
 yamaa::error::FailureKind::Cancelled: Cancelled
 yamaa::error::FailureKind::Internal: Internal { code: &'static str }
 yamaa::error::FailureKind::Rejected: Rejected
 yamaa::error::FailureKind::Stream: Stream { code: &'static str }
 yamaa::error::FailureKind::Table: Table(Box<TableError>)
 yamaa::error::FailureKind::Unavailable: Unavailable { feature: &'static str }
+yamaa::error::TableError: derive Clone
+yamaa::error::TableError: derive Debug
+yamaa::error::TableError: derive Eq
+yamaa::error::TableError: derive PartialEq
 yamaa::error::TableError: impl TableError
 yamaa::error::TableError: impl std::error::Error for TableError
 yamaa::error::TableError: impl std::fmt::Display for TableError
-yamaa::error::TableError: pub struct TableError [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::error::TableError: pub struct TableError [non_exhaustive]
 yamaa::error::TableError::code: pub fn code(&self) -> &'static str
 yamaa::error::TableError::message: pub fn message(&self) -> &str
 yamaa::file_type::Engine: impl Engine
 yamaa::file_type::Engine::file_type: pub fn file_type(&self, path: &str) -> Result<FileType, Failure>
 yamaa::file_type::FILE_TYPES: pub const FILE_TYPES: &[&str]
+yamaa::file_type::FileType: derive Clone
+yamaa::file_type::FileType: derive Copy
+yamaa::file_type::FileType: derive Debug
+yamaa::file_type::FileType: derive Eq
+yamaa::file_type::FileType: derive PartialEq
 yamaa::file_type::FileType: impl FileType
-yamaa::file_type::FileType: pub enum FileType [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::file_type::FileType: pub enum FileType [non_exhaustive]
 yamaa::file_type::FileType::AnalysisResults: AnalysisResults
 yamaa::file_type::FileType::Codelists: Codelists
 yamaa::file_type::FileType::Function: Function
@@ -391,28 +492,41 @@ yamaa::file_type::FileType::as_str: pub fn as_str(self) -> &'static str
 yamaa::file_type::FileType::parse: pub fn parse(text: &str) -> Option<Self>
 yamaa::host: pub mod functions
 yamaa::host: pub mod resolver
-yamaa::host::functions::Argument: pub struct Argument<'a> [derive(Clone, Copy, Debug, PartialEq)] [non_exhaustive]
+yamaa::host::functions::Argument: derive Clone
+yamaa::host::functions::Argument: derive Copy
+yamaa::host::functions::Argument: derive Debug
+yamaa::host::functions::Argument: derive PartialEq
+yamaa::host::functions::Argument: pub struct Argument<'a> [non_exhaustive]
 yamaa::host::functions::Argument::name: pub name: &'a str
 yamaa::host::functions::Argument::value: pub value: ScalarRef<'a>
+yamaa::host::functions::CallError: derive Clone
+yamaa::host::functions::CallError: derive Debug
 yamaa::host::functions::CallError: impl CallError
 yamaa::host::functions::CallError: impl std::error::Error for CallError
 yamaa::host::functions::CallError: impl std::fmt::Display for CallError
-yamaa::host::functions::CallError: pub enum CallError [derive(Clone, Debug)] [non_exhaustive]
+yamaa::host::functions::CallError: pub enum CallError [non_exhaustive]
 yamaa::host::functions::CallError::InvalidResult: InvalidResult(FunctionError)
 yamaa::host::functions::CallError::Raised: Raised(FunctionError)
 yamaa::host::functions::CallError::error: pub fn error(&self) -> &FunctionError
+yamaa::host::functions::ColumnType: derive Clone
+yamaa::host::functions::ColumnType: derive Copy
+yamaa::host::functions::ColumnType: derive Debug
+yamaa::host::functions::ColumnType: derive Eq
+yamaa::host::functions::ColumnType: derive PartialEq
 yamaa::host::functions::ColumnType: impl ColumnType
-yamaa::host::functions::ColumnType: pub enum ColumnType [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::host::functions::ColumnType: pub enum ColumnType [non_exhaustive]
 yamaa::host::functions::ColumnType::Date: Date
 yamaa::host::functions::ColumnType::DateTime: DateTime
 yamaa::host::functions::ColumnType::Float: Float
 yamaa::host::functions::ColumnType::Int: Int
 yamaa::host::functions::ColumnType::Str: Str
 yamaa::host::functions::ColumnType::Time: Time
+yamaa::host::functions::FunctionError: derive Clone
+yamaa::host::functions::FunctionError: derive Debug
 yamaa::host::functions::FunctionError: impl FunctionError
 yamaa::host::functions::FunctionError: impl std::error::Error for FunctionError
 yamaa::host::functions::FunctionError: impl std::fmt::Display for FunctionError
-yamaa::host::functions::FunctionError: pub enum FunctionError [derive(Clone, Debug)] [non_exhaustive]
+yamaa::host::functions::FunctionError: pub enum FunctionError [non_exhaustive]
 yamaa::host::functions::FunctionError::Exception: Exception { class: String, message: String, payload: Option<HostPayload>, }
 yamaa::host::functions::FunctionError::Internal: Internal { code: &'static str }
 yamaa::host::functions::FunctionError::Interrupted: Interrupted { payload: Option<HostPayload> }
@@ -431,12 +545,21 @@ yamaa::host::functions::FunctionHandle: impl std::fmt::Debug for FunctionHandle
 yamaa::host::functions::FunctionHandle: pub struct FunctionHandle
 yamaa::host::functions::FunctionHandle::new: pub fn new<T: std::any::Any + Send>(handle: T) -> Self
 yamaa::host::functions::FunctionHandle::with: pub fn with<T: std::any::Any + Send, R>(&self, with: impl FnOnce(&T) -> R) -> Option<R>
+yamaa::host::functions::FunctionIdentity: derive Clone
+yamaa::host::functions::FunctionIdentity: derive Debug
+yamaa::host::functions::FunctionIdentity: derive Eq
+yamaa::host::functions::FunctionIdentity: derive PartialEq
 yamaa::host::functions::FunctionIdentity: impl FunctionIdentity
-yamaa::host::functions::FunctionIdentity: pub struct FunctionIdentity [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::host::functions::FunctionIdentity: pub struct FunctionIdentity [non_exhaustive]
 yamaa::host::functions::FunctionIdentity::call: pub call: String
 yamaa::host::functions::FunctionIdentity::name: pub name: String
+yamaa::host::functions::HostLanguage: derive Clone
+yamaa::host::functions::HostLanguage: derive Copy
+yamaa::host::functions::HostLanguage: derive Debug
+yamaa::host::functions::HostLanguage: derive Eq
+yamaa::host::functions::HostLanguage: derive PartialEq
 yamaa::host::functions::HostLanguage: impl HostLanguage
-yamaa::host::functions::HostLanguage: pub enum HostLanguage [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::host::functions::HostLanguage: pub enum HostLanguage [non_exhaustive]
 yamaa::host::functions::HostLanguage::Python: Python
 yamaa::host::functions::HostLanguage::R: R
 yamaa::host::functions::HostLanguage::as_str: pub fn as_str(self) -> &'static str
@@ -447,23 +570,42 @@ yamaa::host::functions::HostPayload: impl std::fmt::Debug for HostPayload
 yamaa::host::functions::HostPayload: pub struct HostPayload
 yamaa::host::functions::HostPayload::new: pub fn new<T: Any + Send>(value: T) -> Self
 yamaa::host::functions::HostPayload::with: pub fn with<T: Any + Send, R>(&self, with: impl FnOnce(&T) -> R) -> Option<R>
-yamaa::host::functions::LockContext: pub struct LockContext<'a> [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::host::functions::LockContext: derive Clone
+yamaa::host::functions::LockContext: derive Copy
+yamaa::host::functions::LockContext: derive Debug
+yamaa::host::functions::LockContext: derive Eq
+yamaa::host::functions::LockContext: derive PartialEq
+yamaa::host::functions::LockContext: pub struct LockContext<'a> [non_exhaustive]
 yamaa::host::functions::LockContext::bytes: pub bytes: &'a [u8]
 yamaa::host::functions::LockContext::kind: pub kind: LockKind
 yamaa::host::functions::LockContext::language: pub language: HostLanguage
+yamaa::host::functions::LockFinding: derive Clone
+yamaa::host::functions::LockFinding: derive Debug
+yamaa::host::functions::LockFinding: derive Eq
+yamaa::host::functions::LockFinding: derive PartialEq
 yamaa::host::functions::LockFinding: impl LockFinding
-yamaa::host::functions::LockFinding: pub struct LockFinding [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::host::functions::LockFinding: pub struct LockFinding [non_exhaustive]
 yamaa::host::functions::LockFinding::actual: pub actual: Option<String>
 yamaa::host::functions::LockFinding::expected: pub expected: Vec<String>
 yamaa::host::functions::LockFinding::new: pub fn new(package: String, reason: LockReason, expected: Vec<String>, actual: Option<String>) -> Self
 yamaa::host::functions::LockFinding::package: pub package: String
 yamaa::host::functions::LockFinding::reason: pub reason: LockReason
+yamaa::host::functions::LockKind: derive Clone
+yamaa::host::functions::LockKind: derive Copy
+yamaa::host::functions::LockKind: derive Debug
+yamaa::host::functions::LockKind: derive Eq
+yamaa::host::functions::LockKind: derive PartialEq
 yamaa::host::functions::LockKind: impl LockKind
-yamaa::host::functions::LockKind: pub enum LockKind [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::host::functions::LockKind: pub enum LockKind [non_exhaustive]
 yamaa::host::functions::LockKind::Renv: Renv
 yamaa::host::functions::LockKind::Uv: Uv
+yamaa::host::functions::LockReason: derive Clone
+yamaa::host::functions::LockReason: derive Copy
+yamaa::host::functions::LockReason: derive Debug
+yamaa::host::functions::LockReason: derive Eq
+yamaa::host::functions::LockReason: derive PartialEq
 yamaa::host::functions::LockReason: impl LockReason
-yamaa::host::functions::LockReason: pub enum LockReason [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::host::functions::LockReason: pub enum LockReason [non_exhaustive]
 yamaa::host::functions::LockReason::AmbiguousLockVersion: AmbiguousLockVersion
 yamaa::host::functions::LockReason::DistributionNotIdentified: DistributionNotIdentified
 yamaa::host::functions::LockReason::InvalidInstalledVersion: InvalidInstalledVersion
@@ -473,30 +615,44 @@ yamaa::host::functions::LockReason::VersionMismatch: VersionMismatch
 yamaa::host::functions::LockReason::VersionNotLocked: VersionNotLocked
 yamaa::host::functions::LockReason::as_str: pub fn as_str(self) -> &'static str
 yamaa::host::functions::LockReason::parse: pub fn parse(value: &str) -> Option<Self>
+yamaa::host::functions::LockSyntaxError: derive Clone
+yamaa::host::functions::LockSyntaxError: derive Copy
+yamaa::host::functions::LockSyntaxError: derive Debug
+yamaa::host::functions::LockSyntaxError: derive Eq
+yamaa::host::functions::LockSyntaxError: derive PartialEq
 yamaa::host::functions::LockSyntaxError: impl LockSyntaxError
 yamaa::host::functions::LockSyntaxError: impl std::error::Error for LockSyntaxError
 yamaa::host::functions::LockSyntaxError: impl std::fmt::Display for LockSyntaxError
-yamaa::host::functions::LockSyntaxError: pub enum LockSyntaxError [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::host::functions::LockSyntaxError: pub enum LockSyntaxError [non_exhaustive]
 yamaa::host::functions::LockSyntaxError::Document: Document { resource_refusal: bool, }
 yamaa::host::functions::LockSyntaxError::Json: Json { line: usize, column: usize, }
 yamaa::host::functions::LockSyntaxError::Limit: Limit { resource: &'static str, limit: usize, actual: Option<usize>, }
 yamaa::host::functions::LockSyntaxError::Shape: Shape { field: &'static str, }
-yamaa::host::functions::Parameter: pub struct Parameter [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::host::functions::Parameter: derive Clone
+yamaa::host::functions::Parameter: derive Debug
+yamaa::host::functions::Parameter: derive Eq
+yamaa::host::functions::Parameter: derive PartialEq
+yamaa::host::functions::Parameter: pub struct Parameter [non_exhaustive]
 yamaa::host::functions::Parameter::name: pub name: String
 yamaa::host::functions::ProjectFunctions: pub trait ProjectFunctions: Send + Sync
 yamaa::host::functions::ProjectFunctions::bind: fn bind(&self, identity: &FunctionIdentity, signature: &Signature) -> Result<FunctionHandle, FunctionError> [required]
 yamaa::host::functions::ProjectFunctions::invoke: fn invoke(&self, handle: &FunctionHandle, arguments: &[Argument<'_>]) -> Result<Scalar, CallError> [required]
 yamaa::host::functions::ProjectFunctions::is_interrupt: fn is_interrupt(&self, error: &FunctionError) -> bool [default]
 yamaa::host::functions::ProjectFunctions::verify_lock: fn verify_lock(&self, lock: &LockContext<'_>, functions: &[FunctionIdentity]) -> Result<(), FunctionError> [required]
+yamaa::host::functions::Signature: derive Clone
+yamaa::host::functions::Signature: derive Debug
+yamaa::host::functions::Signature: derive Eq
+yamaa::host::functions::Signature: derive PartialEq
 yamaa::host::functions::Signature: impl Signature
-yamaa::host::functions::Signature: pub struct Signature [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::host::functions::Signature: pub struct Signature [non_exhaustive]
 yamaa::host::functions::Signature::may_return_missing: pub may_return_missing: bool
 yamaa::host::functions::Signature::parameters: pub parameters: Vec<Parameter>
 yamaa::host::functions::Signature::returns: pub returns: ColumnType
+yamaa::host::resolver::MemoryResolver: derive Default
 yamaa::host::resolver::MemoryResolver: impl MemoryResolver
 yamaa::host::resolver::MemoryResolver: impl ResourceResolver for MemoryResolver
 yamaa::host::resolver::MemoryResolver: impl std::fmt::Debug for MemoryResolver
-yamaa::host::resolver::MemoryResolver: pub struct MemoryResolver [derive(Default)] [non_exhaustive]
+yamaa::host::resolver::MemoryResolver: pub struct MemoryResolver [non_exhaustive]
 yamaa::host::resolver::MemoryResolver::cancel: pub fn cancel(&self)
 yamaa::host::resolver::MemoryResolver::insert: pub fn insert(&self, declaring: &str, written: &str, reference: &str, bytes: Arc<[u8]>)
 yamaa::host::resolver::MemoryResolver::insert_frame: pub fn insert_frame(&self, declaring: &str, written: &str, reference: &str, frame: &InputFrame)
@@ -504,23 +660,37 @@ yamaa::host::resolver::MemoryResolver::insert_kind: pub fn insert_kind(&self, de
 yamaa::host::resolver::MemoryResolver::new: pub fn new() -> Self
 yamaa::host::resolver::MemoryResolver::published: pub fn published(&self, reference: &str) -> Option<Arc<[u8]>>
 yamaa::host::resolver::MemoryResolver::staged_count: pub fn staged_count(&self) -> usize
+yamaa::host::resolver::ResolverFailure: derive Clone
+yamaa::host::resolver::ResolverFailure: derive Debug
+yamaa::host::resolver::ResolverFailure: derive Eq
+yamaa::host::resolver::ResolverFailure: derive PartialEq
 yamaa::host::resolver::ResolverFailure: impl ResolverFailure
 yamaa::host::resolver::ResolverFailure: impl std::error::Error for ResolverFailure
 yamaa::host::resolver::ResolverFailure: impl std::fmt::Display for ResolverFailure
-yamaa::host::resolver::ResolverFailure: pub struct ResolverFailure [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::host::resolver::ResolverFailure: pub struct ResolverFailure [non_exhaustive]
 yamaa::host::resolver::ResolverFailure::code: pub fn code(&self) -> &'static str
 yamaa::host::resolver::ResolverFailure::from_code: pub fn from_code(code: &str) -> Self
 yamaa::host::resolver::ResolverFailure::from_kind: pub fn from_kind(kind: ResourceKind) -> Self
 yamaa::host::resolver::ResolverFailure::kind: pub fn kind(&self) -> Option<ResourceKind>
 yamaa::host::resolver::ResolverFailure::message: pub fn message(&self) -> &str
+yamaa::host::resolver::ResolverKind: derive Clone
+yamaa::host::resolver::ResolverKind: derive Copy
+yamaa::host::resolver::ResolverKind: derive Debug
+yamaa::host::resolver::ResolverKind: derive Eq
+yamaa::host::resolver::ResolverKind: derive PartialEq
 yamaa::host::resolver::ResolverKind: impl ResolverKind
-yamaa::host::resolver::ResolverKind: pub enum ResolverKind [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::host::resolver::ResolverKind: pub enum ResolverKind [non_exhaustive]
 yamaa::host::resolver::ResolverKind::Input: Input
 yamaa::host::resolver::ResolverKind::Metadata: Metadata
 yamaa::host::resolver::ResolverKind::Output: Output
 yamaa::host::resolver::ResolverKind::name: pub fn name(self) -> &'static str
+yamaa::host::resolver::ResolverOperation: derive Clone
+yamaa::host::resolver::ResolverOperation: derive Copy
+yamaa::host::resolver::ResolverOperation: derive Debug
+yamaa::host::resolver::ResolverOperation: derive Eq
+yamaa::host::resolver::ResolverOperation: derive PartialEq
 yamaa::host::resolver::ResolverOperation: impl ResolverOperation
-yamaa::host::resolver::ResolverOperation: pub enum ResolverOperation [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::host::resolver::ResolverOperation: pub enum ResolverOperation [non_exhaustive]
 yamaa::host::resolver::ResolverOperation::Abort: Abort
 yamaa::host::resolver::ResolverOperation::Capture: Capture
 yamaa::host::resolver::ResolverOperation::Commit: Commit
@@ -528,21 +698,33 @@ yamaa::host::resolver::ResolverOperation::Inspect: Inspect
 yamaa::host::resolver::ResolverOperation::Stage: Stage
 yamaa::host::resolver::ResolverOperation::Target: Target
 yamaa::host::resolver::ResolverOperation::name: pub fn name(self) -> &'static str
+yamaa::host::resolver::ResolverReply: derive Clone
+yamaa::host::resolver::ResolverReply: derive Debug
 yamaa::host::resolver::ResolverReply: impl ResolverReply
-yamaa::host::resolver::ResolverReply: pub struct ResolverReply [derive(Clone, Debug)] [non_exhaustive]
+yamaa::host::resolver::ResolverReply: pub struct ResolverReply [non_exhaustive]
 yamaa::host::resolver::ResolverReply::bytes: pub bytes: Option<Arc<[u8]>>
 yamaa::host::resolver::ResolverReply::frame: pub frame: Option<InputFrame>
 yamaa::host::resolver::ResolverReply::new: pub fn new(reference: String, bytes: Option<Arc<[u8]>>, frame: Option<InputFrame>) -> Self
 yamaa::host::resolver::ResolverReply::reference: pub reference: String
-yamaa::host::resolver::ResolverRequest: pub struct ResolverRequest<'a> [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::host::resolver::ResolverRequest: derive Clone
+yamaa::host::resolver::ResolverRequest: derive Copy
+yamaa::host::resolver::ResolverRequest: derive Debug
+yamaa::host::resolver::ResolverRequest: derive Eq
+yamaa::host::resolver::ResolverRequest: derive PartialEq
+yamaa::host::resolver::ResolverRequest: pub struct ResolverRequest<'a> [non_exhaustive]
 yamaa::host::resolver::ResolverRequest::bytes: pub bytes: Option<&'a [u8]>
 yamaa::host::resolver::ResolverRequest::declaring: pub declaring: &'a str
 yamaa::host::resolver::ResolverRequest::kind: pub kind: ResolverKind
 yamaa::host::resolver::ResolverRequest::operation: pub operation: ResolverOperation
 yamaa::host::resolver::ResolverRequest::reference: pub reference: Option<&'a str>
 yamaa::host::resolver::ResolverRequest::written: pub written: &'a str
+yamaa::host::resolver::ResourceKind: derive Clone
+yamaa::host::resolver::ResourceKind: derive Copy
+yamaa::host::resolver::ResourceKind: derive Debug
+yamaa::host::resolver::ResourceKind: derive Eq
+yamaa::host::resolver::ResourceKind: derive PartialEq
 yamaa::host::resolver::ResourceKind: impl ResourceKind
-yamaa::host::resolver::ResourceKind: pub enum ResourceKind [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::host::resolver::ResourceKind: pub enum ResourceKind [non_exhaustive]
 yamaa::host::resolver::ResourceKind::Directory: Directory
 yamaa::host::resolver::ResourceKind::File: File
 yamaa::host::resolver::ResourceKind::Junction: Junction
@@ -556,13 +738,22 @@ yamaa::host::resolver::ResourceResolver::request: fn request(&self, request: Res
 yamaa::info: pub use yamaa::info::info
 yamaa::info::FEATURES: pub const FEATURES: &[&str]
 yamaa::info::HOSTS: pub const HOSTS: &[&str]
+yamaa::info::Host: derive Clone
+yamaa::info::Host: derive Copy
+yamaa::info::Host: derive Debug
+yamaa::info::Host: derive Eq
+yamaa::info::Host: derive PartialEq
 yamaa::info::Host: impl Host
-yamaa::info::Host: pub enum Host [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::info::Host: pub enum Host [non_exhaustive]
 yamaa::info::Host::Cli: Cli
 yamaa::info::Host::Python: Python
 yamaa::info::Host::R: R
 yamaa::info::Host::as_str: pub fn as_str(self) -> &'static str
-yamaa::info::Info: pub struct Info [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::info::Info: derive Clone
+yamaa::info::Info: derive Debug
+yamaa::info::Info: derive Eq
+yamaa::info::Info: derive PartialEq
+yamaa::info::Info: pub struct Info [non_exhaustive]
 yamaa::info::Info::features: pub features: Vec<&'static str>
 yamaa::info::Info::host: pub host: Host
 yamaa::info::Info::host_version: pub host_version: Option<String>
@@ -573,16 +764,24 @@ yamaa::info::info: pub fn info(host: Host, host_version: Option<&str>) -> Info
 yamaa::lint: pub use yamaa::lint::lint
 yamaa::lint::LINT_COLUMNS: pub const LINT_COLUMNS: &[&str]
 yamaa::lint::LINT_FINDINGS: pub const LINT_FINDINGS: &[&str]
+yamaa::lint::Lint: derive Clone
+yamaa::lint::Lint: derive Debug
+yamaa::lint::Lint: derive Eq
+yamaa::lint::Lint: derive PartialEq
 yamaa::lint::Lint: impl Lint
-yamaa::lint::Lint: pub struct Lint [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::lint::Lint: pub struct Lint [non_exhaustive]
 yamaa::lint::Lint::files: pub fn files(&self) -> usize
 yamaa::lint::Lint::findings: pub fn findings(&self) -> &[LintFinding]
 yamaa::lint::Lint::rewritten: pub fn rewritten(&self) -> &[String]
 yamaa::lint::Lint::status: pub fn status(&self) -> Status
 yamaa::lint::Lint::summary: pub fn summary(&self) -> Summary
 yamaa::lint::Lint::table: pub fn table(&self) -> Table
+yamaa::lint::LintFinding: derive Clone
+yamaa::lint::LintFinding: derive Debug
+yamaa::lint::LintFinding: derive Eq
+yamaa::lint::LintFinding: derive PartialEq
 yamaa::lint::LintFinding: impl LintFinding
-yamaa::lint::LintFinding: pub struct LintFinding [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::lint::LintFinding: pub struct LintFinding [non_exhaustive]
 yamaa::lint::LintFinding::column: pub column: usize
 yamaa::lint::LintFinding::file: pub file: String
 yamaa::lint::LintFinding::finding: pub finding: &'static str
@@ -595,9 +794,13 @@ yamaa::lint::lint: pub fn lint(paths: &[String], fix: bool) -> Result<Lint, Fail
 yamaa::odm::Engine: impl Engine
 yamaa::odm::Engine::read_odm: pub fn read_odm(&self, source: &str, options: &OdmOptions) -> Result<Table, Failure>
 yamaa::odm::ODM_COLUMNS: pub const ODM_COLUMNS: &[&str]
+yamaa::odm::OdmOptions: derive Clone
+yamaa::odm::OdmOptions: derive Debug
+yamaa::odm::OdmOptions: derive Eq
+yamaa::odm::OdmOptions: derive PartialEq
 yamaa::odm::OdmOptions: impl Default for OdmOptions
 yamaa::odm::OdmOptions: impl OdmOptions
-yamaa::odm::OdmOptions: pub struct OdmOptions [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::odm::OdmOptions: pub struct OdmOptions [non_exhaustive]
 yamaa::odm::OdmOptions::archive_member: pub archive_member: Option<String>
 yamaa::odm::OdmOptions::max_archive_members: pub max_archive_members: usize
 yamaa::odm::OdmOptions::max_expanded_bytes: pub max_expanded_bytes: u64
@@ -607,29 +810,47 @@ yamaa::odm::OdmOptions::with_archive_member: pub fn with_archive_member(mut self
 yamaa::odm::OdmOptions::with_max_archive_members: pub fn with_max_archive_members(mut self, limit: usize) -> Self
 yamaa::odm::OdmOptions::with_max_expanded_bytes: pub fn with_max_expanded_bytes(mut self, limit: u64) -> Self
 yamaa::odm::OdmOptions::with_max_xml_depth: pub fn with_max_xml_depth(mut self, limit: usize) -> Self
-yamaa::progress::Division: pub struct Division [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::progress::Division: derive Clone
+yamaa::progress::Division: derive Debug
+yamaa::progress::Division: derive Eq
+yamaa::progress::Division: derive PartialEq
+yamaa::progress::Division: pub struct Division [non_exhaustive]
 yamaa::progress::Division::count: pub count: usize
 yamaa::progress::Division::name: pub name: String
 yamaa::progress::Division::strategy: pub strategy: &'static str
 yamaa::progress::PROGRESS_KINDS: pub const PROGRESS_KINDS: &[&str]
 yamaa::progress::PROGRESS_PHASES: pub const PROGRESS_PHASES: &[&str]
 yamaa::progress::ProgressCallback: pub type ProgressCallback = Arc<dyn Fn(&ProgressEvent) -> Result<(), FunctionError> + Send + Sync>
-yamaa::progress::ProgressEvent: pub struct ProgressEvent [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::progress::ProgressEvent: derive Clone
+yamaa::progress::ProgressEvent: derive Debug
+yamaa::progress::ProgressEvent: derive Eq
+yamaa::progress::ProgressEvent: derive PartialEq
+yamaa::progress::ProgressEvent: pub struct ProgressEvent [non_exhaustive]
 yamaa::progress::ProgressEvent::kind: pub kind: ProgressKind
 yamaa::progress::ProgressEvent::name: pub name: String
 yamaa::progress::ProgressEvent::number: pub number: Option<usize>
 yamaa::progress::ProgressEvent::outcome: pub outcome: Option<Status>
 yamaa::progress::ProgressEvent::phase: pub phase: ProgressPhase
 yamaa::progress::ProgressEvent::rows: pub rows: Option<usize>
+yamaa::progress::ProgressKind: derive Clone
+yamaa::progress::ProgressKind: derive Copy
+yamaa::progress::ProgressKind: derive Debug
+yamaa::progress::ProgressKind: derive Eq
+yamaa::progress::ProgressKind: derive PartialEq
 yamaa::progress::ProgressKind: impl ProgressKind
-yamaa::progress::ProgressKind: pub enum ProgressKind [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::progress::ProgressKind: pub enum ProgressKind [non_exhaustive]
 yamaa::progress::ProgressKind::Batch: Batch
 yamaa::progress::ProgressKind::End: End
 yamaa::progress::ProgressKind::Partition: Partition
 yamaa::progress::ProgressKind::Start: Start
 yamaa::progress::ProgressKind::as_str: pub fn as_str(self) -> &'static str
+yamaa::progress::ProgressPhase: derive Clone
+yamaa::progress::ProgressPhase: derive Copy
+yamaa::progress::ProgressPhase: derive Debug
+yamaa::progress::ProgressPhase: derive Eq
+yamaa::progress::ProgressPhase: derive PartialEq
 yamaa::progress::ProgressPhase: impl ProgressPhase
-yamaa::progress::ProgressPhase: pub enum ProgressPhase [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::progress::ProgressPhase: pub enum ProgressPhase [non_exhaustive]
 yamaa::progress::ProgressPhase::Activation: Activation
 yamaa::progress::ProgressPhase::Admission: Admission
 yamaa::progress::ProgressPhase::Composition: Composition
@@ -641,32 +862,54 @@ yamaa::progress::ProgressPhase::Preparation: Preparation
 yamaa::progress::ProgressPhase::Verification: Verification
 yamaa::progress::ProgressPhase::as_str: pub fn as_str(self) -> &'static str
 yamaa::progress::TIMING_COLUMNS: pub const TIMING_COLUMNS: &[&str]
-yamaa::progress::Timing: pub struct Timing [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::progress::Timing: derive Clone
+yamaa::progress::Timing: derive Debug
+yamaa::progress::Timing: derive Eq
+yamaa::progress::Timing: derive PartialEq
+yamaa::progress::Timing: pub struct Timing [non_exhaustive]
 yamaa::progress::Timing::elapsed: pub elapsed: Option<Duration>
 yamaa::progress::Timing::name: pub name: String
 yamaa::progress::Timing::outcome: pub outcome: Option<Status>
 yamaa::progress::Timing::phase: pub phase: ProgressPhase
 yamaa::progress::Timing::started: pub started: Duration
+yamaa::progress::Timings: derive Clone
+yamaa::progress::Timings: derive Debug
+yamaa::progress::Timings: derive Default
+yamaa::progress::Timings: derive Eq
+yamaa::progress::Timings: derive PartialEq
 yamaa::progress::Timings: impl Timings
-yamaa::progress::Timings: pub struct Timings [derive(Clone, Debug, Default, Eq, PartialEq)]
+yamaa::progress::Timings: pub struct Timings
 yamaa::progress::Timings::divisions: pub fn divisions(&self) -> &[Division]
 yamaa::progress::Timings::entries: pub fn entries(&self) -> &[Timing]
 yamaa::progress::Timings::lines: pub fn lines(&self) -> Vec<String>
 yamaa::progress::Timings::table: pub fn table(&self) -> Table
+yamaa::scalar::Date: derive Clone
+yamaa::scalar::Date: derive Copy
+yamaa::scalar::Date: derive Debug
+yamaa::scalar::Date: derive Eq
+yamaa::scalar::Date: derive PartialEq
 yamaa::scalar::Date: impl Date
-yamaa::scalar::Date: pub struct Date [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::scalar::Date: pub struct Date [non_exhaustive]
 yamaa::scalar::Date::epoch_days: pub fn epoch_days(self) -> i32
 yamaa::scalar::Date::fields: pub fn fields(self) -> (u16, u8, u8)
 yamaa::scalar::Date::from_epoch_days: pub fn from_epoch_days(days: i64) -> Option<Self>
 yamaa::scalar::Date::new: pub fn new(year: u16, month: u8, day: u8) -> Option<Self>
+yamaa::scalar::DateTime: derive Clone
+yamaa::scalar::DateTime: derive Copy
+yamaa::scalar::DateTime: derive Debug
+yamaa::scalar::DateTime: derive Eq
+yamaa::scalar::DateTime: derive PartialEq
 yamaa::scalar::DateTime: impl DateTime
-yamaa::scalar::DateTime: pub struct DateTime [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::scalar::DateTime: pub struct DateTime [non_exhaustive]
 yamaa::scalar::DateTime::epoch_seconds: pub fn epoch_seconds(self) -> i64
 yamaa::scalar::DateTime::fields: pub fn fields(self) -> (u16, u8, u8, u8, u8, u8)
 yamaa::scalar::DateTime::from_epoch_seconds: pub fn from_epoch_seconds(seconds: i64) -> Option<Self>
 yamaa::scalar::DateTime::new: pub fn new(year: u16, month: u8, day: u8, hour: u8, minute: u8, second: u8) -> Option<Self>
+yamaa::scalar::Scalar: derive Clone
+yamaa::scalar::Scalar: derive Debug
+yamaa::scalar::Scalar: derive PartialEq
 yamaa::scalar::Scalar: impl Scalar
-yamaa::scalar::Scalar: pub enum Scalar [derive(Clone, Debug, PartialEq)] [non_exhaustive]
+yamaa::scalar::Scalar: pub enum Scalar [non_exhaustive]
 yamaa::scalar::Scalar::Bool: Bool(bool)
 yamaa::scalar::Scalar::Date: Date(Date)
 yamaa::scalar::Scalar::DateTime: DateTime(DateTime)
@@ -676,8 +919,12 @@ yamaa::scalar::Scalar::Missing: Missing
 yamaa::scalar::Scalar::Str: Str(String)
 yamaa::scalar::Scalar::Time: Time(Time)
 yamaa::scalar::Scalar::float: pub fn float(value: f64) -> Self
+yamaa::scalar::ScalarRef: derive Clone
+yamaa::scalar::ScalarRef: derive Copy
+yamaa::scalar::ScalarRef: derive Debug
+yamaa::scalar::ScalarRef: derive PartialEq
 yamaa::scalar::ScalarRef: impl<'a> ScalarRef<'a>
-yamaa::scalar::ScalarRef: pub enum ScalarRef<'a> [derive(Clone, Copy, Debug, PartialEq)] [non_exhaustive]
+yamaa::scalar::ScalarRef: pub enum ScalarRef<'a> [non_exhaustive]
 yamaa::scalar::ScalarRef::Bool: Bool(bool)
 yamaa::scalar::ScalarRef::Date: Date(Date)
 yamaa::scalar::ScalarRef::DateTime: DateTime(DateTime)
@@ -687,8 +934,13 @@ yamaa::scalar::ScalarRef::Missing: Missing
 yamaa::scalar::ScalarRef::Str: Str(&'a str)
 yamaa::scalar::ScalarRef::Time: Time(Time)
 yamaa::scalar::ScalarRef::from_owned: pub fn from_owned(value: &'a Scalar) -> Self
+yamaa::scalar::Time: derive Clone
+yamaa::scalar::Time: derive Copy
+yamaa::scalar::Time: derive Debug
+yamaa::scalar::Time: derive Eq
+yamaa::scalar::Time: derive PartialEq
 yamaa::scalar::Time: impl Time
-yamaa::scalar::Time: pub struct Time [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::scalar::Time: pub struct Time [non_exhaustive]
 yamaa::scalar::Time::fields: pub fn fields(self) -> (u8, u8, u8)
 yamaa::scalar::Time::from_seconds: pub fn from_seconds(seconds: i64) -> Option<Self>
 yamaa::scalar::Time::new: pub fn new(hour: u8, minute: u8, second: u8) -> Option<Self>
@@ -697,15 +949,23 @@ yamaa::schema: pub use yamaa::schema::schema
 yamaa::schema::schema: pub fn schema(file_type: &str) -> Result<String, Failure>
 yamaa::selftest: pub use yamaa::selftest::selftest
 yamaa::selftest::SELFTEST_COLUMNS: pub const SELFTEST_COLUMNS: &[&str]
+yamaa::selftest::SelfTest: derive Clone
+yamaa::selftest::SelfTest: derive Debug
+yamaa::selftest::SelfTest: derive Eq
+yamaa::selftest::SelfTest: derive PartialEq
 yamaa::selftest::SelfTest: impl SelfTest
-yamaa::selftest::SelfTest: pub struct SelfTest [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::selftest::SelfTest: pub struct SelfTest [non_exhaustive]
 yamaa::selftest::SelfTest::cases: pub fn cases(&self) -> &[SelfTestCase]
 yamaa::selftest::SelfTest::info: pub fn info(&self) -> &Info
 yamaa::selftest::SelfTest::not_covered: pub fn not_covered(&self) -> &[&'static str]
 yamaa::selftest::SelfTest::status: pub fn status(&self) -> Status
 yamaa::selftest::SelfTest::summary: pub fn summary(&self) -> Summary
 yamaa::selftest::SelfTest::table: pub fn table(&self) -> Table
-yamaa::selftest::SelfTestCase: pub struct SelfTestCase [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::selftest::SelfTestCase: derive Clone
+yamaa::selftest::SelfTestCase: derive Debug
+yamaa::selftest::SelfTestCase: derive Eq
+yamaa::selftest::SelfTestCase: derive PartialEq
+yamaa::selftest::SelfTestCase: pub struct SelfTestCase [non_exhaustive]
 yamaa::selftest::SelfTestCase::case: pub case: &'static str
 yamaa::selftest::SelfTestCase::message: pub message: Option<String>
 yamaa::selftest::SelfTestCase::status: pub status: Status
@@ -721,7 +981,12 @@ yamaa::stream::RunGuard: impl Deref for RunGuard<'_>
 yamaa::stream::RunGuard: impl DerefMut for RunGuard<'_>
 yamaa::stream::RunGuard: impl std::fmt::Debug for RunGuard<'_>
 yamaa::stream::RunGuard: pub struct RunGuard<'a>
-yamaa::stream::StreamProgress: pub enum StreamProgress [derive(Clone, Copy, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::stream::StreamProgress: derive Clone
+yamaa::stream::StreamProgress: derive Copy
+yamaa::stream::StreamProgress: derive Debug
+yamaa::stream::StreamProgress: derive Eq
+yamaa::stream::StreamProgress: derive PartialEq
+yamaa::stream::StreamProgress: pub enum StreamProgress [non_exhaustive]
 yamaa::stream::StreamProgress::Cancelled: Cancelled
 yamaa::stream::StreamProgress::Ended: Ended
 yamaa::stream::StreamProgress::Reading: Reading
@@ -744,8 +1009,10 @@ yamaa::table::FFI_ArrowArrayStream: pub use arrow_array::ffi_stream::FFI_ArrowAr
 yamaa::table::Field: pub use arrow_schema::Field [cfg(feature = "arrow")]
 yamaa::table::Fields: pub use arrow_schema::Fields [cfg(feature = "arrow")]
 yamaa::table::Float64Array: pub use arrow_array::Float64Array [cfg(feature = "arrow")]
+yamaa::table::InputFrame: derive Clone
+yamaa::table::InputFrame: derive Debug
 yamaa::table::InputFrame: impl InputFrame
-yamaa::table::InputFrame: pub struct InputFrame [derive(Clone, Debug)] [non_exhaustive]
+yamaa::table::InputFrame: pub struct InputFrame [non_exhaustive]
 yamaa::table::InputFrame::import: pub fn import(stream: FFI_ArrowArrayStream) -> Result<Self, TableError> [cfg(feature = "arrow")]
 yamaa::table::Int64Array: pub use arrow_array::Int64Array [cfg(feature = "arrow")]
 yamaa::table::LargeStringArray: pub use arrow_array::LargeStringArray [cfg(feature = "arrow")]
@@ -754,8 +1021,10 @@ yamaa::table::RecordBatch: pub use arrow_array::RecordBatch [cfg(feature = "arro
 yamaa::table::SchemaRef: pub use arrow_schema::SchemaRef [cfg(feature = "arrow")]
 yamaa::table::StringArray: pub use arrow_array::StringArray [cfg(feature = "arrow")]
 yamaa::table::StringViewArray: pub use arrow_array::StringViewArray [cfg(feature = "arrow")]
+yamaa::table::Table: derive Clone
+yamaa::table::Table: derive Debug
 yamaa::table::Table: impl Table
-yamaa::table::Table: pub struct Table [derive(Clone, Debug)] [non_exhaustive]
+yamaa::table::Table: pub struct Table [non_exhaustive]
 yamaa::table::Table::batches: pub fn batches(&self) -> &[RecordBatch] [cfg(feature = "arrow")]
 yamaa::table::Table::columns: pub fn columns(&self) -> &Fields [cfg(feature = "arrow")]
 yamaa::table::Table::import: pub fn import(stream: FFI_ArrowArrayStream) -> Result<Self, TableError> [cfg(feature = "arrow")]
@@ -767,7 +1036,20 @@ yamaa::table::Table::width: pub fn width(&self) -> usize
 yamaa::table::Time32SecondArray: pub use arrow_array::Time32SecondArray [cfg(feature = "arrow")]
 yamaa::table::TimeUnit: pub use arrow_schema::TimeUnit [cfg(feature = "arrow")]
 yamaa::table::TimestampSecondArray: pub use arrow_array::TimestampSecondArray [cfg(feature = "arrow")]
+yamaa::text::Summary: derive Clone
+yamaa::text::Summary: derive Debug
+yamaa::text::Summary: derive Eq
+yamaa::text::Summary: derive PartialEq
 yamaa::text::Summary: impl Summary
 yamaa::text::Summary: impl fmt::Display for Summary
-yamaa::text::Summary: pub struct Summary [derive(Clone, Debug, Eq, PartialEq)] [non_exhaustive]
+yamaa::text::Summary: pub struct Summary [non_exhaustive]
 yamaa::text::Summary::lines: pub fn lines(&self) -> impl Iterator<Item = &str>
+yamaa::unverified::UNVERIFIED_COLUMNS: pub const UNVERIFIED_COLUMNS: &[&str]
+yamaa::unverified::UnverifiedField: derive Clone
+yamaa::unverified::UnverifiedField: derive Debug
+yamaa::unverified::UnverifiedField: derive Eq
+yamaa::unverified::UnverifiedField: derive PartialEq
+yamaa::unverified::UnverifiedField: pub struct UnverifiedField [non_exhaustive]
+yamaa::unverified::UnverifiedField::dataset: pub dataset: Option<String>
+yamaa::unverified::UnverifiedField::field: pub field: String
+yamaa::unverified::UnverifiedField::name: pub name: String
