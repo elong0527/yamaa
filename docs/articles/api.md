@@ -552,8 +552,9 @@ dataset, or a misspelled column, and `run()` fails on it either way.
 reads the field names, and the types a file stores, from the header of each
 such input, and reports what `run()` would report from them: a field no input
 stores, a `types` entry for one, or an operation on a field of the wrong
-type. It opens each file as a run does, but decodes no record, so a problem in
-the values still appears only in `run()`.
+type. It reads each file into memory as a run does, but decodes no record, so a
+problem in the values still appears only in `run()`. Where a check must not
+read study data at all, leave `headers` out.
 
 === "R"
 
@@ -576,7 +577,9 @@ fields stay in `unverified`; the check still verifies the other inputs. An
 input that links a `schema` is not opened, since the producing specification
 gives its fields. A project's `check()` and a fragment's `check(parent = )`
 take `headers` too. In a project, an input that another listed specification
-writes must link its `schema`, so no dataset has to be built first.
+writes must link its `schema`, so no dataset has to be built first. A
+project's `check()` opens no input of a specification without that link,
+which a run refuses before it reads any.
 
 ## Status and printed results
 

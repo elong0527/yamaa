@@ -1254,7 +1254,9 @@ impl<'a> ProjectRequest<'a> {
     /// [`ProjectRequest::spec`] selects, read the headers of the study's
     /// inputs when `read` says so ([`SpecRequest::headers`]). An input that
     /// reads a listed specification's artifact has a `schema` link, so a
-    /// project that has saved nothing yet checks with headers too.
+    /// project that has saved nothing yet checks with headers too. The check
+    /// of the project reads no header of a specification without that link,
+    /// which a run refuses before it reads any input.
     pub fn headers(mut self, read: bool) -> Self {
         self.headers = read;
         self
@@ -1439,7 +1441,7 @@ impl<'a> ProjectRequest<'a> {
         let reporter = self.reporter();
         let mut members = Vec::with_capacity(read.listed().len());
         let mut unverified = Vec::new();
-        for listed in read.listed() {
+        for (index, listed) in read.listed().iter().enumerate() {
             if token.is_cancelled() {
                 return Err(self.cancelled());
             }
@@ -1453,7 +1455,7 @@ impl<'a> ProjectRequest<'a> {
                     shared,
                     listed.path(),
                     Some(project),
-                    self.headers,
+                    self.headers && read.links_every_producer(index),
                     &observed,
                     &token,
                 )
