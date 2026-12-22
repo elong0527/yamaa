@@ -7,9 +7,9 @@ prompt to `/app/output`. The race/ethnicity solution writes both DM and SUPPDM.
 Identifiers are read as character values to preserve leading zeros; numeric
 measurements and sequence variables use explicit numeric input.
 
-The Harbor opensas track executes supported native CSV cases with the
-existing opensas v0.7.5 release. The image installs an unmodified release
-executable; these programs do not implement or modify an execution engine. Benchmarks
+The Harbor opensas track executes every prompted case with the existing
+opensas v0.7.5 release. The image installs an unmodified release executable;
+these programs do not implement or modify an execution engine. Benchmarks
 without derivation prompts, including yamaa specification rejection cases,
 are outside this collection.
 
@@ -29,18 +29,16 @@ process with an empty output directory. Require the expected files and compare
 their contents; the reviewed release can return exit zero for a nonexistent
 program, so the exit status alone cannot establish success.
 
-`adam-adsl-randomization` requires its `dm.parquet` input to be staged as
-`dm.csv` with the same columns, character identifiers, missing values and ISO
-date/datetime values. opensas has no native Parquet reader in this release.
-Refresh this I/O conversion whenever the inputs change. Do not substitute the
-ODM input for DM or use a conversion to perform derivations. The Harbor opensas
-selection excludes this case; no converter is included.
+Every program reads its benchmark's own input files, and none needs a
+converted copy: the inputs of the `sdtm-*` and `adam-*` benchmarks are CSV
+files, since opensas has no Parquet or ODM XML reader in this release. The
+`schema-*` benchmarks test the other file formats, and have no prompts.
 
 ## Checks
 
 The current track population is discovered from prompts and each case's
-`benchmark.yaml`; excluded cases carry their own reasons. Run original-data
-reference checks with an available opensas executable:
+`benchmark.yaml`; an excluded case states its own reason, and none is excluded
+now. Run original-data reference checks with an available opensas executable:
 
 ```bash
 uv run --project python --no-sync pytest evaluations/harbor/tests/test_harbor_opensas.py

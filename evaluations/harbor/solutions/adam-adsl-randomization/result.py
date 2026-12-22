@@ -69,7 +69,10 @@ def check_odm_agrees_with_dm(dm: pl.DataFrame) -> None:
 
 
 def main() -> None:
-    dm = pl.read_parquet(f"{INPUT_DIR}/dm.parquet")
+    dm = pl.read_csv(f"{INPUT_DIR}/dm.csv", infer_schema=False).with_columns(
+        pl.col("RFSTDTC", "RANDDT").str.to_date("%Y-%m-%d"),
+        pl.col("RANDDTTM").str.to_datetime("%Y-%m-%dT%H:%M:%S"),
+    )
     check_odm_agrees_with_dm(dm)
 
     dm = dm.with_columns(

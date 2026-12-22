@@ -12,7 +12,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from evaluations.harbor.tests.test_harbor_evaluation import _load, build
+from evaluations.harbor.tests.test_harbor_evaluation import (
+    _exclude_from_opensas,
+    _load,
+    build,
+)
 
 JOB_ID = "00000000-0000-0000-0000-000000000100"
 TRIAL_IDS = [
@@ -184,6 +188,8 @@ def test_restricted_opensas_exclusion_is_recorded_without_running_unrelated_case
     tmp_path, monkeypatch, smoke, allow_empty
 ):
     monkeypatch.setattr(build, "git_commit", lambda: "test")
+    name, reason = "adam-adsl-age-group", "opensas cannot run this case"
+    _exclude_from_opensas(monkeypatch, name, reason)
     calls = []
     monkeypatch.setattr(
         smoke.subprocess, "run", lambda *args, **kwargs: calls.append(args)
@@ -196,7 +202,7 @@ def test_restricted_opensas_exclusion_is_recorded_without_running_unrelated_case
             "--out",
             str(tmp_path),
             "--benchmarks",
-            "adam-adsl-randomization",
+            name,
             "--language",
             "opensas",
             "--all-cases",
@@ -206,9 +212,9 @@ def test_restricted_opensas_exclusion_is_recorded_without_running_unrelated_case
     if allow_empty:
         smoke.main()
         sample = json.loads((tmp_path / "sample.json").read_text())
-        assert sample["benchmarks"] == ["adam-adsl-randomization"]
+        assert sample["benchmarks"] == [name]
         assert sample["tasks"] == [] and sample["candidate_tasks"] == 0
-        assert "Parquet" in sample["skipped"][0]
+        assert reason in sample["skipped"][0]
         assert json.loads((tmp_path / "summary.json").read_text())["agents"] == {}
     else:
         with pytest.raises(RuntimeError, match="no buildable tasks"):

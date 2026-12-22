@@ -5,55 +5,43 @@
 # would write it. Harbor's oracle agent runs it to check that the prompt can
 # be solved and that the grader scores a correct answer 1.
 
-"""Build the SDTM DM dataset from the EDC's ODM 1.3 XML snapshot.
+"""Build the SDTM DM dataset from the EDC's ODM snapshot, one row per item.
 
 One record per subject, with columns:
 STUDYID, DOMAIN, USUBJID, SUBJID, BRTHDTC, AGE, AGEU, SEX
 """
 
 import csv
-import xml.etree.ElementTree as ET
 
-INPUT_PATH = "/app/input/odm.xml"
+INPUT_PATH = "/app/input/odm.csv"
 OUTPUT_PATH = "/app/output/dm.csv"
 
-ODM = "{http://www.cdisc.org/ns/odm/v1.3}"
 COLUMNS = ["STUDYID", "DOMAIN", "USUBJID", "SUBJID", "BRTHDTC", "AGE", "AGEU", "SEX"]
 
 
-def current_values(subject):
-    """Each item's current value by its OID. An item recorded as null has no
-    value; audit records, signatures and comments hold no items."""
-    values = {}
-    for item in subject.iter(f"{ODM}ItemData"):
-        if item.get("IsNull", "").lower() in ("yes", "true", "1"):
-            values[item.get("ItemOID")] = ""
-        else:
-            values[item.get("ItemOID")] = item.get("Value", "")
-    return values
-
-
 def main():
-    root = ET.parse(INPUT_PATH).getroot()
+    # Each subject's item values by OID, subjects in the order they appear. An
+    # item recorded without a value is an empty text.
+    subjects = {}
+    with open(INPUT_PATH, newline="", encoding="utf-8") as fh:
+        for row in csv.DictReader(fh):
+            values = subjects.setdefault((row["StudyOID"], row["SubjectKey"]), {})
+            values[row["ItemOID"]] = row["Value"]
     rows = []
-    for clinical in root.iter(f"{ODM}ClinicalData"):
-        study = clinical.get("StudyOID")
-        for subject in clinical.iter(f"{ODM}SubjectData"):
-            key = subject.get("SubjectKey")
-            values = current_values(subject)
-            age = values.get("IT.DM.AGE", "")
-            rows.append(
-                {
-                    "DOMAIN": "DM",
-                    "STUDYID": study,
-                    "USUBJID": f"{study}-{key}",
-                    "SUBJID": key,
-                    "BRTHDTC": values.get("IT.DM.BRTHDAT", ""),
-                    "AGE": age,
-                    "AGEU": "YEARS" if age else "",
-                    "SEX": values.get("IT.DM.SEX", ""),
-                }
-            )
+    for (study, key), values in subjects.items():
+        age = values.get("IT.DM.AGE", "")
+        rows.append(
+            {
+                "STUDYID": study,
+                "DOMAIN": "DM",
+                "USUBJID": f"{study}-{key}",
+                "SUBJID": key,
+                "BRTHDTC": values.get("IT.DM.BRTHDAT", ""),
+                "AGE": age,
+                "AGEU": "YEARS" if age else "",
+                "SEX": values.get("IT.DM.SEX", ""),
+            }
+        )
     with open(OUTPUT_PATH, "w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=COLUMNS)
         writer.writeheader()

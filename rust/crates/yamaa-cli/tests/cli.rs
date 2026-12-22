@@ -459,8 +459,8 @@ fn selftest_prints_the_report_and_exits_0_when_no_case_failed() {
         "adam-adae-analysis-time",
         "adam-adsl-xpt",
         "negative-transport-empty-string",
+        "schema-source-odm-xml",
         "schema-source-xpt",
-        "sdtm-dm-odm-snapshot",
     ]
     .map(|case| format!("{{\"case\":\"{case}\",\"message\":null,\"status\":\"succeeded\"}}"))
     .join(",");

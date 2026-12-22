@@ -233,7 +233,7 @@ stored as text; an `.xml` input's fields come from the ODM source profile.
 An ODM input declares no `types` and no `schema`.
 
 Fails: `odm_schema_field_ambiguous`, `odm_schema_field_missing`, `odm_schema_field_type`.
-Evidence: `negative-odm-schema-missing`, `negative-odm-schema-ambiguous`, `negative-odm-schema-type`, `sdtm-dm-odm-snapshot`, `rust/crates/yamaa/tests/odm_input.rs::odm_reads_bind_the_item_table_of_an_xml_input`.
+Evidence: `negative-odm-schema-missing`, `negative-odm-schema-ambiguous`, `negative-odm-schema-type`, `schema-source-odm-xml`, `rust/crates/yamaa/tests/odm_input.rs::odm_reads_bind_the_item_table_of_an_xml_input`.
 
 The fields are `StudyOID`, `MetaDataVersionOID`, `SubjectKey`,
 `StudyEventOID`, `StudyEventRepeatKey`, `FormOID`, `FormRepeatKey`,

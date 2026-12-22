@@ -5,7 +5,7 @@ domain: ADSL
 keys: [STUDYID, USUBJID]
 input:
   DM:
-    path: input/dm.parquet
+    path: input/dm.csv
     schema: input/dm.schema.yaml
 
 output:

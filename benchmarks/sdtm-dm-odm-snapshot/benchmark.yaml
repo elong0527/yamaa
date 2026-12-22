@@ -1,14 +1,14 @@
 lifecycle: draft
 standard: SDTM
 domain: DM
-harbor:
-  opensas_exclusion: opensas has no ODM XML reader
 review:
   concerns:
-    - Data capture systems deliver ODM snapshots with audit trails, signatures
-      and comments, and DM must read only each subject's current answers.
-    - Three subjects cover a full birth date, a year-month birth date, a birth
-      date the subject declined to give, and a sex corrected after entry.
-    - Subject 102's sex was entered as F and corrected to M, and DM carries M
-      once; subject 103's declined birth date stays missing, and the comment
-      explaining it adds nothing to DM.
+    - Demographics tables and subgroup analyses read age and sex from DM, so
+      DM must carry each subject's answers as the data capture system's
+      snapshot holds them.
+    - Three subjects cover a full birth date, a year-month birth date, and a
+      birth date the subject declined to give, which the export keeps as an
+      item with no value.
+    - Age is the collected age and is not checked against the birth date.
+      Subject 102 keeps the birth date 1990-02 with no day filled in, and
+      subject 103 has an age of 45 with no birth date.

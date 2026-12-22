@@ -1180,6 +1180,19 @@ def test_the_script_check_finds_bridges_not_mentions(tmp_path, language, text, b
     assert result["passed"] is not bridges, result
 
 
+def _exclude_from_opensas(monkeypatch, name: str, reason: str) -> None:
+    """Declare `name` outside the opensas track, as its benchmark.yaml would."""
+    declared = build.load_metadata
+
+    def load(case):
+        metadata = declared(case)
+        if case.name == name:
+            metadata = {**metadata, "harbor": {"opensas_exclusion": reason}}
+        return metadata
+
+    monkeypatch.setattr(build, "load_metadata", load)
+
+
 def _held_out_case(
     tmp_path: Path,
     agent: str,
@@ -1311,7 +1324,7 @@ def test_input_schemas_stay_out_of_the_agent_sandbox(tmp_path):
     assert (benchmark / "input" / "dm.schema.yaml").is_file()
     task = build.build_task(benchmark, tmp_path, None, "test", "r")
     inputs = sorted(p.name for p in (task / "environment" / "input").iterdir())
-    assert inputs == ["dm.parquet", "odm.csv"]
+    assert inputs == ["dm.csv", "odm.csv"]
 
 
 def test_the_python_oracle_writes_the_golden_bytes(tmp_path):

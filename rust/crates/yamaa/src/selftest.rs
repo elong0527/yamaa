@@ -846,7 +846,7 @@ mod tests {
     /// the export holds otherwise, 67 exported as 68, fails its case.
     #[test]
     fn a_changed_odm_value_fails_its_case() {
-        let case = edited("sdtm-dm-odm-snapshot", |files, _| {
+        let case = edited("schema-source-odm-xml", |files, _| {
             replace(
                 files,
                 "input/odm.xml",

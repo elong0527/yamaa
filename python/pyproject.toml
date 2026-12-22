@@ -194,8 +194,8 @@ cache-keys = [
   { file = "../benchmarks/adam-adae-analysis-time/**" },
   { file = "../benchmarks/adam-adsl-xpt/**" },
   { file = "../benchmarks/negative-transport-empty-string/**" },
+  { file = "../benchmarks/schema-source-odm-xml/**" },
   { file = "../benchmarks/schema-source-xpt/**" },
-  { file = "../benchmarks/sdtm-dm-odm-snapshot/**" },
 ]
 
 [tool.uv.sources]

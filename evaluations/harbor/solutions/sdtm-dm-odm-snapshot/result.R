@@ -4,46 +4,32 @@
 # would write it. Harbor's oracle agent runs it to check that the prompt can
 # be solved and that the grader scores a correct answer 1.
 
-library(xml2)
+library(dplyr, warn.conflicts = FALSE)
+library(readr)
+library(tidyr)
 
-odm <- read_xml("/app/input/odm.xml")
-# The snapshot's elements are in the ODM 1.3 default namespace; strip it so
-# the paths below name the elements plainly.
-xml_ns_strip(odm)
-
-# One subject's current value of one item. An item recorded as null has no
-# value; audit records, signatures and comments hold no items.
-item_value <- function(subject, oid) {
-  item <- xml_find_first(subject, sprintf(".//ItemData[@ItemOID='%s']", oid))
-  if (inherits(item, "xml_missing")) {
-    return(NA_character_)
-  }
-  is_null <- xml_attr(item, "IsNull")
-  if (!is.na(is_null) && tolower(is_null) %in% c("yes", "true", "1")) {
-    return(NA_character_)
-  }
-  xml_attr(item, "Value")
-}
-
-rows <- lapply(
-  xml_find_all(odm, "/ODM/ClinicalData/SubjectData"),
-  function(subject) {
-    study <- xml_attr(xml_parent(subject), "StudyOID")
-    key <- xml_attr(subject, "SubjectKey")
-    age <- item_value(subject, "IT.DM.AGE")
-    data.frame(
-      STUDYID = study,
-      DOMAIN = "DM",
-      USUBJID = paste0(study, "-", key),
-      SUBJID = key,
-      BRTHDTC = item_value(subject, "IT.DM.BRTHDAT"),
-      AGE = as.integer(age),
-      AGEU = if (is.na(age)) NA_character_ else "YEARS",
-      SEX = item_value(subject, "IT.DM.SEX"),
-      stringsAsFactors = FALSE
-    )
-  }
+odm <- read_csv(
+  "/app/input/odm.csv",
+  col_types = cols(.default = col_character())
 )
-dm <- do.call(rbind, rows)
 
-write.csv(dm, "/app/output/dm.csv", row.names = FALSE, na = "")
+# One row per subject; an item recorded without a value stays missing.
+dm <- odm |>
+  pivot_wider(
+    id_cols = c(StudyOID, SubjectKey),
+    names_from = ItemOID,
+    values_from = Value
+  ) |>
+  transmute(
+    STUDYID = StudyOID,
+    DOMAIN = "DM",
+    USUBJID = paste(StudyOID, SubjectKey, sep = "-"),
+    SUBJID = SubjectKey,
+    BRTHDTC = `IT.DM.BRTHDAT`,
+    AGE = as.integer(`IT.DM.AGE`),
+    AGEU = if_else(is.na(AGE), NA_character_, "YEARS"),
+    SEX = `IT.DM.SEX`
+  )
+
+dir.create("/app/output", showWarnings = FALSE)
+write_csv(dm, "/app/output/dm.csv", na = "")
