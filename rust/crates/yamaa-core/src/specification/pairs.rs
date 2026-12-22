@@ -305,13 +305,10 @@ pub(super) fn visible_fields(
     relations: &binder::Inputs<'_>,
     secondary: &[SecondarySource],
 ) -> Result<DriverFields, BindError> {
-    let schema = item.source_schema(secondary).ok_or(BindError::Internal)?;
+    item.source_schema(secondary).ok_or(BindError::Internal)?;
     let mut fields = Vec::new();
     let mut untyped = Vec::new();
-    for (column, field) in schema.columns().iter().enumerate() {
-        if !item.admits_column(column) {
-            continue;
-        }
+    for (column, field) in item.exposed(secondary) {
         // A derived field of no one type is untyped; a stored field has the
         // kind its input's schema gives it, decided or not, also beside
         // derivations, whose plan gives an undecided one none (#4972).

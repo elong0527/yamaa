@@ -265,6 +265,50 @@
    ]
   },
   {
+   "case": "a_misspelled_relation_whose_columns_leave_the_field_out_has_no_suggestion",
+   "operation": [
+    "check_headers",
+    "build"
+   ],
+   "input": {
+    "files": {
+     "spec.yaml": {
+      "base": "two",
+      "edits": [
+       {
+        "from": "{id: DOSE, dataset: EX, key: {USUBJID: DM.USUBJID}}",
+        "to": "{id: DOSE, dataset: EX, key: {USUBJID: DM.USUBJID}, columns: [USUBJID]}"
+       },
+       {
+        "from": "{name: W, type: str, derivation: DOSE.EXDOSE}",
+        "to": "{name: W, type: str, derivation: DOES.EXDOSE}"
+       },
+       {
+        "from": "derivation: DM.SEX",
+        "to": "derivation: DOSE.USUBJID"
+       }
+      ]
+     },
+     "dm.csv": "USUBJID,SEX\nS1,F\n",
+     "ex.csv": "USUBJID,EXDOSE\nS1,5\n"
+    },
+    "specification": "spec.yaml"
+   },
+   "issues": [
+    {
+     "phase": "validation",
+     "condition": "unknown_field",
+     "rule": "NAME-3",
+     "spec_paths": [
+      "columns.W.derivation.source"
+     ],
+     "context": {
+      "identifier": "DOES.EXDOSE"
+     }
+    }
+   ]
+  },
+  {
    "case": "a_misspelled_relation_that_nothing_else_reads_is_suggested",
    "operation": [
     "check_headers",

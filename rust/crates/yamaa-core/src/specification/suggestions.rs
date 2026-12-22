@@ -37,19 +37,24 @@ impl PreparedSpecification {
     }
 
     pub(super) fn suggest_from(&self, schemas: &InputSchemas, findings: &mut [Diagnostic]) {
+        let relations = self.relations();
+        let reads = findings
+            .iter()
+            .filter_map(|finding| unknown(finding)?.split_once('.'))
+            .collect::<Vec<_>>();
+        let known = if reads.is_empty() {
+            None
+        } else {
+            self.known(schemas, &relations, &reads)
+        };
         for finding in findings {
-            if !finding.shares_condition(C::OutputUnknownReference)
-                || ["suggestion", "hint"]
-                    .iter()
-                    .any(|key| finding.context.contains_key(*key))
-            {
-                continue;
-            }
-            let Some(Json::String(name)) = finding.context.get("identifier") else {
+            let Some(name) = unknown(finding) else {
                 continue;
             };
             let suggestion = match name.split_once('.') {
-                Some((relation, field)) => self.qualified(schemas, relation, field),
+                Some((relation, field)) => known
+                    .as_ref()
+                    .and_then(|known| self.qualified(known, &relations, relation, field)),
                 None => self.unqualified(finding, name),
             };
             if let Some(suggestion) = suggestion {
@@ -60,70 +65,87 @@ impl PreparedSpecification {
         }
     }
 
-    fn qualified(&self, schemas: &InputSchemas, relation: &str, field: &str) -> Option<String> {
-        let relations = self
-            .sources
+    /// Every input and intermediate the specification declares.
+    fn relations(&self) -> Vec<&str> {
+        let unread = self
+            .unread
+            .iter()
+            .filter_map(|declaration| match declaration {
+                Declaration::Input(name) | Declaration::Intermediate(name) => Some(name.as_str()),
+                Declaration::Column(_) | Declaration::RowDerivation { .. } => None,
+            });
+        let intermediates = self.tree.spec().intermediates.iter();
+        self.sources
             .iter()
             .map(|source| source.name.as_str())
-            .chain(
-                self.tree
-                    .spec()
-                    .intermediates
-                    .iter()
-                    .map(|item| item.id.name.as_str()),
-            )
-            .chain(
-                self.unread
-                    .iter()
-                    .filter_map(|declaration| match declaration {
-                        Declaration::Input(name) | Declaration::Intermediate(name) => {
-                            Some(name.as_str())
-                        }
-                        Declaration::Column(_) | Declaration::RowDerivation { .. } => None,
-                    }),
-            )
-            .collect::<Vec<_>>();
-        if relations.contains(&relation) {
-            let (fields, _) = self.fields_of(schemas, relation);
-            let field = nearest_variable(field, fields.iter().map(String::as_str))?;
-            return Some(format!("{relation}.{field}"));
-        }
-        let relation = nearest_variable(relation, relations)?;
-        // The name suggested must be known whole, unless no source says which
-        // fields the relation holds.
-        let (fields, whole) = self.fields_of(schemas, relation);
-        (!whole || fields.iter().any(|known| known == field)).then(|| format!("{relation}.{field}"))
+            .chain(intermediates.map(|item| item.id.name.as_str()))
+            .chain(unread)
+            .collect()
     }
 
-    /// The fields a name qualified by `relation` may read, and whether they
-    /// are all it may read: an input's, or those an intermediate exposes of
-    /// what it reads and derives.
-    fn fields_of(&self, schemas: &InputSchemas, relation: &str) -> (Vec<String>, bool) {
-        let intermediates = &self.tree.spec().intermediates;
-        let mut read = Vec::new();
-        let mut at = relation;
-        // A chain that names one of its own again is refused elsewhere.
-        while let Some(item) = intermediates
+    /// The relations as binding binds them, with each of `reads` whose
+    /// relation is unknown read from the relation nearest it. Binding alone
+    /// says what a name may read, so a suggestion is one that it accepts.
+    fn known(
+        &self,
+        schemas: &InputSchemas,
+        relations: &[&str],
+        reads: &[(&str, &str)],
+    ) -> Option<Known> {
+        let meant = reads
             .iter()
-            .find(|item| item.id.name == at)
-            .filter(|_| read.len() < intermediates.len())
-        {
-            read.push(item);
-            if item.pairs() {
-                break;
-            }
-            at = &item.dataset.name;
-        }
-        let stored = self
-            .sources
-            .iter()
-            .position(|source| source.name == at)
-            .and_then(|index| schemas.schemas().get(index));
-        let stored = match stored {
-            Some(schema) => (schema.names().map(str::to_owned).collect(), schema.closed()),
-            None => (Vec::new(), false),
+            .filter(|(relation, _)| !relations.contains(relation))
+            .filter_map(|&(relation, field)| {
+                Some((
+                    nearest_variable(relation, relations.iter().copied())?,
+                    field,
+                ))
+            })
+            .collect::<Vec<_>>();
+        let schemas = schemas.reading(self, &meant).ok()?;
+        let inputs = binder::Inputs {
+            sources: &self.sources,
+            schemas: schemas.schemas(),
+            driver: self.driver,
         };
-        read.into_iter().rev().fold(stored, exposed)
+        // A fault of an intermediate's own is reported where it is found.
+        let bound = self
+            .rows
+            .bind_intermediates(self, inputs, &mut Vec::new())
+            .ok()?;
+        Some(Known { schemas, bound })
+    }
+
+    fn qualified(
+        &self,
+        known: &Known,
+        relations: &[&str],
+        relation: &str,
+        field: &str,
+    ) -> Option<String> {
+        if relations.contains(&relation) {
+            let field = nearest_variable(field, self.fields(known, relation)?)?;
+            return Some(format!("{relation}.{field}"));
+        }
+        let relation = nearest_variable(relation, relations.iter().copied())?;
+        // The name suggested must be known whole, unless the relation's
+        // fields are not.
+        self.fields(known, relation)
+            .is_none_or(|fields| fields.contains(&field))
+            .then(|| format!("{relation}.{field}"))
+    }
+
+    /// The fields a name qualified by `relation` may read: an input's, or
+    /// those a bound intermediate exposes. None of an intermediate that does
+    /// not bind, or that pruning removed.
+    fn fields<'a>(&self, known: &'a Known, relation: &str) -> Option<Vec<&'a str>> {
+        if let Some(index) = self.sources.iter().position(|item| item.name == relation) {
+            return Some(known.schemas.schemas().get(index)?.names().collect());
+        }
+        let item = self.intermediates.position(relation)?;
+        let item = known.bound.items.get(item)?.as_ref()?;
+        let exposed = item.exposed(&known.bound.secondary);
+        Some(exposed.map(|(_, field)| field.name.as_str()).collect())
     }
 
     /// A bare name is an output column wherever the rule that refuses it says
@@ -178,36 +200,23 @@ impl PreparedSpecification {
     }
 }
 
-/// The fields `item` exposes of the `(fields, whole)` its dataset holds, and
-/// whether they are all it exposes: a `pivot` its listed names alone
-/// (LOOKUP-28), a pair or counted relation its derivations alone (LOOKUP-27,
-/// LOOKUP-29), and any other those of its dataset and its derivations, each
-/// within a declared `columns` list (LOOKUP-11).
-fn exposed(
-    (mut fields, mut whole): (Vec<String>, bool),
-    item: &crate::ast::Intermediate,
-) -> (Vec<String>, bool) {
-    if let Some(pivot) = &item.pivot {
-        let listed = pivot.fields.iter().map(|field| field.name.clone());
-        return (listed.collect(), true);
-    }
-    if item.pairs() {
-        (fields, whole) = (Vec::new(), true);
-    }
-    fields.extend(
-        item.bindings
+/// The inputs' schemas, and the intermediates bound over them.
+struct Known {
+    schemas: InputSchemas,
+    bound: intermediates::Bound,
+}
+
+/// The name a finding does not know, unless it already says what to write.
+fn unknown(finding: &Diagnostic) -> Option<&str> {
+    if !finding.shares_condition(C::OutputUnknownReference)
+        || ["suggestion", "hint"]
             .iter()
-            .map(|binding| binding.name.name.clone()),
-    );
-    if let Some(columns) = &item.columns {
-        let listed = columns.iter().map(|column| &column.name);
-        // A listed field of a dataset whose fields are not known is taken on
-        // trust, as the check takes it.
-        fields = listed
-            .filter(|name| !whole || fields.contains(name))
-            .cloned()
-            .collect();
-        whole = true;
+            .any(|key| finding.context.contains_key(*key))
+    {
+        return None;
     }
-    (fields, whole)
+    match finding.context.get("identifier") {
+        Some(Json::String(name)) => Some(name),
+        _ => None,
+    }
 }
