@@ -1,21 +1,19 @@
 //! The static check with the inputs' headers read: the names and
 //! types of the fields each input's file stores, and none of its records.
 use crate::{
-    decoder::Decoder,
     file_preparation::FileSpecification,
     file_resources::{Error, HeldPort},
-    source_decoding::{header_schema, Error as DecodeError},
+    source_decoding::{header_schema, served_schema, Error as DecodeError},
     specification_diagnostics,
 };
 use yamaa_core::{
     application_issue::{Fault, Step},
-    decoder::Decoder as _,
     diagnostic::Diagnostic,
     limits::Limits,
     resolver::{Failure, Name, Resolver},
     specification::{Checked, SourceDeclaration},
     specification_run::RunError,
-    table::{TableAccess, TableSchema},
+    table::TableSchema,
 };
 
 /// Read the header of each input whose stored fields the specification does
@@ -80,19 +78,12 @@ fn read(
         .source_interpretation(index)
         .expect("admitted source interpretation");
     // A resolver may serve an input as a table it holds rather than bytes.
-    let held = captured.table.as_ref().and_then(|table| {
-        Decoder::<std::convert::Infallible>::default().served_table(
-            source,
-            table.as_ref(),
-            interpretation,
-            None,
-        )
-    });
-    match held {
-        Some(table) => table.map(|table| table.schema().clone()),
-        None => header_schema(source, &captured.bytes, interpretation),
-    }
-    .map_err(|error| refused(&error, source))
+    captured
+        .table
+        .as_ref()
+        .and_then(|table| served_schema(source, table.as_ref(), interpretation))
+        .unwrap_or_else(|| header_schema(source, &captured.bytes, interpretation))
+        .map_err(|error| refused(&error, source))
 }
 
 /// What a run reports of an input its resolver cannot give.
