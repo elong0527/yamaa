@@ -412,6 +412,8 @@ pub struct PreparedSpecification {
     /// The inputs whose stored fields no declaration decides, by position.
     open_inputs: Vec<usize>,
     unverified: Vec<UnverifiedField>,
+    /// The declarations pruning removed, which only a suggestion names.
+    unread: Vec<crate::resolution::Declaration>,
     written_filter_types: Vec<crate::diagnostic::Diagnostic>,
     project_calls: Option<crate::project_calls::ProjectCalls>,
     sources: Vec<SourceDeclaration>,
@@ -966,6 +968,7 @@ impl PreparedSpecification {
             check_expressions: Vec::new(),
             open_inputs: Vec::new(),
             unverified: Vec::new(),
+            unread: Vec::new(),
             written_filter_types: Vec::new(),
             project_calls: project.map(|p| p.calls),
             sources,

@@ -7,6 +7,7 @@ use crate::{
     diagnostic::{ConditionCode as C, Diagnostic},
     json::Value as Json,
     nearest_name::nearest_variable,
+    resolution::Declaration,
 };
 
 impl PreparedSpecification {
@@ -24,6 +25,14 @@ impl PreparedSpecification {
         if let Ok(schemas) = InputSchemas::read(self, stored) {
             self.suggest_from(&schemas, findings);
         }
+    }
+
+    /// Hold the declarations that pruning removed because nothing reads them
+    /// (LAYER-11). A misspelled reference leaves the one it means unread when
+    /// nothing else reads that, so a suggestion may name one.
+    pub fn with_unread(mut self, unread: Vec<Declaration>) -> Self {
+        self.unread = unread;
+        self
     }
 
     pub(super) fn suggest_from(&self, schemas: &InputSchemas, findings: &mut [Diagnostic]) {
@@ -61,6 +70,16 @@ impl PreparedSpecification {
                     .intermediates
                     .iter()
                     .map(|item| item.id.name.as_str()),
+            )
+            .chain(
+                self.unread
+                    .iter()
+                    .filter_map(|declaration| match declaration {
+                        Declaration::Input(name) | Declaration::Intermediate(name) => {
+                            Some(name.as_str())
+                        }
+                        Declaration::Column(_) | Declaration::RowDerivation { .. } => None,
+                    }),
             )
             .collect::<Vec<_>>();
         if relations.contains(&relation) {
@@ -158,6 +177,14 @@ impl PreparedSpecification {
                 .columns()
                 .iter()
                 .map(|column| column.name.as_str())
+                .chain(
+                    self.unread
+                        .iter()
+                        .filter_map(|declaration| match declaration {
+                            Declaration::Column(name) => Some(name.as_str()),
+                            _ => None,
+                        }),
+                )
                 .filter(|column| Some(*column) != own),
         )
         .map(str::to_owned)

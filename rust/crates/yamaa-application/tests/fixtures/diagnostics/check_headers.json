@@ -1,5 +1,5 @@
 {
- "about": "The static check with its inputs' headers read. Each case reads one input DM, of the fields USUBJID and SEX, into the columns ID and V; edits change one name, path or declaration. The names and types a file stores are read from its header alone, so check_headers reports of a read or a types entry what the build reports of it (NAME-3, INPUT-6), with the same suggestion: the one stored field one edit from the name read, none when two are as near or when one name continues the other, as SEX and SEXN do. A misspelled dataset or intermediate is suggested only with a field it holds. An input that cannot be read is reported as the build reports it (FILE-7), ahead of the findings over the inputs that can, which the build, stopping at the missing file, does not reach. A record is never read, so a value that does not parse is the build's to find, and a linked input's fields are its producer's columns (INPUT-10), so its file is not opened and need not exist. Every expected row was derived by hand from the rule cards.",
+ "about": "The static check with its inputs' headers read. Each case reads one input DM, of the fields USUBJID and SEX, into the columns ID and V; edits change one name, path or declaration. The names and types a file stores are read from its header alone, so check_headers reports of a read or a types entry what the build reports of it (NAME-3, INPUT-6), with the same suggestion: the one stored field one edit from the name read, none when two are as near or when one name continues the other, as SEX and SEXN do. A misspelled dataset or intermediate is suggested only with a field it holds. A declaration that only the misspelled name was to read is pruned (LAYER-11), and is suggested all the same. An input that cannot be read is reported as the build reports it (FILE-7), ahead of the findings over the inputs that can, which the build, stopping at the missing file, does not reach. A record is never read, so a value that does not parse is the build's to find, and a linked input's fields are its producer's columns (INPUT-10), so its file is not opened and need not exist. Every expected row was derived by hand from the rule cards.",
  "documents": {
   "one": "yamaa: '1.0'\ntype: spec\ndomain: TEST\nkeys: [ID]\ninput: {DM: dm.csv}\noutput: {path: output.csv, columns: [ID, V]}\ncolumns:\n  - {name: ID, type: str, derivation: DM.USUBJID}\n  - {name: V, type: str, derivation: DM.SEX}\n",
   "two": "yamaa: '1.0'\ntype: spec\ndomain: TEST\nbase: DM\nkeys: [ID]\ninput: {DM: dm.csv, EX: ex.csv}\noutput: {path: output.csv, columns: [ID, V, W]}\nintermediates:\n  - {id: DOSE, dataset: EX, key: {USUBJID: DM.USUBJID}}\ncolumns:\n  - {name: ID, type: str, derivation: DM.USUBJID}\n  - {name: V, type: str, derivation: DM.SEX}\n  - {name: W, type: str, derivation: DOSE.EXDOSE}\n",
@@ -195,8 +195,12 @@
       "base": "two",
       "edits": [
        {
-        "from": "derivation: DOSE.EXDOSE",
-        "to": "derivation: DOES.EXDOSE"
+        "from": "{name: W, type: str, derivation: DOSE.EXDOSE}",
+        "to": "{name: W, type: str, derivation: DOES.EXDOSE}"
+       },
+       {
+        "from": "derivation: DM.SEX",
+        "to": "derivation: DOSE.EXDOSE"
        }
       ]
      },
@@ -232,8 +236,12 @@
       "base": "two",
       "edits": [
        {
-        "from": "derivation: DOSE.EXDOSE",
-        "to": "derivation: DOES.EXDUR"
+        "from": "{name: W, type: str, derivation: DOSE.EXDOSE}",
+        "to": "{name: W, type: str, derivation: DOES.EXDUR}"
+       },
+       {
+        "from": "derivation: DM.SEX",
+        "to": "derivation: DOSE.EXDOSE"
        }
       ]
      },
@@ -252,6 +260,79 @@
      ],
      "context": {
       "identifier": "DOES.EXDUR"
+     }
+    }
+   ]
+  },
+  {
+   "case": "a_misspelled_relation_that_nothing_else_reads_is_suggested",
+   "operation": [
+    "check_headers",
+    "build"
+   ],
+   "input": {
+    "files": {
+     "spec.yaml": {
+      "base": "two",
+      "edits": [
+       {
+        "from": "{name: W, type: str, derivation: DOSE.EXDOSE}",
+        "to": "{name: W, type: str, derivation: DOES.EXDOSE}"
+       }
+      ]
+     },
+     "dm.csv": "USUBJID,SEX\nS1,F\n",
+     "ex.csv": "USUBJID,EXDOSE\nS1,5\n"
+    },
+    "specification": "spec.yaml"
+   },
+   "issues": [
+    {
+     "phase": "validation",
+     "condition": "unknown_field",
+     "rule": "NAME-3",
+     "spec_paths": [
+      "columns.W.derivation.source"
+     ],
+     "context": {
+      "identifier": "DOES.EXDOSE",
+      "suggestion": "DOSE.EXDOSE"
+     }
+    }
+   ]
+  },
+  {
+   "case": "a_misspelled_column_that_nothing_else_reads_is_suggested",
+   "operation": [
+    "check_headers",
+    "build"
+   ],
+   "input": {
+    "files": {
+     "spec.yaml": {
+      "base": "one",
+      "edits": [
+       {
+        "from": "  - {name: V, type: str, derivation: DM.SEX}\n",
+        "to": "  - {name: SEXRAW, type: str, derivation: DM.SEX}\n  - {name: V, type: str, derivation: SEXRWA}\n"
+       }
+      ]
+     },
+     "dm.csv": "USUBJID,SEX\nS1,F\n"
+    },
+    "specification": "spec.yaml"
+   },
+   "issues": [
+    {
+     "phase": "validation",
+     "condition": "unknown_field",
+     "rule": "NAME-3",
+     "spec_paths": [
+      "columns.V.derivation.source"
+     ],
+     "context": {
+      "identifier": "SEXRWA",
+      "suggestion": "SEXRAW"
      }
     }
    ]
