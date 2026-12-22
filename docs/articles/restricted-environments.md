@@ -2,8 +2,7 @@
 
 A machine without internet access, such as a validated server, installs yamaa
 from an internal mirror, an internal PyPI index or a CRAN mirror such as Posit
-Package Manager, or from files carried in, and needs no further network. This
-page covers yamaa 0.6.0 and later releases.
+Package Manager, or from files carried in, and needs no further network.
 
 Once installed, yamaa never reaches the network. It reads and writes local
 files only, since a path in a specification has no URI scheme
@@ -27,10 +26,10 @@ runner: `ubuntu-24.04` is Linux x86_64, `ubuntu-24.04-arm` Linux aarch64,
 | R source package, from the release assets, built with no network | R 4.2.0 or later, Cargo and rustc 1.82 or later, a C compiler and make; on Windows, the Rtools version for your R series (Rtools42 for R 4.2) and Rust's `x86_64-pc-windows-gnu` target | `native-offline-source (<os>, r)` on every platform with R 4.6.1, and `native-cran (<os>, R 4.2.0)`, which builds it with Rust 1.82 behind a proxy that refuses every connection |
 | R binary package, from the release assets | R-release or R-oldrel, today R 4.6 or R 4.5, on Windows x64 or on macOS arm64 from macOS 11; no Rust or Rtools | `native-r-binary-install (<os>, R <version>)` on Windows x64 and macOS arm64 with R 4.6.1 and R 4.5.3 |
 | [Offline Rust toolchain route](#the-offline-rust-toolchain-route), for either source archive on Linux | Linux x86_64 or aarch64, Rust's standalone installer carried in, and what the source archive needs besides Rust | `native-offline-toolchain (<os>, python)` and `native-offline-toolchain (<os>, r)` on both Linux architectures, with Rust 1.82.0 |
-| R from CRAN or a CRAN mirror, from 0.6.0 | R 4.2.0 or later; on Windows and macOS, CRAN's binary package for R-release or R-oldrel; elsewhere, what the R source package needs | CRAN's binary builders, from the release's R source package, on which `native-cran` runs CRAN's incoming checks |
+| R from CRAN or a CRAN mirror | R 4.2.0 or later; on Windows and macOS, CRAN's binary package for R-release or R-oldrel; elsewhere, what the R source package needs | CRAN's binary builders, from the release's R source package, on which `native-cran` runs CRAN's incoming checks |
 | Command-line binary, from the release assets | Linux x86_64 or aarch64, whatever its C library, since the binary is static; Windows x64; or macOS arm64 from macOS 11; no Python, R or Rust | `native-cli-install (<os>, <target>)` on every platform, which unpacks the archive that `native-cli (<os>, <target>)` built and runs `yamaa selftest` and the conformance corpus from it, with no network |
 
-The floors are CPython 3.12 (#3030 D56, confirming D13) and R 4.2.0. A source
+The floors are CPython 3.12 and R 4.2.0. A source
 build needs Rust 1.82, the minimum that the Rust workspace declares; a
 repository check refuses a locked crate that needs a newer Rust.
 The [release notes](https://github.com/elong0527/yamaa/releases/latest) list the supported platforms in full.
@@ -39,8 +38,8 @@ The [release notes](https://github.com/elong0527/yamaa/releases/latest) list the
 
 ### An internal PyPI index
 
-From 0.5.0 on, each release's wheels and Python source archive are on
-[PyPI](https://pypi.org/project/yamaa/). An index that proxies
+Each release's wheels and Python source archive are on
+[PyPI](https://pypi.org/project/yamaa/), except those of 0.6.0 and 0.6.1. An index that proxies
 PyPI, such as an Artifactory PyPI repository, fetches them on the first request and serves them from then on, so pip on the
 restricted machine needs only the index:
 
@@ -58,18 +57,17 @@ you convert its tables to theirs.
 
 ### A CRAN mirror
 
-CRAN receives final releases from 0.6.0 on, never a candidate (#3673 D289),
-except 0.7.0, 0.8.0 and 0.9.0, which are not submitted (#4064 D304, #4251,
-#4844). Once CRAN has published one, a CRAN mirror serves yamaa as it serves any CRAN
+CRAN receives final releases, never a candidate, and publishes one some days
+after its GitHub release. From then on a CRAN mirror serves yamaa as it serves any CRAN
 package: Posit Package Manager's CRAN repository follows CRAN, so
 `install.packages("yamaa")` with the mirror as the repository installs it,
 and a curated repository serves it once an administrator adds it. On Windows and macOS, CRAN provides binary
 packages for R-release and R-oldrel; elsewhere the source package builds with
 no network, as [the next section](#from-files-carried-in) describes.
 
-Before then, for 0.7.0, 0.8.0, 0.9.0 and every candidate, the R packages are release
-assets only:
-add them to a local repository that the mirror hosts, or carry them in.
+Before then, and for 0.7.0, 0.8.0, 0.9.0 and every candidate, which CRAN never
+received, the R packages are release assets only: add them to a local
+repository that the mirror hosts, or carry them in.
 
 ## From files carried in
 
@@ -78,8 +76,7 @@ When no mirror has the version you need, the assets of its
 fallback: the wheels, the Python source archive, the R source package, the R
 binary packages and the command-line archives. The wheels and the Python
 source archive are the files that PyPI serves, a final release's R source
-package is the file that CRAN receives (0.7.0, 0.8.0 and 0.9.0 stay on GitHub), and the R
-binary packages and the
+package is the file that CRAN receives, and the R binary packages and the
 command-line archives are published only there. Download them on a connected
 machine and carry them in; installing them needs no network.
 
@@ -106,7 +103,7 @@ A command-line archive needs no other file and no installer. Unpack the one
 for your platform, whose name ends with its Rust target, such as
 `yamaa-<version>-x86_64-unknown-linux-musl.zip`, and run the `yamaa`
 executable in the directory that it holds, `yamaa.exe` on Windows. The
-binaries are unsigned and not notarized (#3030 D52), so each system stops
+binaries are unsigned and not notarized, so each system stops
 the first run of one that a browser downloaded:
 
 - On macOS, Gatekeeper says Apple could not verify it. Clear the quarantine
@@ -146,7 +143,7 @@ python -m pip install --no-build-isolation --no-index --find-links yamaa-files \
 
 A Linux machine whose packaged Rust is older than 1.82 can still build either
 source archive: carry in Rust's standalone installer and install it with no
-rustup and no network (#3030 D54). Native qualification runs these steps on
+rustup and no network. Native qualification runs these steps on
 Linux x86_64 and aarch64 with Rust 1.82.0, the minimum, which the commands
 name.
 
@@ -154,9 +151,9 @@ name.
     archive for the restricted machine's target, its signature and the Rust
     signing key. From this repository, download the reviewed copy of that key
     that native qualification verifies the installer against,
-    [`tools/ci/keys/rust-key.gpg.ascii`](../../tools/ci/keys/rust-key.gpg.ascii)
-    (#3030 D135), as `yamaa-rust-key.gpg.ascii`, from the tag of the release
-    that you install: `yamaa-v<version>`, such as `yamaa-v0.6.0`, or
+    [`tools/ci/keys/rust-key.gpg.ascii`](../../tools/ci/keys/rust-key.gpg.ascii),
+    as `yamaa-rust-key.gpg.ascii`, from the tag of the release
+    that you install: `yamaa-v<version>`, such as `yamaa-v1.0.0`, or
     `yamaa-v<version>-rc.<N>` for a candidate. The target is
     `x86_64-unknown-linux-gnu` or `aarch64-unknown-linux-gnu`: `uname -m` on
     the restricted machine prints its first part.

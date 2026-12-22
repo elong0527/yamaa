@@ -37,9 +37,9 @@ arrow = ["yamaa-adapters/arrow", "yamaa-application/arrow", "dep:arrow-array", "
 # The forwarded format features above are the only admission edges: without
 # them adapters builds with no physical reader, leaving the CSV route. The
 # application layer forwards the same features to the adapters.
-yamaa-adapters = { version = "=0.9.0", path = "../yamaa-adapters", default-features = false }
-yamaa-application = { version = "=0.9.0", path = "../yamaa-application", default-features = false }
-yamaa-core = { version = "=0.9.0", path = "../yamaa-core" }
+yamaa-adapters = { version = "=1.0.0", path = "../yamaa-adapters", default-features = false }
+yamaa-application = { version = "=1.0.0", path = "../yamaa-application", default-features = false }
+yamaa-core = { version = "=1.0.0", path = "../yamaa-core" }
 # The Arrow form of tables at the hosts' edge (the arrow feature). These edges
 # select no physical reader; format admission stays behind the features above.
 arrow-array = { version = "=55.2.0", default-features = false, features = ["ffi"], optional = true }

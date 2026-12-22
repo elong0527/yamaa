@@ -1,20 +1,22 @@
 ## Update from 0.6.2
 
-This update adds in-memory data-frame inputs, codelist decoding, project
-inheritance and additional Define-XML support, and fixes input handling and
-host error reporting. It also adds calculated history through backward row
-reads, concurrent partition and project execution with a threads argument,
-and compressed Parquet output. The package now runs the command line itself,
-and a time-of-day type, analysis results metadata and further Define-XML
-reproduction are added; the fixed table size limits are removed. The Windows build fixes
-from 0.6.2 are retained, and the specification language remains 1.0.
+This is version 1.0.0, an update of the 0.6.2 on CRAN. The 0.7.0, 0.8.0 and
+0.9.0 releases in between were published on GitHub and PyPI only.
 
-## Submission timing
+- From this version the interface is stable: no later 1.x release breaks it.
+- New since 0.6.2: in-memory data-frame inputs, codelist decoding, project
+  inheritance, calculated history through backward row reads, a time-of-day
+  type, analysis results metadata, further Define-XML support, compressed
+  Parquet output, concurrent execution with a `threads` argument, and the
+  command line as `yamaa_cli()`. The fixed table size limits are removed.
+- One contributor is added to `Authors@R`.
+- The Windows build fixes from 0.6.2 are kept.
 
-The 0.7.0, 0.8.0 and 0.9.0 releases are published on GitHub and PyPI only,
-and are not submitted to CRAN. Before a later release is submitted, the maintainer
-checks its unchanged release source archive with win-builder (R-devel) and
-the macOS builder, and records their results with the release qualification.
+## Before submission
+
+Not yet done for 1.0.0: the maintainer checks the unchanged release source
+archive with win-builder (R-devel) and the macOS builder, and replaces this
+section with their results.
 
 ## Test environments
 

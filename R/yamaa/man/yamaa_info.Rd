@@ -13,8 +13,8 @@ yamaa_info()
 \value{
 A named list, in this order:
 \describe{
-  \item{\code{version}}{The engine version, the same in every host; a release
-    candidate reads like \code{"1.0.0-rc.1"}.}
+  \item{\code{version}}{The engine version, the same in every host, such as
+    \code{"1.0.0"}; a release candidate reads like \code{"1.1.0-rc.1"}.}
   \item{\code{language_versions}}{Every \code{yamaa:} language version the
     engine reads, oldest first.}
   \item{\code{features}}{The optional features the engine was built with,
@@ -26,8 +26,8 @@ A named list, in this order:
   \item{\code{platform}}{The operating system and architecture of the engine,
     such as \code{"linux-x86_64"}.}
 }
-\code{packageVersion("yamaa")} stays the version of the package, which keeps
-\code{1.0.0} while the release candidates carry their own engine version.
+\code{packageVersion("yamaa")} is the version of the package. The two differ
+only for a release candidate, whose package version leaves out its number.
 }
 \examples{
 info <- yamaa_info()

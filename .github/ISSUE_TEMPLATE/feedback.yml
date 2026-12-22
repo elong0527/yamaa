@@ -1,5 +1,5 @@
-name: "0.6 to 0.9 feedback"
-description: "Tried 0.6, 0.7, 0.8 or 0.9? Tell us what worked, what didn't, and where the interface felt wrong before 1.0.0 freezes it."
+name: "Feedback"
+description: "Tried yamaa? Tell us what worked, what didn't, and where the interface felt wrong."
 labels: ["feedback"]
 body:
   - type: markdown
@@ -8,9 +8,10 @@ body:
         Everything here is public: use public fixtures or invented data only.
         Checking yamaa against a private study? Follow
         [Reporting findings from private studies](https://github.com/elong0527/yamaa/blob/main/CONTRIBUTING.md#reporting-findings-from-private-studies)
-        first. yamaa 0.6 to 0.9 are the 1.0 interface, released for you to test
-        before 1.0.0 freezes it, so a name, an argument or a message that
-        felt wrong is worth reporting now. For a crash or wrong output, the
+        first. From 1.0.0 every 1.x release keeps the names, arguments and
+        results that 1.0.0 has, but it can add to them and improve its
+        messages, documentation and lint findings, so what felt wrong is
+        still worth reporting. For a crash or wrong output, the
         bug report form asks for the smallest failing example. Title it
         `<area>: <what you found>`, where the area is rules, schema, engine,
         python, R, cli, benchmark, harbor or docs.
@@ -20,7 +21,7 @@ body:
     attributes:
       label: "What did you try?"
       description: "The task, in plain words: what you were building or checking, and the calls or commands you used."
-      placeholder: "I rewrote our ADSL specification for 0.9 and ran check() and run() on a study's DM and EX extracts."
+      placeholder: "I rewrote our ADSL specification for 1.0 and ran check() and run() on a study's DM and EX extracts."
     validations:
       required: true
 
@@ -44,7 +45,7 @@ body:
       description: 'Paste what `yamaa --version` prints, or what `yamaa.info()` (Python) or `yamaa_info()` (R) returns. Name the commit if you built from a checkout.'
       render: text
       placeholder: |
-        yamaa 0.9.0
+        yamaa 1.0.0
         language versions: 1.0
         features: odm, parquet, readstat, yaml
         host: python
@@ -74,8 +75,8 @@ body:
     id: interface
     attributes:
       label: "Did the interface feel wrong?"
-      description: "A field, verb, argument, condition or message whose name, shape or default surprised you, and what you would expect instead. Until 1.0.0 it can still change; from 1.0.0 it is frozen."
-      placeholder: "The aggregate's `derivations` map reads well, but I kept writing `derive:` as in 0.5.0; a lint hint for the old spelling would have helped."
+      description: "A field, verb, argument, condition or message whose name, shape or default surprised you, and what you would expect instead. A frozen name or default can change only in 2.0; an addition, a message or a lint hint can come in any 1.x release."
+      placeholder: "The aggregate's `derivations` map reads well, but I kept writing `derive:`; a lint hint for that spelling would have helped."
 
   - type: textarea
     id: references

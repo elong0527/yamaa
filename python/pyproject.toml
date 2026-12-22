@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "yamaa"
-version = "0.9.0"
+version = "1.0.0"
 description = "Run yamaa clinical data specifications: SDTM and ADaM datasets and Define-XML, from Python or the yamaa command line (python -m yamaa)"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -38,7 +38,7 @@ keywords = [
 # No License :: classifier: the license expression above is the licence
 # metadata, and PyPI refuses a License :: classifier beside it.
 classifiers = [
-  "Development Status :: 4 - Beta",
+  "Development Status :: 5 - Production/Stable",
   "Intended Audience :: Healthcare Industry",
   "Intended Audience :: Science/Research",
   "Operating System :: MacOS",
@@ -65,7 +65,7 @@ Homepage = "https://elong0527.github.io/yamaa/"
 Documentation = "https://elong0527.github.io/yamaa/"
 Repository = "https://github.com/elong0527/yamaa"
 Issues = "https://github.com/elong0527/yamaa/issues"
-Changelog = "https://github.com/elong0527/yamaa/releases/tag/yamaa-v0.9.0"
+Changelog = "https://github.com/elong0527/yamaa/releases/tag/yamaa-v1.0.0"
 
 [project.optional-dependencies]
 test = [

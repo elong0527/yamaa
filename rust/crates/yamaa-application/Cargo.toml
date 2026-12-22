@@ -27,8 +27,8 @@ odm = ["yamaa-adapters/odm"]
 arrow = ["yamaa-adapters/arrow"]
 
 [dependencies]
-yamaa-adapters = { version = "=0.9.0", path = "../yamaa-adapters", default-features = false }
-yamaa-core = { version = "=0.9.0", path = "../yamaa-core" }
+yamaa-adapters = { version = "=1.0.0", path = "../yamaa-adapters", default-features = false }
+yamaa-core = { version = "=1.0.0", path = "../yamaa-core" }
 # The application measurements' and resolved artifacts' JSON records, at the
 # adapters' releases.
 serde = { version = "1.0.228", features = ["derive"] }

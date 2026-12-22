@@ -23,9 +23,9 @@ extension-module = ["pyo3/extension-module"]
 
 [dependencies]
 # The facade, whose public items the binding calls (rust/interface/README.md).
-yamaa = { version = "=0.9.0", path = "../yamaa" }
+yamaa = { version = "=1.0.0", path = "../yamaa" }
 # The interface handshake, the gate and the handle census.
-yamaa-boundary = { version = "=0.9.0", path = "../yamaa-boundary" }
+yamaa-boundary = { version = "=1.0.0", path = "../yamaa-boundary" }
 # Pickle preserves public table schemas and batches without a Python library.
 arrow-ipc = { version = "=55.2.0", default-features = false }
 # A restored pickle is decoded in place from its bytes (arrow-buffer), and its

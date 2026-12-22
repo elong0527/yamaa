@@ -26,7 +26,7 @@ doc = false
 [dependencies]
 # The facade alone, as every host depends on it (#3030 section 2.10), with its
 # default formats: every shipped binary reads all of them.
-yamaa = { version = "=0.9.0", path = "../yamaa" }
+yamaa = { version = "=1.0.0", path = "../yamaa" }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.191"

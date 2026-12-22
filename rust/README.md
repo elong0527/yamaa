@@ -709,12 +709,11 @@ native dependencies of its own.
   the adapters and core may change in any release without notice; their `pub`
   items are visibility for the workspace, not a public API.
 - All public enums and option/request structs are `#[non_exhaustive]`.
-- Before 1.0.0 the facade is not frozen: a release may add, remove, rename
-  or change the signature of a public item, as 0.9.0 did (#5080), and its
-  notes list each break; `check_interface_stability` enforces nothing while
-  the major is 0. From 1.0.0 its public items are frozen by the
+- The facade's public items are frozen from 1.0.0 by the
   [stability contract](interface/README.md#stability-contract): a minor
   release may add to them, and only a 2.0 release may break them.
+  `check_interface_stability` compares them with the newest release of the
+  same major.
 - A committed API inventory of the facade crate is generated (for example
   with `cargo public-api`) and checked in CI (#2734): a surface change
   without a regenerated, reviewed inventory in the same change fails the
@@ -732,7 +731,7 @@ native dependencies of its own.
 ### Distribution
 
 crates.io receives the facade, the three engine crates behind it, the command
-line and the vendored YAML parser, from 1.0.0 (#5522 D-next). From that
+line and the vendored YAML parser, from 1.0.0 (#5522 D457). From that
 release an embedder depends on the facade there and needs no other
 configuration:
 

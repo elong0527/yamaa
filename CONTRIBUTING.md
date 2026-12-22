@@ -626,7 +626,7 @@ matrix by `tools.validation.check_supported_platforms`.
    ```
 
 5. For a final release from 1.0.0, publish its Rust crates to crates.io
-   with the owner's token (#5522 D-next), from a clean checkout of the
+   with the owner's token (#5522 D457), from a clean checkout of the
    release's tag, with `<version>` the Cargo spelling. `publish` stages the
    crates as crates.io receives them and has Cargo build each from its
    package and upload it; with `--dry-run` it uploads nothing. The upload
@@ -672,8 +672,8 @@ matrix by `tools.validation.check_supported_platforms`.
 6. For a final release that goes to CRAN, check the unchanged
    `yamaa_X.Y.Z.tar.gz` asset on win-builder (R-devel) and the macOS
    builder, record the results in `R/yamaa/cran-comments.md`, and submit it
-   through CRAN's web form. A candidate never goes to CRAN; 0.7.0
-   (#4064 D304), 0.8.0 (#4251) and 0.9.0 (#4844) are not submitted either.
+   through CRAN's web form. A candidate never goes to CRAN. 1.0.0 is
+   submitted (#4064 D463), the first since 0.6.2.
 7. Announce the release once the PyPI check and install workflow pass, and,
    for a release that went to crates.io, once its `cargo install` does.
 
