@@ -407,9 +407,10 @@ fn a_parent_on_another_share_is_refused_rather_than_read_from_the_entry_root() {
             &yamaa_application::file_application::check_located(
                 Some(Language::Python),
                 request(),
+                false,
                 Some(Arc::new(parent_elsewhere(entry, PARENT))),
             )
-            .0,
+            .issues,
             "check",
         );
         let Err(issues) = yamaa_application::resolved_artifact::resolve(
@@ -534,9 +535,10 @@ fn a_malformed_parent_spelling_is_refused_as_written_on_every_route() {
             &yamaa_application::file_application::check_located(
                 Some(Language::Python),
                 request_named("child.yaml"),
+                false,
                 Some(served()),
             )
-            .0,
+            .issues,
             "check through a resolver",
             "/child.yaml",
         );
@@ -671,9 +673,10 @@ fn a_linked_parent_is_refused_at_parent_on_every_route() {
                 &yamaa_application::file_application::check_located(
                     Some(Language::Python),
                     request_named("child.yaml"),
+                    false,
                     Some(served()),
                 )
-                .0,
+                .issues,
                 "base.yaml",
                 "/child.yaml",
                 &route("check"),

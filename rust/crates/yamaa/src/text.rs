@@ -122,6 +122,7 @@ pub(crate) struct Head<'a> {
     pub(crate) status: Status,
     pub(crate) size: Option<String>,
     pub(crate) warnings: usize,
+    pub(crate) unverified: usize,
 }
 
 pub(crate) struct MemberLine {
@@ -145,6 +146,10 @@ pub(crate) fn summary(head: Head<'_>, members: &[MemberLine], issues: &[Diagnost
     let _ = write!(line, ", {}", count(issues.len(), "issue", "issues"));
     if head.warnings > 0 {
         let _ = write!(line, ", {}", count(head.warnings, "warning", "warnings"));
+    }
+    if head.unverified > 0 {
+        let fields = count(head.unverified, "unverified field", "unverified fields");
+        let _ = write!(line, ", {fields}");
     }
     let directory = current_directory();
     Summary {

@@ -50,6 +50,7 @@ mod row_drivers;
 mod row_intermediates;
 mod rows;
 mod self_relations;
+mod suggestions;
 mod verifications;
 pub use report::ReportFinding;
 mod windows;
@@ -389,10 +390,30 @@ impl SourceDeclaration {
         !self.empty_string_present && value.is_empty()
     }
 }
+/// A field a check takes on trust: one it reads or types of an input whose
+/// file alone says what it stores, or, naming no input, a bare name no output
+/// column takes, whose finding depends on what the driver input stores
+/// (NAME-3).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnverifiedField {
+    pub dataset: Option<String>,
+    pub field: String,
+}
+/// What binding over one set of input schemas decides, and what it does not.
+#[derive(Clone, Debug, Default)]
+pub struct Checked {
+    pub diagnostics: Vec<crate::diagnostic::Diagnostic>,
+    pub unverified: Vec<UnverifiedField>,
+}
 /// Private admitted representation: no caller-provided typed plan or binding indices.
 #[derive(Debug)]
 pub struct PreparedSpecification {
     check_expressions: Vec<crate::diagnostic::Diagnostic>,
+    /// The inputs whose stored fields no declaration decides, by position.
+    open_inputs: Vec<usize>,
+    unverified: Vec<UnverifiedField>,
+    /// The declarations pruning removed, which only a suggestion names.
+    unread: Vec<crate::resolution::Declaration>,
     written_filter_types: Vec<crate::diagnostic::Diagnostic>,
     project_calls: Option<crate::project_calls::ProjectCalls>,
     sources: Vec<SourceDeclaration>,
@@ -945,6 +966,9 @@ impl PreparedSpecification {
         let tree = types::Tree::new(tree, project.as_ref());
         Self {
             check_expressions: Vec::new(),
+            open_inputs: Vec::new(),
+            unverified: Vec::new(),
+            unread: Vec::new(),
             written_filter_types: Vec::new(),
             project_calls: project.map(|p| p.calls),
             sources,
@@ -975,26 +999,60 @@ impl PreparedSpecification {
             _ => PrepareError::Internal,
         };
         let declared = InputSchemas::declared(&self).map_err(refusal)?;
-        self.check_expressions = self.decided(&declared).map_err(refusal)?;
+        let checked = self.decided(&declared).map_err(refusal)?;
+        self.check_expressions = checked.diagnostics;
+        self.unverified = checked.unverified;
+        self.open_inputs = declared.open().collect();
         let written = InputSchemas::written(&self).map_err(refusal)?;
-        self.written_filter_types = self.decided(&written).map_err(refusal)?;
+        self.written_filter_types = self.decided(&written).map_err(refusal)?.diagnostics;
         Ok(self)
     }
-    fn decided(
-        &self,
-        schemas: &InputSchemas,
-    ) -> Result<Vec<crate::diagnostic::Diagnostic>, BindError> {
-        let mut diagnostics = Vec::new();
+    fn decided(&self, schemas: &InputSchemas) -> Result<Checked, BindError> {
+        let mut checked = Checked {
+            diagnostics: Vec::new(),
+            unverified: schemas.unverified(&self.sources),
+        };
         for finding in self.bind_findings(schemas)? {
+            let diagnostics = finding
+                .diagnostics(self.source())
+                .ok_or(BindError::Internal)?;
             if !matches!(finding, BindFinding::Withheld(_)) {
-                diagnostics.extend(
-                    finding
-                        .diagnostics(self.source())
-                        .ok_or(BindError::Internal)?,
-                );
+                checked.diagnostics.extend(diagnostics);
+                continue;
+            }
+            for field in diagnostics
+                .iter()
+                .filter_map(|finding| self.withheld_name(finding))
+            {
+                if !checked.unverified.contains(&field) {
+                    checked.unverified.push(field);
+                }
             }
         }
-        Ok(diagnostics)
+        Ok(checked)
+    }
+    /// The name a withheld finding does not know. A read of an intermediate is
+    /// withheld for the intermediate's own finding, which names the cause.
+    fn withheld_name(&self, finding: &crate::diagnostic::Diagnostic) -> Option<UnverifiedField> {
+        use crate::diagnostic::ConditionCode as C;
+        if ![C::OutputUnknownReference, C::OutputUnresolvableReference]
+            .into_iter()
+            .any(|code| finding.shares_condition(code))
+        {
+            return None;
+        }
+        let crate::json::Value::String(name) = finding.context.get("identifier")? else {
+            return None;
+        };
+        let (dataset, field) = match name.split_once('.') {
+            Some((dataset, _)) if self.intermediates.contains(dataset) => return None,
+            Some((dataset, field)) => (Some(dataset.to_owned()), field),
+            None => (None, name.as_str()),
+        };
+        Some(UnverifiedField {
+            dataset,
+            field: field.to_owned(),
+        })
     }
     /// A plan binding builds still holds the filter type faults it defers,
     /// which execution reports before any record is selected.
@@ -1012,24 +1070,54 @@ impl PreparedSpecification {
             Err(error) => Err(error),
         }
     }
-    /// Actual dataset fields and values remain a build-time responsibility.
-    pub fn check_declaration_findings(
-        &self,
-    ) -> impl Iterator<Item = VerificationDeclarationFinding<'_>> {
-        self.check_expressions
-            .iter()
-            .map(VerificationDeclarationFinding::Diagnostic)
-            .chain(self.verification_declaration_findings())
+    /// The static check that reads no input. Actual dataset fields and values
+    /// remain a build-time responsibility.
+    pub fn check_declarations(&self) -> Checked {
+        self.check(&[])
+            .expect("preparation bound the declared schemas")
     }
     pub fn check_declaration_diagnostics(&self) -> Vec<crate::diagnostic::Diagnostic> {
+        self.check_declarations().diagnostics
+    }
+    fn declaration_diagnostics(
+        &self,
+        mut diagnostics: Vec<crate::diagnostic::Diagnostic>,
+    ) -> Vec<crate::diagnostic::Diagnostic> {
         // Output-declaration findings follow the declaration findings, matching
         // build order, so a first issue agrees between `check` and `domain`.
-        let mut diagnostics = self
-            .check_declaration_findings()
-            .map(VerificationDeclarationFinding::diagnostic)
-            .collect::<Vec<_>>();
+        diagnostics.extend(
+            self.verification_declaration_findings()
+                .map(VerificationDeclarationFinding::diagnostic),
+        );
         diagnostics.extend(self.output_findings().iter().map(OutputFinding::diagnostic));
         diagnostics
+    }
+    /// The inputs whose stored fields no declaration decides, by position
+    /// among [`Self::sources`]: every one but an input with a schema link,
+    /// an ODM input and a positional one.
+    pub fn open_inputs(&self) -> &[usize] {
+        &self.open_inputs
+    }
+    /// The static check, over the schemas `stored` holds for the inputs whose
+    /// stored fields were read, in declaration order, and over the
+    /// declarations for any other: the findings, and the fields no source
+    /// verified.
+    pub fn check(&self, stored: &[Option<&TableSchema>]) -> Result<Checked, BindError> {
+        let schemas = InputSchemas::read(self, stored)?;
+        let bound = if stored.iter().all(Option::is_none) {
+            Checked {
+                diagnostics: self.check_expressions.clone(),
+                unverified: self.unverified.clone(),
+            }
+        } else {
+            self.decided(&schemas)?
+        };
+        let mut diagnostics = self.declaration_diagnostics(bound.diagnostics);
+        self.suggest_from(&schemas, &mut diagnostics);
+        Ok(Checked {
+            diagnostics,
+            unverified: bound.unverified,
+        })
     }
     /// The faults written declarations decide, without the `str` that INPUT-5
     /// gives an undeclared field once its input is read.

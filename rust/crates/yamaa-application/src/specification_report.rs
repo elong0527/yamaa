@@ -228,7 +228,7 @@ fn dataset_failure<'a, C, E>(
         return Err(Error::UnsupportedOutcome.into());
     }
     let mut verifications = Vec::new();
-    let diagnostics = match &attempt.result {
+    let mut diagnostics = match &attempt.result {
         Ok(execution) => {
             let Err(error) = &execution.result else {
                 return Err(Error::UnsupportedOutcome.into());
@@ -341,6 +341,12 @@ fn dataset_failure<'a, C, E>(
         }
         _ => return Err(Error::UnsupportedOutcome.into()),
     };
+    let stored = attempt
+        .sources
+        .iter()
+        .map(|source| source.table.as_ref().map(TableAccess::schema))
+        .collect::<Vec<_>>();
+    run.compiled().suggest(&stored, &mut diagnostics);
     let mut report = envelope(run, attempt, id)?;
     if let Ok(execution) = &attempt.result {
         set_handler_counts(&mut report, &execution.handler_counts);

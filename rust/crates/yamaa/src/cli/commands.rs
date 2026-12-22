@@ -24,7 +24,7 @@ use crate::cli::{Functions, Runtime, FINDINGS, SUCCEEDED};
 use crate::{
     CancellationToken, Condition, ContextValue, Diagnostic, Engine, EngineOptions, Failure,
     FileType, HostLanguage, Info, LintFinding, OdmOptions, Partitions, ProgressEvent, ProgressKind,
-    ProjectRun, Run, Status, SubmissionOptions, Summary, Timings,
+    ProjectRun, Run, Status, SubmissionOptions, Summary, Timings, UnverifiedField,
 };
 
 #[derive(Debug, PartialEq, Eq)]
@@ -159,6 +159,22 @@ fn optional(value: Option<&str>) -> ContextValue {
 
 fn issues(diagnostics: &[Diagnostic]) -> ContextValue {
     ContextValue::List(diagnostics.iter().map(Diagnostic::to_value).collect())
+}
+
+/// Each field a check took on trust, an object with the table's columns.
+fn unverified(fields: &[UnverifiedField]) -> ContextValue {
+    ContextValue::List(
+        fields
+            .iter()
+            .map(|field| {
+                object([
+                    ("name", text(&field.name)),
+                    ("dataset", optional(field.dataset.as_deref())),
+                    ("field", text(&field.field)),
+                ])
+            })
+            .collect(),
+    )
 }
 
 fn object<const N: usize>(members: [(&str, ContextValue); N]) -> ContextValue {
@@ -389,22 +405,34 @@ fn check(
     let path = path(call)?;
     let name = flag(call, "--spec")?;
     let parent = flag(call, "--parent")?;
-    let document = document("check", [("path", text(path)), ("spec", optional(name))]);
+    let headers = call.has("--headers");
+    let mut document = document(
+        "check",
+        [
+            ("path", text(path)),
+            ("spec", optional(name)),
+            ("unverified", ContextValue::List(Vec::new())),
+        ],
+    );
     let engine = reporting(call, verbose, runtime, None)?;
     let file_type = match engine.file_type(path) {
         Ok(file_type) => file_type,
         Err(failure) => return Ok(refusal(document, failure)),
     };
     let checked = match (file_type, name, parent) {
-        (FileType::Spec, None, None) => engine.spec(path).cancel_with(token).check(),
-        (FileType::Spec, None, Some(parent)) => {
-            engine.spec(path).cancel_with(token).check_on(parent)
+        (FileType::Spec, None, parent) => {
+            let spec = engine.spec(path).headers(headers).cancel_with(token);
+            match parent {
+                Some(parent) => spec.check_on(parent),
+                None => spec.check(),
+            }
         }
-        (FileType::Project, None, None) => engine.project(path).cancel_with(token).check(),
-        (FileType::Project, Some(name), None) => {
-            match engine.project(path).cancel_with(token).spec(name) {
-                Ok(spec) => spec.check(),
-                Err(failure) => return Ok(refusal(document, failure)),
+        (FileType::Project, name, None) => {
+            let project = engine.project(path).headers(headers).cancel_with(token);
+            match name.map(|name| project.spec(name)) {
+                None => project.check(),
+                Some(Ok(spec)) => spec.check(),
+                Some(Err(failure)) => return Ok(refusal(document, failure)),
             }
         }
         (FileType::Spec, Some(_), _) => {
@@ -418,6 +446,7 @@ fn check(
     Ok(match checked {
         Ok(check) => {
             verbose.timings(&check.timings());
+            document.insert("unverified".into(), unverified(check.unverified_fields()));
             result(
                 document,
                 &check.summary(),

@@ -5,8 +5,8 @@
   .Call(wrap__core_version)
 }
 
-.native_spec_check <- function(specification, project, parent, settings) {
-  .Call(wrap__spec_check, specification, project, parent, settings)
+.native_spec_check <- function(specification, project, parent, headers, settings) {
+  .Call(wrap__spec_check, specification, project, parent, headers, settings)
 }
 
 .native_check_status <- function(handle) {
@@ -15,6 +15,10 @@
 
 .native_check_issues <- function(handle) {
   .Call(wrap__check_issues, handle)
+}
+
+.native_check_unverified <- function(handle) {
+  .Call(wrap__check_unverified, handle)
 }
 
 .native_check_timings <- function(handle) {
@@ -89,8 +93,8 @@
   .Call(wrap__project_names, project, version)
 }
 
-.native_project_check <- function(project, settings) {
-  .Call(wrap__project_check, project, settings)
+.native_project_check <- function(project, headers, settings) {
+  .Call(wrap__project_check, project, headers, settings)
 }
 
 .native_project_run <- function(project, section, plans, settings) {
@@ -252,7 +256,7 @@
 # The interface handshake (rust/interface/README.md): .onLoad sends this
 # request before any other native call, and a refusal stops the load.
 .interface_request <- list(
-  version = 9L,
+  version = 10L,
   required = c("structured_records", "arrow_c_stream", "plan_reuse"),
   optional = c("format_yaml", "format_parquet", "format_readstat", "format_odm")
 )

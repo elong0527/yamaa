@@ -42,6 +42,11 @@ impl CheckedSpecification {
     pub fn compiled(&self) -> &PreparedSpecification {
         &self.compiled
     }
+    /// See [`PreparedSpecification::with_unread`].
+    pub fn with_unread(mut self, unread: Vec<crate::resolution::Declaration>) -> Self {
+        self.compiled = self.compiled.with_unread(unread);
+        self
+    }
     /// Build still defers these findings to their ordered execution checkpoints.
     pub fn check_diagnostics(&self) -> std::vec::Vec<crate::diagnostic::Diagnostic> {
         self.compiled.check_declaration_diagnostics()

@@ -52,6 +52,11 @@ impl CheckedOwnedProject {
     pub fn compiled(&self) -> &PreparedSpecification {
         self.checked.compiled()
     }
+    /// See [`PreparedSpecification::with_unread`].
+    pub fn with_unread(mut self, unread: Vec<crate::resolution::Declaration>) -> Self {
+        self.checked = self.checked.with_unread(unread);
+        self
+    }
     pub fn environment(&self) -> &ExecutionEnvironment {
         &self.environment
     }

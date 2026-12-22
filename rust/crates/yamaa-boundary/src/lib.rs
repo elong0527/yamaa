@@ -30,7 +30,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 /// The boundary version moves with any change to what crosses the boundary
 /// that an older side would misread.
-pub const BOUNDARY_VERSION: u32 = 9;
+pub const BOUNDARY_VERSION: u32 = 10;
 
 pub const CAPABILITIES: [&str; 3] = ["structured_records", "arrow_c_stream", "plan_reuse"];
 

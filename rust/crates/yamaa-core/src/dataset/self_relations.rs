@@ -78,6 +78,17 @@ impl Intermediate {
             IntermediateSource::Pairs(join) => Some(&join.schema),
         }
     }
+    /// The columns a read of the intermediate may name, by position in its
+    /// source schema (LOOKUP-11, LOOKUP-28).
+    pub fn exposed<'a>(
+        &'a self,
+        sources: &'a [SecondarySource],
+    ) -> impl Iterator<Item = (usize, &'a crate::table::Column)> {
+        self.source_schema(sources)
+            .into_iter()
+            .flat_map(|schema| schema.columns().iter().enumerate())
+            .filter(|&(column, _)| self.admits_column(column))
+    }
     pub fn source_column(&self, sources: &[SecondarySource], name: &str) -> Option<usize> {
         self.source_schema(sources)?
             .columns()

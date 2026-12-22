@@ -164,8 +164,10 @@ reads study data:
   and completes a file as it is typed.
 - **Check** reports each problem it can find without data: its condition, the
   rule it breaks, its spec path and a message, and the file, line and column
-  where that path is written. Problems that need the data, such as a column
-  no input has, appear when the specification runs.
+  where that path is written. It counts the input fields it could not verify;
+  with `--headers`, it also reads each input file's field names and types, and
+  reports a field no input has. Problems in the values appear when the
+  specification runs.
 - **Resolve** shows the specification after its layers are composed, and
   where each field came from.
 

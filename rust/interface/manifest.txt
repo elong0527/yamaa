@@ -152,6 +152,9 @@ tables.conditions.columns[3]: rules: list<str>
 tables.conditions.columns[4]: message: optional<str>
 tables.conditions.columns[5]: renamed_from: optional<str>
 tables.conditions.columns[6]: retired_in: optional<str>
+tables.unverified.columns[0]: name: str
+tables.unverified.columns[1]: dataset: optional<str>
+tables.unverified.columns[2]: field: str
 tables.timings.columns[0]: name: str
 tables.timings.columns[1]: phase: str, values progress_phase
 tables.timings.columns[2]: started_ms: float
@@ -185,6 +188,7 @@ cli.commands.check
 cli.commands.check.args[0]: PATH: path
 cli.commands.check.flags.--spec: NAME
 cli.commands.check.flags.--parent: PATH
+cli.commands.check.flags.--headers: flag
 cli.commands.check.flags.--threads: N
 cli.commands.check.flags.--verbose: flag
 cli.commands.check.json_keys.command
@@ -192,6 +196,7 @@ cli.commands.check.json_keys.path
 cli.commands.check.json_keys.spec
 cli.commands.check.json_keys.status
 cli.commands.check.json_keys.issues
+cli.commands.check.json_keys.unverified
 cli.commands.run
 cli.commands.run.args[0]: PATH: path
 cli.commands.run.flags.--spec: NAME
@@ -372,6 +377,7 @@ public.functions.cli.args[0]: arguments: arguments
 public.classes.Check: python yamaa.Check; r yamaa_check
 public.classes.Check.status: property; returns status
 public.classes.Check.issues: property; returns table; table issues; raises refusal
+public.classes.Check.unverified: property; returns table; table unverified; raises refusal
 public.classes.Check.timings: property; returns table; table timings
 public.classes.Check.summary: printing; python __repr__; r print, format; raises refusal
 public.classes.Run: python yamaa.Run; r yamaa_run
@@ -414,6 +420,7 @@ public.classes.Spec.check: method; returns Check; raises refusal
 public.classes.Spec.check.args[0]: parent: optional_path = None
 public.classes.Spec.check.args[1]: progress: progress = None; keyword-only
 public.classes.Spec.check.args[2]: threads: threads = None; keyword-only
+public.classes.Spec.check.args[3]: headers: flag = false; keyword-only
 public.classes.Spec.resolve: method; returns tree; raises refusal
 public.classes.Spec.run: method; returns Run; raises refusal
 public.classes.Spec.run.args[0]: stream: flag = false; keyword-only
@@ -428,6 +435,7 @@ public.classes.Project.names: property; returns names; raises refusal
 public.classes.Project.check: method; returns Check; raises refusal
 public.classes.Project.check.args[0]: progress: progress = None; keyword-only
 public.classes.Project.check.args[1]: threads: threads = None; keyword-only
+public.classes.Project.check.args[2]: headers: flag = false; keyword-only
 public.classes.Project.run: method; returns ProjectRun; raises refusal
 public.classes.Project.run.args[0]: section: optional_text = None
 public.classes.Project.run.args[1]: progress: progress = None; keyword-only
@@ -494,7 +502,8 @@ public.r.exports.yamaa_selftest
 public.r.exports.yamaa_cli
 public.r.s3methods.yamaa_check.names[0]: status
 public.r.s3methods.yamaa_check.names[1]: issues
-public.r.s3methods.yamaa_check.names[2]: timings
+public.r.s3methods.yamaa_check.names[2]: unverified
+public.r.s3methods.yamaa_check.names[3]: timings
 public.r.s3methods.yamaa_check.length
 public.r.s3methods.yamaa_check.print
 public.r.s3methods.yamaa_check.format

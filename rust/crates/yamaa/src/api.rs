@@ -27,6 +27,7 @@ use crate::progress::{Measured, Reporter, Timings};
 use crate::stream::Streamed;
 use crate::table::Table;
 use crate::text::{self, Action, Head, MemberLine, Summary};
+use crate::unverified::{self, UnverifiedField};
 
 /// The status of a result or of one member of it (P-STATUS-1). A warning never
 /// changes it, and `status` describes the operation, not a later save.
@@ -73,16 +74,17 @@ impl Status {
 }
 
 /// The static check of a specification or a project: what is wrong, read
-/// without study data or project code.
+/// without study data or project code, and the input fields it took on trust.
 pub struct Check {
     outcome: Outcome,
     subject: String,
+    unverified: Vec<UnverifiedField>,
 }
 
 impl Check {
     fn of(
         subject: &str,
-        (issues, locator): (Vec<yamaa_core::diagnostic::Diagnostic>, Arc<Locator>),
+        checked: crate::internal::Checked,
         measured: Measured,
         reporter: &Reporter,
     ) -> Self {
@@ -91,7 +93,7 @@ impl Check {
                 members: vec![Member {
                     name: None,
                     identity: None,
-                    work: Work::Checked(issues, locator),
+                    work: Work::Checked(checked.issues, checked.locator),
                     measured: Some(measured),
                 }],
                 issues: progress_failure(reporter, Step::Check),
@@ -99,6 +101,7 @@ impl Check {
                 progress_cause: reporter.cause(),
             },
             subject: subject.to_owned(),
+            unverified: unverified::named(subject, checked.unverified).collect(),
         }
     }
 
@@ -118,6 +121,22 @@ impl Check {
         self.outcome.status()
     }
 
+    /// The input fields the check took on trust, as a table with the
+    /// [`UNVERIFIED_COLUMNS`](crate::UNVERIFIED_COLUMNS): those the
+    /// specification reads or types of each input whose file alone says
+    /// what it stores, by input in declaration order. An input with a
+    /// `schema` link, an ODM XML input and a positional one have none, and
+    /// neither has any input whose header the check read
+    /// ([`SpecRequest::headers`]). They change no status.
+    pub fn unverified(&self) -> Table {
+        unverified::table(&self.unverified)
+    }
+
+    /// The unverified fields as typed records, in the table's order.
+    pub fn unverified_fields(&self) -> &[UnverifiedField] {
+        &self.unverified
+    }
+
     /// The time each specification's preparation took, in the order the
     /// check read them (#3762).
     pub fn timings(&self) -> Timings {
@@ -125,7 +144,8 @@ impl Check {
     }
 
     /// The printed text (D37, P-PRINT-1): `yamaa check of <path>: <status>,
-    /// <n> issues`, naming the path as given, then the first issue.
+    /// <n> issues`, naming the path as given, with `, <n> unverified fields`
+    /// when there are any, then the first issue.
     pub fn summary(&self) -> Summary {
         let head = Head {
             kind: "check",
@@ -133,6 +153,7 @@ impl Check {
             status: self.status(),
             size: None,
             warnings: 0,
+            unverified: self.unverified.len(),
         };
         text::summary(head, &[], &self.diagnostics())
     }
@@ -192,6 +213,7 @@ impl Run {
             status: self.status(),
             size: Some(text::output_size(self.build.dimensions())),
             warnings: self.warnings().len(),
+            unverified: 0,
         };
         text::summary(head, &[], &self.build.report().diagnostics)
     }
@@ -393,6 +415,7 @@ impl Engine {
             engine: self,
             path: Cow::Borrowed(path),
             inputs: BTreeMap::new(),
+            headers: false,
             project: None,
             plans: None,
             token: None,
@@ -406,6 +429,7 @@ impl Engine {
             engine: self,
             path,
             section: None,
+            headers: false,
             plans: None,
             token: None,
         }
@@ -513,6 +537,7 @@ pub struct SpecRequest<'a> {
     engine: &'a Engine,
     path: Cow<'a, str>,
     inputs: BTreeMap<String, crate::InputFrame>,
+    headers: bool,
     project: Option<&'a str>,
     plans: Option<&'a Plans>,
     token: Option<&'a CancellationToken>,
@@ -528,10 +553,24 @@ impl<'a> SpecRequest<'a> {
     /// reused plan retains none of them. An unknown alias fails the run with
     /// `value_not_permitted` at `inputs.<alias>`, before any study input is
     /// read. Reports label an overridden input's path `memory:<alias>`.
-    /// Checks and resolution read metadata alone and ignore these frames.
+    /// Checks, with headers or without, and resolution ignore these frames.
     /// Project runs do not accept overrides.
     pub fn inputs(mut self, inputs: impl IntoIterator<Item = (String, crate::InputFrame)>) -> Self {
         self.inputs = inputs.into_iter().collect();
+        self
+    }
+
+    /// The same request, whose checks read, when `read` says so, the header
+    /// of each input whose stored fields the specification does not decide:
+    /// the names and types of its fields. Each file is read into memory as a
+    /// run reads it, but no record is decoded. A check then reports what a
+    /// run reports of the inputs' fields, such as a field no input stores
+    /// (NAME-3), and of an input that cannot be read, whose fields stay
+    /// unverified. An input with a `schema` link keeps its
+    /// producer's contract (INPUT-10), and an ODM XML input and a positional
+    /// one their own fields, so none of their files is opened.
+    pub fn headers(mut self, read: bool) -> Self {
+        self.headers = read;
         self
     }
 
@@ -590,8 +629,9 @@ impl<'a> SpecRequest<'a> {
         Reporter::new(self.engine.shared().progress.clone())
     }
 
-    /// Check the specification without reading study data or running project
-    /// code, with the project's codelists and functions when the request
+    /// Check the specification without reading study data, beyond the headers
+    /// that [`SpecRequest::headers`] asks for, or running project code, with
+    /// the project's codelists and functions when the request
     /// names a project. Admission and preparation failures are the check's
     /// issues, never a second error channel; only cancellation fails the
     /// call.
@@ -629,6 +669,7 @@ impl<'a> SpecRequest<'a> {
             self.engine.shared(),
             &self.path,
             self.project,
+            self.headers,
             &observed,
             &self.token(),
         )
@@ -660,7 +701,7 @@ impl<'a> SpecRequest<'a> {
             self.engine.shared(),
             &self.path,
             self.project,
-            parent,
+            (parent, self.headers),
             &observed,
             &self.token(),
         )?;
@@ -1012,6 +1053,7 @@ impl ProjectRun {
             status: self.status(),
             size: Some(text::specifications(self.outcome.members.len())),
             warnings: members.iter().map(|member| member.warnings).sum(),
+            unverified: 0,
         };
         text::summary(head, &members, &self.diagnostics())
     }
@@ -1116,6 +1158,7 @@ impl Submission {
             status: self.status(),
             size: Some(text::submission_size(defines, transports)),
             warnings: 0,
+            unverified: 0,
         };
         text::summary(head, &[], &self.diagnostics())
     }
@@ -1183,6 +1226,7 @@ pub struct ProjectRequest<'a> {
     engine: &'a Engine,
     path: &'a str,
     section: Option<&'a str>,
+    headers: bool,
     plans: Option<&'a Plans>,
     token: Option<&'a CancellationToken>,
 }
@@ -1204,6 +1248,18 @@ impl<'a> ProjectRequest<'a> {
     /// otherwise.
     pub fn set_section(mut self, section: Option<&'a str>) -> Self {
         self.section = section;
+        self
+    }
+
+    /// The same request, whose check, and the checks of the specifications
+    /// [`ProjectRequest::spec`] selects, read the headers of the study's
+    /// inputs when `read` says so ([`SpecRequest::headers`]). An input that
+    /// reads a listed specification's artifact has a `schema` link, so a
+    /// project that has saved nothing yet checks with headers too. The check
+    /// of the project reads no header of a specification without that link,
+    /// which a run refuses before it reads any input.
+    pub fn headers(mut self, read: bool) -> Self {
+        self.headers = read;
         self
     }
 
@@ -1271,6 +1327,7 @@ impl<'a> ProjectRequest<'a> {
                 engine: self.engine,
                 path: Cow::Owned(listed.path().to_owned()),
                 inputs: BTreeMap::new(),
+                headers: self.headers,
                 project: Some(self.path),
                 plans: None,
                 token: self.token,
@@ -1378,39 +1435,47 @@ impl<'a> ProjectRequest<'a> {
                 return Ok(Check {
                     outcome: Outcome::refused(issues, locator),
                     subject: project.to_owned(),
+                    unverified: Vec::new(),
                 })
             }
         };
         let reporter = self.reporter();
         let mut members = Vec::with_capacity(read.listed().len());
-        for listed in read.listed() {
+        let mut unverified = Vec::new();
+        for (index, listed) in read.listed().iter().enumerate() {
             if token.is_cancelled() {
                 return Err(self.cancelled());
             }
             if reporter.failed() {
                 break;
             }
-            let (checked, measured) = if listed.failure().is_empty() {
-                let observed = reporter.observe(listed.name().unwrap_or(listed.written()));
+            let (work, measured) = if listed.failure().is_empty() {
+                let name = listed.name().unwrap_or(listed.written());
+                let observed = reporter.observe(name);
                 let checked = crate::internal::run_check(
                     shared,
                     listed.path(),
                     Some(project),
+                    self.headers && read.links_every_producer(index),
                     &observed,
                     &token,
                 )
                 .map_err(|Cancelled| self.cancelled())?;
-                (checked, Some(observed.measured().clone()))
+                unverified.extend(unverified::named(name, checked.unverified));
+                (
+                    Work::Checked(checked.issues, checked.locator),
+                    Some(observed.measured().clone()),
+                )
             } else {
                 (
-                    (listed.failure().to_vec(), Arc::clone(read.locator())),
+                    Work::Checked(listed.failure().to_vec(), Arc::clone(read.locator())),
                     None,
                 )
             };
             members.push(Member {
                 name: listed.name().map(str::to_owned),
                 identity: Some(listed.identity().to_owned()),
-                work: Work::Checked(checked.0, checked.1),
+                work,
                 measured,
             });
         }
@@ -1445,6 +1510,7 @@ impl<'a> ProjectRequest<'a> {
                 progress_cause: reporter.cause(),
             },
             subject: project.to_owned(),
+            unverified,
         })
     }
 

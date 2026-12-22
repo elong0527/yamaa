@@ -334,6 +334,13 @@ impl Project {
         issues
     }
 
+    /// Whether every input of the listing that reads another's artifact links
+    /// it. A run refuses one that does not before it reads any input
+    /// (PROJECT-10), so a check reads no header of it either.
+    pub fn links_every_producer(&self, index: usize) -> bool {
+        self.unlinked(index, &self.scope(None)).is_empty()
+    }
+
     fn unlinked(&self, index: usize, members: &[usize]) -> Vec<Diagnostic> {
         let listed = &self.listed[index];
         let mut issues = Vec::new();

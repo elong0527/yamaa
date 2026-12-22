@@ -5,6 +5,7 @@ extendr_module! {
     fn spec_check;
     fn check_status;
     fn check_issues;
+    fn check_unverified;
     fn check_timings;
     fn check_summary;
     fn spec_summary;

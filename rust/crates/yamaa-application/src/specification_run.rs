@@ -107,9 +107,9 @@ impl PreparedRun {
         };
         match checked {
             Ok(checked) => Ok(Self {
+                checked: checked.with_unread(document.specification().unread().cloned().collect()),
                 document,
                 captured,
-                checked,
             }),
             Err(mut rejection) => {
                 rejection.error = yamaa_core::source_profile_inspection::refine(
@@ -151,6 +151,10 @@ impl PreparedRun {
     }
     pub fn check_diagnostics(&self) -> Vec<yamaa_core::diagnostic::Diagnostic> {
         self.checked.check_diagnostics()
+    }
+    /// The static check that reads no input.
+    pub fn check(&self) -> yamaa_core::specification::Checked {
+        self.compiled().check_declarations()
     }
     pub fn source(&self) -> &SourceDeclaration {
         self.compiled().source()

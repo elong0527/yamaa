@@ -707,6 +707,12 @@ impl Diagnostic {
         self.definition().condition
     }
 
+    /// Whether the finding is of the condition `code` reports, whichever rule
+    /// either names.
+    pub(crate) fn shares_condition(&self, code: ConditionCode) -> bool {
+        self.condition() == code.definition().condition
+    }
+
     pub fn rule(&self) -> Option<&'static str> {
         self.definition().rule
     }

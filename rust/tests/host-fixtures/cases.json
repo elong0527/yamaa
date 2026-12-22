@@ -5568,7 +5568,8 @@
         "check": [
           "issues",
           "status",
-          "timings"
+          "timings",
+          "unverified"
         ],
         "run": [
           "issues",
@@ -5622,7 +5623,8 @@
         "spec.check": [
           "parent",
           "progress",
-          "threads"
+          "threads",
+          "headers"
         ],
         "spec.resolve": [],
         "spec.run": [
@@ -5636,7 +5638,8 @@
         ],
         "project.check": [
           "progress",
-          "threads"
+          "threads",
+          "headers"
         ],
         "project.run": [
           "section",
@@ -5917,6 +5920,7 @@
         "check": [
           "status",
           "issues",
+          "unverified",
           "timings"
         ],
         "run": [
@@ -7749,7 +7753,11 @@
         "adsl.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: ADSL\nkeys: [USUBJID]\ninput:\n  DM: {path: dm.csv, types: {AGE: int}}\noutput: {path: adsl.csv, columns: [USUBJID, AGE]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: DM.USUBJID}\n  - {name: AGE, type: int, label: Age, derivation: DM.AGE}\n",
         "adae.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: ADAE\nkeys: [USUBJID]\ninput:\n  AE: {path: ae.csv, types: {TRTSDT: int}}\noutput: {path: adae.csv, columns: [USUBJID, ASTDY, TRTSDT]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: AE.USUBJID}\n  - {name: ASTDY, type: int, label: Study Day, derivation: \"TRTSDT + 1\"}\n  - {name: TRTSDT, type: int, label: Start, derivation: AE.TRTSDT}\n",
         "adtte.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: ADTTE\nkeys: [USUBJID]\ninput:\n  ADAE: {path: adae.csv, schema: adae.yaml}\noutput: {path: adtte.csv, columns: [USUBJID]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: ADAE.USUBJID}\n",
-        "project.yaml": "yamaa: \"1.0\"\ntype: project\nadam:\n  specs: [adsl.yaml, adae.yaml, adtte.yaml]\n"
+        "misspelled.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: ADSL\nkeys: [USUBJID]\ninput:\n  DM: dm.csv\noutput: {path: out.csv, columns: [USUBJID]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: DM.USUBJD}\n",
+        "unread.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: ADSL\nkeys: [USUBJID]\ninput:\n  DM: {path: missing.csv}\noutput: {path: out.csv, columns: [USUBJID]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: DM.USUBJID}\n",
+        "unlinked.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: ADPC\nkeys: [USUBJID]\ninput:\n  ADSL: adsl.csv\noutput: {path: adpc.csv, columns: [USUBJID]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: ADSL.SUBJECT}\n",
+        "project.yaml": "yamaa: \"1.0\"\ntype: project\nadam:\n  specs: [adsl.yaml, adae.yaml, adtte.yaml]\n",
+        "unlinked-project.yaml": "yamaa: \"1.0\"\ntype: project\nadam:\n  specs: [adsl.yaml, unlinked.yaml]\n"
       },
       "lazy": {
         "spec": {
@@ -7765,6 +7773,7 @@
           ]
         }
       },
+      "unverified_columns": ["name", "dataset", "field"],
       "cases": [
         {
           "name": "check",
@@ -7772,7 +7781,11 @@
           "path": "adsl.yaml",
           "status": "succeeded",
           "lines": [
-            "yamaa check of {path}: succeeded, 0 issues"
+            "yamaa check of {path}: succeeded, 0 issues, 2 unverified fields"
+          ],
+          "unverified": [
+            ["{path}", "DM", "AGE"],
+            ["{path}", "DM", "USUBJID"]
           ]
         },
         {
@@ -7781,8 +7794,12 @@
           "path": "adae.yaml",
           "status": "failed",
           "lines": [
-            "yamaa check of {path}: failed, 1 issue",
+            "yamaa check of {path}: failed, 1 issue, 2 unverified fields",
             "first issue: {root}/adae.yaml:10:48: column ASTDY reads TRTSDT, which is declared after it [forward_reference, COLUMN-5]"
+          ],
+          "unverified": [
+            ["{path}", "AE", "TRTSDT"],
+            ["{path}", "AE", "USUBJID"]
           ]
         },
         {
@@ -7791,8 +7808,89 @@
           "path": "project.yaml",
           "status": "failed",
           "lines": [
+            "yamaa check of {path}: failed, 1 issue, 4 unverified fields",
+            "first issue: {root}/adae.yaml:10:48: column ASTDY reads TRTSDT, which is declared after it [forward_reference, COLUMN-5]"
+          ],
+          "unverified": [
+            ["ADSL", "DM", "AGE"],
+            ["ADSL", "DM", "USUBJID"],
+            ["ADAE", "AE", "TRTSDT"],
+            ["ADAE", "AE", "USUBJID"]
+          ]
+        },
+        {
+          "name": "check of a misspelled field",
+          "call": "check",
+          "path": "misspelled.yaml",
+          "status": "succeeded",
+          "lines": [
+            "yamaa check of {path}: succeeded, 0 issues, 1 unverified field"
+          ],
+          "unverified": [
+            ["{path}", "DM", "USUBJD"]
+          ]
+        },
+        {
+          "name": "check with headers",
+          "call": "check",
+          "path": "adsl.yaml",
+          "headers": true,
+          "status": "succeeded",
+          "lines": [
+            "yamaa check of {path}: succeeded, 0 issues"
+          ],
+          "unverified": []
+        },
+        {
+          "name": "check of a misspelled field with headers",
+          "call": "check",
+          "path": "misspelled.yaml",
+          "headers": true,
+          "status": "failed",
+          "lines": [
+            "yamaa check of {path}: failed, 1 issue",
+            "first issue: {root}/misspelled.yaml:9:48: DM.USUBJD is not a known field or reference at columns.USUBJID.derivation.source (did you mean DM.USUBJID?) [unknown_field, NAME-3]"
+          ],
+          "unverified": []
+        },
+        {
+          "name": "check of a missing input with headers",
+          "call": "check",
+          "path": "unread.yaml",
+          "headers": true,
+          "status": "failed",
+          "lines": [
+            "yamaa check of {path}: failed, 1 issue, 1 unverified field",
+            "first issue: {root}/unread.yaml:6:8: missing.csv does not exist [resource_path_missing, FILE-7]"
+          ],
+          "unverified": [
+            ["{path}", "DM", "USUBJID"]
+          ]
+        },
+        {
+          "name": "project check with headers",
+          "call": "project_check",
+          "path": "project.yaml",
+          "headers": true,
+          "status": "failed",
+          "lines": [
             "yamaa check of {path}: failed, 1 issue",
             "first issue: {root}/adae.yaml:10:48: column ASTDY reads TRTSDT, which is declared after it [forward_reference, COLUMN-5]"
+          ],
+          "unverified": []
+        },
+        {
+          "name": "project check with headers of an input without its link",
+          "call": "project_check",
+          "path": "unlinked-project.yaml",
+          "headers": true,
+          "status": "failed",
+          "lines": [
+            "yamaa check of {path}: failed, 1 issue, 1 unverified field",
+            "first issue: {root}/unlinked.yaml:6:3: input ADSL reads adsl.csv, the artifact of another specification, without a schema link [unlinked_producer, PROJECT-10]"
+          ],
+          "unverified": [
+            ["ADPC", "ADSL", "SUBJECT"]
           ]
         },
         {

@@ -66,6 +66,45 @@ pub(crate) fn decode_frame(
     interpretation: yamaa_core::specification::SourceInterpretation,
     contract: Option<&yamaa_core::producer_contract::Contract>,
 ) -> Result<ColumnTable, Error> {
+    let table = admitted_frame(source, table, interpretation, contract)?;
+    crate::source_ordinal::append(source, empty_string_convention(source, table)?)
+}
+
+/// The fields a run reads of an unlinked input served as `table`, with every
+/// finding [`decode_frame`] makes of them. It converts no text and builds no
+/// ordinal; only a column of another type than declared is asked whether it
+/// holds a value, as a wholly missing one takes the declared type (INPUT-5).
+/// None when `table` is not a table of this engine.
+pub fn served_schema(
+    source: &SourceDeclaration,
+    table: &(dyn std::any::Any + Send + Sync),
+    interpretation: yamaa_core::specification::SourceInterpretation,
+) -> Option<Result<yamaa_core::table::TableSchema, Error>> {
+    use yamaa_core::table::TableAccess;
+    table.downcast_ref::<ColumnTable>().map(|table| {
+        let table = admitted_frame(source, table.clone(), interpretation, None)?;
+        with_ordinal(source, table.schema().clone())
+    })
+}
+
+/// `schema` followed by the ordinal field `source` declares, if any.
+fn with_ordinal(
+    source: &SourceDeclaration,
+    schema: yamaa_core::table::TableSchema,
+) -> Result<yamaa_core::table::TableSchema, Error> {
+    match yamaa_core::source_ordinal::prepare(source, &schema, 0).map_err(Error::Ordinal)? {
+        Some(ordinal) => Ok(ordinal.schema().clone()),
+        None => Ok(schema),
+    }
+}
+
+/// A frame held to its input's declarations, before any value is converted.
+fn admitted_frame(
+    source: &SourceDeclaration,
+    table: ColumnTable,
+    interpretation: yamaa_core::specification::SourceInterpretation,
+    contract: Option<&yamaa_core::producer_contract::Contract>,
+) -> Result<ColumnTable, Error> {
     // A linked artifact's declared types are its producer's contract; compare
     // the whole stored field list before any single declared field.
     if let Some(contract) = contract {
@@ -91,12 +130,11 @@ pub(crate) fn decode_frame(
     let stored = (!odm && contract.is_none())
         .then(|| source.stored_fields(interpretation))
         .flatten();
-    let table = match stored {
-        Some(stored) => held(source, table, &stored)?,
-        None if odm => project_odm(table)?,
-        None => table,
-    };
-    crate::source_ordinal::append(source, empty_string_convention(source, table)?)
+    match stored {
+        Some(stored) => held(source, table, &stored),
+        None if odm => project_odm(table),
+        None => Ok(table),
+    }
 }
 
 fn frame_position(table: &ColumnTable, name: &str) -> Option<usize> {
@@ -665,8 +703,25 @@ pub(crate) fn source_schema(
     interpretation: yamaa_core::specification::SourceInterpretation,
 ) -> Option<yamaa_core::table::TableSchema> {
     use yamaa_core::specification::SourceProfile;
+    matches!(source.profile, SourceProfile::Csv | SourceProfile::Parquet)
+        .then(|| header_schema(source, bytes, interpretation).ok())
+        .flatten()
+}
+
+/// The schema `source`'s held bytes decode to, read from what names and types
+/// its fields and never from a record: a CSV header, a Parquet footer, the
+/// variable list of a SAS file or the `columns` of a Dataset-JSON file. A
+/// finding is one [`decode_source`] reports of the same bytes, unless one in
+/// the records comes first.
+pub fn header_schema(
+    source: &SourceDeclaration,
+    bytes: &[u8],
+    interpretation: yamaa_core::specification::SourceInterpretation,
+) -> Result<yamaa_core::table::TableSchema, Error> {
+    use yamaa_core::specification::SourceProfile;
     use yamaa_core::table::TableAccess;
-    match source.profile {
+    let odm = interpretation == yamaa_core::specification::SourceInterpretation::Odm;
+    let schema = match source.profile {
         // The header alone decodes as the whole source does, to no records,
         // and so do a positional source's skipped lines (CSV-18).
         SourceProfile::Csv => {
@@ -674,24 +729,25 @@ pub(crate) fn source_schema(
                 Some(layout) => &bytes[..csv_source::positional_start(bytes, layout)],
                 None => &bytes[..csv_source::header_end(bytes)],
             };
-            let table = decode_source(source, header, interpretation, None).ok()?;
-            Some(table.schema().clone())
+            return decode_source(source, header, interpretation, None)
+                .map(|table| table.schema().clone());
         }
         SourceProfile::Parquet => {
-            let odm = interpretation == yamaa_core::specification::SourceInterpretation::Odm;
-            let schema = crate::parquet_source::schema(bytes, odm)?;
-            match yamaa_core::source_ordinal::prepare(source, &schema, 0) {
-                Ok(Some(ordinal)) => Some(ordinal.schema().clone()),
-                Ok(None) => Some(schema),
-                Err(_) => None,
-            }
+            crate::parquet_source::schema(bytes, odm).map_err(parquet_error)?
         }
-        SourceProfile::Xport
-        | SourceProfile::Sas7bdat
-        | SourceProfile::OdmXml
-        | SourceProfile::DatasetJson
-        | SourceProfile::DatasetNdjson => None,
-    }
+        SourceProfile::Xport | SourceProfile::Sas7bdat if !odm => {
+            crate::sas_source::schema(bytes, source).map_err(Error::SasSource)?
+        }
+        SourceProfile::DatasetJson | SourceProfile::DatasetNdjson if !odm => {
+            crate::dataset_json_source::schema(bytes, source).map_err(Error::DatasetJsonSource)?
+        }
+        // The fields are the profile's or the ODM interpretation's own.
+        _ => {
+            return decode_source(source, bytes, interpretation, None)
+                .map(|table| table.schema().clone())
+        }
+    };
+    with_ordinal(source, schema)
 }
 
 pub(crate) fn typed_source_error(error: crate::typed_csv::Error) -> Error {
@@ -1040,6 +1096,71 @@ mod frame_tests {
             assert_eq!(present.cell(0, 0).unwrap(), ValueRef::Str(""), "{kind}");
             assert_eq!(present.cell(2, 0).unwrap(), ValueRef::Missing, "{kind}");
         }
+    }
+
+    /// A header check reads of a frame what a run decodes of it: the declared
+    /// type of a wholly missing column, the ordinal field, and the same
+    /// refusals. It builds no ordinal, so a frame that claims more records
+    /// than memory holds still gives its fields.
+    #[test]
+    fn a_served_schema_is_the_decoded_frames_without_building_a_value() {
+        let declared = |types: &[(&str, ColumnType)], ordinal: Option<&str>| SourceDeclaration {
+            types: types
+                .iter()
+                .map(|(name, kind)| ((*name).into(), *kind))
+                .collect(),
+            ordinal: ordinal.map(Into::into),
+            ..source(false)
+        };
+        let text = |value| Arc::new(StringArray::from(vec![value, None])) as ArrayRef;
+        let held = frame(vec![("S", text(Some(""))), ("N", text(None))]);
+        let ordinary = SourceInterpretation::Ordinary;
+        let served = |source: &SourceDeclaration, table: &ColumnTable| {
+            served_schema(source, table, ordinary)
+                .unwrap()
+                .map(|schema| {
+                    let fields = schema.columns().iter();
+                    fields
+                        .map(|field| (field.name.clone(), field.kind))
+                        .collect::<Vec<_>>()
+                })
+                .map_err(|error| format!("{error:?}"))
+        };
+        let of = |fields: &[(&str, ColumnType)]| {
+            Ok(fields
+                .iter()
+                .map(|(name, kind)| (String::from(*name), *kind))
+                .collect::<Vec<_>>())
+        };
+        assert_eq!(
+            served(&declared(&[("N", ColumnType::Int)], Some("ROW")), &held),
+            of(&[
+                ("S", ColumnType::Str),
+                ("N", ColumnType::Int),
+                ("ROW", ColumnType::Int),
+            ]),
+            "a wholly missing column and an ordinal"
+        );
+        for (label, source) in [
+            ("mistyped", declared(&[("S", ColumnType::Int)], None)),
+            ("absent", declared(&[("T", ColumnType::Int)], None)),
+            ("collision", declared(&[], Some("S"))),
+        ] {
+            let refused = decode_frame(&source, held.clone(), ordinary, None).unwrap_err();
+            assert_eq!(
+                served(&source, &held),
+                Err(format!("{refused:?}")),
+                "{label}"
+            );
+        }
+        let schema = yamaa_core::table::TableSchema::new(vec![]).unwrap();
+        let claimed = ColumnTable::new(schema, vec![], usize::MAX / 2).unwrap();
+        let source = declared(&[], Some("ROW"));
+        assert!(matches!(
+            decode_frame(&source, claimed.clone(), ordinary, None),
+            Err(Error::Allocation { .. })
+        ));
+        assert_eq!(served(&source, &claimed), of(&[("ROW", ColumnType::Int)]));
     }
 
     /// An `odm` read binds the eleven fields by name, ignoring ASCII case

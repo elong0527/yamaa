@@ -88,7 +88,11 @@ class RenderingTests(unittest.TestCase):
             "        return self._native.save()\n",
             '            self._native.member_issues(\n                _text(name, "name")\n            )  # raises',
             "        return MemberRun(self._native, name)",
-            "        return Check(_native._project_check(self._path, (progress, threads)))",
+            "        return Check(\n"
+            "            _native._project_check(\n"
+            '                self._path, _flag(headers, "headers"), (progress, threads)\n'
+            "            )\n"
+            "        )",
             "class Spec(_Lazy):",
             "    def __init__(self, path, project=None):",
             "    def __init__(self, native, name: str):",
@@ -342,6 +346,7 @@ class RenderingTests(unittest.TestCase):
             '    .optional_text(archive_member, "archive_member"),\n',
             '.reply(.native_lint(.paths(paths, "paths"), .flag(fix, "fix")))',
             '      .optional_path(parent, "parent"),\n'
+            '      .flag(headers, "headers"),\n'
             '      list(.version(), .capabilities(), .progress(progress, "progress"), threads)\n',
             '    .spec(.text(.reply(.native_project_spec(path, .text(name, "name"), '
             '.version())), "path"), path)\n',
@@ -442,7 +447,11 @@ class RenderingTests(unittest.TestCase):
         self.assertIn(
             "return Check(\n"
             "            _native._spec_check(\n"
-            "                self._path, self._project, _optional_fspath(parent), (progress, threads)\n"
+            "                self._path,\n"
+            "                self._project,\n"
+            "                _optional_fspath(parent),\n"
+            '                _flag(headers, "headers"),\n'
+            "                (progress, threads),\n"
             "            )\n"
             "        )",
             text,
@@ -797,7 +806,8 @@ class ValidationTests(unittest.TestCase):
             (
                 "nothing fills the Python setting threads",
                 lambda d: member(d, "Project", "check").update(
-                    args={"progress": "progress = None"}, keyword_only=["progress"]
+                    args={"progress": "progress = None", "headers": "flag = false"},
+                    keyword_only=["progress", "headers"],
                 ),
             ),
         ]
@@ -834,6 +844,7 @@ class ValidationTests(unittest.TestCase):
                         "parent": "optional_path = None",
                         "progress": "progress = None",
                         "threads": "threads = None",
+                        "headers": "flag = false",
                     },
                     keyword_only=[],
                 ),
@@ -874,7 +885,8 @@ class ManifestTests(unittest.TestCase):
             "public.r.s3methods.yamaa_spec.format",
             "public.classes.ProjectRun.length: protocol; python __len__",
             "public.r.s3methods.yamaa_check.names[0]: status",
-            "public.r.s3methods.yamaa_check.names[2]: timings",
+            "public.r.s3methods.yamaa_check.names[2]: unverified",
+            "public.r.s3methods.yamaa_check.names[3]: timings",
             "public.errors.refusal: python yamaa.Error(Exception); "
             "r yamaa_error, error, condition",
             "public.errors.refusal.python.attributes.paths: paths_written",

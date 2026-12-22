@@ -55,7 +55,7 @@ yamaa_spec(path)
 \value{
 An object with three methods:
 \describe{
-  \item{\code{$check(parent = NULL)}}{A check: \code{$status} is
+  \item{\code{$check(parent = NULL, headers = FALSE)}}{A check: \code{$status} is
     \code{"failed"} when the check found a problem, and \code{"succeeded"}
     otherwise, and the \code{$issues} data frame lists the problems found
     without reading study data or running project code. With \code{parent},
@@ -64,7 +64,13 @@ An object with three methods:
     that names \code{parent} as its \code{parent}, includes the fragment and
     writes nothing else; a specification that declares \code{parent} or
     \code{include} is no fragment, and the call fails with a
-    \code{yamaa_error} condition.}
+    \code{yamaa_error} condition. The \code{$unverified} data frame lists,
+    by \code{name}, \code{dataset} and \code{field}, each input field the
+    specification reads that the check could not verify, because the
+    specification does not say which fields the input stores; such a field is
+    no problem and leaves \code{$status} unchanged. \code{headers = TRUE}
+    reads the field names and types from the header of each such input, and no
+    record, and reports what a run would report from them.}
   \item{\code{$resolve()}}{The specification after its layers are composed, as
     a named list.}
   \item{\code{$run()}}{A run: \code{$status} is \code{"succeeded"} when the run
@@ -122,7 +128,8 @@ same words that Python and the command line print, and \code{print()} writes
 them and returns the object invisibly. A specification prints
 \code{yamaa spec <path>}, with the path as given and its \code{~} expanded,
 since it has read nothing.
-A check prints \code{yamaa check of <path>: <status>, <n> issues}, and a run
+A check prints \code{yamaa check of <path>: <status>, <n> issues}, with
+\code{, <n> unverified fields} when there are any, and a run
 \code{yamaa run of <dataset>: <status>, <size>, <n> issues}, where the size
 is \code{<r> rows x <c> columns} or \code{no output}; either then prints its
 first issue on a line of its own.

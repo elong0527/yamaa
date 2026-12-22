@@ -287,6 +287,11 @@ impl PreparedSpecification {
     pub fn pruned(&self) -> &[PrunedValue] {
         &self.pruned
     }
+    /// The declarations the resolved specification prunes because nothing
+    /// reads them (LAYER-11).
+    pub fn unread(&self) -> impl Iterator<Item = &yamaa_core::resolution::Declaration> {
+        self.resolved.pruned.iter().map(|value| &value.declaration)
+    }
     /// Lower `materialized`, the resolved specification with each dictionary
     /// file's admitted content in place of its path: binding reads the
     /// dictionary's entries as it reads an inline one. Each node keeps the

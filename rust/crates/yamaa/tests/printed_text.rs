@@ -137,7 +137,7 @@ fn a_check_prints_the_path_as_given_and_no_size() {
     assert_eq!(
         check.summary().to_string(),
         format!(
-            "yamaa check of {given}: failed, 1 issue\nfirst issue: {}",
+            "yamaa check of {given}: failed, 1 issue, 2 unverified fields\nfirst issue: {}",
             forward(&study)
         )
     );
@@ -149,7 +149,7 @@ fn a_check_prints_the_path_as_given_and_no_size() {
     assert_eq!(
         check.summary().to_string(),
         format!(
-            "yamaa check of {}: succeeded, 0 issues",
+            "yamaa check of {}: succeeded, 0 issues, 2 unverified fields",
             study.path("adam/adsl.yaml")
         )
     );
@@ -162,7 +162,7 @@ fn a_check_prints_the_path_as_given_and_no_size() {
     assert_eq!(
         check.summary().to_string(),
         format!(
-            "yamaa check of {project}: failed, 1 issue\nfirst issue: {}",
+            "yamaa check of {project}: failed, 1 issue, 4 unverified fields\nfirst issue: {}",
             forward(&study)
         )
     );

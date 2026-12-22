@@ -59,7 +59,7 @@ the held bytes.
 | schema | The five file types, each JSON Schema's dialect, title and `$ref`, the canonical order of its top-level keys, and two refusals with their error text and issue rows |
 | info | The engine information's fields in order, the host vocabulary, and a shipped build's language versions and features |
 | conditions | The condition catalogue's seven columns, every condition it names in name order, and one authored row of each shape: rules in card order, a condition whose issues cite no rule, and the four renames and seven retirements of 0.6.0 |
-| printing | A study's files, and the status and printed lines of each result: a check, a failed check, a project check, a run, a failed run, a project run and each of its members, a submission, and a lazy specification and project; `{path}` stands for the path the test gave and `{root}` for its study directory, with forward slashes |
+| printing | A study's files, and the status, printed lines and unverified fields of each check, and the status and printed lines of each other result: a check, a failed check, a check that reads its inputs' headers, a project check, a run, a failed run, a project run and each of its members, a submission, and a lazy specification and project; `{path}` stands for the path the test gave and `{root}` for its study directory, with forward slashes |
 | issue-locations | One case for each rule of P-ISSUE-1 (`docs/design/interface-1.0/api.md` at tag `yamaa-v0.6.2`, "Issue locations"), for a refusal at the `parent` or `include` entry of a layer above the entry, which is located in that layer (D181), and for a missing field of a producing specification that a `schema` link or a `copy` entry reads, which is located in that producer although the consumer writes the same field (INPUT-10, #5199): the files a case writes, its call, and its first issue's condition, first spec path, file, line and column, counted by hand in those files |
 | include-fragments | One study whose entries compose a parent chain and an `include` list (LAYER-1 to LAYER-4): the files it writes, each check case's entry and complete issue rows, each parent case's fragment, given parent and child, whose two checks return its rows, each refused parent's error text and rows (#3694), and the resolve case's layers, `parent` and `include` resources, resolved columns, the whole origin of each named value, with its layer and the start and end coordinates where that layer wrote it, and the fields the resolved specification never holds; `{root}` stands for the study's directory, `{path}` in an error text for the path the test gave and `{parent}` for the parent it gave |
 | project-parity | Project cases with their complete expected issue rows: the files a case writes, its call (a project check, a member of a project run, a specification the project names, or a submission) and every issue row, or under `calls` each of several calls on those files with its rows; rows and files that depend on the host language are given by language, `{root}` stands for the case's directory and `{version}` for the installed yamaa version |
@@ -274,6 +274,10 @@ ADTTE's at its `schema` key. The study lies outside the current directory, so
 the location names its file by its absolute path, which `{root}` stands for
 with forward slashes. Every status comes from the `selftest` family's
 vocabulary.
+A check's `unverified` rows are the fields its specification reads of its CSV
+inputs, listed by hand in name order; with `headers` they are those of an
+input that cannot be read. `misspelled.yaml` reads `DM.USUBJD`, which `dm.csv`
+does not store, and `unread.yaml` reads a file the study does not have.
 
 `interface` pairs the installed Python and R interface and handle lifetime
 suites, and `yamaa-boundary`'s handshake and census families read it too. Its
