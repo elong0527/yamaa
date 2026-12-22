@@ -376,6 +376,12 @@ pub enum PreparedCell {
 /// The output column a handler path belongs to, the row written `rows.<id>` or
 /// `rows['<id>']` (P-CLR-2).
 pub fn handler_target(path: &str) -> Option<&str> {
+    column_field(path).map(|(column, _)| column)
+}
+
+/// The output column a path belongs to, and what the path writes after its
+/// name.
+pub(crate) fn column_field(path: &str) -> Option<(&str, &str)> {
     let rest = if let Some(rest) = path.strip_prefix("columns.") {
         rest
     } else {
@@ -384,8 +390,8 @@ pub fn handler_target(path: &str) -> Option<&str> {
             .1
             .strip_prefix(".derivations.")?
     };
-    let name = rest.split(['.', '[']).next()?;
-    (!name.is_empty()).then_some(name)
+    let (name, field) = rest.split_at(rest.find(['.', '[']).unwrap_or(rest.len()));
+    (!name.is_empty()).then_some((name, field))
 }
 
 /// The condition the operation that declares a counted handler raises when the
