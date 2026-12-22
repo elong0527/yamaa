@@ -36,5 +36,6 @@ rows:
     filter: "SUBJ_USUBJID IS NULL AND DEATH.SCRNFAIL = 'N'"
 ```
 
-Do not remove the check to make the run pass: without it the run succeeds
-and the death is in no output.
+Do not remove the check to make the run pass: the output would then hold a
+subject who is not enrolled. Without the rows of `unmatched_deaths` as well,
+the run succeeds and the death is in no output.

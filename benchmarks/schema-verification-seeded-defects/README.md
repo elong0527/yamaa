@@ -40,6 +40,6 @@ failed (`KEYS`) and the remaining facts (`DETAILS`).
 
 **Note:** none of these checks runs unless the specification states it:
 without them the same run succeeds in silence and publishes a negative
-duration. Each is a warning here, so one run lists every defect; as an error,
-the default, the first one stops the run. A missing date breaks no check, and
-`not_missing` on `AESEQ` shows a check that held.
+duration. The five above are warnings here, so one run lists every defect; as
+an error, the default, the first one stops the run. A missing date breaks no
+check, and `not_missing` on `AESEQ`, an error, shows a check that held.

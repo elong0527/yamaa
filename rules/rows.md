@@ -341,9 +341,9 @@ The base driver is the declared `base`, or the single declared dataset when
 `base` is omitted. Unlike an ungrouped row template's `filter`
 ([ROW-3](#row-3)), a root `filter` reads only the base driver's fields. Like
 any row template filter, it states which rows the artifact carries, never which
-input the column derivations read. A value that both the filter and the
-derivations read, such as a data cutoff date, is therefore an internal column
-that a row template's `filter` reads, as `schema-rows-cutoff-date` writes it.
-Explicit row templates and the lifted filter
+input the column derivations read. A constant that the specification states,
+such as a data cutoff date, can therefore be written once for both only as an
+internal column that a row template's `filter` reads, as in
+`schema-rows-cutoff-date`. Explicit row templates and the lifted filter
 cannot both drive row construction: a root `filter` with `rows` fails as
 `conflicting_row_construction`.

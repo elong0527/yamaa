@@ -27,8 +27,9 @@ output:
     - ADURN
   report: adae-checks.csv
 
-# Each check below is a warning, so one run reports every defect it finds.
-# Written without `severity`, the first violated check stops the run.
+# The five checks of the seeded defects are warnings, so one run reports them
+# all. The check on AESEQ states no `severity`, so it is an error: were it
+# violated, it would stop the run.
 columns:
   - name: STUDYID
     type: str
