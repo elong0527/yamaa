@@ -130,10 +130,6 @@ def _attr_markers(attrs):
     for attr in attrs:
         if attr == "#[non_exhaustive]":
             markers.append("[non_exhaustive]")
-        elif attr.startswith("#[derive(") and attr.endswith("]"):
-            inner = attr[len("#[derive(") : -2]
-            names = sorted(part.strip() for part in inner.split(",") if part.strip())
-            markers.append("[derive(" + ", ".join(names) + ")]")
         elif attr.startswith("#[cfg(") and attr.endswith("]"):
             markers.append("[" + attr[2:-1] + "]")
     return sorted(markers)
@@ -142,6 +138,24 @@ def _attr_markers(attrs):
 def _markers_suffix(attrs):
     markers = _attr_markers(attrs)
     return (" " + " ".join(markers)) if markers else ""
+
+
+def _derive_lines(path, attrs):
+    """One line per trait an item derives, so that deriving another trait in a
+    later release adds a line and changes none."""
+    names = sorted(
+        name.strip()
+        for attr in attrs
+        if attr.startswith("#[derive(") and attr.endswith("]")
+        for name in attr[len("#[derive(") : -2].split(",")
+        if name.strip()
+    )
+    return [f"{path}: derive {name}{_markers_suffix(_gates(attrs))}" for name in names]
+
+
+def _gates(attrs):
+    """The feature gates among an item's attributes, which its derives share."""
+    return [attr for attr in attrs if attr.startswith("#[cfg(")]
 
 
 def _item_end(text, start, semi_only):
@@ -444,6 +458,7 @@ def _parse_pub_item(modpath, attrs, body, entries, state):
         head, kind, tail = _head_split(body)
         name = re.match(r"pub\s+struct\s+(\w+)", head).group(1)
         entries.append(f"{_path(modpath + (name,))}: {_decl(head)}{suffix}")
+        entries += _derive_lines(_path(modpath + (name,)), attrs)
         if kind == "{":
             for field in _split_top(tail[1:-1], ","):
                 _parse_field(modpath + (name,), field, entries)
@@ -462,6 +477,7 @@ def _parse_pub_item(modpath, attrs, body, entries, state):
             raise ValueError(f"unrecognised enum item: {body[:80]!r}")
         name = re.match(r"pub\s+enum\s+(\w+)", head).group(1)
         entries.append(f"{_path(modpath + (name,))}: {_decl(head)}{suffix}")
+        entries += _derive_lines(_path(modpath + (name,)), attrs)
         for variant in _split_top(tail[1:-1], ","):
             vattrs, rest = _peel_attrs(variant)
             rest = rest.strip()
