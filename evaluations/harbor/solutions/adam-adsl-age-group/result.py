@@ -13,7 +13,7 @@ OUTPUT_CSV = "/app/output/adsl.csv"
 def age_group(age_text):
     """Return (AGEGR1, AGEGR1N) for a raw AGE cell."""
     if age_text is None or age_text.strip() == "":
-        return "Missing", ""
+        return "", ""
     age = float(age_text)
     if age < 18:
         return "<18", "1"
