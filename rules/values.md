@@ -110,7 +110,7 @@ derivations are checked. `unconvertible` exempts the result type, and a
 result always missing converts to every type.
 
 Fails: `conversion_failed`.
-Evidence: `negative-study-day-date-column`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::a_row_number_is_refused_for_a_datetime_column`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::an_integer_literal_is_refused_for_a_date_column`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::a_boolean_literal_is_refused_for_a_text_column`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::a_date_literal_written_as_a_handler_constant_is_refused_with_its_text`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::a_case_result_returns_its_handler_constant_as_written`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::a_typed_intermediate_derivation_returns_its_handler_constant_as_written`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::a_handler_constant_that_parses_as_a_date_is_admitted`, `rust/crates/yamaa-application/tests/fixtures/original_mapping_cut.json`, `rust/crates/yamaa-application/tests/fixtures/column_literals.json`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/scalar_operations.json::row_boolean_is_refused_at_validation_and_refuses_every_save_false`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/scalar_operations.json::row_boolean_is_refused_at_validation_and_refuses_every_save_true`.
+Evidence: `negative-study-day-date-column`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::a_row_number_is_refused_for_a_datetime_column`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::an_integer_literal_is_refused_for_a_date_column`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::a_boolean_literal_is_refused_for_a_text_column`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::a_date_literal_written_as_a_handler_constant_is_refused_with_its_text`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::a_case_result_returns_its_handler_constant_as_written`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::a_typed_intermediate_derivation_returns_its_handler_constant_as_written`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::a_handler_constant_that_parses_as_a_date_is_admitted`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::a_literal_that_is_a_case_result_is_left_to_the_run`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/result_types.json::an_intermediates_absent_value_is_left_to_the_run`, `rust/crates/yamaa-application/tests/fixtures/original_mapping_cut.json`, `rust/crates/yamaa-application/tests/fixtures/column_literals.json`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/scalar_operations.json::row_boolean_is_refused_at_validation_and_refuses_every_save_false`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/scalar_operations.json::row_boolean_is_refused_at_validation_and_refuses_every_save_true`.
 
 The failure names the column whose lifecycle cannot complete, as a
 conversion failure does, or the typed intermediate derivation or aggregate
@@ -123,21 +123,24 @@ refused. `yamaa check` reports the refusal wherever the declared types
 establish it; a result type taken from an undeclared stored field is known
 only once binding captures the field.
 
-A constant returned as written is a value field the derivation's result can
-be without any operation applied to it: a `case` result, `first_available`'s
+A constant returned as written is a value field of the derivation that its
+result can be without any operation applied to it: `first_available`'s
 `missing`, a `flag`'s `true_value`, `false_value` and `missing`, a
 `source.absent`, and the `missing`, `unmapped`, `no_match` and `invalid`
 handlers of a scalar operation such as `mapping`, `cut` or `str_extract`
-([COLUMN-10](columns.md#column-10)). Each
-is judged by the conversion of [VALUE-3](#value-3) whether or not a record
-ever reaches it, and the refusal names the constant's own path, reporting
-`from`, `to` and `value`. An `unconvertible` literal is judged alone, as it
+([COLUMN-10](columns.md#column-10)), written there or inside a `case` result.
+Each is judged by the conversion of [VALUE-3](#value-3) whether or not a
+record ever reaches it, and the refusal names the constant's own path,
+reporting `from`, `to` and `value`. An `unconvertible` literal is judged alone, as it
 replaces whatever the expression gave. Text that is a temporal literal of
 the grammar ([FORMULA-3](formulas.md#formula-3)), such as `DATE '1900-01-01'`,
 also reports a `hint` naming the text the value field takes instead,
 `'1900-01-01'`, as a value field holds the constant itself. A mapping
-dictionary's values, a constant an operation consumes, and a text literal
-written as the whole expression are left to the conversion of each record.
+dictionary's values, a constant an operation consumes, and a literal written
+as an expression, a `case` result included, are left to the conversion of each
+record. So is a named intermediate's `absent`: every column that reads the
+intermediate shares it, and a column whose type it does not convert to may
+read the intermediate only where a record is found.
 
 ## Missing values
 

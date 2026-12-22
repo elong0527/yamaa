@@ -31,6 +31,8 @@ columns:
     label: Age Units
     derivation: DM.AGEU
 
+  # A missing age belongs to no group, so AGEGR1 stays empty, as AGEGR1N
+  # does; a summary table adds its own Missing row.
   - name: AGEGR1
     type: str
     label: Pooled Age Group 1
@@ -42,7 +44,6 @@ columns:
           then: "'18-64'"
         - when: "AGE > 64"
           then: "'>64'"
-        - otherwise: "'Missing'"
 
   - name: AGEGR1N
     type: int
