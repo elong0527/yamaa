@@ -358,8 +358,12 @@ pub enum SpecificationError<E> {
 
 #[derive(Debug)]
 pub enum ProducerFailure<E> {
-    /// Findings at the link, `input.<dataset>.schema`.
-    Findings(Vec<yamaa_core::diagnostic::Diagnostic>),
+    /// Findings at the link, `input.<dataset>.schema`, which the layer
+    /// `declaring` wrote.
+    Findings {
+        declaring: String,
+        findings: Vec<yamaa_core::diagnostic::Diagnostic>,
+    },
     Preparation {
         field: String,
         producer: String,
@@ -728,11 +732,15 @@ fn read_producer<P: Resolver>(
 ) -> Result<yamaa_core::producer_contract::Contract, ProducerFailure<P::Error>> {
     use yamaa_core::producer_contract::{self as contract, Error as Invalid};
     let field = format!("input.{dataset}.schema");
+    let at_link = |findings| ProducerFailure::Findings {
+        declaring: declaring.identity.clone(),
+        findings,
+    };
     let failed = |port: &P, name: Name<'_>, error: P::Error| match port
         .failure(name, &error)
         .and_then(resolver::Failure::resource)
     {
-        Some(failure) => ProducerFailure::Findings(vec![failure.field_diagnostic(&field, written)]),
+        Some(failure) => at_link(vec![failure.field_diagnostic(&field, written)]),
         None => ProducerFailure::Host(error),
     };
     let name = Name::Written {
@@ -756,7 +764,7 @@ fn read_producer<P: Resolver>(
         .chain(layers.iter().map(|layer| layer.identity.clone()))
         .collect::<Vec<_>>();
     if let Some(entered) = resolving.iter().position(|id| *id == source.identity) {
-        return Err(ProducerFailure::Findings(vec![
+        return Err(at_link(vec![
             if resolving[own..].contains(&source.identity) {
                 contract::self_reference(dataset)
             } else {
@@ -790,7 +798,7 @@ fn read_producer<P: Resolver>(
             &decoded.document,
             yamaa_core::language::LANGUAGE_VERSION,
         ) {
-            return Err(ProducerFailure::Findings(vec![refused]));
+            return Err(at_link(vec![refused]));
         }
     }
     // The producer's own findings are in the producer, reached through the
@@ -816,7 +824,7 @@ fn read_producer<P: Resolver>(
         Err(error) => return Err(unprepared(error)),
     };
     contract::prepare_document(prepared.document()).map_err(|error| match error {
-        Invalid::Invalid(causes) => ProducerFailure::Findings(
+        Invalid::Invalid(causes) => at_link(
             causes
                 .iter()
                 .map(|cause| cause.diagnostic(dataset))

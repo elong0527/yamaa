@@ -775,8 +775,8 @@ pub fn workflow(error: &crate::file_workflow::Error) -> Locator {
     locator
 }
 
-/// `unprepared` is the listing and the entry file of a specification that did
-/// not prepare, whose refusal is named under the listing.
+/// `unprepared` is the listing of a specification that did not prepare, whose
+/// refusal is named under the listing, and the layer that wrote its field.
 pub(crate) fn project<'a>(
     files: ProjectFiles<'_>,
     specifications: impl IntoIterator<Item = (&'a str, &'a PreparedDocument)>,
@@ -792,15 +792,15 @@ pub(crate) fn project<'a>(
         }
     }
     locator.sources(sources);
-    let held = unprepared.and_then(|(listing, entry)| {
+    let held = unprepared.and_then(|(listing, declaring)| {
         let root = locator
             .roots
             .iter()
-            .position(|root| root.identity == entry)?;
+            .position(|root| root.identity == declaring)?;
         Some((project?, listing, root))
     });
-    if let Some((project, listing, entry)) = held {
-        locator.link(project, listing, entry);
+    if let Some((project, listing, target)) = held {
+        locator.link(project, listing, target);
     }
     locator
 }

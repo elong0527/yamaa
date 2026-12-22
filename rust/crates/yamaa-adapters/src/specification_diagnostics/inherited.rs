@@ -208,7 +208,7 @@ fn versioned_failure_ref<'a, T>(
         // was not read reports findings at the link, or the producer's own,
         // in the producer (INPUT-10).
         V::Producer(failure) => match failure {
-            crate::document::ProducerFailure::Findings(findings) => {
+            crate::document::ProducerFailure::Findings { findings, .. } => {
                 Rejection::Invalid(findings.clone())
             }
             crate::document::ProducerFailure::Preparation {

@@ -22,8 +22,8 @@ pub enum Failure {
     /// declare the same input.
     ListedLink {
         listing: String,
-        /// The identity of the specification's own file.
-        entry: String,
+        /// The layer of the specification that wrote the link.
+        declaring: String,
         error: Box<project_application::Error>,
     },
     Resource {
@@ -162,7 +162,9 @@ impl Define {
                 .iter()
                 .map(|(path, _, document)| (path.as_str(), &**document)),
             match &self.failure {
-                Some(Failure::ListedLink { listing, entry, .. }) => Some((listing, entry)),
+                Some(Failure::ListedLink {
+                    listing, declaring, ..
+                }) => Some((listing, declaring)),
                 _ => None,
             },
             &self
@@ -444,9 +446,9 @@ impl Reads {
                         )),
                     },
                     error => match error.at_link().map(str::to_owned) {
-                        Some(entry) => Failure::ListedLink {
+                        Some(declaring) => Failure::ListedLink {
                             listing: path.into(),
-                            entry,
+                            declaring,
                             error: Box::new(project_application::Error::Project(
                                 file_project::Error::Document(error),
                             )),
