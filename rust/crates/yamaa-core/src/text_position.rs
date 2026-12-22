@@ -288,10 +288,15 @@ pub(crate) fn input_diagnostic(source: &str, path: &str, actual: &'static str) -
     text_input(source, format!("{path}.source"), actual)
 }
 
-/// Every text verb's refusal of a source that is not text (TEXT-1). A type
-/// that converts to `str` (VALUE-3) records it as `convert_to`, the type to
-/// derive the source as before reading it.
+/// Every text verb's refusal of a source that is not text (TEXT-1).
 pub(crate) fn text_input(source: &str, spec_path: String, actual: &'static str) -> Diagnostic {
+    needs_text(C::StrCaseInput, source, spec_path, actual)
+}
+
+/// The refusal of a source that must be text, a text verb's or a mapping's
+/// (EXPR-11). A type that converts to `str` (VALUE-3) records it as
+/// `convert_to`, the type to derive the source as before reading it.
+pub(crate) fn needs_text(code: C, source: &str, spec_path: String, actual: &str) -> Diagnostic {
     let mut context: crate::diagnostic::Context =
         [("source", source), ("expected", "str"), ("actual", actual)]
             .into_iter()
@@ -300,7 +305,7 @@ pub(crate) fn text_input(source: &str, spec_path: String, actual: &'static str) 
     if matches!(actual, "int" | "float" | "date" | "datetime" | "time") {
         context.insert("convert_to".into(), V::String("str".into()));
     }
-    Diagnostic::new(C::StrCaseInput, vec![spec_path], context)
+    Diagnostic::new(code, vec![spec_path], context)
 }
 
 fn kind(value: ValueRef<'_>) -> &'static str {

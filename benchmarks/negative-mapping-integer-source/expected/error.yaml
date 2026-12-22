@@ -1,0 +1,10 @@
+phase: validation
+condition: incompatible_input_type
+spec_paths:
+  - columns.AESEV.derivation.mapping.source
+rule: EXPR-11
+context:
+  source: AE_RAW.TOXGR
+  expected: str
+  actual: int
+  convert_to: str

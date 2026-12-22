@@ -336,9 +336,13 @@ dictionary entry returns `unmapped`, and fails without it; `missing` never
 answers an unmapped source ([COLUMN-10](columns.md#column-10)).
 
 Fails: `incompatible_input_type`.
-Evidence: `schema-text-mapping`, `schema-text-mapping-unmapped`, `negative-mapping-unmapped-value`, `schema-missing-input-default`.
+Evidence: `schema-text-mapping`, `schema-text-mapping-unmapped`, `negative-mapping-unmapped-value`, `negative-mapping-integer-source`, `schema-missing-input-default`, `rust/crates/yamaa-core/tests/fixtures/diagnostics/values.json::a_mapping_refuses_a_boolean_source_without_naming_a_conversion`.
 
-A `mapping` requires a string source. The source may be a filtered source
+A `mapping` requires a string source; any other fails when it binds. Its
+refusal records `convert_to` as [TEXT-1](text.md#text-1) states, and the
+message names both fixes: to derive the source as `str` first, or, for a coded
+number, to read it with `decode` and a codelist whose codes are numbers
+([EXPR-15](#expr-15)). The source may be a filtered source
 carrying the variable with its range, filter, selection or absent value
 ([LOOKUP-1](lookup.md#lookup-1)). A dictionary path is read once during
 workflow planning through the specification's
