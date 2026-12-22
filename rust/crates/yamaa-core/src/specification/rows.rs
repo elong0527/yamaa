@@ -90,28 +90,36 @@ impl<'a> Context<'a> {
 }
 
 impl Rows {
+    pub(super) fn bind_intermediates(
+        &self,
+        prepared: &PreparedSpecification,
+        inputs: binder::Inputs<'_>,
+        findings: &mut Vec<BindFinding>,
+    ) -> Result<intermediates::Bound, BindError> {
+        let self_columns = match self {
+            Rows::Implicit(_) => None,
+            Rows::Templates(templates) => Some(templates.self_columns()),
+        };
+        prepared.intermediates.bind(
+            inputs,
+            &prepared.output,
+            self_columns.as_deref(),
+            prepared.project_calls.as_ref(),
+            &prepared.tree,
+            findings,
+        )
+    }
     pub(super) fn bind(
         &self,
         prepared: &PreparedSpecification,
         inputs: binder::Inputs<'_>,
     ) -> Result<DatasetPlan, BindError> {
         let mut findings = Vec::new();
-        let self_columns = match self {
-            Rows::Implicit(_) => None,
-            Rows::Templates(templates) => Some(templates.self_columns()),
-        };
         let intermediates::Bound {
             secondary,
             items: intermediates,
             withheld,
-        } = prepared.intermediates.bind(
-            inputs,
-            &prepared.output,
-            self_columns.as_deref(),
-            prepared.project_calls.as_ref(),
-            &prepared.tree,
-            &mut findings,
-        )?;
+        } = self.bind_intermediates(prepared, inputs, &mut findings)?;
         let mut plan = match self {
             Rows::Implicit(implicit) => {
                 implicit.bind(prepared, inputs, secondary, intermediates, findings)

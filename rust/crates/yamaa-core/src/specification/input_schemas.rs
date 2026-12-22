@@ -86,10 +86,6 @@ impl InputSchema {
             _ => None,
         }
     }
-    /// Whether the input stores no field but those of the layout.
-    pub(super) fn closed(&self) -> bool {
-        self.closed
-    }
     pub(super) fn names(&self) -> impl Iterator<Item = &str> {
         self.layout
             .columns()
@@ -138,6 +134,44 @@ impl InputSchemas {
             }
         }
         Ok(schemas)
+    }
+    /// These schemas as they would be if the specification also read each
+    /// `(relation, field)` of `reads`: an open input takes such a field as it
+    /// takes any other that is read.
+    pub(super) fn reading(
+        &self,
+        prepared: &PreparedSpecification,
+        reads: &[(&str, &str)],
+    ) -> Result<Self, BindError> {
+        let mut extra = BTreeMap::<&str, BTreeSet<&str>>::new();
+        for &(relation, field) in reads {
+            if let Some((input, derived)) = reaches(prepared.tree.spec(), relation) {
+                if !derived.contains(&field) {
+                    extra.entry(input).or_default().insert(field);
+                }
+            }
+        }
+        self.0
+            .iter()
+            .zip(&prepared.sources)
+            .map(|(schema, source)| match extra.get(source.name.as_str()) {
+                Some(fields) if !schema.closed => {
+                    let held = schema.names().zip(schema.kinds.iter().zip(&schema.stated));
+                    let fields = held
+                        .map(|(name, (&kind, &stated))| (name.to_owned(), kind, stated))
+                        .chain(
+                            fields
+                                .iter()
+                                .filter(|field| schema.position(field).is_none())
+                                .map(|&field| (field.to_owned(), None, false)),
+                        )
+                        .collect();
+                    InputSchema::new(fields, false)
+                }
+                _ => Ok(schema.clone()),
+            })
+            .collect::<Result<_, _>>()
+            .map(Self)
     }
     /// The fields of every open input, whose file alone says what it stores:
     /// those its `types` name, then those the specification reads. The

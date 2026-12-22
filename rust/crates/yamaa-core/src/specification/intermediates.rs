@@ -1086,15 +1086,11 @@ impl Declarations {
         // A driver is admitted whenever each field it exposes has one result
         // type (EXPR-14): its rows then carry the declared layout.
         if let Some(derived) = &item.derivations {
-            let schema = item.source_schema(secondary).ok_or(BindError::Internal)?;
-            let unknown = schema
-                .columns()
-                .iter()
-                .enumerate()
+            item.source_schema(secondary).ok_or(BindError::Internal)?;
+            let unknown = item
+                .exposed(secondary)
                 .filter(|(column, _)| {
-                    item.admits_column(*column)
-                        && *column >= derived.stored_columns
-                        && derived.column_kind(*column).is_none()
+                    *column >= derived.stored_columns && derived.column_kind(*column).is_none()
                 })
                 .map(|(_, column)| column.name.as_str())
                 .collect::<Vec<_>>();
