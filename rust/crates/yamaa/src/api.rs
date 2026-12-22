@@ -562,10 +562,11 @@ impl<'a> SpecRequest<'a> {
 
     /// The same request, whose checks read, when `read` says so, the header
     /// of each input whose stored fields the specification does not decide:
-    /// the names and types of its fields, and no record. A check then
-    /// reports what a run reports of the inputs' fields, such as a field no
-    /// input stores (NAME-3), and of an input that cannot be read, whose
-    /// fields stay unverified. An input with a `schema` link keeps its
+    /// the names and types of its fields. Each file is read into memory as a
+    /// run reads it, but no record is decoded. A check then reports what a
+    /// run reports of the inputs' fields, such as a field no input stores
+    /// (NAME-3), and of an input that cannot be read, whose fields stay
+    /// unverified. An input with a `schema` link keeps its
     /// producer's contract (INPUT-10), and an ODM XML input and a positional
     /// one their own fields, so none of their files is opened.
     pub fn headers(mut self, read: bool) -> Self {
