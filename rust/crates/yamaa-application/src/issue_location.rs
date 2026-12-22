@@ -498,16 +498,17 @@ impl Locator {
             }
             match decode_yaml(bytes) {
                 Ok(decoded) => {
-                    if matches!(
+                    // A file that holds no mapping writes no path but its
+                    // own root, `$`.
+                    let layer = self.layer(identity, &decoded);
+                    let root = self.root(identity, vec![layer], None, Vec::new());
+                    let mapping = matches!(
                         decoded.document.nodes()[decoded.document.root()],
                         N::Mapping(_)
-                    ) {
-                        let layer = self.layer(identity, &decoded);
-                        let root = self.root(identity, vec![layer], None, Vec::new());
-                        // Capture reads the file it was asked for first.
-                        if !self.specified && self.entry.is_none() {
-                            self.entry = Some(root);
-                        }
+                    );
+                    // Capture reads the file it was asked for first.
+                    if mapping && !self.specified && self.entry.is_none() {
+                        self.entry = Some(root);
                     }
                 }
                 Err(DecodeFailure::NonAscii(at, _)) => {
@@ -774,9 +775,12 @@ pub fn workflow(error: &crate::file_workflow::Error) -> Locator {
     locator
 }
 
+/// `unprepared` is the listing and the entry file of a specification that did
+/// not prepare, whose refusal is named under the listing.
 pub(crate) fn project<'a>(
     files: ProjectFiles<'_>,
     specifications: impl IntoIterator<Item = (&'a str, &'a PreparedDocument)>,
+    unprepared: Option<(&str, &str)>,
     sources: &crate::file_resources::RetainedSources,
 ) -> Locator {
     let mut locator = Locator::default();
@@ -788,6 +792,16 @@ pub(crate) fn project<'a>(
         }
     }
     locator.sources(sources);
+    let held = unprepared.and_then(|(listing, entry)| {
+        let root = locator
+            .roots
+            .iter()
+            .position(|root| root.identity == entry)?;
+        Some((project?, listing, root))
+    });
+    if let Some((project, listing, entry)) = held {
+        locator.link(project, listing, entry);
+    }
     locator
 }
 

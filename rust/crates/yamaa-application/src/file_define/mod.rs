@@ -22,7 +22,9 @@ pub enum Failure {
     /// declare the same input.
     ListedLink {
         listing: String,
-        error: project_application::Error,
+        /// The identity of the specification's own file.
+        entry: String,
+        error: Box<project_application::Error>,
     },
     Resource {
         path: String,
@@ -159,6 +161,10 @@ impl Define {
                 .specifications
                 .iter()
                 .map(|(path, _, document)| (path.as_str(), &**document)),
+            match &self.failure {
+                Some(Failure::ListedLink { listing, entry, .. }) => Some((listing, entry)),
+                _ => None,
+            },
             &self
                 .reads
                 .resources
@@ -437,15 +443,18 @@ impl Reads {
                             file_project::Error::Document(file_preparation::Error::Resource(error)),
                         )),
                     },
-                    error if error.at_link() => Failure::ListedLink {
-                        listing: path.into(),
-                        error: project_application::Error::Project(file_project::Error::Document(
-                            error,
+                    error => match error.at_link().map(str::to_owned) {
+                        Some(entry) => Failure::ListedLink {
+                            listing: path.into(),
+                            entry,
+                            error: Box::new(project_application::Error::Project(
+                                file_project::Error::Document(error),
+                            )),
+                        },
+                        None => Failure::Project(project_application::Error::Project(
+                            file_project::Error::Document(error.entry_field(path, written)),
                         )),
                     },
-                    error => Failure::Project(project_application::Error::Project(
-                        file_project::Error::Document(error.entry_field(path, written)),
-                    )),
                 })?;
         let document = std::sync::Arc::new(document);
         self.specifications.push((
@@ -629,7 +638,7 @@ fn resource(path: &str, written: &str, error: file_resources::Error) -> Failure 
 fn issues(failure: &Failure, written: &str) -> Vec<Diagnostic> {
     match failure {
         Failure::Project(error) => project_application::failure(error),
-        Failure::ListedLink { listing, error } => project_application::failure(error)
+        Failure::ListedLink { listing, error, .. } => project_application::failure(error)
             .into_iter()
             .map(|mut issue| {
                 file_preparation::listed(listing, &mut issue);

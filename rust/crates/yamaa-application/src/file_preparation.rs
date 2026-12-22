@@ -64,16 +64,22 @@ impl Error {
         }
         self
     }
-    /// Whether the specification did not prepare for a refusal at one of its
-    /// `schema` links, which a `copy` entry reads as it prepares (SPEC-9,
-    /// INPUT-10).
-    pub(crate) fn at_link(&self) -> bool {
+    /// The entry file of a specification that did not prepare for a refusal at
+    /// one of its `schema` links, which a `copy` entry reads as it prepares
+    /// (SPEC-9, INPUT-10).
+    pub(crate) fn at_link(&self) -> Option<&str> {
         use crate::document::{ProducerFailure, SpecificationError};
-        matches!(
-            self,
-            Self::Preparation(InheritanceError::Versioned { error, .. })
-                if matches!(**error, SpecificationError::Producer(ProducerFailure::Findings(_)))
-        )
+        match self {
+            Self::Preparation(InheritanceError::Versioned { entry, error, .. })
+                if matches!(
+                    **error,
+                    SpecificationError::Producer(ProducerFailure::Findings(_))
+                ) =>
+            {
+                Some(entry)
+            }
+            _ => None,
+        }
     }
     /// The producer's own findings, the header's included, are in the producer
     /// and name the link (SCHEMA-2, INPUT-10).

@@ -777,6 +777,22 @@ fn read_producer<P: Resolver>(
         .capture(name)
         .map(resolver::bytes)
         .map_err(|error| failed(port, name, error))?;
+    // A version or a file type the link does not expect is refused at the
+    // link (SCHEMA-2), as an input that no copy reads refuses it.
+    let reference = yamaa_core::language::Reference {
+        field: field.clone(),
+        written: written.into(),
+        expected: yamaa_core::language::FileType::Spec,
+    };
+    if let Ok(decoded) = decode_yaml(&bytes) {
+        if let Err(yamaa_core::language::ReferenceFault::Field(refused)) = reference.check(
+            &source.identity,
+            &decoded.document,
+            yamaa_core::language::LANGUAGE_VERSION,
+        ) {
+            return Err(ProducerFailure::Findings(vec![refused]));
+        }
+    }
     // The producer's own findings are in the producer, reached through the
     // link (INPUT-10).
     let producer = source.identity.clone();
