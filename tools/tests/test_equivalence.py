@@ -32,8 +32,8 @@ class GateRun:
         self.compared.append(Path(argv[argv.index("--observed") + 1]).parent.name)
         return self.statuses.pop(0)
 
-    def keep_released_results(self, work, conformance):
-        self.released_work.append(work.name)
+    def keep_released_results(self, work, conformance, command=()):
+        self.released_work.append((work.name, list(command)))
         return self.released.pop(0)
 
     def run(self, *argv):
@@ -91,7 +91,17 @@ class EquivalenceGateTests(unittest.TestCase):
             str(ROOT / "benchmarks"),
         )
         self.assertEqual(gate.compared, ["python", "r"])
-        self.assertEqual(gate.released_work, ["python-released", "r-released"])
+        # The Python half's command line composes the released submissions.
+        self.assertEqual(
+            gate.released_work,
+            [
+                (
+                    "python-released",
+                    [str(Path("venv/bin/python")), "-I", "-m", "yamaa"],
+                ),
+                ("r-released", []),
+            ],
+        )
         python_runner, project_install, test_r_runner, r_runner = (
             call.args[0] for call in gate.subprocess.call_args_list
         )

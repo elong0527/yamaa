@@ -710,8 +710,9 @@ previous major, for that release's notes, and passes.
 `tools.conformance.released`, a step of both hosts' equivalence in CI, keeps
 the results: it runs the benchmarks of that same newest release, from its tag,
 on the freshly installed package, and requires each result, first diagnostic
-and saved byte that the release expected. The benchmarks on `main` stay free
-to change.
+and saved byte that the release expected. Its Python half also composes each
+benchmark's submission and compares the define.xml and transport files. The
+benchmarks on `main` stay free to change.
 `rust/crates/yamaa-adapters/tests/table_parquet_readback.rs` keeps what a
 saved Parquet file reads back as
 ([PARQUET-4](../../rules/reference/parquet.md#parquet-4)).

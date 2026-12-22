@@ -6,6 +6,7 @@ import contextlib
 import io
 import json
 import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -105,14 +106,14 @@ class Released(unittest.TestCase):
     def test_a_changed_result_fails_unless_a_defect_fix_lists_its_benchmark(self):
         self.repo.tag("yamaa-v1.0.0")
         self.repo.release("1.0.1")
-        failing = ["sdtm-dm-basic", "adam-adsl-bmi"]
+        failing = ["adam-adsl-bmi", "sdtm-dm-basic"]
         status, lines, _ = self.run_gate(failing)
         self.assertEqual(
             (status, lines),
             (
                 1,
                 [
-                    f"ERROR: {BASIC}, {BMI}: the result differs from yamaa-v1.0.0's. "
+                    f"ERROR: {BMI}, {BASIC}: the result differs from yamaa-v1.0.0's. "
                     "A 1.x release keeps every result; a reviewed defect fix lists "
                     "the benchmark it changes in "
                     "tools/validation/interface_exceptions.yaml"
@@ -134,11 +135,82 @@ class Released(unittest.TestCase):
                     f"{BASIC} no longer gives its yamaa-v1.0.0 result, as "
                     "tools/validation/interface_exceptions.yaml excepts (CT-1, #7)",
                     "NOTE: tools/validation/interface_exceptions.yaml: "
-                    f"{BMI} gives its yamaa-v1.0.0 result; remove the entry",
+                    f"{BMI} gives its yamaa-v1.0.0 result here; remove the entry "
+                    "once no host's lane reports a difference",
                     "PASS: the benchmarks of yamaa-v1.0.0 give the results it released",
                 ],
             ),
         )
+
+    def test_a_submission_is_compared_with_the_released_one(self):
+        # Stands for the installed command line: writes the files and prints
+        # the issues that `answer.json` beside it names.
+        program = self.directory / "yamaa.py"
+        program.write_text(
+            "import json, pathlib, sys\n"
+            "answer = json.loads("
+            "pathlib.Path(__file__).with_name('answer.json').read_text())\n"
+            "assert sys.argv[1:] == answer['arguments'], sys.argv\n"
+            "assert pathlib.Path('dm.csv').read_text() == 'AGE\\n30\\n'\n"
+            "for name, text in answer['files'].items():\n"
+            "    pathlib.Path(name).write_text(text)\n"
+            "print(json.dumps({'issues': answer['issues']}))\n"
+            "sys.exit(answer.get('status', int(bool(answer['issues']))))\n"
+        )
+        source = self.directory / "staged"
+        support.write(source, "expected/dm.csv", "AGE\n30\n")
+        support.write(source, "expected/define.xml", "<ODM/>")
+        arguments = (
+            "--format json submission project.yaml --section sdtm --created 2026"
+        )
+        issue = {
+            "phase": "output",
+            "condition": "transport_text_invalid",
+            "spec_paths": ["datasets.DM.columns.AGE"],
+            "context": {"dataset": "DM", "detail": "not compared"},
+        }
+        refusal = issue | {"context": {"dataset": "DM"}}
+        moved = refusal | {"phase": "validation"}
+        define = {"define.xml": "<ODM/>"}
+        for index, (files, issues, error, difference) in enumerate(
+            (
+                (define, [], None, None),
+                ({"define.xml": "<odm/>"}, [], None, "its define.xml differs"),
+                ({}, [], None, "it writes nothing"),
+                (
+                    define | {"dm.xpt": ""},
+                    [],
+                    None,
+                    "it writes define.xml, dm.xpt",
+                ),
+                ({}, [issue], None, f"its composition fails: {json.dumps(issue)}"),
+                ({}, [issue, moved], refusal, None),
+                ({}, [issue], moved, f"its first issue is {json.dumps(refusal)}"),
+                (define, [issue], refusal, "it writes define.xml"),
+            )
+        ):
+            with self.subTest(difference=difference, error=error):
+                answer = {"arguments": arguments.split(), "files": files}
+                program.with_name("answer.json").write_text(
+                    json.dumps(answer | {"issues": issues})
+                )
+                case = {
+                    "project": "project.yaml",
+                    "standard": "sdtm",
+                    "created": "2026",
+                    "published": ["dm.csv"],
+                    "expected": [] if error else ["define.xml"],
+                    "error": error,
+                }
+                self.assertEqual(
+                    released.composed(
+                        case,
+                        source,
+                        self.directory / f"composed-{index}",
+                        [sys.executable, str(program)],
+                    ),
+                    difference,
+                )
 
     def test_no_corpus_runs_before_a_release_freezes_results(self):
         self.repo.tag("yamaa-v0.9.0")

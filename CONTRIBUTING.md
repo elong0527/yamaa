@@ -256,9 +256,9 @@ prose under `docs/` need only documentation checks. Renames and deletions
 count both paths. The equivalence gate builds both packages from the exact
 head, installs them outside the checkout and runs public benchmark
 conformance, a repeat pass that must reuse what the first run compiled,
-the newest 1.x release's own benchmarks, whose results every later 1.x
-release keeps (`tools/conformance/released.py`), the installed Python suites
-and `R CMD check`. CI's `python` and `r` lanes are that proof; `HOSTS=python`
+the newest 1.x release's own benchmarks, submissions included, whose results
+every later 1.x release keeps (`tools/conformance/released.py`), the installed
+Python suites and `R CMD check`. CI's `python` and `r` lanes are that proof; `HOSTS=python`
 or `HOSTS=r` runs one half, and only to debug a failure of that gate (D148 on
 #3030). `make probe-executor` times one specification at three row counts;
 `examples/executor_probe.rs` in the `yamaa` crate documents it, and its

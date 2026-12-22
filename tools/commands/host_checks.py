@@ -71,6 +71,7 @@ def run(host, work, uv, qualify):
                     lambda run, *planned: equivalence.python_conformance(
                         run, python, *planned
                     ),
+                    command=[str(python), "-I", "-m", "yamaa"],
                 ),
             )
     else:

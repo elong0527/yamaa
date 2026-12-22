@@ -212,6 +212,7 @@ def main(argv=None):
             if released.run(
                 work / "python-released",
                 lambda run, *planned: python_conformance(run, python, *planned),
+                command=[str(python), "-I", "-m", "yamaa"],
             ):
                 raise SystemExit("Python changes a released benchmark's result")
             run_installed_suites(python, work / "python-suites")

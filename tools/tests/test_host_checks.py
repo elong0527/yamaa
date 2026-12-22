@@ -68,6 +68,11 @@ class HostChecks(unittest.TestCase):
         # The released benchmarks run on the same wheel.
         work, conformance = self.released.call_args.args
         self.assertEqual(work, self.work / "released")
+        # Its command line composes the released submissions.
+        self.assertEqual(
+            self.released.call_args.kwargs,
+            {"command": [str(self.python), "-I", "-m", "yamaa"]},
+        )
         conformance("run", "plan", "revision", "fixtures")
         self.python_equivalence.assert_called_with(
             "run", self.python, "plan", "revision", "fixtures"
@@ -90,6 +95,7 @@ class HostChecks(unittest.TestCase):
         self.python_install.assert_not_called()
         work, conformance = self.released.call_args.args
         self.assertEqual(work, self.work / "released")
+        self.assertEqual(self.released.call_args.kwargs, {})
         conformance("run", "plan", "revision", "fixtures")
         self.r_equivalence.assert_called_with(
             "run", self.environment, "plan", "revision", "fixtures"
