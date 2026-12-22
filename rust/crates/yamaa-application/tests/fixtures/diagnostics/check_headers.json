@@ -1,5 +1,5 @@
 {
- "about": "The static check with its inputs' headers read. Each case reads one input DM, of the fields USUBJID and SEX, into the columns ID and V; edits change one name, path or declaration. The names and types a file stores are read from its header alone, so check_headers reports of a read or a types entry what the build reports of it (NAME-3, INPUT-6), with the same suggestion: the one stored field one edit from the name read, none when two are as near or when one name continues the other, as SEX and SEXN do. A misspelled dataset or intermediate is suggested only with a field it holds. A declaration that only the misspelled name was to read is pruned (LAYER-11), and is suggested all the same. An input that cannot be read is reported as the build reports it (FILE-7), ahead of the findings over the inputs that can, which the build, stopping at the missing file, does not reach. A record is never read, so a value that does not parse is the build's to find, and a linked input's fields are its producer's columns (INPUT-10), so its file is not opened and need not exist. Every expected row was derived by hand from the rule cards.",
+ "about": "The static check with its inputs' headers read. Each case reads one input DM, of the fields USUBJID and SEX, into the columns ID and V; edits change one name, path or declaration. The names and types a file stores are read from its header alone, so check_headers reports of a read or a types entry what the build reports of it (NAME-3, INPUT-6), with the same suggestion: the one stored field one edit from the name read, none when two are as near or when one name continues the other, as SEX and SEXN do. A misspelled dataset or intermediate is suggested only with a field it holds. A field a lookup does not expose is no known name of it: one outside its columns or its dataset's, or one its pivot reads (LOOKUP-11, LOOKUP-28). A column may take the name of a specification field, such as filter, and its reads are suggested as any other's. A declaration that only the misspelled name was to read is pruned (LAYER-11), and is suggested all the same. An input that cannot be read is reported as the build reports it (FILE-7), ahead of the findings over the inputs that can, which the build, stopping at the missing file, does not reach. A record is never read, so a value that does not parse is the build's to find, and a linked input's fields are its producer's columns (INPUT-10), so its file is not opened and need not exist. Every expected row was derived by hand from the rule cards.",
  "documents": {
   "one": "yamaa: '1.0'\ntype: spec\ndomain: TEST\nkeys: [ID]\ninput: {DM: dm.csv}\noutput: {path: output.csv, columns: [ID, V]}\ncolumns:\n  - {name: ID, type: str, derivation: DM.USUBJID}\n  - {name: V, type: str, derivation: DM.SEX}\n",
   "two": "yamaa: '1.0'\ntype: spec\ndomain: TEST\nbase: DM\nkeys: [ID]\ninput: {DM: dm.csv, EX: ex.csv}\noutput: {path: output.csv, columns: [ID, V, W]}\nintermediates:\n  - {id: DOSE, dataset: EX, key: {USUBJID: DM.USUBJID}}\ncolumns:\n  - {name: ID, type: str, derivation: DM.USUBJID}\n  - {name: V, type: str, derivation: DM.SEX}\n  - {name: W, type: str, derivation: DOSE.EXDOSE}\n",
@@ -329,6 +329,246 @@
      "rule": "NAME-3",
      "spec_paths": [
       "columns.V.derivation.source"
+     ],
+     "context": {
+      "identifier": "SEXRWA",
+      "suggestion": "SEXRAW"
+     }
+    }
+   ]
+  },
+  {
+   "case": "a_field_outside_the_columns_a_lookup_declares_is_not_suggested",
+   "operation": [
+    "check_headers",
+    "build"
+   ],
+   "input": {
+    "files": {
+     "spec.yaml": {
+      "base": "two",
+      "edits": [
+       {
+        "from": "{id: DOSE, dataset: EX, key: {USUBJID: DM.USUBJID}}",
+        "to": "{id: DOSE, dataset: EX, key: {USUBJID: DM.USUBJID}, columns: [USUBJID]}"
+       },
+       {
+        "from": "DOSE.EXDOSE",
+        "to": "DOSE.EXDSOE"
+       }
+      ]
+     },
+     "dm.csv": "USUBJID,SEX\nS1,F\n",
+     "ex.csv": "USUBJID,EXDOSE\nS1,5\n"
+    },
+    "specification": "spec.yaml"
+   },
+   "issues": [
+    {
+     "phase": "validation",
+     "condition": "unknown_field",
+     "rule": "LOOKUP-11",
+     "spec_paths": [
+      "columns.W.derivation.source"
+     ],
+     "context": {
+      "identifier": "DOSE.EXDSOE"
+     }
+    }
+   ]
+  },
+  {
+   "case": "a_field_the_lookup_s_dataset_leaves_out_is_not_suggested",
+   "operation": [
+    "check_headers",
+    "build"
+   ],
+   "input": {
+    "files": {
+     "spec.yaml": {
+      "base": "two",
+      "edits": [
+       {
+        "from": "  - {id: DOSE, dataset: EX, key: {USUBJID: DM.USUBJID}}",
+        "to": "  - {id: DOSES, dataset: EX, columns: [USUBJID]}\n  - {id: DOSE, dataset: DOSES, key: {USUBJID: DM.USUBJID}}"
+       },
+       {
+        "from": "DOSE.EXDOSE",
+        "to": "DOSE.EXDSOE"
+       }
+      ]
+     },
+     "dm.csv": "USUBJID,SEX\nS1,F\n",
+     "ex.csv": "USUBJID,EXDOSE\nS1,5\n"
+    },
+    "specification": "spec.yaml"
+   },
+   "issues": [
+    {
+     "phase": "validation",
+     "condition": "unknown_field",
+     "rule": "LOOKUP-11",
+     "spec_paths": [
+      "columns.W.derivation.source"
+     ],
+     "context": {
+      "identifier": "DOSE.EXDSOE"
+     }
+    }
+   ]
+  },
+  {
+   "case": "a_stored_field_behind_a_pivot_is_not_suggested",
+   "operation": [
+    "check_headers",
+    "build"
+   ],
+   "input": {
+    "files": {
+     "spec.yaml": {
+      "base": "two",
+      "edits": [
+       {
+        "from": "{id: DOSE, dataset: EX, key: {USUBJID: DM.USUBJID}}",
+        "to": "{id: DOSE, dataset: EX, key: {USUBJID: DM.USUBJID}, pivot: {name: QNAM, value: QVAL, fields: [EXSITE]}}"
+       },
+       {
+        "from": "DOSE.EXDOSE",
+        "to": "DOSE.QVLA"
+       }
+      ]
+     },
+     "dm.csv": "USUBJID,SEX\nS1,F\n",
+     "ex.csv": "USUBJID,QNAM,QVAL\nS1,EXSITE,ARM\n"
+    },
+    "specification": "spec.yaml"
+   },
+   "issues": [
+    {
+     "phase": "validation",
+     "condition": "unknown_field",
+     "rule": "LOOKUP-11",
+     "spec_paths": [
+      "columns.W.derivation.source"
+     ],
+     "context": {
+      "identifier": "DOSE.QVLA"
+     }
+    }
+   ]
+  },
+  {
+   "case": "a_field_a_pivot_lists_is_suggested",
+   "operation": [
+    "check_headers",
+    "build"
+   ],
+   "input": {
+    "files": {
+     "spec.yaml": {
+      "base": "two",
+      "edits": [
+       {
+        "from": "{id: DOSE, dataset: EX, key: {USUBJID: DM.USUBJID}}",
+        "to": "{id: DOSE, dataset: EX, key: {USUBJID: DM.USUBJID}, pivot: {name: QNAM, value: QVAL, fields: [EXSITE]}}"
+       },
+       {
+        "from": "DOSE.EXDOSE",
+        "to": "DOSE.EXSTIE"
+       }
+      ]
+     },
+     "dm.csv": "USUBJID,SEX\nS1,F\n",
+     "ex.csv": "USUBJID,QNAM,QVAL\nS1,EXSITE,ARM\n"
+    },
+    "specification": "spec.yaml"
+   },
+   "issues": [
+    {
+     "phase": "validation",
+     "condition": "unknown_field",
+     "rule": "LOOKUP-11",
+     "spec_paths": [
+      "columns.W.derivation.source"
+     ],
+     "context": {
+      "identifier": "DOSE.EXSTIE",
+      "suggestion": "DOSE.EXSITE"
+     }
+    }
+   ]
+  },
+  {
+   "case": "a_column_named_as_the_verifications_field_is_not_suggested_for_itself",
+   "operation": [
+    "check_headers",
+    "build"
+   ],
+   "input": {
+    "files": {
+     "spec.yaml": {
+      "base": "one",
+      "edits": [
+       {
+        "from": "columns: [ID, V]",
+        "to": "columns: [ID, verifications]"
+       },
+       {
+        "from": "{name: V, type: str, derivation: DM.SEX}",
+        "to": "{name: verifications, type: str, derivation: verificatoins}"
+       }
+      ]
+     },
+     "dm.csv": "USUBJID,SEX\nS1,F\n"
+    },
+    "specification": "spec.yaml"
+   },
+   "issues": [
+    {
+     "phase": "validation",
+     "condition": "unknown_field",
+     "rule": "NAME-3",
+     "spec_paths": [
+      "columns.verifications.derivation.source"
+     ],
+     "context": {
+      "identifier": "verificatoins"
+     }
+    }
+   ]
+  },
+  {
+   "case": "a_column_named_as_the_filter_field_is_given_a_suggestion",
+   "operation": [
+    "check_headers",
+    "build"
+   ],
+   "input": {
+    "files": {
+     "spec.yaml": {
+      "base": "one",
+      "edits": [
+       {
+        "from": "columns: [ID, V]",
+        "to": "columns: [ID, filter]"
+       },
+       {
+        "from": "  - {name: V, type: str, derivation: DM.SEX}\n",
+        "to": "  - {name: SEXRAW, type: str, derivation: DM.SEX}\n  - {name: filter, type: str, derivation: SEXRWA}\n"
+       }
+      ]
+     },
+     "dm.csv": "USUBJID,SEX\nS1,F\n"
+    },
+    "specification": "spec.yaml"
+   },
+   "issues": [
+    {
+     "phase": "validation",
+     "condition": "unknown_field",
+     "rule": "NAME-3",
+     "spec_paths": [
+      "columns.filter.derivation.source"
      ],
      "context": {
       "identifier": "SEXRWA",

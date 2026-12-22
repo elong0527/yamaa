@@ -8,6 +8,7 @@ use crate::{
     json::Value as Json,
     nearest_name::nearest_variable,
     resolution::Declaration,
+    run_report::column_field,
 };
 
 impl PreparedSpecification {
@@ -95,50 +96,34 @@ impl PreparedSpecification {
     }
 
     /// The fields a name qualified by `relation` may read, and whether they
-    /// are all it may read: an input's, or those an intermediate derives with
-    /// those of the input it reads.
+    /// are all it may read: an input's, or those an intermediate exposes of
+    /// what it reads and derives.
     fn fields_of(&self, schemas: &InputSchemas, relation: &str) -> (Vec<String>, bool) {
-        let input = |name: &str| {
-            self.sources
-                .iter()
-                .position(|source| source.name == name)
-                .and_then(|index| schemas.schemas().get(index))
-        };
-        let mut fields = Vec::new();
-        let mut whole = false;
+        let intermediates = &self.tree.spec().intermediates;
+        let mut read = Vec::new();
         let mut at = relation;
-        for _ in 0..=self.tree.spec().intermediates.len() {
-            if let Some(schema) = input(at) {
-                fields.extend(schema.names().map(str::to_owned));
-                whole = schema.closed();
-                break;
-            }
-            let Some(item) = self
-                .tree
-                .spec()
-                .intermediates
-                .iter()
-                .find(|item| item.id.name == at)
-            else {
-                break;
-            };
-            fields.extend(
-                item.bindings
-                    .iter()
-                    .map(|binding| binding.name.name.clone()),
-            );
-            fields.extend(
-                item.pivot
-                    .iter()
-                    .flat_map(|pivot| &pivot.fields)
-                    .map(|field| field.name.clone()),
-            );
+        // A chain that names one of its own again is refused elsewhere.
+        while let Some(item) = intermediates
+            .iter()
+            .find(|item| item.id.name == at)
+            .filter(|_| read.len() < intermediates.len())
+        {
+            read.push(item);
             if item.pairs() {
                 break;
             }
             at = &item.dataset.name;
         }
-        (fields, whole)
+        let stored = self
+            .sources
+            .iter()
+            .position(|source| source.name == at)
+            .and_then(|index| schemas.schemas().get(index));
+        let stored = match stored {
+            Some(schema) => (schema.names().map(str::to_owned).collect(), schema.closed()),
+            None => (Vec::new(), false),
+        };
+        read.into_iter().rev().fold(stored, exposed)
     }
 
     /// A bare name is an output column wherever the rule that refuses it says
@@ -157,20 +142,22 @@ impl PreparedSpecification {
             return None;
         }
         let path = finding.spec_paths.first()?;
-        let check = path.starts_with("verifications") || path.contains(".verifications");
+        // A column may take the name of a field, such as `filter`, so only
+        // what follows the column's name says where in it the name is read.
+        let (own, field) = match column_field(path) {
+            Some((column, field)) => (Some(column), field),
+            None => (None, path.as_str()),
+        };
+        let check = field.trim_start_matches('.').starts_with("verifications");
         if path.starts_with("intermediates.")
             || !check
                 && [".aggregate", ".filter", ".order_by"]
                     .iter()
-                    .any(|segment| path.contains(segment))
+                    .any(|segment| field.contains(segment))
         {
             return None;
         }
-        let own = path
-            .strip_prefix("columns.")
-            .or_else(|| path.split_once(".derivations.").map(|(_, rest)| rest))
-            .and_then(|rest| rest.split(['.', '[']).next())
-            .filter(|_| !check);
+        let own = own.filter(|_| !check);
         nearest_variable(
             name,
             self.output
@@ -189,4 +176,38 @@ impl PreparedSpecification {
         )
         .map(str::to_owned)
     }
+}
+
+/// The fields `item` exposes of the `(fields, whole)` its dataset holds, and
+/// whether they are all it exposes: a `pivot` its listed names alone
+/// (LOOKUP-28), a pair or counted relation its derivations alone (LOOKUP-27,
+/// LOOKUP-29), and any other those of its dataset and its derivations, each
+/// within a declared `columns` list (LOOKUP-11).
+fn exposed(
+    (mut fields, mut whole): (Vec<String>, bool),
+    item: &crate::ast::Intermediate,
+) -> (Vec<String>, bool) {
+    if let Some(pivot) = &item.pivot {
+        let listed = pivot.fields.iter().map(|field| field.name.clone());
+        return (listed.collect(), true);
+    }
+    if item.pairs() {
+        (fields, whole) = (Vec::new(), true);
+    }
+    fields.extend(
+        item.bindings
+            .iter()
+            .map(|binding| binding.name.name.clone()),
+    );
+    if let Some(columns) = &item.columns {
+        let listed = columns.iter().map(|column| &column.name);
+        // A listed field of a dataset whose fields are not known is taken on
+        // trust, as the check takes it.
+        fields = listed
+            .filter(|name| !whole || fields.contains(name))
+            .cloned()
+            .collect();
+        whole = true;
+    }
+    (fields, whole)
 }
