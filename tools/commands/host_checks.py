@@ -13,7 +13,8 @@ from pathlib import Path
 
 from tools import git
 from tools.commands import equivalence, python_tests, r_tests
-from tools.conformance import public_conformance
+from tools.conformance import public_conformance, released
+from tools.validation.interface_manifests import ManifestError
 
 
 def record(failed, label, check):
@@ -22,7 +23,12 @@ def record(failed, label, check):
         if result:
             failed.append(label)
             print(f"{label} failed: {result}", flush=True)
-    except (subprocess.CalledProcessError, RuntimeError, ValueError) as error:
+    except (
+        subprocess.CalledProcessError,
+        RuntimeError,
+        ValueError,
+        ManifestError,
+    ) as error:
         failed.append(label)
         print(f"{label} failed: {error}", flush=True)
 
@@ -57,6 +63,17 @@ def run(host, work, uv, qualify):
                     ),
                 ),
             )
+            record(
+                failed,
+                "Python released benchmarks",
+                lambda: released.run(
+                    work / "released",
+                    lambda run, *planned: equivalence.python_conformance(
+                        run, python, *planned
+                    ),
+                    command=[str(python), "-I", "-m", "yamaa"],
+                ),
+            )
     else:
         record(failed, "R configure tests", r_tests.test_configure)
         archive, environment = r_tests.install(work / "install")
@@ -78,6 +95,16 @@ def run(host, work, uv, qualify):
                     work,
                     lambda plan, revision: equivalence.r_conformance(
                         work / "equivalence", environment, plan, revision
+                    ),
+                ),
+            )
+            record(
+                failed,
+                "R released benchmarks",
+                lambda: released.run(
+                    work / "released",
+                    lambda run, *planned: equivalence.r_conformance(
+                        run, environment, *planned
                     ),
                 ),
             )

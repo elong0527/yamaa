@@ -1590,7 +1590,11 @@ class Public:
         return lines
 
     def manifest_lines(self):
-        """The frozen elements of the public surface, one per line."""
+        """The frozen elements of the public surface, one per line.
+
+        Each line states one fact, so that a member, an attribute or a field
+        added after the existing ones changes no line.
+        """
         lines = []
         for token, projection in self.public["types"].items():
             facts = [f"python {projection['python']}"]
@@ -1631,14 +1635,18 @@ class Public:
                 lines += self._argument_lines(f"{prefix}.{member['name']}", member)
         error = self.errors["refusal"]
         python, r = error["python"], error["r"]
-        attributes = ", ".join(
-            f"{name}: {token}" for name, token in python["attributes"].items()
-        )
-        fields = ", ".join(f"{name}: {kind}" for name, kind in r["fields"].items())
         lines.append(
-            f"public.errors.refusal: python {python['class']}({python['base']}) with "
-            f"{attributes}; r {', '.join(r['class'])} with {fields}"
+            f"public.errors.refusal: python {python['class']}({python['base']}); "
+            f"r {', '.join(r['class'])}"
         )
+        lines += [
+            f"public.errors.refusal.python.attributes.{name}: {token}"
+            for name, token in python["attributes"].items()
+        ]
+        lines += [
+            f"public.errors.refusal.r.fields.{name}: {kind}"
+            for name, kind in r["fields"].items()
+        ]
         lines.append(
             f"public.errors.refusal.state: python {python['state']}; r {r['state']}"
         )
@@ -1649,11 +1657,15 @@ class Public:
         for name, cls in self.delegating_classes().items():
             if self.kind(name) == "handle":
                 listed = self._r_listed(name)
-                facts = "keys of names" if listed is None else ", ".join(listed)
-                lines += [
-                    f"public.r.s3methods.{cls['r']}.names: {facts}",
-                    f"public.r.s3methods.{cls['r']}.length",
-                ]
+                names = f"public.r.s3methods.{cls['r']}.names"
+                if listed is None:
+                    lines.append(f"{names}: keys of names")
+                else:
+                    lines += [
+                        f"{names}[{index}]: {member}"
+                        for index, member in enumerate(listed)
+                    ]
+                lines.append(f"public.r.s3methods.{cls['r']}.length")
             for member in cls["members"]:
                 if member["kind"] == "index":
                     lines.append(f"public.r.s3methods.{cls['r']}.{member['r']}")

@@ -491,6 +491,29 @@ impl Locator {
         }
     }
 
+    /// The root of a file as it is written. A specification that prepared may
+    /// hold the file only as a layer, such as a parent that two listed
+    /// specifications share.
+    fn written(&mut self, identity: &str) -> Option<usize> {
+        if let Some(root) = self.roots.iter().position(|root| root.identity == identity) {
+            return Some(root);
+        }
+        let layer = self
+            .roots
+            .iter()
+            .flat_map(|root| &root.layers)
+            .find(|layer| self.files[layer.file] == identity)?;
+        let layer = Layer {
+            file: layer.file,
+            order: 0,
+            document: layer.document.clone(),
+            locations: layer.locations.clone(),
+            contribution: None,
+            links: Vec::new(),
+        };
+        Some(self.root(identity, vec![layer], None, Vec::new()))
+    }
+
     pub(crate) fn sources(&mut self, sources: &crate::file_resources::RetainedSources) {
         for (identity, bytes) in sources {
             if self.holds(identity) {
@@ -498,16 +521,17 @@ impl Locator {
             }
             match decode_yaml(bytes) {
                 Ok(decoded) => {
-                    if matches!(
+                    // A file that holds no mapping writes no path but its
+                    // own root, `$`.
+                    let layer = self.layer(identity, &decoded);
+                    let root = self.root(identity, vec![layer], None, Vec::new());
+                    let mapping = matches!(
                         decoded.document.nodes()[decoded.document.root()],
                         N::Mapping(_)
-                    ) {
-                        let layer = self.layer(identity, &decoded);
-                        let root = self.root(identity, vec![layer], None, Vec::new());
-                        // Capture reads the file it was asked for first.
-                        if !self.specified && self.entry.is_none() {
-                            self.entry = Some(root);
-                        }
+                    );
+                    // Capture reads the file it was asked for first.
+                    if mapping && !self.specified && self.entry.is_none() {
+                        self.entry = Some(root);
                     }
                 }
                 Err(DecodeFailure::NonAscii(at, _)) => {
@@ -774,9 +798,12 @@ pub fn workflow(error: &crate::file_workflow::Error) -> Locator {
     locator
 }
 
+/// `unprepared` is the listing of a specification that did not prepare, whose
+/// refusal is named under the listing, and the layer that wrote its field.
 pub(crate) fn project<'a>(
     files: ProjectFiles<'_>,
     specifications: impl IntoIterator<Item = (&'a str, &'a PreparedDocument)>,
+    unprepared: Option<(&str, &str)>,
     sources: &crate::file_resources::RetainedSources,
 ) -> Locator {
     let mut locator = Locator::default();
@@ -788,6 +815,11 @@ pub(crate) fn project<'a>(
         }
     }
     locator.sources(sources);
+    let held = unprepared
+        .and_then(|(listing, declaring)| Some((project?, listing, locator.written(declaring)?)));
+    if let Some((project, listing, target)) = held {
+        locator.link(project, listing, target);
+    }
     locator
 }
 

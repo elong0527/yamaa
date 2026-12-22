@@ -109,8 +109,8 @@ entries. A field written after one the schema declares later is reported as
 
 A specification's root reads in this order:
 
-- what the specification is (`yamaa`, `type`, `model`, `parent`, `include`,
-  `clear`, `domain`, `keys`);
+- what the specification is (`yamaa`, `type`, `encoding`, `model`, `parent`,
+  `include`, `clear`, `domain`, `keys`);
 - what it reads (`input`, `base`, `filter`);
 - what it writes (`output`);
 - how it derives its rows (`windows`, `intermediates`, `columns`, `rows`);
@@ -155,11 +155,12 @@ columns:
     derivation: FIRSTDOSE.EXSTDTC
 ```
 
-A project file's root reads `yamaa`, `type`, `functions`, `environments`,
-`codelists`, `study`, then the submission sections `sdtm`, `adam` and `send`.
-A codelists file's root reads `yamaa`, `type`, `standard`, `codelists`, an
-analysis results file's `yamaa`, `type`, `displays`, and a function file's
-`yamaa`, `type`, `name`, `description`, `params`, `returns`,
+A project file's root reads `yamaa`, `type`, `encoding`, `parent`, `clear`,
+`functions`, `environments`, `codelists`, `study`, then the submission
+sections `sdtm`, `adam` and `send`. A codelists file's root reads `yamaa`,
+`type`, `encoding`, `standard`, `codelists`, an analysis results file's
+`yamaa`, `type`, `encoding`, `displays`, and a function file's `yamaa`,
+`type`, `encoding`, `name`, `description`, `params`, `returns`,
 `may_return_missing`, `comparison_decimals`, `implementations`, `tests`.
 
 ## Blank lines

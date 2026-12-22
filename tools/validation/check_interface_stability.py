@@ -33,7 +33,10 @@ defect fixes that must change a frozen element. Each entry names one
 `rule` the fix restores and the `issue` that records the owner's decision.
 The check skips exactly the breaks that the entries name. An entry that
 matches no break is reported but does not fail: the next release tag carries
-the fix.
+the fix. An entry of the manifest `benchmarks` names a benchmark,
+`benchmarks/<name>`, whose released result a fix changes. No comparer reads
+benchmarks; tools/conformance/released.py, which runs the newest release's
+benchmarks on the current engine, judges those entries.
 
 Output. One line per break, `<manifest>: <element>: <what changed>`, then the
 excepted breaks and the additions in the same form. The check exits 1 while a
@@ -59,6 +62,7 @@ COMPARERS = (
     "tools.validation.interface_sources",
 )
 EXCEPTIONS = "tools/validation/interface_exceptions.yaml"
+BENCHMARKS = "benchmarks"
 EXCEPTION_FIELDS = ("manifest", "element", "rule", "issue")
 RULE = re.compile(r"[A-Z]+-[1-9][0-9]*")
 TAGS = "'+refs/tags/yamaa-v*:refs/tags/yamaa-v*'"
@@ -113,6 +117,10 @@ def load_exceptions(root):
                 f"{where}.issue: expected the number of the issue that records "
                 "the owner's decision"
             )
+        if entry["manifest"] == BENCHMARKS and not re.fullmatch(
+            rf"{BENCHMARKS}/[^/]+", entry["element"]
+        ):
+            raise ManifestError(f"{where}.element: expected {BENCHMARKS}/<name>")
         key = (entry["manifest"], entry["element"])
         if key in entries:
             raise ManifestError(f"{where}: repeats the entry for {key[0]}: {key[1]}")
@@ -143,6 +151,29 @@ def fetch_advice(root):
     return f"fetch the release tags with git fetch --no-tags origin {TAGS}"
 
 
+def own_release(root, identity):
+    """The newest final release tag of the major version `identity` prepares,
+    or None when no release has frozen that major's interface: at major 0, and
+    at M.0.0 before its tag.
+
+    Raise ManifestError for any other version with no such tag, so that a clone
+    without the release tags cannot pass by accident.
+    """
+    major, minor, patch = (int(part) for part in identity.version.split("."))
+    if major == 0:
+        return None
+    tags = release_tags(root)
+    own = [version for version in tags if version[0] == major]
+    if own:
+        return tags[max(own)]
+    if minor == 0 and patch == 0:
+        return None
+    raise ManifestError(
+        f"{identity} is compared with the newest yamaa-v{major}.<minor>.<patch> "
+        f"tag, and none is present: {fetch_advice(root)}"
+    )
+
+
 def compare(baseline, current):
     return [
         change
@@ -157,35 +188,29 @@ def check(root):
         exceptions = load_exceptions(root)
     except (ValueError, ManifestError) as error:
         return [f"ERROR: {error}"], 1
-    major, minor, patch = (int(part) for part in identity.version.split("."))
+    major = int(identity.version.split(".")[0])
     if major == 0:
         return [
             f"PASS: {identity} is a major 0 release, which the interface "
             "stability check never enforces; the interface freezes at 1.0.0"
         ], 0
     try:
+        tag = own_release(root, identity)
         tags = release_tags(root)
     except GitError as error:
         return [f"ERROR: cannot list the release tags: {error}"], 1
-    own = [version for version in tags if version[0] == major]
-    earlier = [version for version in tags if version[0] < major]
-    starts_major = minor == 0 and patch == 0
-    if own:
-        tag, enforced = tags[max(own)], True
-    elif starts_major and earlier:
-        tag, enforced = tags[max(earlier)], False
-    elif starts_major:
-        return [
-            f"PASS: {identity} starts major {major}, and no final release "
-            "tag of an earlier major is present to list its breaking changes "
-            f"against; to list them, {fetch_advice(root)}"
-        ], 0
-    else:
-        return [
-            f"ERROR: {identity} is compared with the newest "
-            f"yamaa-v{major}.<minor>.<patch> tag, and none is present: "
-            f"{fetch_advice(root)}"
-        ], 1
+    except ManifestError as error:
+        return [f"ERROR: {error}"], 1
+    enforced = tag is not None
+    if not enforced:
+        earlier = [version for version in tags if version[0] < major]
+        if not earlier:
+            return [
+                f"PASS: {identity} starts major {major}, and no final release "
+                "tag of an earlier major is present to list its breaking changes "
+                f"against; to list them, {fetch_advice(root)}"
+            ], 0
+        tag = tags[max(earlier)]
     try:
         changes = compare(Tree(root, tag), Tree(root))
     except (ManifestError, GitError) as error:
@@ -214,7 +239,7 @@ def check(root):
         f"NOTE: {EXCEPTIONS}: {manifest}: {element} matches no breaking change "
         f"against {tag}; remove the entry"
         for manifest, element in exceptions
-        if (manifest, element) not in used
+        if manifest != BENCHMARKS and (manifest, element) not in used
     ]
     if enforced and breaks:
         lines.append(

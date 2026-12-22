@@ -75,6 +75,7 @@ standard:
   name: CDISC/NCI
   publishing_set: ADaM
   version: "2023-12-15"
+
 codelists:
   - id: DTYPE
     name: Derivation Type
@@ -90,6 +91,7 @@ and the sponsor's own list, whose age groups are invented, as
 ```yaml
 yamaa: "1.0"
 type: codelists
+
 codelists:
   - id: AGEGR1
     name: Sponsor Age Group
