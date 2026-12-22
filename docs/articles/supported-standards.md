@@ -31,12 +31,14 @@ study:
   name: STUDY01
   description: Clinical study
   protocol_name: STUDY01
+
 sdtm:
   specs: [sdtm/dm.yaml]
   standards:
     - {name: SDTMIG, version: "3.3", status: Final}
   define: sdtm/define.xml
   transport: xpt
+
 adam:
   specs: [adam/adsl.yaml]
   standards:
