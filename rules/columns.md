@@ -270,9 +270,10 @@ inherited handler only by listing its path in `clear`
 and of an inline `mapping` dictionary entry, and a `function` argument passes
 the missing value as YAML null. A handler that restates its default is the
 lint finding `restated_default`, never a refusal. A handler's constant
-that the derivation returns as written, and that can never convert to the
-declared type, is refused at validation before any record reaches it
-([VALUE-24](values.md#value-24)).
+that the derivation writes and returns as written, and that can never convert
+to the declared type, is refused at validation before any record reaches it
+([VALUE-24](values.md#value-24)). An `intermediates[].absent` belongs to no
+one derivation, so it converts, or fails, where a record reaches it.
 
 The table states, for each handler, the phase in which its condition arises
 ([COLUMN-16](#column-16)), the condition, and what the condition gives when

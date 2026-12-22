@@ -11,7 +11,7 @@ run;
 data result;
   length AGEGR1 $7;
   set dm;
-  if missing(AGE) then do; AGEGR1='Missing'; AGEGR1N=.; end;
+  if missing(AGE) then do; AGEGR1=''; AGEGR1N=.; end;
   else if AGE < 18 then do; AGEGR1='<18'; AGEGR1N=1; end;
   else if AGE <= 64 then do; AGEGR1='18-64'; AGEGR1N=2; end;
   else do; AGEGR1='>64'; AGEGR1N=3; end;

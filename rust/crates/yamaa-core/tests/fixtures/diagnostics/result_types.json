@@ -1,5 +1,5 @@
 {
-  "about": "VALUE-24's refusal of a declared type that no result of the column's expression can take (EXPR-14), which check and binding report alike before any record is read, and three declarations it admits. A constant that a typed derivation returns as written, the value field of a handler, a flag value or unconvertible's literal, is no data, so VALUE-24 also refuses one that can never convert (#5204): through a case result and in a typed intermediate derivation too, the finding at the constant's own path with the context its conversion failure would carry, and a hint naming the text of a DATE literal written there, which a value field holds as text (COLUMN-10, EXPR-5). A constant that parses as the declared type is admitted. Each case gives the column VALUE of the specification `value` its type and derivation.",
+  "about": "VALUE-24's refusal of a declared type that no result of the column's expression can take (EXPR-14), which check and binding report alike before any record is read, and three declarations it admits. A constant that a typed derivation returns as written, the value field of a handler, a flag value or unconvertible's literal, is no data, so VALUE-24 also refuses one that can never convert (#5204): through a case result and in a typed intermediate derivation too, the finding at the constant's own path with the context its conversion failure would carry, and a hint naming the text of a DATE literal written there, which a value field holds as text (COLUMN-10, EXPR-5). A constant that parses as the declared type is admitted. A literal written as a case result is an expression, and every column that reads a named intermediate shares its absent, so neither is refused before a record reaches it. Each case gives the column VALUE of the specification `value` its type and derivation.",
   "documents": {
     "value": {
       "yamaa": "1.0",
@@ -188,6 +188,35 @@
           {"set": ["input", "SRC", "types", "D"], "to": "date"},
           {"set": ["columns", "1", "type"], "to": "date"},
           {"set": ["columns", "1", "derivation"], "to": {"first_available": {"sources": ["SRC.D"], "missing": "1900-01-01"}}}
+        ],
+        "sources": {"SRC": [["ID", "int"], ["D", "date"]]}
+      },
+      "issues": []
+    },
+    {
+      "case": "a_literal_that_is_a_case_result_is_left_to_the_run",
+      "operation": ["check", "bind"],
+      "input": {
+        "base": "value",
+        "edits": [
+          {"set": ["input", "SRC", "types", "D"], "to": "date"},
+          {"set": ["columns", "1", "type"], "to": "date"},
+          {"set": ["columns", "1", "derivation"], "to": {"case": [{"when": "SRC.D IS NULL", "then": "'none'"}, {"otherwise": "SRC.D"}]}}
+        ],
+        "sources": {"SRC": [["ID", "int"], ["D", "date"]]}
+      },
+      "issues": []
+    },
+    {
+      "case": "an_intermediates_absent_value_is_left_to_the_run",
+      "operation": ["check", "bind"],
+      "input": {
+        "base": "value",
+        "edits": [
+          {"set": ["input", "SRC", "types", "D"], "to": "date"},
+          {"set": ["columns", "1", "type"], "to": "date"},
+          {"set": ["columns", "1", "derivation"], "to": {"case": [{"when": "SRC.ID = 1", "then": "LK.D"}, {"otherwise": "NULL"}]}},
+          {"set": ["intermediates"], "to": [{"id": "LK", "dataset": "SRC", "key": ["ID"], "absent": "none"}]}
         ],
         "sources": {"SRC": [["ID", "int"], ["D", "date"]]}
       },

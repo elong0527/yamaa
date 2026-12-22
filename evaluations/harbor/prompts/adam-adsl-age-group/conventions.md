@@ -6,7 +6,7 @@ STUDYID, USUBJID, AGE, AGEU, AGEGR1, AGEGR1N
 
 AGEGR1 is "<18" when AGE is below 18, "18-64" when AGE is 18 through 64,
 and ">64" when AGE is above 64.
-AGEGR1 is "Missing" when AGE has no value.
+AGEGR1 has no value when AGE has no value.
 AGEGR1N is 1 for "<18", 2 for "18-64", and 3 for ">64".
 AGEGR1N has no value when AGE has no value.
 

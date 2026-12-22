@@ -15,7 +15,7 @@ dm <- read_csv(
 adsl <- dm |>
   mutate(
     AGEGR1 = case_when(
-      is.na(AGE) ~ "Missing",
+      is.na(AGE) ~ NA_character_,
       AGE < 18 ~ "<18",
       AGE <= 64 ~ "18-64",
       .default = ">64"

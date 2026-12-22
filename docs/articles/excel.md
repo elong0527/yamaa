@@ -193,7 +193,7 @@ file joins one specification at most once: listing a fragment that the
 template already includes fails as `duplicate_layer`.
 
 **Check a fragment on each template.** A fragment names no template, so a
-check of the fragment alone stops at the first value a template would give.
+check of the fragment alone reports each required field a template would give.
 Check it with each template it serves as its parent instead, for instance in
 CI before any study file lists it: the check composes the template, then the
 fragment, as a file that names the template as its `parent`, lists only that
@@ -319,6 +319,7 @@ and the project file, which lists the codelist file and the spec:
 yamaa: "1.0"
 type: project
 codelists: [codelists/sdtm-ct.yaml]
+
 sdtm:
   specs: [dm.yaml]
 ```
