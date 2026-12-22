@@ -86,6 +86,10 @@ impl InputSchema {
             _ => None,
         }
     }
+    /// Whether the input stores no field but those of the layout.
+    pub(super) fn closed(&self) -> bool {
+        self.closed
+    }
     pub(super) fn names(&self) -> impl Iterator<Item = &str> {
         self.layout
             .columns()

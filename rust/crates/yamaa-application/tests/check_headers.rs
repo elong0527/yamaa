@@ -3,6 +3,12 @@
 //!
 //! Seam: the whole corpus, whose inputs are of every profile, which no case
 //! of that file states.
+#![cfg(all(
+    feature = "yaml",
+    feature = "parquet",
+    feature = "readstat",
+    feature = "odm"
+))]
 use crate::support::{benchmarks, diagnostic::form};
 use yamaa_application::file_application::check_located;
 use yamaa_core::{domain_entry::Request, project_function::Language};

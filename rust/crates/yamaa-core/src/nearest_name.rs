@@ -49,10 +49,9 @@ pub(crate) fn nearest<'c>(
         if known.len().abs_diff(written.len()) > limit || !digits(&known).eq(digits(&written)) {
             continue;
         }
-        let distance = edits(&written, &known);
-        if distance > limit {
+        let Some(distance) = edits(&written, &known, limit) else {
             continue;
-        }
+        };
         match best {
             Some((nearest, held)) if nearest == distance => tied |= held != candidate,
             Some((nearest, _)) if nearest < distance => {}
@@ -70,23 +69,38 @@ fn digits(name: &[char]) -> impl Iterator<Item = &char> {
     name.iter().filter(|c| c.is_ascii_digit())
 }
 
-/// The edits between two names, two neighbours exchanged counting as one.
-fn edits(from: &[char], to: &[char]) -> usize {
-    let mut before = vec![0; to.len() + 1];
-    let mut above: Vec<usize> = (0..=to.len()).collect();
-    for (i, &a) in from.iter().enumerate() {
-        let mut row = vec![i + 1; to.len() + 1];
-        for (j, &b) in to.iter().enumerate() {
-            row[j + 1] = (above[j + 1] + 1)
-                .min(row[j] + 1)
-                .min(above[j] + usize::from(a != b));
-            if i > 0 && j > 0 && a == to[j - 1] && b == from[i - 1] {
-                row[j + 1] = row[j + 1].min(before[j - 1] + 1);
-            }
-        }
-        before = std::mem::replace(&mut above, row);
+/// The edits between two names when `limit`, which is at most 2, allows them:
+/// the fewest characters added, left out or replaced and neighbours exchanged,
+/// a character between two exchanged ones counting as one more. No more is
+/// read than the limit needs, since a name may be as long as a specification
+/// admits.
+fn edits(from: &[char], to: &[char], limit: usize) -> Option<usize> {
+    let shared = from.iter().zip(to).take_while(|(a, b)| a == b).count();
+    let (from, to) = (&from[shared..], &to[shared..]);
+    if from.is_empty() && to.is_empty() {
+        return Some(0);
     }
-    above[to.len()]
+    if limit == 0 || from.len().abs_diff(to.len()) > limit {
+        return None;
+    }
+    // Each first step: the characters it takes from either name, its edits,
+    // and whether it applies.
+    let exchanged =
+        |a: usize, b: usize| from.len() > a && to.len() > b && from[0] == to[b] && from[a] == to[0];
+    [
+        (1, 0, 1, !from.is_empty()),
+        (0, 1, 1, !to.is_empty()),
+        (1, 1, 1, !from.is_empty() && !to.is_empty()),
+        (2, 2, 1, exchanged(1, 1)),
+        (2, 3, 2, exchanged(1, 2)),
+        (3, 2, 2, exchanged(2, 1)),
+    ]
+    .into_iter()
+    .filter(|&(_, _, made, applies)| applies && made <= limit)
+    .filter_map(|(taken, given, made, _)| {
+        edits(&from[taken..], &to[given..], limit - made).map(|rest| made + rest)
+    })
+    .min()
 }
 
 #[cfg(test)]
@@ -112,6 +126,24 @@ mod tests {
             ("AG", &dm, None, "too short to judge"),
             ("AGEX", &["AGE", "AGE"][..], Some("AGE"), "one name twice"),
             ("AGE", &[], None, "nothing known"),
+            (
+                "SCREENINGCA",
+                &["SCREENINGABC"],
+                Some("SCREENINGABC"),
+                "two exchanged around one added",
+            ),
+            (
+                "SCREENINGABC",
+                &["SCREENINGCA"],
+                Some("SCREENINGCA"),
+                "two exchanged around one left out",
+            ),
+            (
+                "SCREENDATE",
+                &["SCRENEDAT"],
+                Some("SCRENEDAT"),
+                "two edits of a long name",
+            ),
         ] {
             assert_eq!(
                 nearest(written, candidates.iter().copied()),
@@ -119,6 +151,16 @@ mod tests {
                 "{case}: {written}"
             );
         }
+    }
+
+    // The seam: a name as long as a specification admits, which no fixture
+    // holds, is judged by its first few differences.
+    #[test]
+    fn a_name_as_long_as_a_specification_admits_is_compared_no_further_than_its_edits() {
+        let (written, known) = ("A".repeat(100_000), "B".repeat(100_000));
+        assert_eq!(nearest(&written, [known.as_str()]), None);
+        let near = format!("{written}B");
+        assert_eq!(nearest(&written, [near.as_str()]), Some(near.as_str()));
     }
 
     // The seam: as above, the names left out for continuing one another.

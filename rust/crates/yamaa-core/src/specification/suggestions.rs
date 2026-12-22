@@ -64,16 +64,21 @@ impl PreparedSpecification {
             )
             .collect::<Vec<_>>();
         if relations.contains(&relation) {
-            let fields = self.fields_of(schemas, relation);
+            let (fields, _) = self.fields_of(schemas, relation);
             let field = nearest_variable(field, fields.iter().map(String::as_str))?;
             return Some(format!("{relation}.{field}"));
         }
-        nearest_variable(relation, relations).map(|relation| format!("{relation}.{field}"))
+        let relation = nearest_variable(relation, relations)?;
+        // The name suggested must be known whole, unless no source says which
+        // fields the relation holds.
+        let (fields, whole) = self.fields_of(schemas, relation);
+        (!whole || fields.iter().any(|known| known == field)).then(|| format!("{relation}.{field}"))
     }
 
-    /// The fields a name qualified by `relation` may read: an input's, or
-    /// those an intermediate derives with those of the input it reads.
-    fn fields_of(&self, schemas: &InputSchemas, relation: &str) -> Vec<String> {
+    /// The fields a name qualified by `relation` may read, and whether they
+    /// are all it may read: an input's, or those an intermediate derives with
+    /// those of the input it reads.
+    fn fields_of(&self, schemas: &InputSchemas, relation: &str) -> (Vec<String>, bool) {
         let input = |name: &str| {
             self.sources
                 .iter()
@@ -81,10 +86,12 @@ impl PreparedSpecification {
                 .and_then(|index| schemas.schemas().get(index))
         };
         let mut fields = Vec::new();
+        let mut whole = false;
         let mut at = relation;
         for _ in 0..=self.tree.spec().intermediates.len() {
             if let Some(schema) = input(at) {
                 fields.extend(schema.names().map(str::to_owned));
+                whole = schema.closed();
                 break;
             }
             let Some(item) = self
@@ -112,7 +119,7 @@ impl PreparedSpecification {
             }
             at = &item.dataset.name;
         }
-        fields
+        (fields, whole)
     }
 
     /// A bare name is an output column wherever the rule that refuses it says

@@ -552,8 +552,8 @@ dataset, or a misspelled column, and `run()` fails on it either way.
 reads the field names, and the types a file stores, from the header of each
 such input, and reports what `run()` would report from them: a field no input
 stores, a `types` entry for one, or an operation on a field of the wrong
-type. It decodes no record, so a problem in the values still appears only in
-`run()`.
+type. It opens each file as a run does, but decodes no record, so a problem in
+the values still appears only in `run()`.
 
 === "R"
 
