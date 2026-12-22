@@ -223,6 +223,20 @@ struct Snapshot {
     bytes: Arc<[u8]>,
     frame: Option<Arc<crate::column_table::ColumnTable>>,
 }
+/// What tells one input's file from another's: any of these in common makes
+/// two inputs one file (FILE-9).
+pub struct InputFile {
+    name: String,
+    reference: String,
+    physical: Option<PhysicalFile>,
+}
+impl InputFile {
+    pub fn is(&self, other: &Self) -> bool {
+        self.name == other.name
+            || self.reference == other.reference
+            || (self.physical.is_some() && self.physical == other.physical)
+    }
+}
 impl Snapshot {
     fn name(&self) -> String {
         let location = self.location.as_deref();
@@ -297,6 +311,23 @@ impl Resources {
             None => Self::location(declaring, written),
         }
     }
+    /// The file an input's name reaches, with no byte read.
+    pub fn input_file(&self, declaring: &str, written: &str) -> Result<InputFile, Failure> {
+        let reply = self.call(
+            Operation::Inspect,
+            Kind::Input,
+            declaring,
+            written,
+            None,
+            None,
+        )?;
+        let location = reply.location.as_deref();
+        Ok(InputFile {
+            name: Self::name(location, declaring, written, &reply.reference),
+            reference: reply.reference,
+            physical: reply.physical,
+        })
+    }
     /// Logical declaring locations remain independent of the backend identity.
     /// A returned URI is retained evidence and is never interpreted as a path.
     pub fn location(declaring: &str, written: &str) -> Result<String, Failure> {
@@ -362,14 +393,28 @@ impl Resources {
             self.check_aliases(&old.reference)?;
             return Ok((old.bytes, false));
         }
-        let reply = self.call(
-            Operation::Capture,
-            kind,
-            declaring,
-            written,
-            None,
-            Some(maximum),
-        )?;
+        // What an earlier reading held was within the limit, so a file beyond
+        // it by now has changed.
+        let beyond = |actual| {
+            if kind == Kind::Metadata && self.read_earlier(declaring, written) {
+                Failure::Changed
+            } else {
+                Failure::Limit(actual)
+            }
+        };
+        let reply = self
+            .call(
+                Operation::Capture,
+                kind,
+                declaring,
+                written,
+                None,
+                Some(maximum),
+            )
+            .map_err(|failure| match failure {
+                Failure::Limit(actual) => beyond(actual),
+                failure => failure,
+            })?;
         if (reply.bytes.is_some() == reply.frame.is_some())
             || (kind != Kind::Input && reply.frame.is_some())
         {
@@ -377,7 +422,7 @@ impl Resources {
         }
         let bytes = reply.bytes.clone().unwrap_or_else(|| Arc::from([]));
         if bytes.len() > maximum {
-            return Err(Failure::Limit(u64::try_from(bytes.len()).ok()));
+            return Err(beyond(u64::try_from(bytes.len()).ok()));
         }
         if kind == Kind::Metadata && !self.earlier.is_empty() {
             let location = reply.location.as_deref();
@@ -572,6 +617,13 @@ impl Resources {
             .filter(|s| s.frame.is_none() && kind.is_none_or(|kind| s.kind == kind))
             .map(|s| (s.reference.clone(), Arc::clone(&s.bytes)))
             .collect()
+    }
+    /// Whether an earlier reading holds the metadata file `written` names.
+    fn read_earlier(&self, declaring: &str, written: &str) -> bool {
+        !self.earlier.is_empty()
+            && self
+                .resolve(declaring, written, Kind::Metadata)
+                .is_ok_and(|name| self.earlier.iter().any(|(held, _)| *held == name))
     }
     /// The held metadata, for a later reading's [`Resources::earlier`].
     pub fn metadata(&self) -> Vec<(String, Arc<[u8]>)> {
@@ -975,6 +1027,8 @@ mod tests {
             ("dm:1", b"two", Kind::Metadata, true),
             ("dm:3", b"two", Kind::Metadata, true),
             ("dm:3", b"two", Kind::Input, false),
+            // Beyond the limit the earlier reading was held to.
+            ("dm:4", b"seventeen bytes..", Kind::Metadata, true),
         ] {
             insert(reference, bytes);
             let mut later = Resources::at(Arc::clone(&resolver) as _, "/project.yaml".into());
@@ -990,6 +1044,21 @@ mod tests {
                 "{reference} {kind:?}"
             );
         }
+        // A file no earlier reading holds is beyond the limit and no more.
+        resolver.insert(
+            "/project.yaml",
+            "ae.yaml",
+            "ae:1",
+            Arc::from(&[b'x'; 17][..]),
+        );
+        let mut later = Resources::at(resolver, "/project.yaml".into());
+        later.earlier = first.metadata();
+        assert_eq!(
+            later
+                .capture("/project.yaml", "ae.yaml", Kind::Metadata, 16)
+                .map(drop),
+            Err(Failure::Limit(Some(17)))
+        );
     }
 
     #[test]

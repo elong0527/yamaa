@@ -559,7 +559,7 @@ A CSV or newline-delimited Dataset-JSON file is read from its beginning in
 blocks, the first of 64 KiB, until its header ends, so a check of a large one
 takes little time and memory. A Parquet, SAS, transport or other Dataset-JSON
 file is read into memory whole, as a run reads it, and let go before the next
-input is read. Either way the bytes read can hold study data; where a check
+file is read. Either way the bytes read can hold study data; where a check
 must not read any, leave `headers` out.
 
 === "R"

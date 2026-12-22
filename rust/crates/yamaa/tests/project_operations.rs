@@ -816,14 +816,14 @@ fn project_check_reports_every_specification_and_the_project_findings() {
     assert!(!study.exists("out/dm.csv"));
 }
 
-/// The findings of a check of `study`'s project, its inputs' headers read,
+/// Every issue whole of a check of `study`'s project, its inputs' headers read,
 /// during which `name` becomes `contents` when `when` is heard. Seam: a file
 /// that changes within one call, which no fixture's files state.
 fn check_while_changing(
     study: &Study,
     (name, contents): (&str, &str),
     when: (&str, ProgressKind),
-) -> Vec<Row> {
+) -> String {
     let path = study.0.join(name);
     let (contents, heard) = (contents.to_owned(), (when.0.to_owned(), when.1));
     let engine = Engine::new(
@@ -838,7 +838,16 @@ fn check_while_changing(
     );
     let project = study.project();
     let check = engine.project(&project).headers(true).check().unwrap();
-    rows(&check.issues())
+    assert_eq!(check.status(), Status::Failed, "{name}");
+    crate::support::issues(&check.diagnostics())
+}
+
+/// The one error a changed file is, at `fields`.
+fn changed_since_listing(fields: &[&str], context: &Value) -> String {
+    format!(
+        "Error ingest resource_path_content_changed Some(\"FILE-10\") {fields:?} {} None None",
+        yamaa_adapters::json_wire::encode(context)
+    )
 }
 
 /// FILE-10: a project check is of the files its listing read, so a
@@ -857,34 +866,31 @@ fn a_project_check_refuses_a_file_that_changed_since_its_listing() {
             "adam/adsl.yaml",
             &unlinked,
             "ADSL",
-            vec!["specification".to_owned()],
-            vec!["adam/adsl.yaml"],
+            &["specification"][..],
+            &["adam/adsl.yaml"][..],
         ),
         (
             "project.yaml",
             &sectioned,
             "AE",
-            vec![],
-            vec!["sdtm/ae.yaml", "adam/adsl.yaml"],
+            &[],
+            &["sdtm/ae.yaml", "adam/adsl.yaml"],
         ),
     ] {
         let study = study();
         let issues = check_while_changing(&study, (file, contents), (at, start));
         let expected = entries
             .iter()
-            .map(|entry| Row {
-                phase: "ingest".into(),
-                condition: "resource_path_content_changed".into(),
-                rule: Some("FILE-10".into()),
-                spec_paths: fields.clone(),
-                context: yamaa_adapters::json!({
+            .map(|entry| {
+                let context = yamaa_adapters::json!({
                     "entry": study.path(entry),
                     "path": study.path(file),
                     "source": study.path(entry),
-                }),
+                });
+                changed_since_listing(fields, &context)
             })
             .collect::<Vec<_>>();
-        assert_eq!(issues, expected, "{file}");
+        assert_eq!(issues, expected.join("; "), "{file}");
     }
 }
 
@@ -896,16 +902,8 @@ fn a_composition_of_a_project_check_refuses_a_file_that_changed_since_its_listin
     let specification = study.read("spec.yaml").unwrap() + "\n";
     let changed = ("spec.yaml", specification.as_str());
     let issues = check_while_changing(&study, changed, ("DM", ProgressKind::End));
-    assert_eq!(
-        issues,
-        [Row {
-            phase: "ingest".into(),
-            condition: "resource_path_content_changed".into(),
-            rule: Some("FILE-10".into()),
-            spec_paths: vec!["sdtm.specs[0]".into()],
-            context: yamaa_adapters::json!({"path": "spec.yaml"}),
-        }]
-    );
+    let context = yamaa_adapters::json!({"path": "spec.yaml"});
+    assert_eq!(issues, changed_since_listing(&["sdtm.specs[0]"], &context));
 }
 
 #[test]

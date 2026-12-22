@@ -531,6 +531,12 @@ impl Resources {
     pub fn capture(&mut self, written: &str) -> Result<(Arc<[u8]>, bool), Error> {
         self.capture_as(None, written, Kind::Input)
     }
+    /// The file an input's name reaches, with no byte read.
+    pub fn input_file(&self, written: &str) -> Result<crate::host_resources::InputFile, Error> {
+        self.store
+            .input_file(&self.store.base, written)
+            .map_err(Error::from_failure)
+    }
     /// The bytes a study input's local file begins with, until they are
     /// `enough`. No snapshot is held, so they are the caller's alone. `None`
     /// where a resolver serves the input, which is captured whole.
@@ -936,6 +942,36 @@ mod physical_capture_tests {
             .iter()
             .all(|(_, bytes)| bytes.iter().all(|b| *b == 0)));
         assert_eq!(resources.capture_reads(), 2);
+    }
+
+    /// FILE-10 of a file the resolver refuses unread: what an earlier reading
+    /// holds was within the limit, so it has changed.
+    #[test]
+    fn metadata_an_earlier_reading_holds_that_outgrew_the_limit_has_changed() {
+        let fixture = Fixture::new();
+        for name in ["held.yaml", "other.yaml"] {
+            std::fs::write(fixture.0.join(name), b"a: 1\n").unwrap();
+        }
+        let mut first = fixture.resources();
+        first.capture_metadata("held.yaml").unwrap();
+        for name in ["held.yaml", "other.yaml"] {
+            let file = std::fs::OpenOptions::new()
+                .write(true)
+                .open(fixture.0.join(name));
+            file.unwrap()
+                .set_len((Limits::SPEC_BYTES + 1) as u64)
+                .unwrap();
+        }
+        let mut later = fixture.resources();
+        later.hold_to(first.held_metadata());
+        assert_eq!(later.capture_metadata("held.yaml"), Err(Error::Changed));
+        assert_eq!(
+            later.capture_metadata("other.yaml"),
+            Err(Error::Limit(
+                Limits::spec_bytes(Limits::SPEC_BYTES + 1).unwrap_err()
+            ))
+        );
+        assert_eq!(later.capture_reads(), 0);
     }
 
     #[test]

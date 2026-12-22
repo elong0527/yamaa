@@ -239,7 +239,7 @@ the components the walk accepted, never the spelling a declaration used. A
 relative and a rooted spelling of one file therefore produce one key and bind
 one snapshot.
 
-Evidence: `sdtm-fa-odm-multitest`, `rust/crates/yamaa-application/tests/file_resources.rs::parent_and_absolute_dot_aliases_share_bytes_and_detect_later_changes`, `rust/crates/yamaa-adapters/src/file_resources.rs::repeated_alias_verification_keeps_original_bytes_and_checks_every_witness`, `rust/crates/yamaa-adapters/src/file_resources.rs::a_hard_link_rewritten_between_captures_is_a_change`, `rust/crates/yamaa-adapters/src/file_resources.rs::a_hard_link_rewritten_after_its_captured_name_is_renamed_is_a_change`.
+Evidence: `sdtm-fa-odm-multitest`, `rust/crates/yamaa-application/tests/file_resources.rs::parent_and_absolute_dot_aliases_share_bytes_and_detect_later_changes`, `rust/crates/yamaa-adapters/src/file_resources.rs::repeated_alias_verification_keeps_original_bytes_and_checks_every_witness`, `rust/crates/yamaa-adapters/src/file_resources.rs::a_hard_link_rewritten_between_captures_is_a_change`, `rust/crates/yamaa-adapters/src/file_resources.rs::a_hard_link_rewritten_after_its_captured_name_is_renamed_is_a_change`, `rust/crates/yamaa-application/tests/check_headers.rs::inputs_that_reach_one_file_observe_one_reading_of_its_header`.
 
 Several dataset identifiers may resolve to one physical file. The declarations
 remain distinct, each with its own identifier and its own
