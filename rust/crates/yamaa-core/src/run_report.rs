@@ -130,8 +130,53 @@ pub struct ColumnObserver<'a> {
     name: String,
     missing: usize,
     rows: usize,
-    distinct: HashSet<Key<'a>, ahash::RandomState>,
+    distinct: Distinct<'a>,
     extent: Observed<'a>,
+}
+
+/// The present values that differ so far, under grouping equality. A numeric
+/// column keeps its keys' 64 bits alone, a third of a key's size: the observer
+/// visits every cell of the output, and a column of measurements differs in
+/// nearly every row.
+enum Distinct<'a> {
+    Numbers(HashSet<u64, ahash::RandomState>),
+    Keys(HashSet<Key<'a>, ahash::RandomState>),
+}
+
+impl<'a> Distinct<'a> {
+    fn new(kind: ColumnType) -> Self {
+        match kind {
+            ColumnType::Int | ColumnType::Float => {
+                Self::Numbers(HashSet::with_hasher(Key::hasher()))
+            }
+            _ => Self::Keys(HashSet::with_hasher(Key::hasher())),
+        }
+    }
+
+    fn insert(&mut self, value: ValueRef<'a>) -> Result<(), Error> {
+        match (self, Key::from(value)) {
+            (Self::Numbers(seen), Key::Int(number)) => add(seen, number as u64),
+            (Self::Numbers(seen), Key::Float(bits)) => add(seen, bits),
+            (Self::Numbers(_), _) => Err(Error::InvalidRecord),
+            (Self::Keys(seen), key) => add(seen, key),
+        }
+    }
+
+    fn len(&self) -> usize {
+        match self {
+            Self::Numbers(seen) => seen.len(),
+            Self::Keys(seen) => seen.len(),
+        }
+    }
+}
+
+fn add<T: Eq + std::hash::Hash>(
+    seen: &mut HashSet<T, ahash::RandomState>,
+    key: T,
+) -> Result<(), Error> {
+    seen.try_reserve(1).map_err(|_| Error::InvalidRecord)?;
+    seen.insert(key);
+    Ok(())
 }
 enum Observed<'a> {
     Text(usize),
@@ -143,7 +188,7 @@ impl<'a> ColumnObserver<'a> {
             name,
             missing: 0,
             rows: 0,
-            distinct: HashSet::with_hasher(Key::hasher()),
+            distinct: Distinct::new(kind),
             extent: match kind {
                 ColumnType::Str => Observed::Text(0),
                 _ => Observed::Ordered(None),
@@ -179,11 +224,7 @@ impl<'a> ColumnObserver<'a> {
             }
             (Observed::Text(_), _) => return Err(Error::InvalidRecord),
         }
-        self.distinct
-            .try_reserve(1)
-            .map_err(|_| Error::InvalidRecord)?;
-        self.distinct.insert(Key::from(value));
-        Ok(())
+        self.distinct.insert(value)
     }
     pub fn finish(self) -> Column {
         Column {
