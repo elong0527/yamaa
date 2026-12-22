@@ -40,7 +40,7 @@ primary artifact ineligible for publication; the executor continues through
 later column checks, key validation, and dataset checks, collecting warning
 violations in that order.
 
-Evidence: `schema-adsl-age-quality`, `schema-verification-log`, `schema-row-count-fractions`.
+Evidence: `schema-adsl-age-quality`, `schema-verification-log`, `schema-verification-seeded-defects`, `schema-row-count-fractions`.
 
 An `error` stops the run at the stage of [COLUMN-1](columns.md#column-1) that
 evaluates it. Warning findings before a later error do not make the failed run
@@ -159,7 +159,7 @@ under its type's equality, including [Values](values.md) for
 strings.
 
 Fails: `allowed_values_failed`.
-Evidence: `negative-invalid-sex`, `rust/crates/yamaa-application/tests/fixtures/original_column_values.json`.
+Evidence: `negative-invalid-sex`, `schema-verification-seeded-defects`, `rust/crates/yamaa-application/tests/fixtures/original_column_values.json`.
 
 <a id="check-7"></a>
 
@@ -216,7 +216,7 @@ restates [OUTPUT-3](output.md#output-3), which already requires those values
 to be present and unique, and fails validation.
 
 Fails: `unique_failed`, `redundant_declaration`.
-Evidence: `negative-unique-duplicate`, `negative-unique-repeats-keys`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_unique_check_over_the_keys_is_redundant`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_unique_check_over_more_than_the_keys_is_its_own_claim`.
+Evidence: `negative-unique-duplicate`, `negative-unique-repeats-keys`, `schema-verification-seeded-defects`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_unique_check_over_the_keys_is_redundant`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/submission.json::a_unique_check_over_more_than_the_keys_is_its_own_claim`.
 
 Write an unnamed check as `unique: [SITEID, SUBJID]`. The mapping form
 `unique: {columns: [SITEID, SUBJID], id: site-subject}` also admits an
@@ -253,7 +253,7 @@ when `when` is `TRUE`, `require` must be `TRUE`, and when `when` is `FALSE` or
 `UNKNOWN`, the row passes and the rule does not apply.
 
 Fails: `assert_failed`.
-Evidence: `negative-adeg-rrr`, `negative-strata-mismatch`, `rust/crates/yamaa-application/tests/fixtures/original_assertions.json`.
+Evidence: `negative-adeg-rrr`, `negative-strata-mismatch`, `negative-lookup-unmatched-donor`, `schema-verification-seeded-defects`, `rust/crates/yamaa-application/tests/fixtures/original_assertions.json`.
 
 With `when` declared, `when` and `require` are both evaluated for every output
 row. This verification covers row-wise rules that lack a more specific
@@ -380,11 +380,15 @@ verification over the finished artifact does not. An intermediate declaring
 `require_match: true` rejects a value matching no record, and an intermediate
 read carried by a key column or a `not_missing` column does the same.
 
-Evidence: `sdtm-suppmh-linkage`.
+Evidence: `sdtm-suppmh-linkage`, `negative-lookup-unmatched-donor`.
 
 The claim that every parent record has a supplemental record is not an
 artifact property, and no verification here can state it. A specification that
-must assert the claim derives at the parent's keys.
+must assert the claim derives at the parent's keys. One that must use every
+record of a dataset it looks up does so in the same file: a further row
+template that drives on that dataset and keeps only the records matching no
+other row, as in `negative-lookup-unmatched-donor`, builds a row for each,
+and an `assert` refuses it.
 
 ## The run report
 
@@ -491,7 +495,7 @@ those [Values](values.md) types. A kind leaves missing each column the table
 gives it no value for. The report carries no version and no timestamp: the
 same specification and inputs give the same report bytes.
 
-Evidence: `schema-verification-log`, `schema-output-filter-checks`, `schema-parquet`, `schema-adsl-age-quality`, `schema-row-count-fractions`, `schema-not-missing-share`, `schema-lookup-intermediate-unique-warning`, `rust/crates/yamaa-application/tests/project_domain_submission.rs::date_and_time_data_types_check_each_completed_value_against_their_form`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/run_report.json::a_row_template_s_handler_rows_name_their_column_and_cite_their_surface_s_rule`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/run_report.json::column_rows_count_distinct_values_and_their_least_and_greatest_in_every_type`, `rust/crates/yamaa/tests/partitioned_publication.rs::a_check_that_fires_in_two_partitions_saves_the_whole_table_report`.
+Evidence: `schema-verification-log`, `schema-verification-seeded-defects`, `schema-output-filter-checks`, `schema-parquet`, `schema-adsl-age-quality`, `schema-row-count-fractions`, `schema-not-missing-share`, `schema-lookup-intermediate-unique-warning`, `rust/crates/yamaa-application/tests/project_domain_submission.rs::date_and_time_data_types_check_each_completed_value_against_their_form`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/run_report.json::a_row_template_s_handler_rows_name_their_column_and_cite_their_surface_s_rule`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/run_report.json::column_rows_count_distinct_values_and_their_least_and_greatest_in_every_type`, `rust/crates/yamaa/tests/partitioned_publication.rs::a_check_that_fires_in_two_partitions_saves_the_whole_table_report`.
 
 | Column | Type | Value |
 |---|---|---|
@@ -605,6 +609,11 @@ the rows its `filter` admits and `<d>` every row of the artifact, as
 its `DETAILS.counts` is the complete sequence of observed counts aligned with
 the offending groups in `KEYS`, and `DETAILS.denominators`, present under a
 fraction bound, holds the rows of each of those groups.
+
+A violated dataset `unique` ([CHECK-10](#check-10)) has `KEYS` with the output
+keys of every row that holds a repeated combination, so it lists more objects
+than its `COUNT` of repeated combinations, and `DETAILS`
+`{"columns": [<columns>]}`.
 
 A violated intermediate `unique` ([LOOKUP-17](lookup.md#lookup-17)) has
 `KEYS` with one object per repeated combination, the check's columns by name,

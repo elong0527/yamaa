@@ -633,6 +633,10 @@ never answers for another. `absent: null` answers missing as an omitted
 `absent` does; in a child layer it overrides an inherited answer, and `clear`
 restores the default ([LAYER-9](inheritance.md#layer-9)).
 
+Neither `absent` nor `require_match` speaks of a donor record that no row
+matches: a lookup ignores it, and no check reports it.
+[CHECK-16](verification.md#check-16) states how a specification refuses one.
+
 An aggregate declares no absence handler and no `require_match`. A row whose
 match leaves no candidate, or whose match or range value is missing, reduces
 an empty group, which yields missing under the empty-group rule of

@@ -1,0 +1,69 @@
+yamaa: "1.0"
+type: spec
+model: ADaM
+domain: ADSL
+keys: [STUDYID, USUBJID]
+input:
+  SRC:
+    path: input/adsl.csv
+    types: {HEIGHTBL: float, WEIGHTBL: float, WEIGHTEN: float}
+
+output:
+  path: adsl.csv
+  columns:
+    [STUDYID, USUBJID, HEIGHTBL, WEIGHTBL, WEIGHTEN, BMIBL, WEIGHTCH]
+
+columns:
+  - name: STUDYID
+    type: str
+    label: Study Identifier
+    derivation: SRC.STUDYID
+
+  - name: USUBJID
+    type: str
+    label: Unique Subject Identifier
+    derivation: SRC.USUBJID
+
+  - name: HEIGHTBL
+    type: float
+    label: Baseline Height (cm)
+    derivation: SRC.HEIGHTBL
+
+  - name: WEIGHTBL
+    type: float
+    label: Baseline Weight (kg)
+    derivation: SRC.WEIGHTBL
+
+  - name: WEIGHTEN
+    type: float
+    label: Weight at End of Treatment (kg)
+    derivation: SRC.WEIGHTEN
+
+  - name: BMIFULL
+    type: float
+    label: Baseline BMI before Rounding
+    derivation: WEIGHTBL / POWER(HEIGHTBL / 100, 2)
+
+  - name: WTCHFULL
+    type: float
+    label: Weight Change before Rounding
+    derivation: WEIGHTEN - WEIGHTBL
+
+  # FORMULA-16: the rounding reads the computed value alone. 92.8 / 1.6 ** 2
+  # is 36.25 on paper and 36.24999999999999 in binary64, inside the window
+  # below the tie, so it rounds as the tie does.
+  - name: BMIBL
+    type: float
+    label: Baseline BMI (kg/m2)
+    derivation:
+      round_half_away_from_zero:
+        source: BMIFULL
+        digits: 1
+
+  - name: WEIGHTCH
+    type: float
+    label: Weight Change at End of Treatment (kg)
+    derivation:
+      round_half_away_from_zero:
+        source: WTCHFULL
+        digits: 1
