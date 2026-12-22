@@ -364,9 +364,9 @@ public:
 
   # Host projections of the type tokens used below.
   types:
-    path: {python: "str or os.PathLike, unannotated", r: "character(1)"}
-    path_list: {python: "a path or a list of paths, unannotated", r: "character()"}
-    optional_path: {python: "str or os.PathLike or None, unannotated", r: "character(1) or NULL"}
+    path: {python: "str or os.PathLike", r: "character(1)"}
+    path_list: {python: "a path or a list of paths", r: "character()"}
+    optional_path: {python: "str or os.PathLike or None", r: "character(1) or NULL"}
     text: {python: str, r: "character(1)"}
     optional_text: {python: "str | None", r: "character(1) or NULL"}
     # #3762: called with each progress event of the operation, on the calling
@@ -376,10 +376,10 @@ public:
       r: "a function of one named list, names in records.progress_event order, or NULL"
     # #4193: how many partitions of one partitioned run derive at once, each
     # on a thread of its own; 1 is the serial run. The result, its issues,
-    # its report and the progress events do not depend on it.
-    threads:
-      python: "a positive int, or None for the fewer of 4 and the cores the process may use"
-      r: "one positive whole number, or NULL for the fewer of 4 and the cores the process may use"
+    # its report and the progress events do not depend on it, so the number
+    # that None or NULL chooses, the fewer of 4 and the cores the process may
+    # use, is not frozen.
+    threads: {python: "a positive int or None", r: "one positive whole number or NULL"}
     input_frames: {python: "dict[str, object] or None; frames export Arrow PyCapsule streams, pandas through pyarrow", r: "named list of data.frames or NULL"}
     count: {python: int, r: "numeric(1), a whole number"}
     flag: {python: bool, r: "logical(1)"}

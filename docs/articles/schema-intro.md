@@ -319,7 +319,7 @@ in its short form is listed under the field it fills.
 | `dtc` | | `year`, `month`, `day`, `hour`, `minute`, `second` | | `placeholders`, `invalid` | |
 | `shift` | | `source`, `days`, `amount` | | `type`, `unit` | |
 | `duration_value` | | `source` | | `unit`, `invalid` | |
-| `duration_text` | | `source` | | `unit` | |
+| `duration_text` | | `source` | | `unit`, `decimals` | |
 | `calendar_duration` | | `start`, `end` | | | |
 | `row_number` | | | | | `window` |
 | `rank` | | | | `method` | `window` |

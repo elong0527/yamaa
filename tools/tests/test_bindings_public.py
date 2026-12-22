@@ -873,7 +873,12 @@ class ManifestTests(unittest.TestCase):
             "public.classes.Spec.summary: printing; python __repr__; r print, format; raises refusal",
             "public.r.s3methods.yamaa_spec.format",
             "public.classes.ProjectRun.length: protocol; python __len__",
-            "public.r.s3methods.yamaa_check.names: status, issues, timings",
+            "public.r.s3methods.yamaa_check.names[0]: status",
+            "public.r.s3methods.yamaa_check.names[2]: timings",
+            "public.errors.refusal: python yamaa.Error(Exception); "
+            "r yamaa_error, error, condition",
+            "public.errors.refusal.python.attributes.paths: paths_written",
+            "public.errors.refusal.r.fields.parent: host_condition",
             "public.r.s3methods.yamaa_check.length",
             "public.r.s3methods.yamaa_project_run.names: keys of names",
             "public.types.polars_frame: python polars.DataFrame",
