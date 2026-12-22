@@ -156,7 +156,47 @@ adam:
     - {name: ADaMIG, version: "1.3", status: Final}
 ```
 
-## 4. When one specification is blocked
+## 4. State the checks
+
+A run requires the `keys` to be present and unique, and holds each column to
+its type and to the submission metadata it declares. It judges nothing else
+about the data: an event that ends before it starts, a repeated sequence
+number or a subject missing from DM reaches the output without an issue,
+unless the specification says that it must not. Start each dataset from these
+checks and add what the study needs:
+
+| Datasets | What must hold | Verification |
+| --- | --- | --- |
+| all | a required variable is present | `not_missing` on the column |
+| all | a coded value is on its list | `allowed_values`, or the column's `codelist` in its `submission` |
+| all | a number is plausible, such as an age | `range` |
+| all | a sequence number or parameter visit appears once | `unique` over those columns |
+| ADSL | the expected number of subjects is there | `row_count` |
+| all | paired variables, such as `TRT01P` and `TRT01PN`, come together | `all_or_none` |
+| ADAE, ADCM, ADEX | an end is not before its start | `assert` with `require: "AENDT >= ASTDT"` |
+| ADAE, ADLB, ADVS | a derived study day agrees with the collected one | `assert` with `require: "ASTDY = AESTDY"` |
+| all with subject data | every record's subject is in ADSL | `require_match: true` on the `ADSL` input |
+
+Limit an `assert` to the rows it is about with `when`, such as
+`when: "ASTDT IS NOT NULL AND AENDT IS NOT NULL"`: a comparison with a missing
+date is not true, so the row would fail. A check is an `error` and stops the
+run; `severity: warning` with an `output.report` file lists every offending
+record and keeps the output.
+
+`require_match` looks one way: a record with no subject fails, and a record of
+the other dataset that no row reads, such as a death of an unknown subject,
+does not. The
+[`negative-lookup-unmatched-donor`](https://github.com/elong0527/yamaa/tree/main/benchmarks/negative-lookup-unmatched-donor)
+benchmark shows the row template that refuses one.
+
+To measure how much the checks catch, copy the staged inputs, put one known
+defect of each kind in the copy, run the specifications over it, and count
+the defects that the run reports name. A defect that no report names shows a
+check to add. The
+[`schema-verification-seeded-defects`](https://github.com/elong0527/yamaa/tree/main/benchmarks/schema-verification-seeded-defects)
+benchmark does this for ADAE with five defects.
+
+## 5. When one specification is blocked
 
 Do not work around a missing language or runtime capability by committing
 multiple YAML files for one output dataset. Instead:

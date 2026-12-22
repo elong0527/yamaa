@@ -1,0 +1,73 @@
+yamaa: "1.0"
+type: spec
+model: SDTM
+domain: AE
+keys: [STUDYID, USUBJID, AESEQ]
+input:
+  AE_RAW:
+    path: input/ae_raw.csv
+    types: {AESEQ: int, AEENDT: date, ENTRYDT: date}
+
+output:
+  path: ae.csv
+  columns: [STUDYID, DOMAIN, USUBJID, AESEQ, AETERM, AEENDTC, AEOUT]
+
+columns:
+  # The cutoff date, written once: the row filter and the end date below both
+  # read this column, so they can never use two dates. A root filter could
+  # not read it, because it reads only the stored fields (ROW-9).
+  - name: CUTOFFDT
+    type: date
+    label: Data Cutoff Date
+    derivation: "DATE '2024-06-30'"
+
+  - name: STUDYID
+    type: str
+    label: Study Identifier
+
+  - name: DOMAIN
+    type: str
+    label: Domain Abbreviation
+    derivation: "'AE'"
+
+  - name: USUBJID
+    type: str
+    label: Unique Subject Identifier
+
+  - name: AESEQ
+    type: int
+    label: Sequence Number
+
+  - name: AETERM
+    type: str
+    label: Reported Term for the Adverse Event
+
+  - name: AEENDTC
+    type: date
+    label: End Date/Time of Adverse Event
+
+  - name: AEOUT
+    type: str
+    label: Outcome of Adverse Event
+    derivation:
+      case:
+        - when: "AEENDTC IS NULL"
+          then: "'NOT RECOVERED/NOT RESOLVED'"
+        - otherwise: "'RECOVERED/RESOLVED'"
+
+rows:
+  # A record is in the snapshot when it was entered by the cutoff date, and
+  # an end after that date is not yet known.
+  - id: entered_by_cutoff
+    dataset: AE_RAW
+    filter: "AE_RAW.ENTRYDT <= CUTOFFDT"
+    derivations:
+      STUDYID: AE_RAW.STUDYID
+      USUBJID:
+        str_template: "{AE_RAW.STUDYID}-{AE_RAW.SUBJID}"
+      AESEQ: AE_RAW.AESEQ
+      AETERM: AE_RAW.AETERM
+      AEENDTC:
+        case:
+          - when: "AE_RAW.AEENDT <= CUTOFFDT"
+            then: AE_RAW.AEENDT

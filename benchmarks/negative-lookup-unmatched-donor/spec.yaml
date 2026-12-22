@@ -1,0 +1,68 @@
+yamaa: "1.0"
+type: spec
+model: SDTM
+domain: DM
+keys: [STUDYID, USUBJID]
+input:
+  SUBJ: {path: input/subjects.csv, key: [STUDYID, USUBJID]}
+  DEATH:
+    path: input/deaths.csv
+    types: {DTHDT: date}
+    key: [STUDYID, USUBJID]
+
+output:
+  path: dm.csv
+  columns: [STUDYID, DOMAIN, USUBJID, SEX, DTHDTC]
+
+columns:
+  - name: STUDYID
+    type: str
+    label: Study Identifier
+
+  - name: DOMAIN
+    type: str
+    label: Domain Abbreviation
+    derivation: "'DM'"
+
+  - name: USUBJID
+    type: str
+    label: Unique Subject Identifier
+
+  - name: SEX
+    type: str
+    label: Sex
+    derivation: SUBJ.SEX
+
+  - name: DTHDTC
+    type: date
+    label: Date/Time of Death
+    derivation: DEATH.DTHDT
+
+  # The identifier read back from the enrolled subjects: missing exactly when
+  # they hold no record for this one.
+  - name: SUBJ_USUBJID
+    type: str
+    label: Subject Identifier in the Enrolled Subjects
+    derivation: SUBJ.USUBJID
+
+rows:
+  - id: subjects
+    dataset: SUBJ
+    derivations:
+      STUDYID: SUBJ.STUDYID
+      USUBJID: SUBJ.USUBJID
+
+  # A lookup says nothing about a death no subject reads (LOOKUP-24). This
+  # template builds a row for each such death and none when every death has
+  # its subject.
+  - id: unmatched_deaths
+    dataset: DEATH
+    filter: "SUBJ_USUBJID IS NULL"
+    derivations:
+      STUDYID: DEATH.STUDYID
+      USUBJID: DEATH.USUBJID
+
+verifications:
+  - assert:
+      id: every-death-has-a-subject
+      require: "SUBJ_USUBJID IS NOT NULL"

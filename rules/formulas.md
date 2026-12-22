@@ -603,7 +603,7 @@ positive zero. The `round_half_away_from_zero` verb, CSV display precision
 rounding exists.
 
 Fails: `incompatible_input_type`.
-Evidence: `schema-round-half-away-from-zero-ties`, `schema-round-half-away-from-zero-written-ties`, `negative-round-half-away-from-zero-non-numeric-source`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/rounding.json::malformed_digits_precede_unknown_source_and_missing_study_data`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/rounding.json::a_driver_qualified_rounding_source_keeps_the_independent_rows`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/rounding.json::a_rounding_source_read_through_a_named_intermediate_keeps_the_independent_rows`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/rounding.json::rounding_nested_in_a_case_result_keeps_the_independent_rows`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/rounding.json::rounding_in_a_row_template_keeps_the_independent_rows`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/rounding.json::unselected_case_uses_static_known_type_validation_before_study_capture`.
+Evidence: `schema-round-half-away-from-zero-ties`, `schema-round-half-away-from-zero-written-ties`, `schema-round-half-away-from-zero-computed-ties`, `negative-round-half-away-from-zero-non-numeric-source`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/rounding.json::malformed_digits_precede_unknown_source_and_missing_study_data`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/rounding.json::a_driver_qualified_rounding_source_keeps_the_independent_rows`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/rounding.json::a_rounding_source_read_through_a_named_intermediate_keeps_the_independent_rows`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/rounding.json::rounding_nested_in_a_case_result_keeps_the_independent_rows`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/rounding.json::rounding_in_a_row_template_keeps_the_independent_rows`, `rust/crates/yamaa-application/tests/fixtures/diagnostics/rounding.json::unselected_case_uses_static_known_type_validation_before_study_capture`.
 
 `2^-26` is `sqrt(2^-52)`. At two places, `2.675` (stored as
 `2.674999999999999822...`, inside the window) rounds to `2.68`, and
@@ -619,7 +619,10 @@ significand when it lies exactly halfway between two: at `-3` places the tie
 `50000000000002000`, while `50000000000001496`, as near but odd, rounds to
 `50000000000001000`. A tie written in decimal with up to fifteen significant digits
 thus rounds away from zero at any magnitude; a tie of sixteen or more, or one
-that reads as a subnormal binary64, has only the fixed window. The
+that reads as a subnormal binary64, has only the fixed window. The rule reads
+the value alone, not how it was reached, so a computed value inside the window
+rounds as the tie: `92.8 / POWER(1.6, 2)` is `36.25` in decimal and
+`36.24999999999999` in binary64, and rounds to `36.3` at one place. The
 `round_half_away_from_zero` verb takes a numeric `source` and an
 integer `digits`; missing stays missing and the result is a `float`. The
 expression grammar has no rounding function, and a derivation must not round

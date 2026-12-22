@@ -1,0 +1,11 @@
+phase: verification
+condition: assert_failed
+spec_paths:
+  - verifications[0].assert
+rule: CHECK-12
+context:
+  verification_id: every-death-has-a-subject
+  failure_count: 1
+  keys:
+    - STUDYID: YAMAA-01
+      USUBJID: YAMAA-01-130

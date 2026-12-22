@@ -1,0 +1,122 @@
+yamaa: "1.0"
+type: spec
+model: ADaM
+domain: ADAE
+keys: [STUDYID, USUBJID, AESPID]
+input:
+  AE:
+    path: input/ae.csv
+    types: {AESEQ: int, AESTDTC: date, AEENDTC: date, AESTDY: int}
+  DM:
+    path: input/dm.csv
+    types: {RFSTDTC: date}
+    key: [STUDYID, USUBJID]
+base: AE
+
+output:
+  path: adae.csv
+  columns:
+    - STUDYID
+    - USUBJID
+    - AESPID
+    - AESEQ
+    - AESEV
+    - ASTDT
+    - AENDT
+    - ASTDY
+    - ADURN
+  report: adae-checks.csv
+
+# Each check below is a warning, so one run reports every defect it finds.
+# Written without `severity`, the first violated check stops the run.
+columns:
+  - name: STUDYID
+    type: str
+    label: Study Identifier
+    derivation: AE.STUDYID
+
+  - name: USUBJID
+    type: str
+    label: Unique Subject Identifier
+    derivation: AE.USUBJID
+
+  - name: AESPID
+    type: str
+    label: Sponsor-Defined Identifier
+    derivation: AE.AESPID
+
+  - name: AESEQ
+    type: int
+    label: Sequence Number
+    derivation: AE.AESEQ
+    verifications:
+      - not_missing
+
+  - name: AESEV
+    type: str
+    label: Severity/Intensity
+    derivation: AE.AESEV
+    verifications:
+      - allowed_values:
+          values: [MILD, MODERATE, SEVERE]
+          severity: warning
+
+  - name: ASTDT
+    type: date
+    label: Analysis Start Date
+    derivation: AE.AESTDTC
+
+  - name: AENDT
+    type: date
+    label: Analysis End Date
+    derivation: AE.AEENDTC
+
+  # Missing exactly when the demographics hold no record of the subject.
+  - name: DM_USUBJID
+    type: str
+    label: Subject Identifier in the Demographics
+    derivation: DM.USUBJID
+    verifications:
+      - not_missing:
+          id: event-has-a-subject
+          severity: warning
+
+  - name: ASTDY
+    type: int
+    label: Analysis Start Relative Day
+    derivation:
+      study_day:
+        source: ASTDT
+        reference: DM.RFSTDTC
+
+  - name: AESTDY
+    type: int
+    label: Collected Study Day of Start
+    derivation: AE.AESTDY
+
+  - name: ADURN
+    type: int
+    label: Analysis Duration (N)
+    derivation:
+      diff:
+        type: date
+        start: ASTDT
+        end: AENDT
+        unit: day
+        closed: both
+
+verifications:
+  - unique:
+      id: one-event-per-sequence-number
+      columns: [STUDYID, USUBJID, AESEQ]
+      severity: warning
+  - assert:
+      id: end-not-before-start
+      when: "ASTDT IS NOT NULL AND AENDT IS NOT NULL"
+      require: "AENDT >= ASTDT"
+      severity: warning
+  - assert:
+      id: study-day-agrees
+      when: "ASTDY IS NOT NULL AND AESTDY IS NOT NULL"
+      require: "ASTDY = AESTDY"
+      severity: warning
