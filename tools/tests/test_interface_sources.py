@@ -1,12 +1,10 @@
 """The source manifests of the interface stability check (#3030 P-STAB-1): the
-core registry's diagnostic identities, the rule card IDs and the baseline
-benchmarks, against release tags in temporary repositories. Nothing here reads
-the network or this repository's tags."""
+core registry's diagnostic identities and the rule card IDs, against release
+tags in temporary repositories. Nothing here reads the network or this
+repository's tags."""
 
 import contextlib
 import io
-import os
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,7 +13,6 @@ from unittest import mock
 import yaml
 from tools.git import Tree
 from tools.tests import support
-from tools.tests.support import git
 from tools.validation import check_interface_stability as STABILITY
 from tools.validation import interface_sources as SOURCES
 from tools.validation.interface_manifests import ManifestError
@@ -42,16 +39,6 @@ CARDS = """\
 
 ### CT-2. A codelist lists each value once
 """
-BASIC = "benchmarks/sdtm-dm-basic"
-BENCHMARK = {
-    "benchmark.yaml": "lifecycle: draft\nstandard: SDTM\ndomain: DM\n",
-    "README.md": "# Copy the demographics\n",
-    "spec.yaml": "yamaa: '1.0'\n",
-    "input/dm.csv": "USUBJID,AGE\n01,30\n",
-    # Bytes that are no text, holding what a batch's headers hold.
-    "input/dm.xpt": b"\0\n\xff 1 blob\n\0",
-    "expected/dm.csv": "DOMAIN,USUBJID,AGE\nDM,01,30\n",
-}
 TAG = "yamaa-v1.0.0"
 
 
@@ -61,10 +48,6 @@ class Repository(support.Repository):
         self.write(REGISTRY, SOURCE)
         self.write("rules/terms.md", CARDS)
         self.write(STABILITY.EXCEPTIONS, "exceptions: []\n")
-
-    def benchmark(self, directory, files=BENCHMARK):
-        for path, data in files.items():
-            self.write(f"{directory}/{path}", data)
 
     def tag(self, name=TAG):
         super().tag(name)
@@ -87,7 +70,6 @@ class Repository(support.Repository):
 
 compare_identities = SOURCES._compare_identities
 compare_cards = SOURCES._compare_cards
-compare_benchmarks = SOURCES._compare_benchmarks
 
 
 class Temporary(unittest.TestCase):
@@ -201,132 +183,13 @@ class Cards(Temporary):
             self.repo.changes(compare_cards)
 
 
-class Benchmarks(Temporary):
-    def test_a_baseline_benchmark_keeps_its_files_byte_for_byte(self):
-        self.repo.benchmark(BASIC)
-        self.repo.benchmark("benchmarks/sdtm-dm-retired")
-        self.repo.write("benchmarks/README.md", "# Benchmarks\n")
-        self.repo.tag()
-        self.assertEqual(self.repo.changes(compare_benchmarks), [])
-        self.repo.edit(f"{BASIC}/expected/dm.csv", "DM,01,30", "DM,01,31")
-        self.repo.remove(f"{BASIC}/input/dm.xpt")
-        self.repo.write(f"{BASIC}/expected/error.yaml", "phase: validation\n")
-        for path in BENCHMARK:
-            self.repo.remove(f"benchmarks/sdtm-dm-retired/{path}")
-        self.assertEqual(
-            self.repo.changes(compare_benchmarks),
-            [
-                ("benchmarks", f"{BASIC}/expected/dm.csv", "changed", True),
-                (
-                    "benchmarks",
-                    f"{BASIC}/expected/error.yaml",
-                    "added to a baseline benchmark",
-                    True,
-                ),
-                ("benchmarks", f"{BASIC}/input/dm.xpt", "removed", True),
-                # A removed directory is one element.
-                ("benchmarks", "benchmarks/sdtm-dm-retired", "removed", True),
-            ],
-        )
-
-    def test_readme_prose_and_metadata_may_change_and_new_benchmarks_add(self):
-        self.repo.benchmark(BASIC)
-        self.repo.tag()
-        self.repo.edit(f"{BASIC}/README.md", "Copy", "Copy and check")
-        self.repo.write(f"{BASIC}/input/README.md", "The collected form.\n")
-        self.repo.edit(f"{BASIC}/benchmark.yaml", "draft", "reviewed")
-        self.repo.write("benchmarks/README.md", "# The benchmarks\n")
-        self.repo.write("benchmarks/selftest.yaml", "cases: []\n")
-        self.repo.benchmark("benchmarks/sdtm-dm-new")
-        self.repo.benchmark("benchmarks/adam-adsl-new", {"README.md": "# Prose\n"})
-        self.assertEqual(
-            self.repo.changes(compare_benchmarks),
-            [
-                ("benchmarks", "benchmarks/adam-adsl-new", "added", False),
-                ("benchmarks", "benchmarks/sdtm-dm-new", "added", False),
-            ],
-        )
-
-    @unittest.skipUnless(hasattr(os, "symlink"), "needs symbolic links")
-    def test_a_symbolic_link_stays_a_link_to_its_target(self):
-        directory = "benchmarks/negative-path-symlink"
-        self.repo.benchmark(directory)
-        self.repo.write(f"{directory}/input/reference/lbref.csv", "LBTESTCD\n")
-        link = self.repo.root / directory / "input/lbref.csv"
-        link.symlink_to("reference/lbref.csv")
-        self.repo.tag()
-        self.assertEqual(self.repo.changes(compare_benchmarks), [])
-        changed = [("benchmarks", f"{directory}/input/lbref.csv", "changed", True)]
-        link.unlink()
-        link.symlink_to("reference/other.csv")
-        self.assertEqual(self.repo.changes(compare_benchmarks), changed)
-        # A regular file in the link's place, even one that holds the bytes
-        # Git stores for the link, is no longer the case FILE-8 refuses.
-        for data in ("LBTESTCD\n", "reference/lbref.csv"):
-            with self.subTest(data=data):
-                link.unlink()
-                self.repo.write(f"{directory}/input/lbref.csv", data)
-                self.assertEqual(self.repo.changes(compare_benchmarks), changed)
-        self.repo.release("1.0.1")
-        status, output = self.repo.check()
-        self.assertEqual(status, 1, output)
-        self.assertIn(f"benchmarks: {directory}/input/lbref.csv: changed\n", output)
-
-    @unittest.skipUnless(hasattr(os, "symlink"), "needs symbolic links")
-    def test_a_regular_file_stays_regular_whatever_its_mode(self):
-        path = f"{BASIC}/input/lbref.csv"
-        file = self.repo.root / path
-        self.repo.benchmark(BASIC)
-        self.repo.write(path, "reference/lbref.csv")
-        file.chmod(0o755)
-        self.repo.tag()
-        self.assertIn("100755 blob", git(self.repo.root, "ls-tree", TAG, path))
-        file.chmod(0o644)
-        self.assertEqual(self.repo.changes(compare_benchmarks), [])
-        # A link that Git stores with the file's bytes is no regular file.
-        file.unlink()
-        file.symlink_to("reference/lbref.csv")
-        self.assertEqual(
-            self.repo.changes(compare_benchmarks),
-            [("benchmarks", path, "changed", True)],
-        )
-
-    def test_a_tag_is_read_with_two_git_calls(self):
-        self.repo.tag("yamaa-v0.9.0")
-        for index in range(10):
-            self.repo.benchmark(f"benchmarks/sdtm-dm-case-{index}")
-        self.repo.write("benchmarks/README.md", "# Benchmarks\n")
-        self.repo.tag()
-        tag = Tree(self.repo.root, TAG)
-        calls = []
-        run = subprocess.run
-
-        def counted(arguments, *args, **kwargs):
-            calls.append(arguments)
-            return run(arguments, *args, **kwargs)
-
-        with mock.patch.object(subprocess, "run", counted):
-            files = SOURCES.benchmark_files(tag)
-        self.assertEqual(len(calls), 2, calls)
-        # The batch gives the bytes that each file's own reads give, and the
-        # working tree's reader the same.
-        paths = [path for path in tag.files("benchmarks") if path.count("/") > 1]
-        self.assertEqual(len(paths), 10 * len(BENCHMARK))
-        self.assertEqual(files, {path: ("regular", tag.read(path)) for path in paths})
-        self.assertEqual(files, SOURCES.benchmark_files(Tree(self.repo.root)))
-        self.assertEqual(
-            SOURCES.benchmark_files(Tree(self.repo.root, "yamaa-v0.9.0")), {}
-        )
-
-
 class Check(Temporary):
     def test_the_comparer_is_registered(self):
         self.assertIn(SOURCES.__name__, STABILITY.COMPARERS)
 
     def test_a_new_major_lists_the_source_breaks_and_passes(self):
-        self.repo.benchmark(BASIC)
         self.repo.tag("yamaa-v0.5.0")
-        # The 1.0 rewrite retires a cause, a card and a specification.
+        # The 1.0 rewrite retires a cause and a card.
         self.repo.edit(REGISTRY, '"beta_failed", Some("CT-2")', '"beta_failed", None')
         self.repo.edit(
             REGISTRY,
@@ -334,7 +197,6 @@ class Check(Temporary):
             "",
         )
         self.repo.edit("rules/terms.md", "CT-2. A codelist", "CT-3. A codelist")
-        self.repo.edit(f"{BASIC}/spec.yaml", "'1.0'", "'1.1'")
         self.repo.release("1.0.0", candidate=1)
         status, output = self.repo.check()
         self.assertEqual(status, 0, output)
@@ -346,22 +208,18 @@ class Check(Temporary):
                 f"{REGISTRY}: (validation, alpha_failed, CT-2): removed",
                 f"{REGISTRY}: (derivation, beta_failed, CT-2): removed",
                 "rules: CT-2: removed",
-                f"benchmarks: {BASIC}/spec.yaml: changed",
                 "Additions against yamaa-v0.5.0:",
                 f"{REGISTRY}: (derivation, beta_failed, null): added",
                 "rules: CT-3: added",
                 "PASS: 1.0.0 release candidate 1 starts major 1, so the check "
-                "lists its 4 breaking changes against yamaa-v0.5.0 for the "
+                "lists its 3 breaking changes against yamaa-v0.5.0 for the "
                 "release notes and refuses none; 2 additions",
             ],
         )
 
-    def test_the_same_major_refuses_a_changed_benchmark_file_unless_excepted(self):
-        self.repo.benchmark(BASIC)
+    def test_the_same_major_refuses_a_removed_card_unless_excepted(self):
         self.repo.tag()
-        expected = f"{BASIC}/expected/dm.csv"
-        self.repo.edit(expected, "DM,01,30", "DM,01,31")
-        self.repo.benchmark("benchmarks/sdtm-dm-fixed")
+        self.repo.edit("rules/terms.md", "CT-2. A codelist", "CT-3. A codelist")
         self.repo.release("1.0.1")
         status, output = self.repo.check()
         self.assertEqual(status, 1, output)
@@ -369,17 +227,16 @@ class Check(Temporary):
             output.splitlines(),
             [
                 f"Breaking changes against {TAG}:",
-                f"benchmarks: {expected}: changed",
+                "rules: CT-2: removed",
                 f"Additions against {TAG}:",
-                "benchmarks: benchmarks/sdtm-dm-fixed: added",
+                "rules: CT-3: added",
                 f"ERROR: 1 breaking change against {TAG}, the newest release of "
                 "major 1. Only a new major release may break the frozen "
                 "interface; a reviewed defect fix lists the element it changes "
                 "in tools/validation/interface_exceptions.yaml",
             ],
         )
-        # An exception entry names the one file by its path.
-        entry = {"manifest": "benchmarks", "element": expected}
+        entry = {"manifest": "rules", "element": "CT-2"}
         self.repo.write(
             STABILITY.EXCEPTIONS,
             yaml.safe_dump({"exceptions": [{**entry, "rule": "CT-1", "issue": 1}]}),
@@ -391,9 +248,9 @@ class Check(Temporary):
             [
                 f"Breaking changes against {TAG} that "
                 "tools/validation/interface_exceptions.yaml excepts:",
-                f"benchmarks: {expected}: changed (CT-1, #1)",
+                "rules: CT-2: removed (CT-1, #1)",
                 f"Additions against {TAG}:",
-                "benchmarks: benchmarks/sdtm-dm-fixed: added",
+                "rules: CT-3: added",
                 f"PASS: no breaking change against {TAG}, the newest release of "
                 "major 1; 1 addition",
             ],

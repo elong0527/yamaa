@@ -6,11 +6,16 @@
 - `rust/interface/manifest.txt`: a line `<element>: <facts>`, or a bare
   `<element>`, per frozen element of the bindings definition. A removed line
   breaks: the element is removed, or changed when it keeps other facts.
-  Comment lines are ignored, and an element listed on several lines, such as
-  `cli.synopsis`, compares as the set of its facts.
+  Comment lines are ignored, and an element listed on several lines compares
+  as the set of its facts.
 - `rust/crates/yamaa/public-api.txt`: a line per public item of the `yamaa`
-  crate, each distinct line one element. A removed line breaks, so a changed
-  signature shows as a removed line plus an added one.
+  crate and per trait it derives, each distinct line one element. A removed
+  line breaks, so a changed signature shows as a removed line plus an added
+  one.
+
+Each line of the last two states one fact, so an addition that the stability
+contract allows, such as a flag, a member or a derived trait, adds lines and
+changes none.
 
 A manifest the baseline lacks is new, so each of its elements is an addition.
 One that the working tree lacks fails the check.

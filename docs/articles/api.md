@@ -494,7 +494,7 @@ package's Suggests, so install it if you have not; it reads an integer beyond
     ```
 
 The column is text, not a nested value, so that a host needs no JSON library
-to give it to you (#3030 D28). A nested value would not reach you whole
+to give it to you. A nested value would not reach you whole
 either: an R table refuses an integer beyond 2^53 ([Tables](#tables)), which
 a context may hold; and Arrow, through which a Python table converts to
 Polars, pandas or PyArrow, holds JSON only as text, so those libraries would
@@ -502,8 +502,8 @@ receive text anyway. The command line's `--format json` gives the same facts
 as an object ([JSON documents](#json-documents)).
 
 A fragment, a specification that a layer lists under `include`, names no
-template of its own, so a check of the fragment alone fails at the first
-value its template would give. `check(parent = )` checks it as if the
+template of its own, so a check of the fragment alone reports each required
+field its template would give as missing. `check(parent = )` checks it as if the
 template you name were its parent, before any study file lists it: the
 fragment composes as it would in a file that names that template as its
 `parent`, lists the fragment under `include` and writes nothing else, and the
@@ -796,7 +796,7 @@ as its `parent`:
 yamaa: "1.0"
 type: project
 parent: ../study/project.yaml
-clear: [adam.originator]
+clear: [sdtm]
 
 adam:
   define: define.xml
@@ -806,7 +806,9 @@ The package keeps everything its parent declares and changes only the fields
 it writes: `study`, `environments` and each section merge field by field, so
 this `adam` keeps the parent's `specs` and `standards`, and a list such as
 `functions`, `codelists` or a section's `specs` replaces the inherited one
-whole. `clear` removes an inherited value. Each path resolves from the file
+whole. `clear` removes an inherited value, here the study's SDTM section, which
+this ADaM package leaves out; a path that nothing declares fails as
+`invalid_clear`. Each path resolves from the file
 that writes it, so the `specs` this package inherits name the specifications
 beside `../study/project.yaml`. A project file names at most one parent,
 which may name its own, and you open the package by its own project file
@@ -955,6 +957,10 @@ reports what `submission()` would refuse from the metadata alone, such as a
 fact the selected Define-XML release cannot record. With `headers`, it reads
 the header of every listed specification's inputs, as
 [Check the fields an input stores](#check-the-fields-an-input-stores) says.
+The project above names `define`, and its short `sdtm/dm.yaml` declares no
+`submission` metadata, so its check reports `submission_metadata_missing`
+until the specification declares them
+([Create define.xml](#create-definexml-and-submission-datasets)).
 
 ## Project execution
 
@@ -1477,13 +1483,14 @@ calls project functions starts one, a worker of the host package, and runs
 them there ([Project functions from the standalone binary](#project-functions-from-the-standalone-binary)).
 `--host` names the language, `python` or `r`, and `--interpreter` the
 interpreter; without `--host`, the one language the project names runs
-them. A project that names no one language, or a run of a specification
-alone, runs no project function: it reads no project's `environments`
-entry, so it checks no lock, and a run of a specification that calls a
-project function fails before it reads any input, with
-`unsupported_operation` at the first derivation that calls one, in the
-order a formatted file writes them (the intermediates', then the columns',
-then the row templates'). Every other build runs as it does in R and
+them. A project that names no one language runs no project function: it
+checks no lock, and a run of one of its specifications that calls a project
+function fails before it reads any input, with `unsupported_operation` at the
+first derivation that calls one, in the order a formatted file writes them
+(the intermediates', then the columns', then the row templates'). A
+specification run alone has no project to name its functions, so one that
+calls a project function fails with `project_binding_missing`, as it does in R
+and Python. Every other build runs as it does in R and
 Python, and `check` checks every specification, since it runs no project
 code.
 
@@ -1632,7 +1639,7 @@ outcome, such as `sdtm/dm.yaml: derivation end: succeeded`. Then, for each
 run, they write how it divided its driver input, as
 `<name>: partitions <strategy> <count>`, where the strategy is
 `whole_table`, `key_bounded` or `consecutive`, such as
-`sdtm/dm.yaml: partitions key_bounded 1`. Last comes the timings table of
+`sdtm/dm.yaml: partitions whole_table 1`. Last comes the timings table of
 the result, its column names and one line per phase, each cell separated by
 a tab ([Progress and timings](#progress-and-timings)).
 Standard output is the same with or without `--verbose`.
