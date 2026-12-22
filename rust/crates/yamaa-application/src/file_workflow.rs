@@ -190,12 +190,14 @@ impl SelectionError {
 /// entry and the project file: `resolver` serves it as it serves the entry;
 /// the local file resolver makes it absolute against the current directory
 /// and selects its existing parent directory, so that the caller's own
-/// spelling of that directory keeps its authority (FILE-1, FILE-7).
+/// spelling of that directory keeps its authority (FILE-1, FILE-7). A file
+/// that `earlier` holds must still have the bytes it holds (FILE-10).
 pub(crate) fn select(
     request: yamaa_core::build::Request<'_>,
     parent: Option<&str>,
     host: Option<Language>,
     resolver: Option<Arc<dyn crate::host_resources::Resolver>>,
+    earlier: crate::file_resources::RetainedSources,
 ) -> Result<Selected, SelectionError> {
     let local = resolver.is_none();
     let mut configured = match resolver {
@@ -209,6 +211,7 @@ pub(crate) fn select(
         None => configure(request.specification, request.environment)
             .map_err(SelectionError::Preparation)?,
     };
+    configured.resources.hold_to(earlier);
     let parent = parent
         .map(|given| {
             if !local {
@@ -325,6 +328,7 @@ mod root_read_tests {
                 None,
                 Some(Language::Python),
                 Some(Arc::new(Refusing(failure))),
+                Vec::new(),
             )
             .err()
             .unwrap();

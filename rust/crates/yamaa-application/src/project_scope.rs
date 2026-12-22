@@ -2,7 +2,9 @@
 //! Specifications still check and build through the ordinary entry one at a
 //! time; this module reads only the project file and specification metadata.
 use crate::{
-    file_resources::{same_location, same_spelling, Error as ResourceError, Resources},
+    file_resources::{
+        same_location, same_spelling, Error as ResourceError, Resources, RetainedSources,
+    },
     issue_location::Locator,
     public_table::PublicTable,
 };
@@ -114,6 +116,7 @@ pub struct Project {
     sections: Vec<(Submission, bool)>,
     listed: Vec<Listed>,
     locator: Arc<Locator>,
+    read: RetainedSources,
 }
 
 /// Name `entry` as the listed specification an issue belongs to, and as the
@@ -278,6 +281,7 @@ impl Project {
             sections,
             listed,
             locator: Arc::new(locator),
+            read: resources.held_metadata(),
         })
     }
 
@@ -334,11 +338,43 @@ impl Project {
         issues
     }
 
-    /// Whether every input of the listing that reads another's artifact links
-    /// it. A run refuses one that does not before it reads any input
-    /// (PROJECT-10), so a check reads no header of it either.
-    pub fn links_every_producer(&self, index: usize) -> bool {
-        self.unlinked(index, &self.scope(None)).is_empty()
+    /// The static check of the specification listed at `index`, with the
+    /// project file the caller names `project`. It is of the files the listing
+    /// read: one with other bytes by now has changed (FILE-10), so a check
+    /// never judges two versions of one file. An input that reads another
+    /// listing's artifact without linking it is refused by a run before any
+    /// input is read (PROJECT-10), so no header is read beside it either.
+    pub fn check(
+        &self,
+        index: usize,
+        project: &str,
+        host: Option<Language>,
+        headers: bool,
+        resolver: Option<Arc<dyn crate::host_resources::Resolver>>,
+    ) -> crate::file_application::Checked {
+        crate::file_application::check_listed_located(
+            host,
+            yamaa_core::domain_entry::Request {
+                specification: self.listed[index].path(),
+                environment: Some(project),
+            },
+            headers && self.unlinked(index, &self.scope(None)).is_empty(),
+            resolver,
+            self.read.clone(),
+        )
+    }
+    /// What composing `section` refuses before it reads a published artifact
+    /// (PROJECT-7), of the files the listing read as [`Project::check`] is.
+    pub fn admit(
+        &self,
+        section: Submission,
+        project: &str,
+        installed: &str,
+        host: Option<Language>,
+        resolver: Option<Arc<dyn crate::host_resources::Resolver>>,
+    ) -> crate::file_define::Define {
+        let read = self.read.clone();
+        crate::file_define::Define::admit(project, section, installed, host, resolver, read)
     }
 
     fn unlinked(&self, index: usize, members: &[usize]) -> Vec<Diagnostic> {

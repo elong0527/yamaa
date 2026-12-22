@@ -299,24 +299,46 @@ pub(crate) fn run_check(
     observed: &Observed<'_>,
     token: &CancellationToken,
 ) -> Result<Checked, Cancelled> {
+    observed_check(observed, token, || {
+        yamaa_application::file_application::check_located(
+            shared.language,
+            yamaa_core::domain_entry::Request {
+                specification,
+                environment,
+            },
+            headers,
+            resolver_bridge(shared),
+        )
+    })
+}
+
+/// [`run_check`] of the specification the project `read` lists at `index`.
+pub(crate) fn run_listed_check(
+    shared: &EngineShared,
+    project: &str,
+    (read, index): (&yamaa_application::project_scope::Project, usize),
+    headers: bool,
+    observed: &Observed<'_>,
+    token: &CancellationToken,
+) -> Result<Checked, Cancelled> {
+    observed_check(observed, token, || {
+        let resolver = resolver_bridge(shared);
+        read.check(index, project, shared.language, headers, resolver)
+    })
+}
+
+fn observed_check(
+    observed: &Observed<'_>,
+    token: &CancellationToken,
+    check: impl FnOnce() -> yamaa_application::file_application::Checked,
+) -> Result<Checked, Cancelled> {
     if token.is_cancelled() {
         return Err(Cancelled);
     }
-    let checked = observed.phase(
-        yamaa_core::application_observer::Phase::Preparation,
-        || {
-            yamaa_application::file_application::check_located(
-                shared.language,
-                yamaa_core::domain_entry::Request {
-                    specification,
-                    environment,
-                },
-                headers,
-                resolver_bridge(shared),
-            )
-        },
-        |checked| crate::outcome::fails(&checked.issues),
-    );
+    let preparation = yamaa_core::application_observer::Phase::Preparation;
+    let checked = observed.phase(preparation, check, |checked| {
+        crate::outcome::fails(&checked.issues)
+    });
     Ok(checked.into())
 }
 

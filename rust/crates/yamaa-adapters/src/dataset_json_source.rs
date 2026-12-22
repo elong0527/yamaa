@@ -263,6 +263,12 @@ pub fn schema(bytes: &[u8], source: &SourceDeclaration) -> Result<TableSchema, E
     Table::new(&object(first)?, source, lines)?.schema()
 }
 
+/// Where the first line ends, after its line feed.
+pub fn first_line_end(bytes: &[u8]) -> usize {
+    let line = bytes.iter().position(|&byte| byte == b'\n');
+    line.map_or(bytes.len(), |line| line + 1)
+}
+
 /// The bytes of the file's object, and the lines of its rows when each row is
 /// a line. Each line ends in U+000A, which the last may omit, and a U+000D
 /// before it belongs to the line ending (JSON-13).

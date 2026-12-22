@@ -552,9 +552,15 @@ dataset, or a misspelled column, and `run()` fails on it either way.
 reads the field names, and the types a file stores, from the header of each
 such input, and reports what `run()` would report from them: a field no input
 stores, a `types` entry for one, or an operation on a field of the wrong
-type. It reads each file into memory as a run does, but decodes no record, so a
-problem in the values still appears only in `run()`. Where a check must not
-read study data at all, leave `headers` out.
+type. It decodes no record, so a problem in the values still appears only in
+`run()`.
+
+A CSV or newline-delimited Dataset-JSON file is read from its beginning in
+blocks, the first of 64 KiB, until its header ends, so a check of a large one
+takes little time and memory. A Parquet, SAS, transport or other Dataset-JSON
+file is read into memory whole, as a run reads it, and let go before the next
+file is read. Either way the bytes read can hold study data; where a check
+must not read any, leave `headers` out.
 
 === "R"
 
@@ -960,6 +966,8 @@ reports what `submission()` would refuse from the metadata alone, such as a
 fact the selected Define-XML release cannot record. With `headers`, it reads
 the header of every listed specification's inputs, as
 [Check the fields an input stores](#check-the-fields-an-input-stores) says.
+A specification or other project file saved while the check runs is reported
+as `resource_path_content_changed`; check the project again.
 The project above names `define`, and its short `sdtm/dm.yaml` declares no
 `submission` metadata, so its check reports `submission_metadata_missing`
 until the specification declares them

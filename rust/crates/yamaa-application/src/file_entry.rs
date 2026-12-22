@@ -131,7 +131,7 @@ pub(crate) fn capture(
                 path: given.to_owned(),
                 error,
             },
-            error => Error::Document(error),
+            error => Error::Document(error.entry_field("specification", given)),
         })?);
         let root = document.as_ref().expect("captured entry");
         crate::file_inventory::prepare(
