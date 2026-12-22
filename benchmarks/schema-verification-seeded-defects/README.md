@@ -3,9 +3,9 @@
 **Goal:** measure how much a specification checks, by running it over adverse
 events that hold one known defect of each common kind.
 
-**Input:** adverse events with their collected severity, dates, study day and
-sequence number, and the demographics with each subject's reference start
-date.
+**Input:** one `spec.yaml` over adverse events with their collected severity,
+dates, study day and sequence number, and the demographics with each
+subject's reference start date.
 
 **Checks:** each seeded defect is named by exactly one check.
 

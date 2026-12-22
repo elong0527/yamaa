@@ -4,8 +4,8 @@
 collected ones, with a result that is a halfway mark on paper moving away
 from zero.
 
-**Input:** subject-level records with a baseline height and the weight at
-baseline and at the end of treatment.
+**Input:** one `spec.yaml` over subject-level records with a baseline height
+and the weight at baseline and at the end of treatment.
 
 **Variables:**
 

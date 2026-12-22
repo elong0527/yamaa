@@ -3,8 +3,8 @@
 **Goal:** report adverse events as they were known on the data cutoff date,
 with the date written in one place.
 
-**Input:** adverse event records, each with the date the event ended and the
-date the record was entered in the database.
+**Input:** one `spec.yaml` over adverse event records, each with the date the
+event ended and the date the record was entered in the database.
 
 **Variables:**
 
