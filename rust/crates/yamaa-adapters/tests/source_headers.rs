@@ -8,8 +8,9 @@
 #![cfg(all(feature = "parquet", feature = "readstat"))]
 
 use std::path::Path;
-use yamaa_adapters::source_decoding::{decode_source, header_schema, Error};
+use yamaa_adapters::source_decoding::{decode_source, header_end, header_schema, Error};
 use yamaa_core::{
+    csv_source::FixedWidth,
     specification::{SourceDeclaration, SourceInterpretation, SourceProfile},
     table::{TableAccess, TableSchema},
     value::ColumnType,
@@ -112,6 +113,51 @@ fn a_header_gives_the_schema_that_the_whole_source_decodes_to() {
     }
     // Eight text and Parquet files, and more than half of the SAS ones.
     assert!(decoded > 8 + files.len() / 2, "{decoded} files decoded");
+}
+
+/// The start of a file is enough once it holds more than the header needs:
+/// every longer start ends the header at the same byte, and every shorter one
+/// may go on. No start that is asked about ends within a byte order mark's
+/// three bytes.
+#[test]
+fn a_header_ends_at_the_same_byte_of_every_start_that_reaches_past_it() {
+    let positional = |skip| SourceDeclaration {
+        fixed_width: Some(FixedWidth {
+            skip,
+            fields: vec![],
+        }),
+        ..declaration("dm.csv")
+    };
+    let line = format!("{DATASET_JSON}}}\n");
+    let cases: [(SourceDeclaration, Vec<u8>, usize); 9] = [
+        (declaration("dm.csv"), b"ID,AGE\nS1,30\n".to_vec(), 7),
+        (declaration("dm.csv"), b"ID,AGE\r\nS1,30\r\n".to_vec(), 8),
+        // A line feed inside a quoted name does not end the header.
+        (declaration("dm.csv"), b"\"I\nD\",AGE\nS1,30\n".to_vec(), 10),
+        (declaration("dm.csv"), b"ID,AGE".to_vec(), 6),
+        // The skipped lines, after a byte order mark or none.
+        (positional(1), b"title\nS1 30\n".to_vec(), 6),
+        (positional(0), "\u{feff}S1 30\n".into(), 3),
+        (
+            declaration("dm.ndjson"),
+            format!("{line}[\"S1\",30,null]\n").into_bytes(),
+            line.len(),
+        ),
+        // What these formats' readers check runs to the file's end.
+        (declaration("dm.json"), b"{\n}\n".to_vec(), 4),
+        (declaration("dm.parquet"), b"PAR1\nPAR1".to_vec(), 9),
+    ];
+    for (source, bytes, end) in cases {
+        for length in 3..=bytes.len() {
+            assert_eq!(
+                header_end(&source, &bytes[..length], SourceInterpretation::Ordinary),
+                end.min(length),
+                "{} of {:?}",
+                length,
+                String::from_utf8_lossy(&bytes),
+            );
+        }
+    }
 }
 
 /// What a file's records get wrong, only a read of them finds.

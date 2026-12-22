@@ -12,7 +12,7 @@ use std::{
     fs::File,
     io::Read,
     path::Path,
-    sync::{Arc, PoisonError, RwLock},
+    sync::{PoisonError, RwLock},
 };
 
 use crate::{
@@ -273,6 +273,18 @@ impl FileResolver {
             remainder,
         })
     }
+    /// The bytes the file `written` begins with, read and confirmed as a
+    /// capture reads the whole file, until they are `enough`.
+    pub(crate) fn start(
+        &self,
+        declaring: &str,
+        written: &str,
+        limit: usize,
+        enough: impl Fn(&[u8]) -> bool,
+    ) -> Result<Vec<u8>, Failure> {
+        let base = declaring_directory(declaring).ok_or(Failure::Path(PathRefusal::Invalid))?;
+        capture(|| self.open_at(&base, written), limit, None, enough).map(|(_, bytes)| bytes)
+    }
     fn open_at(&self, base: &[String], written: &str) -> Result<Opened, Failure> {
         open_anchor(self.written_anchor(base, written).map_err(refusal)?)
     }
@@ -302,10 +314,11 @@ impl Resolver for FileResolver {
                     || self.open_at(&base, request.written),
                     request.limit.unwrap_or(usize::MAX),
                     request.reference,
+                    |_| false,
                 )?;
                 let key = path_text(&opened.key);
                 Ok(Reply {
-                    bytes: Some(bytes),
+                    bytes: Some(bytes.into()),
                     location: Some(key.clone()),
                     physical: Some(opened.physical),
                     ..Reply::reference(key)
@@ -319,24 +332,28 @@ impl Resolver for FileResolver {
 }
 
 /// Open and read the file again to confirm one snapshot: the second read is
-/// compared chunk by chunk, never held whole.
+/// compared chunk by chunk, never held whole. A file is read to its end, or
+/// until the bytes it begins with are `enough`.
 fn capture(
     open: impl Fn() -> Result<Opened, Failure>,
     limit: usize,
     held: Option<&str>,
-) -> Result<(Opened, Arc<[u8]>), Failure> {
+    enough: impl Fn(&[u8]) -> bool,
+) -> Result<(Opened, Vec<u8>), Failure> {
     let mut opened = open()?;
     if held.is_some_and(|held| held != path_text(&opened.key)) {
         return Err(Failure::Changed);
     }
-    let content = read_bounded(&mut opened.file, limit)?;
-    let mut current = open().map_err(|_| Failure::Changed)?;
+    let (content, whole) = read_bounded(&mut opened.file, limit, enough)?;
+    let current = open().map_err(|_| Failure::Changed)?;
+    // One byte past a whole file's end shows a file that grew.
+    let compared = (content.len() as u64).saturating_add(u64::from(whole));
     if current.key != opened.key
-        || !holds(&mut current.file, &content).map_err(|_| Failure::Changed)?
+        || !holds(&mut current.file.take(compared), &content).map_err(|_| Failure::Changed)?
     {
         return Err(Failure::Changed);
     }
-    Ok((opened, content.into()))
+    Ok((opened, content))
 }
 
 fn refusal(error: Error) -> Failure {
@@ -725,7 +742,7 @@ pub(crate) fn split_rooted(path: &str, shares: bool) -> Option<Segments> {
 fn physical((volume, file, _): Identity) -> PhysicalFile {
     PhysicalFile { volume, file }
 }
-fn holds(file: &mut File, content: &[u8]) -> std::io::Result<bool> {
+fn holds(file: &mut impl Read, content: &[u8]) -> std::io::Result<bool> {
     let mut buffer = [0u8; 65_536];
     let mut offset = 0;
     loop {
@@ -741,13 +758,21 @@ fn holds(file: &mut File, content: &[u8]) -> std::io::Result<bool> {
         offset += count;
     }
 }
-fn read_bounded(file: &mut File, maximum: usize) -> Result<Vec<u8>, Failure> {
+/// The file's bytes, and whether they are all of them: a read stops early at
+/// bytes that are `enough`, asked at the first full buffer and each time
+/// their number has doubled since.
+fn read_bounded(
+    file: &mut File,
+    maximum: usize,
+    enough: impl Fn(&[u8]) -> bool,
+) -> Result<(Vec<u8>, bool), Failure> {
     let length = file.metadata().map_err(|_| Failure::Unreadable)?.len();
     if length > maximum as u64 {
         return Err(Failure::Limit(Some(length)));
     }
     let mut bytes = Vec::new();
     let mut buffer = [0u8; 65_536];
+    let mut ask = buffer.len();
     loop {
         let remaining = maximum
             .saturating_sub(bytes.len())
@@ -757,12 +782,18 @@ fn read_bounded(file: &mut File, maximum: usize) -> Result<Vec<u8>, Failure> {
             .read(&mut buffer[..remaining])
             .map_err(|_| Failure::Unreadable)?;
         if count == 0 {
-            return Ok(bytes);
+            return Ok((bytes, true));
         }
         if count > maximum.saturating_sub(bytes.len()) {
             return Err(Failure::Limit(Some(bytes.len() as u64 + count as u64)));
         }
         bytes.extend_from_slice(&buffer[..count]);
+        if bytes.len() >= ask {
+            ask = bytes.len().saturating_mul(2);
+            if enough(&bytes) {
+                return Ok((bytes, false));
+            }
+        }
     }
 }
 
@@ -1083,6 +1114,59 @@ mod walk_tests {
         std::fs::write(&path, b"").unwrap();
         assert!(holds(&mut open(), b"").unwrap());
         assert!(!holds(&mut open(), b"x").unwrap());
+    }
+
+    /// A start is read in blocks of 64 KiB, asked about as it doubles, and
+    /// confirmed as a capture is: over the bytes it holds and no more, unless
+    /// they are the whole file.
+    #[test]
+    fn a_start_reads_until_it_is_enough_and_confirms_what_it_read() {
+        const BLOCK: usize = 65_536;
+        let fixture = Fixture::new();
+        let path = fixture.0.join("data.csv");
+        let content = vec![b'x'; 10 * BLOCK];
+        std::fs::write(&path, &content).unwrap();
+        let (resolver, base) = FileResolver::for_entry(fixture.0.to_str().unwrap()).unwrap();
+        let start = |written: &str, limit, wanted: usize| {
+            resolver
+                .start(&base, written, limit, |bytes| bytes.len() >= wanted)
+                .map(|bytes| bytes.len())
+        };
+        for (wanted, read) in [
+            (1, BLOCK),
+            (BLOCK + 1, 2 * BLOCK),
+            (2 * BLOCK + 1, 4 * BLOCK),
+            (usize::MAX, 10 * BLOCK),
+        ] {
+            assert_eq!(start("data.csv", usize::MAX, wanted), Ok(read), "{wanted}");
+        }
+        // The limit is the whole file's, as a capture's is.
+        assert_eq!(
+            start("data.csv", 10 * BLOCK - 1, 1),
+            Err(Failure::Limit(Some(10 * BLOCK as u64)))
+        );
+        assert_eq!(start("none.csv", usize::MAX, 1), Err(Failure::Missing));
+
+        let rewritten = |at: usize, enough: bool| {
+            std::fs::write(&path, &content).unwrap();
+            let opened = std::cell::Cell::new(0);
+            let base = declaring_directory(&base).unwrap();
+            let open = || {
+                opened.set(opened.get() + 1);
+                if opened.get() == 2 {
+                    let mut changed = content.clone();
+                    changed.resize(changed.len().max(at + 1), b'x');
+                    changed[at] = b'y';
+                    std::fs::write(&path, changed).unwrap();
+                }
+                resolver.open_at(&base, "data.csv")
+            };
+            capture(open, usize::MAX, None, |_| enough).map(|(_, bytes)| bytes.len())
+        };
+        assert_eq!(rewritten(BLOCK - 1, true), Err(Failure::Changed));
+        assert_eq!(rewritten(BLOCK, true), Ok(BLOCK));
+        assert_eq!(rewritten(BLOCK, false), Err(Failure::Changed));
+        assert_eq!(rewritten(10 * BLOCK, false), Err(Failure::Changed));
     }
 
     #[cfg(windows)]

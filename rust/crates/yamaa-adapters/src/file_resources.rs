@@ -531,6 +531,30 @@ impl Resources {
     pub fn capture(&mut self, written: &str) -> Result<(Arc<[u8]>, bool), Error> {
         self.capture_as(None, written, Kind::Input)
     }
+    /// The bytes a study input's local file begins with, until they are
+    /// `enough`. No snapshot is held, so they are the caller's alone. `None`
+    /// where a resolver serves the input, which is captured whole.
+    pub fn input_start(
+        &self,
+        written: &str,
+        enough: impl Fn(&[u8]) -> bool,
+    ) -> Option<Result<Vec<u8>, Error>> {
+        let maximum = Limits::SOURCE_BYTES;
+        let read = self
+            .file
+            .as_ref()?
+            .start(&self.store.base, written, maximum, enough);
+        Some(read.map_err(|failure| Error::from_capture(failure, Kind::Input, maximum)))
+    }
+    /// The metadata files read, for a later reading to [`hold_to`](Self::hold_to).
+    pub fn held_metadata(&self) -> RetainedSources {
+        self.store.metadata()
+    }
+    /// Hold every metadata file captured from now on to the bytes `earlier`
+    /// read of it: one that holds others has changed (FILE-10).
+    pub fn hold_to(&mut self, earlier: RetainedSources) {
+        self.store.earlier = earlier;
+    }
     pub fn capture_metadata(&mut self, written: &str) -> Result<(Arc<[u8]>, bool), Error> {
         self.capture_as(None, written, Kind::Metadata)
     }

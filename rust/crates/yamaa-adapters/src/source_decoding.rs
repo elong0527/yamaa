@@ -708,6 +708,27 @@ pub(crate) fn source_schema(
         .flatten()
 }
 
+/// Where the part of `content` that [`header_schema`] reads ends: after a
+/// delimited source's header, a positional source's skipped lines (CSV-18) or
+/// the first line of newline-delimited Dataset-JSON. It is the length of
+/// `content` where that part may go on past it, and for any other profile,
+/// whose reader checks the file as a whole.
+pub fn header_end(
+    source: &SourceDeclaration,
+    content: &[u8],
+    interpretation: yamaa_core::specification::SourceInterpretation,
+) -> usize {
+    use yamaa_core::specification::{SourceInterpretation, SourceProfile};
+    match (source.profile, &source.fixed_width) {
+        (SourceProfile::Csv, Some(layout)) => csv_source::positional_start(content, layout),
+        (SourceProfile::Csv, None) => csv_source::header_end(content),
+        (SourceProfile::DatasetNdjson, _) if interpretation != SourceInterpretation::Odm => {
+            crate::dataset_json_source::first_line_end(content)
+        }
+        _ => content.len(),
+    }
+}
+
 /// The schema `source`'s held bytes decode to, read from what names and types
 /// its fields and never from a record: a CSV header, a Parquet footer, the
 /// variable list of a SAS file or the `columns` of a Dataset-JSON file. A
@@ -721,17 +742,8 @@ pub fn header_schema(
     use yamaa_core::specification::SourceProfile;
     use yamaa_core::table::TableAccess;
     let odm = interpretation == yamaa_core::specification::SourceInterpretation::Odm;
+    let bytes = &bytes[..header_end(source, bytes, interpretation)];
     let schema = match source.profile {
-        // The header alone decodes as the whole source does, to no records,
-        // and so do a positional source's skipped lines (CSV-18).
-        SourceProfile::Csv => {
-            let header = match &source.fixed_width {
-                Some(layout) => &bytes[..csv_source::positional_start(bytes, layout)],
-                None => &bytes[..csv_source::header_end(bytes)],
-            };
-            return decode_source(source, header, interpretation, None)
-                .map(|table| table.schema().clone());
-        }
         SourceProfile::Parquet => {
             crate::parquet_source::schema(bytes, odm).map_err(parquet_error)?
         }
@@ -741,7 +753,8 @@ pub fn header_schema(
         SourceProfile::DatasetJson | SourceProfile::DatasetNdjson if !odm => {
             crate::dataset_json_source::schema(bytes, source).map_err(Error::DatasetJsonSource)?
         }
-        // The fields are the profile's or the ODM interpretation's own.
+        // A CSV header alone decodes as the whole source does, to no records.
+        // The other fields are the profile's or the ODM interpretation's own.
         _ => {
             return decode_source(source, bytes, interpretation, None)
                 .map(|table| table.schema().clone())

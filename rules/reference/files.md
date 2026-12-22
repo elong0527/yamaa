@@ -258,7 +258,7 @@ the run; the replacement is not read. Content identity is over bytes: a
 modification time, inode number or size is not the identity.
 
 Fails: `resource_path_content_changed`.
-Evidence: `rust/crates/yamaa-application/tests/file_diagnostic_origins.rs::changed_source_retains_original_snapshot_and_ingest_issue_and_refuses_both_saves`, `rust/crates/yamaa-application/tests/file_diagnostic_origins.rs::already_captured_changed_metadata_keeps_original_snapshot_and_native_failure`, `rust/crates/yamaa-adapters/src/file_resources.rs::reused_numeric_identity_without_a_current_physical_witness_is_a_fresh_capture`, `rust/crates/yamaa-application/tests/submission_service.rs::a_file_changed_before_verification_fails_at_its_field_before_any_target`, `rust/crates/yamaa-application/tests/file_diagnostic_origins.rs::a_file_changed_before_the_entry_is_verified_fails_at_its_field`, `rust/crates/yamaa/tests/plan_reuse.rs::a_changed_specification_compiles_again_and_runs_the_change`.
+Evidence: `rust/crates/yamaa-application/tests/file_diagnostic_origins.rs::changed_source_retains_original_snapshot_and_ingest_issue_and_refuses_both_saves`, `rust/crates/yamaa-application/tests/file_diagnostic_origins.rs::already_captured_changed_metadata_keeps_original_snapshot_and_native_failure`, `rust/crates/yamaa-adapters/src/file_resources.rs::reused_numeric_identity_without_a_current_physical_witness_is_a_fresh_capture`, `rust/crates/yamaa-application/tests/submission_service.rs::a_file_changed_before_verification_fails_at_its_field_before_any_target`, `rust/crates/yamaa-application/tests/file_diagnostic_origins.rs::a_file_changed_before_the_entry_is_verified_fails_at_its_field`, `rust/crates/yamaa/tests/plan_reuse.rs::a_changed_specification_compiles_again_and_runs_the_change`, `rust/crates/yamaa/tests/project_operations.rs::a_project_check_refuses_a_file_that_changed_since_its_listing`, `rust/crates/yamaa/tests/project_operations.rs::a_composition_of_a_project_check_refuses_a_file_that_changed_since_its_listing`.
 
 Before a run activates a project function or reads an input record, it
 verifies every file its validation read: the specification, its layers,
@@ -269,6 +269,12 @@ it and the path as written. The run neither reads the replacement nor
 validates it in its place. A later run of the same host object reuses what an
 earlier run validated only while every one of those files is unchanged, and
 validates again otherwise.
+
+A project check ([PROJECT-7](../profiles/project.md#project-7)) holds every
+file its listing read to the bytes the listing read. A specification, or a
+file it reads, that holds other bytes when the check reaches it fails with
+`resource_path_content_changed`, and none of that specification's inputs is
+opened. The composition of a section's metadata fails the same way.
 
 ## Path failures
 

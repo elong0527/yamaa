@@ -2,17 +2,15 @@
 //! types of the fields each input's file stores, and none of its records.
 use crate::{
     file_preparation::FileSpecification,
-    file_resources::{Error, HeldPort},
-    source_decoding::{header_schema, served_schema, Error as DecodeError},
+    file_resources::{Error, Resources},
+    source_decoding::{header_end, header_schema, served_schema, Error as DecodeError},
     specification_diagnostics,
 };
 use yamaa_core::{
-    application_issue::{Fault, Step},
+    application_issue::Step,
     diagnostic::Diagnostic,
-    limits::Limits,
     resolver::{Failure, Name, Resolver},
     specification::{Checked, SourceDeclaration},
-    specification_run::RunError,
     table::TableSchema,
 };
 
@@ -23,12 +21,10 @@ use yamaa_core::{
 pub(crate) fn check(prepared: &FileSpecification) -> Checked {
     let specification = prepared.run().compiled();
     let sources = specification.sources();
-    let mut scope = prepared.run_scope(None);
-    let mut port = HeldPort::new(&mut scope, &[]);
     let mut stored: Vec<Option<TableSchema>> = vec![None; sources.len()];
     let mut issues = Vec::new();
     for &index in specification.open_inputs() {
-        match read(prepared, &mut port, index) {
+        match read(prepared, index) {
             Ok(schema) => stored[index] = Some(schema),
             Err(found) => issues.extend(found),
         }
@@ -52,44 +48,46 @@ pub(crate) fn check(prepared: &FileSpecification) -> Checked {
     }
 }
 
-fn read(
-    prepared: &FileSpecification,
-    port: &mut HeldPort<'_>,
-    index: usize,
-) -> Result<TableSchema, Vec<Diagnostic>> {
+/// What the input's header names and types. A local file is read no further
+/// than its header needs; a file whose format is checked as a whole, or that
+/// a resolver serves, is held whole. Either is let go before the next input
+/// is read, so a check never holds two.
+fn read(prepared: &FileSpecification, index: usize) -> Result<TableSchema, Vec<Diagnostic>> {
     let specification = prepared.run().compiled();
     let source = &specification.sources()[index];
-    let name = Name::Input(source);
-    let captured = port
-        .inspect(name)
-        .and_then(|_| port.capture(name))
-        .map_err(|error| unreadable(prepared, port, source, &error))?;
-    Limits::source_bytes(captured.bytes.len()).map_err(|error| {
-        let bound = RunError::<DecodeError>::Boundary {
-            source: index,
-            error,
-        };
-        crate::resource_diagnostics::run_limit(&bound, specification.sources())
-            .map(|refusal| refusal.diagnostic(Step::Ingest, Fault::SourceLimit))
-            .into_iter()
-            .collect::<Vec<_>>()
-    })?;
     let interpretation = specification
         .source_interpretation(index)
         .expect("admitted source interpretation");
-    // A resolver may serve an input as a table it holds rather than bytes.
-    captured
-        .table
-        .as_ref()
-        .and_then(|table| served_schema(source, table.as_ref(), interpretation))
-        .unwrap_or_else(|| header_schema(source, &captured.bytes, interpretation))
+    let mut scope = prepared.run_scope(None);
+    let resources = scope.resources_mut();
+    let start = resources.input_start(&source.path, |bytes| {
+        header_end(source, bytes, interpretation) < bytes.len()
+    });
+    let schema = match start {
+        Some(start) => start.map(|bytes| header_schema(source, &bytes, interpretation)),
+        None => {
+            let name = Name::Input(source);
+            let captured = resources
+                .inspect(name)
+                .and_then(|_| Resolver::capture(resources, name));
+            // A resolver may serve an input as a table it holds, not bytes.
+            captured.map(|captured| {
+                let table = captured.table.as_ref();
+                table
+                    .and_then(|table| served_schema(source, table.as_ref(), interpretation))
+                    .unwrap_or_else(|| header_schema(source, &captured.bytes, interpretation))
+            })
+        }
+    };
+    schema
+        .map_err(|error| unreadable(prepared, resources, source, &error))?
         .map_err(|error| refused(&error, source))
 }
 
 /// What a run reports of an input its resolver cannot give.
 fn unreadable(
     prepared: &FileSpecification,
-    port: &HeldPort<'_>,
+    resources: &Resources,
     source: &SourceDeclaration,
     error: &Error,
 ) -> Vec<Diagnostic> {
@@ -98,7 +96,7 @@ fn unreadable(
         .document()
         .written_source_path(&source.name)
         .unwrap_or(&source.path);
-    match port
+    match resources
         .failure(Name::Input(source), error)
         .and_then(Failure::resource)
     {

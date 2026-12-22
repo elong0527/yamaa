@@ -223,9 +223,18 @@ struct Snapshot {
     bytes: Arc<[u8]>,
     frame: Option<Arc<crate::column_table::ColumnTable>>,
 }
+impl Snapshot {
+    fn name(&self) -> String {
+        let location = self.location.as_deref();
+        Resources::name(location, &self.declaring, &self.written, &self.reference)
+    }
+}
 pub(crate) struct Resources {
     pub resolver: Arc<dyn Resolver>,
     pub base: String,
+    /// The metadata an earlier reading in the same operation held, by
+    /// [`Resources::name`]: a new version may have a new reference.
+    pub earlier: Vec<(String, Arc<[u8]>)>,
     snapshots: Mutex<Vec<Snapshot>>,
 }
 impl Resources {
@@ -236,6 +245,7 @@ impl Resources {
         Self {
             resolver,
             base,
+            earlier: Vec::new(),
             snapshots: Mutex::new(Vec::new()),
         }
     }
@@ -244,6 +254,7 @@ impl Resources {
         Self {
             resolver: Arc::clone(&self.resolver),
             base: self.base.clone(),
+            earlier: self.earlier.clone(),
             snapshots: Mutex::new(
                 self.snapshots
                     .lock()
@@ -367,6 +378,14 @@ impl Resources {
         let bytes = reply.bytes.clone().unwrap_or_else(|| Arc::from([]));
         if bytes.len() > maximum {
             return Err(Failure::Limit(u64::try_from(bytes.len()).ok()));
+        }
+        if kind == Kind::Metadata && !self.earlier.is_empty() {
+            let location = reply.location.as_deref();
+            let name = Self::name(location, declaring, written, &reply.reference);
+            let mut earlier = self.earlier.iter();
+            if earlier.any(|(held, content)| *held == name && *content != bytes) {
+                return Err(Failure::Changed);
+            }
         }
         let known = self
             .snapshots
@@ -554,16 +573,28 @@ impl Resources {
             .map(|s| (s.reference.clone(), Arc::clone(&s.bytes)))
             .collect()
     }
+    /// The held metadata, for a later reading's [`Resources::earlier`].
+    pub fn metadata(&self) -> Vec<(String, Arc<[u8]>)> {
+        self.snapshots
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .filter(|snapshot| snapshot.kind == Kind::Metadata)
+            .map(|snapshot| (snapshot.name(), Arc::clone(&snapshot.bytes)))
+            .collect()
+    }
+    /// The identity [`Self::resolve`] gives a document, as every document
+    /// carries it.
+    fn name(location: Option<&str>, declaring: &str, written: &str, reference: &str) -> String {
+        location.map_or_else(
+            || Self::location(declaring, written).unwrap_or_else(|_| reference.to_owned()),
+            str::to_owned,
+        )
+    }
     /// Check the first `count` held snapshots again, in capture order. A failed
-    /// one is named by the identity [`Self::resolve`] gave the document it
-    /// holds, as every document carries it.
+    /// one is named by [`Self::name`].
     pub fn verify(&self, count: usize) -> Result<(), (String, Failure)> {
-        let name = |snapshot: &Snapshot| {
-            snapshot.location.clone().unwrap_or_else(|| {
-                Self::location(&snapshot.declaring, &snapshot.written)
-                    .unwrap_or_else(|_| snapshot.reference.clone())
-            })
-        };
+        let name = Snapshot::name;
         let snapshots = self
             .snapshots
             .lock()
@@ -923,6 +954,42 @@ mod tests {
         assert_eq!(e.as_ref(), b"another file");
         files.link("f", 4);
         assert!(!capture(&resources, "f").unwrap().1);
+    }
+
+    /// FILE-10's identity is over bytes: a new version of a file is unchanged
+    /// while it holds the same ones, whatever reference the resolver gives it.
+    #[test]
+    fn metadata_an_earlier_reading_holds_is_changed_by_other_bytes_alone() {
+        let resolver = Arc::new(MemoryResolver::default());
+        let insert = |reference: &str, bytes: &'static [u8]| {
+            resolver.insert("/project.yaml", "dm.yaml", reference, Arc::from(bytes));
+        };
+        insert("dm:1", b"one");
+        let first = Resources::at(Arc::clone(&resolver) as _, "/project.yaml".into());
+        first
+            .capture("/project.yaml", "dm.yaml", Kind::Metadata, 16)
+            .unwrap();
+        for (reference, bytes, kind, changed) in [
+            ("dm:1", &b"one"[..], Kind::Metadata, false),
+            ("dm:2", b"one", Kind::Metadata, false),
+            ("dm:1", b"two", Kind::Metadata, true),
+            ("dm:3", b"two", Kind::Metadata, true),
+            ("dm:3", b"two", Kind::Input, false),
+        ] {
+            insert(reference, bytes);
+            let mut later = Resources::at(Arc::clone(&resolver) as _, "/project.yaml".into());
+            later.earlier = first.metadata();
+            let captured = later.capture("/project.yaml", "dm.yaml", kind, 16);
+            assert_eq!(
+                captured.map(|(bytes, _)| bytes.to_vec()),
+                if changed {
+                    Err(Failure::Changed)
+                } else {
+                    Ok(bytes.to_vec())
+                },
+                "{reference} {kind:?}"
+            );
+        }
     }
 
     #[test]

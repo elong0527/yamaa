@@ -12,8 +12,8 @@ use yamaa::host::functions::{
 };
 use yamaa::scalar::Scalar;
 use yamaa::{
-    CancellationToken, Engine, EngineOptions, HostLanguage, ProjectFunctions, Status,
-    SubmissionOptions, Table,
+    CancellationToken, Engine, EngineOptions, HostLanguage, ProgressEvent, ProgressKind,
+    ProjectFunctions, Status, SubmissionOptions, Table,
 };
 use yamaa_core::json::Value;
 
@@ -814,6 +814,98 @@ fn project_check_reports_every_specification_and_the_project_findings() {
     assert_eq!(issues.len(), 2, "{issues:?}");
     // A check reads no study data and writes nothing.
     assert!(!study.exists("out/dm.csv"));
+}
+
+/// The findings of a check of `study`'s project, its inputs' headers read,
+/// during which `name` becomes `contents` when `when` is heard. Seam: a file
+/// that changes within one call, which no fixture's files state.
+fn check_while_changing(
+    study: &Study,
+    (name, contents): (&str, &str),
+    when: (&str, ProgressKind),
+) -> Vec<Row> {
+    let path = study.0.join(name);
+    let (contents, heard) = (contents.to_owned(), (when.0.to_owned(), when.1));
+    let engine = Engine::new(
+        EngineOptions::new(HostLanguage::Python, "project-test".into(), "0".into())
+            .with_functions(Arc::new(NoFunctions))
+            .with_progress(move |event: &ProgressEvent| {
+                if (&event.name, event.kind) == (&heard.0, heard.1) {
+                    std::fs::write(&path, &contents).unwrap();
+                }
+                Ok(())
+            }),
+    );
+    let project = study.project();
+    let check = engine.project(&project).headers(true).check().unwrap();
+    rows(&check.issues())
+}
+
+/// FILE-10: a project check is of the files its listing read, so a
+/// specification saved in between is refused and not judged in two versions.
+/// The change here would read a dataset the project builds without a link,
+/// which a check never opens (PROJECT-10): none is reported missing.
+#[test]
+fn a_project_check_refuses_a_file_that_changed_since_its_listing() {
+    let start = ProgressKind::Start;
+    let unlinked = ADSL.replace(", schema: ../sdtm/dm.yaml", ", types: {AGE: int}");
+    let sectioned = PROJECT.replace("adam/adsl.yaml]", "adam/adsl.yaml]\n  define: d.xml");
+    // A path the caller gives, as the project file's, fails at no field
+    // (FILE-11).
+    for (file, contents, at, fields, entries) in [
+        (
+            "adam/adsl.yaml",
+            &unlinked,
+            "ADSL",
+            vec!["specification".to_owned()],
+            vec!["adam/adsl.yaml"],
+        ),
+        (
+            "project.yaml",
+            &sectioned,
+            "AE",
+            vec![],
+            vec!["sdtm/ae.yaml", "adam/adsl.yaml"],
+        ),
+    ] {
+        let study = study();
+        let issues = check_while_changing(&study, (file, contents), (at, start));
+        let expected = entries
+            .iter()
+            .map(|entry| Row {
+                phase: "ingest".into(),
+                condition: "resource_path_content_changed".into(),
+                rule: Some("FILE-10".into()),
+                spec_paths: fields.clone(),
+                context: yamaa_adapters::json!({
+                    "entry": study.path(entry),
+                    "path": study.path(file),
+                    "source": study.path(entry),
+                }),
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(issues, expected, "{file}");
+    }
+}
+
+/// The same of a section's composition, which reads the project once more
+/// after its last specification is checked.
+#[test]
+fn a_composition_of_a_project_check_refuses_a_file_that_changed_since_its_listing() {
+    let study = define_study();
+    let specification = study.read("spec.yaml").unwrap() + "\n";
+    let changed = ("spec.yaml", specification.as_str());
+    let issues = check_while_changing(&study, changed, ("DM", ProgressKind::End));
+    assert_eq!(
+        issues,
+        [Row {
+            phase: "ingest".into(),
+            condition: "resource_path_content_changed".into(),
+            rule: Some("FILE-10".into()),
+            spec_paths: vec!["sdtm.specs[0]".into()],
+            context: yamaa_adapters::json!({"path": "spec.yaml"}),
+        }]
+    );
 }
 
 #[test]

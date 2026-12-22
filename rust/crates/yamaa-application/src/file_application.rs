@@ -669,7 +669,7 @@ pub fn select(
     request: Request<'_>,
     resolver: Option<std::sync::Arc<dyn crate::host_resources::Resolver>>,
 ) -> Result<FileSpecification, crate::file_workflow::SelectionError> {
-    crate::file_workflow::select(request, None, host, resolver)
+    crate::file_workflow::select(request, None, host, resolver, Vec::new())
 }
 
 /// The static check of one request: its issues, the fields it took on trust
@@ -687,7 +687,21 @@ pub fn check_located(
     headers: bool,
     resolver: Option<std::sync::Arc<dyn crate::host_resources::Resolver>>,
 ) -> Checked {
-    located(select(host, request, resolver), headers)
+    check_listed_located(host, request, headers, resolver, Vec::new())
+}
+/// [`check_located`] of the files an earlier reading, `read`, holds: one with
+/// other bytes by now has changed (FILE-10).
+pub(crate) fn check_listed_located(
+    host: Option<Language>,
+    request: Request<'_>,
+    headers: bool,
+    resolver: Option<std::sync::Arc<dyn crate::host_resources::Resolver>>,
+    read: crate::file_resources::RetainedSources,
+) -> Checked {
+    located(
+        crate::file_workflow::select(request, None, host, resolver, read),
+        headers,
+    )
 }
 /// [`check_located`] of a fragment checked on the parent a caller names
 /// (#3694), composed as it would be in a file that names that parent,
@@ -702,7 +716,7 @@ pub fn check_fragment_located(
     resolver: Option<std::sync::Arc<dyn crate::host_resources::Resolver>>,
 ) -> Result<Checked, Failure> {
     let checked = located(
-        crate::file_workflow::select(request, Some(parent), host, resolver),
+        crate::file_workflow::select(request, Some(parent), host, resolver, Vec::new()),
         headers,
     );
     match checked.issues.as_slice() {

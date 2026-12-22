@@ -202,6 +202,7 @@ fn changed_or_deleted_define_metadata_uses_original_project_environment_spec_par
         let mut reads = Reads {
             resources: None,
             resolver: None,
+            read: Vec::new(),
             host: Some(Language::Python),
             environment: None,
             environment_written: String::new(),

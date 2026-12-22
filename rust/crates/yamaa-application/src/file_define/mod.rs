@@ -73,19 +73,21 @@ impl Define {
             (created, installed),
             Extent::Complete,
             host,
-            resolver,
+            (resolver, Vec::new()),
         )
     }
     /// Compose `section` as [`Define::prepare`] does up to the first read of
     /// a published artifact, and no further (PROJECT-7). It holds no file to
     /// save, so its creation time, fixed rather than read from the clock, is
-    /// never written (DEFINE-3).
-    pub fn admit(
+    /// never written (DEFINE-3). A file that `read` holds must still have the
+    /// bytes it holds (FILE-10).
+    pub(crate) fn admit(
         environment: &str,
         section: Submission,
         installed: &str,
         host: Option<Language>,
         resolver: Option<std::sync::Arc<dyn crate::host_resources::Resolver>>,
+        read: file_resources::RetainedSources,
     ) -> Self {
         Self::compose(
             environment,
@@ -93,7 +95,7 @@ impl Define {
             (Some("1970-01-01T00:00:00"), installed),
             Extent::Metadata,
             host,
-            resolver,
+            (resolver, read),
         )
     }
     fn compose(
@@ -102,11 +104,15 @@ impl Define {
         (created, installed): (Option<&str>, &str),
         extent: Extent,
         host: Option<Language>,
-        resolver: Option<std::sync::Arc<dyn crate::host_resources::Resolver>>,
+        (resolver, read): (
+            Option<std::sync::Arc<dyn crate::host_resources::Resolver>>,
+            file_resources::RetainedSources,
+        ),
     ) -> Self {
         let mut reads = Reads {
             resources: None,
             resolver,
+            read,
             host,
             environment: None,
             environment_written: String::new(),
@@ -317,6 +323,8 @@ fn utc_seconds() -> Option<u64> {
 struct Reads {
     resources: Option<Resources>,
     resolver: Option<std::sync::Arc<dyn crate::host_resources::Resolver>>,
+    /// The files an earlier reading of the project holds.
+    read: file_resources::RetainedSources,
     host: Option<Language>,
     environment: Option<std::sync::Arc<OwnedEnvironment>>,
     environment_written: String,
@@ -367,7 +375,7 @@ impl Reads {
                 written, error,
             )])
         };
-        let (resources, entry) = match &self.resolver {
+        let (mut resources, entry) = match &self.resolver {
             Some(resolver) => (
                 Resources::with_resolver(std::sync::Arc::clone(resolver), written),
                 written.to_owned(),
@@ -375,6 +383,7 @@ impl Reads {
             None => file_configuration::resources(written)
                 .map_err(|file_configuration::Error::Path(error)| unreadable(&error))?,
         };
+        resources.hold_to(std::mem::take(&mut self.read));
         self.resources = Some(resources);
         self.environment_written = written.into();
         let closures = crate::document::Closures::shipped()
