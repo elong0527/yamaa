@@ -7755,7 +7755,9 @@
         "adtte.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: ADTTE\nkeys: [USUBJID]\ninput:\n  ADAE: {path: adae.csv, schema: adae.yaml}\noutput: {path: adtte.csv, columns: [USUBJID]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: ADAE.USUBJID}\n",
         "misspelled.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: ADSL\nkeys: [USUBJID]\ninput:\n  DM: dm.csv\noutput: {path: out.csv, columns: [USUBJID]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: DM.USUBJD}\n",
         "unread.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: ADSL\nkeys: [USUBJID]\ninput:\n  DM: {path: missing.csv}\noutput: {path: out.csv, columns: [USUBJID]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: DM.USUBJID}\n",
-        "project.yaml": "yamaa: \"1.0\"\ntype: project\nadam:\n  specs: [adsl.yaml, adae.yaml, adtte.yaml]\n"
+        "unlinked.yaml": "yamaa: \"1.0\"\ntype: spec\ndomain: ADPC\nkeys: [USUBJID]\ninput:\n  ADSL: adsl.csv\noutput: {path: adpc.csv, columns: [USUBJID]}\ncolumns:\n  - {name: USUBJID, type: str, label: Subject, derivation: ADSL.SUBJECT}\n",
+        "project.yaml": "yamaa: \"1.0\"\ntype: project\nadam:\n  specs: [adsl.yaml, adae.yaml, adtte.yaml]\n",
+        "unlinked-project.yaml": "yamaa: \"1.0\"\ntype: project\nadam:\n  specs: [adsl.yaml, unlinked.yaml]\n"
       },
       "lazy": {
         "spec": {
@@ -7876,6 +7878,20 @@
             "first issue: {root}/adae.yaml:10:48: column ASTDY reads TRTSDT, which is declared after it [forward_reference, COLUMN-5]"
           ],
           "unverified": []
+        },
+        {
+          "name": "project check with headers of an input without its link",
+          "call": "project_check",
+          "path": "unlinked-project.yaml",
+          "headers": true,
+          "status": "failed",
+          "lines": [
+            "yamaa check of {path}: failed, 1 issue, 1 unverified field",
+            "first issue: {root}/unlinked.yaml:6:3: input ADSL reads adsl.csv, the artifact of another specification, without a schema link [unlinked_producer, PROJECT-10]"
+          ],
+          "unverified": [
+            ["ADPC", "ADSL", "SUBJECT"]
+          ]
         },
         {
           "name": "run",
