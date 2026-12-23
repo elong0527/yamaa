@@ -111,8 +111,16 @@ def test_helper_runtime_policy_is_consistent_across_tracks(language, command):
         "grep 'node python R opensas' /app/input/dm.csv",
         "find /app -name node -type f",
         "echo eval node",
+        "find . -exec printf '%s\\n' -exec node \\;",
     ):
         assert not grade.other_language_calls(mention, language)
+
+
+def test_each_find_action_is_read_once_through_its_terminator():
+    pairs = 24
+    script = "find ." + " -exec grep node {} \\;" * pairs + " -exec node {} +"
+    commands = grade.shell_commands(script)
+    assert commands[1:] == [["grep", "node", "{}"]] * pairs + [["node", "{}"]]
 
 
 @pytest.mark.parametrize(

@@ -469,11 +469,27 @@ def shell_commands(script: str) -> list[list[str]]:
         elif program == "eval":
             nested.extend(shell_commands(" ".join(arguments)))
         elif program == "find":
-            for position, word in enumerate(arguments):
-                if word in FIND_RUNS:
-                    found = shlex.join(arguments[position + 1 :])
-                    nested.extend(shell_commands(found))
+            for found in _find_actions(arguments):
+                nested.extend(shell_commands(shlex.join(found)))
     return commands + nested
+
+
+def _find_actions(arguments: list[str]) -> list[list[str]]:
+    """The commands a `find` runs, each up to its own `;` or `{} +`: a later
+    word that reads like an action is that command's text."""
+    actions, position = [], 0
+    while position < len(arguments):
+        position += 1
+        if arguments[position - 1] not in FIND_RUNS:
+            continue
+        start = position
+        while position < len(arguments) and not (
+            arguments[position] == ";"
+            or arguments[position - 1 : position + 1] == ["{}", "+"]
+        ):
+            position += 1
+        actions.append(arguments[start:position])
+    return actions
 
 
 def _program(command: list[str]) -> tuple[str, list[str]]:

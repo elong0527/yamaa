@@ -201,15 +201,16 @@ def trial_cost(model: str | None, usage: dict, trial: Path) -> float | None:
     """What a trial cost, at list price when a subscription reports no charge.
 
     The trajectory's steps hold the reasoning tokens, which are billed as
-    output and which Harbor's output total leaves out.
+    output and which Harbor's output total leaves out. A trial with a model
+    step whose usage is missing has no known cost.
     """
     reported = usage.get("cost_usd")
     price = build.LIST_PRICES.get(model or "")
     if reported or price is None:
         return reported
     steps = _read_json(trial / "agent" / "trajectory.json").get("steps") or []
-    metrics = [step["metrics"] for step in steps if step.get("metrics")]
-    if not metrics:
+    metrics = [s.get("metrics") for s in steps if s.get("source") == "agent"]
+    if not metrics or not all(metrics):
         return reported
     cached = sum(m.get("cached_tokens") or 0 for m in metrics)
     fresh = sum(m.get("prompt_tokens") or 0 for m in metrics) - cached

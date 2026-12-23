@@ -457,10 +457,9 @@ async def confirm_job_datasets(
             raise ValueError(
                 "uploaded trials do not match every published task version"
             )
-        overview = await client.jobs.get_overview(
-            job_ids=json.dumps([job_id]), force_combined="false"
-        )
-    if set(overview.datasets or []) != {d["name"] for d in datasets}:
+        # The overview's own dataset list names the task folders of a local job.
+        sources = (await client.jobs.get(job_id=job_id)).job.sources
+    if set(sources or []) != {d["name"] for d in datasets}:
         raise RuntimeError("Harbor Hub has not confirmed the job's dataset links")
 
 

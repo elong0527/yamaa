@@ -53,7 +53,7 @@ def remote(monkeypatch):
         trials=[trial("one"), trial("two")],
         archives={"trial-one": "one.tar.gz", "trial-two": "two.tar.gz"},
         job_archive=200,
-        reported_datasets=[DATASET["name"]],
+        sources=[DATASET["name"]],
     )
 
     class Packages:
@@ -77,10 +77,12 @@ def remote(monkeypatch):
         async def get_overview(self, job_ids, force_combined):
             assert (json.loads(job_ids), force_combined) == ([JOB_ID], "false")
             return SimpleNamespace(
-                datasets=state.reported_datasets,
-                finished_at="2026-10-02T12:00:00Z",
-                n_planned_trials=2.0,
+                finished_at="2026-10-02T12:00:00Z", n_planned_trials=2.0
             )
+
+        async def get(self, job_id):
+            assert job_id == JOB_ID
+            return SimpleNamespace(job=SimpleNamespace(sources=state.sources))
 
         async def get_artifact_download(self, job_id, artifact_type):
             assert (job_id, artifact_type) == (JOB_ID, "archive")
@@ -140,7 +142,7 @@ def test_hub_refuses_a_job_that_does_not_match_its_dataset(hub, remote, mismatch
 
 
 def test_hub_requires_the_dataset_link_in_the_job_page(hub, remote):
-    remote.reported_datasets = ["one", "two"]
+    remote.sources = ["yamaa/another-dataset"]
     with pytest.raises(RuntimeError, match="dataset links"):
         asyncio.run(hub.confirm_job_datasets(JOB_ID, [DATASET], 2))
 
