@@ -106,14 +106,14 @@
 "zerocopy-0.8.63" = ["tests"]
 "zerocopy-derive-0.8.63" = ["tests"]
 "zmij-1.0.23" = [".github", "benches", "tests"]
-"zstd-0.14.3" = ["examples", "tests"]
-"zstd-safe-8.2.0" = ["tests"]
+"zstd-0.14.5" = ["examples", "tests"]
+"zstd-safe-8.4.0" = ["tests"]
 
 # [feature_directories]: source directories that the crate compiles only for
 # the named feature, audited in its build script, left out while no build
 # enables the feature. zstd-sys compiles zstd/lib/{common,compress,decompress}
 # alone without these features; yamaa selects none of them.
-[feature_directories."zstd-sys-2.1.2+zstd.1.5.7"]
+[feature_directories."zstd-sys-2.2.0+zstd.1.6.0"]
 "zstd/build/cmake" = "cmake"
 "zstd/contrib/seekable_format" = "seekable"
 "zstd/lib/dictBuilder" = "zdict_builder"
