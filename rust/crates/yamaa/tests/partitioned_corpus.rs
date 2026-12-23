@@ -44,7 +44,7 @@ const DIVIDED: [&str; 3] = [
 /// whole table. adam-adlb-lymphocytes is admitted but runs as one
 /// partition: its `lb.csv` returns to LYM-001's CYCLE 1 DAY 1 records after
 /// other subjects, so the input is not grouped by USUBJID and VISIT.
-const KEY_BOUNDED: [&str; 31] = [
+const KEY_BOUNDED: [&str; 30] = [
     "adam-adae-occurrence-flags",
     "adam-adae-serious-sequence",
     "adam-adae-severity-rank",
@@ -71,7 +71,6 @@ const KEY_BOUNDED: [&str; 31] = [
     "adam-adsl-period-dates",
     "adam-adtr-nadir",
     "adam-adtr-sum",
-    "adam-advs-first-observed-carry",
     "adam-advs-map",
     "adam-advs-orthostatic-criteria",
     "adam-advs-prior-result",
@@ -86,8 +85,9 @@ const WHOLE_REQUIRED: [&str; 1] = ["adam-adex-uncollected"];
 /// key-bounded partitions over their two leading declared keys must admit
 /// too (#4191): every other input is read only through lookups, each of the
 /// input's records unchanged, so every partition reads it whole.
-const LOOKUPS: [&str; 7] = [
+const LOOKUPS: [&str; 8] = [
     "adam-adlb-bds",
+    "adam-advs-first-observed-carry",
     "negative-lookup-unmatched-key",
     "negative-source-require-match",
     "schema-lookup",

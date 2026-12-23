@@ -6,20 +6,24 @@ keys: [STUDYID, USUBJID, PARAMCD, AVISITN]
 input:
   VS:
     path: input/vs.csv
-    types: {AVISITN: int, AVAL: float}
+    types: {AVISITN: int, ADT: date, AVAL: float}
+  ADSL: {path: input/adsl.csv, types: {TRTSDT: date}, key: [STUDYID, USUBJID]}
 base: VS
 
 output:
   path: advs.csv
-  columns: [STUDYID, USUBJID, PARAMCD, PARAM, AVISITN, AVAL, ABLFL, BASE]
+  columns: [STUDYID, USUBJID, PARAMCD, PARAM, AVISITN, ADT, TRTSDT, AVAL,
+            ABLFL, BASE]
+  order_by: [STUDYID, USUBJID, PARAMCD, AVISITN]
 
-# The visits of each subject and parameter that have a collected result,
-# in visit order, so rank 1 marks the first observed visit.
+# The visits of each subject and parameter that have a collected result on or
+# before the first dose, in visit order, so rank 1 marks the first observed
+# pre-dose visit. A date carries no time, so the first-dose day counts.
 windows:
   OBSERVED_ORDER:
     group_by: [STUDYID, USUBJID, PARAMCD]
     order_by: [AVISITN]
-    filter: "AVAL IS NOT NULL"
+    filter: "AVAL IS NOT NULL AND ADT <= TRTSDT"
 
 columns:
   - name: STUDYID
@@ -55,13 +59,23 @@ columns:
     label: Analysis Visit Number
     derivation: VS.AVISITN
 
+  - name: ADT
+    type: date
+    label: Analysis Date
+    derivation: VS.ADT
+
+  - name: TRTSDT
+    type: date
+    label: Date of First Exposure to Treatment
+    derivation: ADSL.TRTSDT
+
   - name: AVAL
     type: float
     label: Analysis Value
     derivation: VS.AVAL
 
-  # Rank among the subject-parameter visits with a collected result, so
-  # rank 1 marks the first observed visit.
+  # Rank among the subject-parameter visits with a collected pre-dose
+  # result, so rank 1 marks the first observed pre-dose visit.
   - name: _RANK
     type: int
     label: Observed Visit Rank
@@ -69,7 +83,8 @@ columns:
       rank:
         window: OBSERVED_ORDER
 
-  # The baseline record is the first visit with a collected result.
+  # The baseline record is the first visit with a collected result on or
+  # before the first dose; a result after it is never the baseline.
   - name: ABLFL
     type: str
     label: Baseline Record Flag
@@ -78,7 +93,7 @@ columns:
 
   # The baseline record's result, on every record of the subject and
   # parameter, the visits before it included; missing when the subject
-  # has no result for the parameter.
+  # has no pre-dose result for the parameter.
   - name: BASE
     type: float
     label: Baseline Value
@@ -90,10 +105,14 @@ columns:
 
 verifications:
   - row_count:
-      min: 12
-      max: 12
+      min: 13
+      max: 13
   - row_count:
       id: one-baseline-per-subject-parameter
       group_by: [STUDYID, USUBJID, PARAMCD]
       filter: "ABLFL = 'Y'"
       max: 1
+  - assert:
+      id: baseline-is-an-observed-pre-dose-record
+      when: "ABLFL = 'Y'"
+      require: "AVAL IS NOT NULL AND ADT <= TRTSDT"

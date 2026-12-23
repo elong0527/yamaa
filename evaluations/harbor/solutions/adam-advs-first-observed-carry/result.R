@@ -9,18 +9,29 @@ library(readr)
 
 vs <- read_csv(
   "/app/input/vs.csv",
-  col_types = cols(AVISITN = col_integer(), AVAL = col_double(), .default = col_character())
+  col_types = cols(
+    AVISITN = col_integer(), ADT = col_date(), AVAL = col_double(),
+    .default = col_character()
+  )
 )
+adsl <- read_csv(
+  "/app/input/adsl.csv",
+  col_types = cols(TRTSDT = col_date(), .default = col_character())
+) |>
+  select(STUDYID, USUBJID, TRTSDT)
 
-# The first visit with a result for each subject and parameter.
+vs <- vs |> left_join(adsl, by = c("STUDYID", "USUBJID"))
+
+# The first visit with a result on or before the first dose, for each
+# subject and parameter.
 firsts <- vs |>
-  filter(!is.na(AVAL)) |>
+  filter(!is.na(AVAL), !is.na(ADT), !is.na(TRTSDT), ADT <= TRTSDT) |>
   arrange(STUDYID, USUBJID, PARAMCD, AVISITN) |>
   distinct(STUDYID, USUBJID, PARAMCD, .keep_all = TRUE) |>
   select(STUDYID, USUBJID, PARAMCD, FIRST_AVAL = AVAL, FIRST_VISIT = AVISITN)
 
-# The first visit with a result is the baseline record, and its result is
-# BASE on every record of the subject and parameter.
+# That visit is the baseline record, and its result is BASE on every record
+# of the subject and parameter.
 advs <- vs |>
   left_join(firsts, by = c("STUDYID", "USUBJID", "PARAMCD")) |>
   mutate(
@@ -35,7 +46,7 @@ advs <- vs |>
     BASE = FIRST_AVAL
   ) |>
   arrange(USUBJID, PARAMCD, AVISITN) |>
-  select(STUDYID, USUBJID, PARAMCD, PARAM, AVISITN, AVAL, ABLFL, BASE)
+  select(STUDYID, USUBJID, PARAMCD, PARAM, AVISITN, ADT, TRTSDT, AVAL, ABLFL, BASE)
 
 dir.create("/app/output", showWarnings = FALSE)
 write_csv(advs, "/app/output/advs.csv", na = "")
