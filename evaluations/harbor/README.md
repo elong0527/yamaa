@@ -23,6 +23,7 @@ live on Harbor Hub or in the chosen output directory.
 | `leaderboards/config.yaml` | shared Hub schemas, columns, ranking and minimum attempts |
 | `leaderboards/task-populations.json` | frozen benchmark populations for versioned boards |
 | `leaderboard.py`, `hub.py`, `run.py` | result aggregation and private Hub publication |
+| `snapshot.py` | the tasks of a release, built and published under its version |
 | `tests/` | prompt, reference, grading, isolation and Hub controls |
 | `pyproject.toml`, `uv.lock` | the evaluation's own environment, locked apart from the package: Harbor, the engine built from the checkout and the repository tools |
 
@@ -113,6 +114,29 @@ the associations, then cleans uploaded local artifacts. Log in with
 a committed tree so the stored source revision names the prompts answered.
 Restore a cleaned job with `harbor job download <job-id>`.
 
+## Release snapshots
+
+A task's version is the yamaa release that its tree prepares, which
+`tools/packaging/release.toml` declares. From 1.0.0, each final release
+freezes its tasks on the Hub as its git tag freezes the benchmarks: every
+prompted benchmark in each language and prompt tier, except the opensas
+exclusions, private to the `yamaa` organization. Each task and dataset carries
+the release's version as its Hub tag, so `yamaa/yamaa-sdtm-adam-r@1.0.0` names
+the snapshot, while `latest` moves on with later publications.
+
+```bash
+uv run --project evaluations/harbor --no-sync python -m evaluations.harbor.snapshot \
+    --out /tmp/yamaa-harbor-snapshot
+```
+
+builds the snapshot and publishes nothing. With `--publish`, from a clean
+checkout of the release's tag and after `harbor auth login`, it also publishes
+it; any other checkout, and a candidate, is refused. A dataset that already
+carries the tag is left as it is, so an interrupted publication is run again.
+A snapshot holds tasks, not results: it runs no model. The command names the
+leaderboard that ranks each dataset, or says that none does: a release whose
+prompted benchmarks changed needs a new population version first.
+
 ## Grading contract
 
 The agent sees its system prompt, task prompt and `/app/input/` data.
@@ -165,7 +189,10 @@ prompt tier. Task names, dataset packages and runtime references come from
 `build.py`; Hub schemas and ranking come from `leaderboards/config.yaml`.
 Historical populations in `task-populations.json` stay frozen. New tasks can
 be evaluated immediately, then admitted to a new population version without
-changing previous scores.
+changing previous scores. Version 7 is the population of yamaa 1.0.0: every
+SDTM and ADaM benchmark of the release, 205 in all, so a model job over a
+dataset of its [snapshot](#release-snapshots) is ranked. A benchmark that any
+population names stays on main.
 
 A row represents one job with one agent, model, variant and source commit.
 Export requires every board task, equal attempts, finished trials, uniform

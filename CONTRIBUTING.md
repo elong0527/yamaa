@@ -669,12 +669,24 @@ matrix by `tools.validation.check_supported_platforms`.
    for each of the five libraries, and report a failed build as an issue.
    A build that failed for a reason on docs.rs's side is run again from
    that version's menu on crates.io; it needs no new version.
-6. For a final release that goes to CRAN, check the unchanged
+6. For a final release from 1.0.0, freeze its Harbor tasks on Harbor Hub,
+   from a clean checkout of the release's tag, after `harbor auth login` as a
+   member of the `yamaa` organization
+   ([Release snapshots](evaluations/harbor/README.md#release-snapshots)):
+
+   ```sh
+   git switch --detach <tag>
+   uv sync --project evaluations/harbor
+   uv run --project evaluations/harbor --no-sync python -m evaluations.harbor.snapshot \
+     --out <new dir> --publish
+   ```
+
+7. For a final release that goes to CRAN, check the unchanged
    `yamaa_X.Y.Z.tar.gz` asset on win-builder (R-devel) and the macOS
    builder, record the results in `R/yamaa/cran-comments.md`, and submit it
    through CRAN's web form. A candidate never goes to CRAN. 1.0.0 is
    submitted (#4064 D463), the first since 0.6.2.
-7. Announce the release once the PyPI check and install workflow pass, and,
+8. Announce the release once the PyPI check and install workflow pass, and,
    for a release that went to crates.io, once its `cargo install` does.
 
 ## Documentation

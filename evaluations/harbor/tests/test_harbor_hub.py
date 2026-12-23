@@ -240,7 +240,7 @@ def test_publication_uses_preserved_tasks_and_respects_custom_dataset_names(
             },
         }
     (tmp_path / "evaluation.json").write_text(json.dumps({"tasks": tasks}))
-    published_tasks, published_datasets = [], []
+    published_tasks, published_datasets, expected_tags = [], [], set()
 
     class Registry:
         async def resolve_dataset_version(self, org, name, ref):
@@ -250,12 +250,12 @@ def test_publication_uses_preserved_tasks_and_respects_custom_dataset_names(
     class Publisher:
         registry_db = Registry()
 
-        async def publish_task(self, folder, visibility):
-            assert visibility == "private"
+        async def publish_task(self, folder, tags, visibility):
+            assert (tags, visibility) == (expected_tags, "private")
             published_tasks.append(folder)
 
-        async def publish_dataset(self, folder, visibility):
-            assert visibility == "private"
+        async def publish_dataset(self, folder, tags, visibility):
+            assert (tags, visibility) == (expected_tags, "private")
             assert "source-commit" in (folder / "README.md").read_text()
             published_datasets.append(folder)
             return SimpleNamespace(revision=7)
@@ -279,6 +279,17 @@ def test_publication_uses_preserved_tasks_and_respects_custom_dataset_names(
     assert datasets[0]["name"] == "yamaa/custom-python"
     assert datasets[0]["revision"] == 7 and datasets[0]["version_id"] == "custom-seven"
     assert datasets[0]["task_names"] == sorted(tasks)
+
+    # A release's snapshot publishes the same tasks, each under its tag.
+    expected_tags.add("1.0.0")
+    published_tasks.clear()
+    groups = {"yamaa/custom-python": list(tasks.items())}
+    asyncio.run(hub.publish_datasets(groups, tmp_path / "snapshot", "1.0.0"))
+    assert sorted(published_tasks) == sorted(Path(t["path"]) for t in tasks.values())
+    assert (
+        "2 yamaa SDTM and ADaM benchmark tasks, frozen with yamaa 1.0.0."
+        in (published_datasets[1] / "README.md").read_text()
+    )
 
 
 @pytest.mark.parametrize("source", ["yamaa/..", "another-org/dataset"])
