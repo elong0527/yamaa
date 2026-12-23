@@ -23,6 +23,7 @@ live on Harbor Hub or in the chosen output directory.
 | `leaderboards/config.yaml` | shared Hub schemas, columns, ranking and minimum attempts |
 | `leaderboards/task-populations.json` | frozen benchmark populations for versioned boards |
 | `leaderboard.py`, `hub.py`, `run.py` | result aggregation and private Hub publication |
+| `snapshot.py` | the tasks of a release, built and published under its version |
 | `tests/` | prompt, reference, grading, isolation and Hub controls |
 | `pyproject.toml`, `uv.lock` | the evaluation's own environment, locked apart from the package: Harbor, the engine built from the checkout and the repository tools |
 
@@ -112,6 +113,27 @@ the associations, then cleans uploaded local artifacts. Log in with
 `harbor auth login` before a publication run. Use the generated jobs from
 a committed tree so the stored source revision names the prompts answered.
 Restore a cleaned job with `harbor job download <job-id>`.
+
+## Release snapshots
+
+A task's version is the yamaa release that its tree prepares, which
+`tools/packaging/release.toml` declares. From 1.0.0, each final release
+freezes its tasks on the Hub as its git tag freezes the benchmarks: every
+prompted benchmark in each language and prompt tier, except the opensas
+exclusions, private to the `yamaa` organization. Each task and dataset carries
+the release's version as its Hub tag, so `yamaa/yamaa-sdtm-adam-r@1.0.0` names
+the snapshot, while `latest` moves on with later publications.
+
+```bash
+uv run --project evaluations/harbor --no-sync python -m evaluations.harbor.snapshot \
+    --out /tmp/yamaa-harbor-snapshot
+```
+
+builds the snapshot and publishes nothing. With `--publish`, from a clean
+checkout of the release's tag and after `harbor auth login`, it also publishes
+it; any other checkout, and a candidate, is refused. A dataset that already
+carries the tag is left as it is, so an interrupted publication is run again.
+A snapshot holds tasks, not results: it runs no model.
 
 ## Grading contract
 

@@ -43,6 +43,9 @@ expected (`tools/conformance/released.py`). The cases on main stay free to
 change. A reviewed defect fix that changes a frozen result is listed in
 `tools/validation/interface_exceptions.yaml`.
 
+The Harbor tasks built from the set are frozen on Harbor Hub under the same
+version ([guide](../evaluations/harbor/README.md#release-snapshots)).
+
 To save a release's set as an archive:
 
 ```sh

@@ -267,8 +267,7 @@ async def harbor_command(log: Path, *args: str) -> None:
 
 async def publish_job_datasets(job_dir: Path) -> list[dict]:
     """Publish exactly the preserved tasks, grouped by language and prompt tier."""
-    from harbor.models.dataset.manifest import DatasetInfo, DatasetManifest
-    from harbor.publisher.publisher import Publisher
+    from harbor.models.dataset.manifest import DatasetInfo
 
     manifest = json.loads((job_dir / "evaluation.json").read_text())
     groups = defaultdict(list)
@@ -296,18 +295,34 @@ async def publish_job_datasets(job_dir: Path) -> list[dict]:
         }
         if len(tracks) != 1:
             raise ValueError("a dataset must have one language and prompt tier")
+    return await publish_datasets(groups, job_dir / "hub-datasets")
+
+
+async def publish_datasets(
+    groups: dict[str, list[tuple[str, dict]]], root: Path, release: str | None = None
+) -> list[dict]:
+    """Publish each dataset's tasks, then the dataset that pins their versions.
+
+    A `release` tags every task and dataset with its version, such as 1.0.0,
+    and the dataset's page names it.
+    """
+    from harbor.models.dataset.manifest import DatasetManifest
+    from harbor.publisher.publisher import Publisher
+
+    tags = {release} if release else set()
     publisher = Publisher()
     semaphore = asyncio.Semaphore(12)
 
     async def publish_task(entry):
         async with semaphore:
-            await publisher.publish_task(Path(entry["path"]), visibility="private")
+            await publisher.publish_task(
+                Path(entry["path"]), tags=tags, visibility="private"
+            )
 
     await asyncio.gather(
         *(publish_task(entry) for entries in groups.values() for _, entry in entries)
     )
     datasets = []
-    root = job_dir / "hub-datasets"
     root.mkdir(exist_ok=True)
     for source, entries in sorted(groups.items()):
         folder = root / source.split("/")[1]
@@ -318,7 +333,8 @@ async def publish_job_datasets(job_dir: Path) -> list[dict]:
         commits = sorted({e["task"]["metadata"]["yamaa_commit"] for _, e in entries})
         (folder / "README.md").write_text(
             f"# {source}\n\n"
-            f"{len(entries)} yamaa SDTM and ADaM benchmark tasks.\n\n"
+            f"{len(entries)} yamaa SDTM and ADaM benchmark tasks"
+            f"{f', frozen with yamaa {release}' if release else ''}.\n\n"
             f"Tasks from: {', '.join(f'`{commit}`' for commit in commits)}.\n\n"
             + "\n".join(f"- `{name}`" for name in task_names)
             + "\n"
@@ -329,7 +345,9 @@ async def publish_job_datasets(job_dir: Path) -> list[dict]:
         native = DatasetManifest.from_toml_file(folder / "dataset.toml")
         if sorted(t.name for t in native.tasks) != task_names:
             raise ValueError("dataset manifest does not match the preserved task set")
-        published = await publisher.publish_dataset(folder, visibility="private")
+        published = await publisher.publish_dataset(
+            folder, tags=tags, visibility="private"
+        )
         org, name = source.split("/")
         _, version = await publisher.registry_db.resolve_dataset_version(
             org, name, str(published.revision)

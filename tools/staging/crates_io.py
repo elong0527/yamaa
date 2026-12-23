@@ -217,7 +217,7 @@ def outside_checkouts(destination: Path):
     existing = destination
     while not existing.is_dir():
         existing = existing.parent
-    top = _git(existing, "rev-parse", "--show-toplevel")
+    top = release_identity.query(existing, "rev-parse", "--show-toplevel")
     if top is not None:
         raise ValueError(
             f"{destination} is inside the git checkout {top}: stage the crates "
@@ -412,16 +412,6 @@ def package(destination: Path, verify=True, workspace=WORKSPACE):
     return files
 
 
-def _git(root: Path, *arguments):
-    done = subprocess.run(
-        ["git", "-C", str(root), *arguments],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    return done.stdout.strip() if done.returncode == 0 else None
-
-
 def upload_errors(root=ROOT):
     """Every reason the checkout at `root` is not a release to upload.
 
@@ -437,33 +427,13 @@ def upload_errors(root=ROOT):
             f"release {identity} is a candidate: a version on crates.io is "
             "permanent, so only a final release is published there"
         ]
-    errors = []
-    head = _git(root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
-    tagged = _git(
-        root, "rev-parse", "--verify", "--quiet", f"refs/tags/{identity.tag}^{{commit}}"
-    )
-    if head is None:
-        errors.append(f"{root} is not a git checkout with a commit")
-    elif tagged is None:
-        errors.append(
-            f"tag {identity.tag} is not in this checkout: the crates of release "
-            f"{identity} are published from the commit that its tag names"
-        )
-    elif head != tagged:
-        errors.append(
-            f"the checkout is at {head}, not at {tagged}, the commit of tag "
-            f"{identity.tag}: the crates of release {identity} are published "
-            "from that commit"
-        )
-    if head is not None and _git(root, "status", "--porcelain") != "":
-        errors.append(
-            "the checkout holds changes or untracked files: the crates of a "
-            "release are published from its commit as it is"
-        )
-    if head is not None and not errors:
+    errors = release_identity.checkout_errors("the crates", root)
+    if not errors:
         # git's status leaves out an ignored file, which the stage would
         # copy all the same, from a vendored crate's directory for one.
-        tracked = set((_git(root, "ls-files", "-z") or "").split("\0"))
+        tracked = set(
+            (release_identity.query(root, "ls-files", "-z") or "").split("\0")
+        )
         for path in staged_files(root / "rust"):
             relative = path.relative_to(root).as_posix()
             if relative not in tracked:

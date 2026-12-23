@@ -56,7 +56,7 @@ artifacts = ["/app/output", "/logs/agent/trajectory.json"]
 
 [task]
 name = "yamaa/{benchmark}-write-{tier}"
-version = "0.4.0"
+version = "{build.task_version()}"
 description = "Write the {tier} prompt of the yamaa benchmark {benchmark} from sources that hold no expected data."
 keywords = ["cdisc", "prompt-writing"]
 

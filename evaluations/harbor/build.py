@@ -46,6 +46,7 @@ from pathlib import Path
 from evaluations.harbor import scaffold
 from evaluations.harbor.brief import brief
 from tools.benchmark import directories, load_metadata
+from tools.packaging import release_identity
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -179,6 +180,11 @@ NULL_TOKENS = {"", "NA", "NaN", "nan", ".", "NULL", "None"}
 
 class BuildError(ValueError):
     pass
+
+
+def task_version() -> str:
+    """A task's version is that of the yamaa release its tree prepares."""
+    return release_identity.read().cargo
 
 
 def git_commit() -> str:
@@ -402,7 +408,7 @@ artifacts = ["/app", "/logs/agent/trajectory.json"]
 
 [task]
 name = "yamaa/{task_name(benchmark, language, tier, candidate=candidate)}"
-version = "0.4.0"
+version = "{task_version()}"
 description = "Create the {domain} {noun} of the yamaa benchmark {benchmark} in {label}{source}."
 keywords = ["cdisc", "{standard.lower()}", "clinical-data"]
 

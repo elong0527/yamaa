@@ -514,7 +514,7 @@ class DestinationTests(unittest.TestCase):
     def test_a_directory_git_finds_no_checkout_above_is_taken(self):
         with (
             tempfile.TemporaryDirectory() as directory,
-            mock.patch.object(crates_io, "_git", return_value=None) as asked,
+            mock.patch.object(release_identity, "query", return_value=None) as asked,
         ):
             crates_io.outside_checkouts(Path(directory) / "new/stage")
             asked.assert_called_once_with(

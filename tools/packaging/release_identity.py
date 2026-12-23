@@ -15,6 +15,7 @@ and Cargo versions and the release body.
 """
 
 import re
+import subprocess
 import tomllib
 from dataclasses import dataclass
 
@@ -96,3 +97,50 @@ def read(root=ROOT):
         return Identity(document["version"], document.get("candidate"))
     except ValueError as error:
         raise ValueError(f"{DECLARATION}: {error}") from None
+
+
+def query(root, *arguments):
+    """What a git command prints in `root`, stripped, or None where it fails."""
+    done = subprocess.run(
+        ["git", "-C", str(root), *arguments],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def checkout_errors(what, root=ROOT):
+    """Every reason the checkout at `root` is not the release it declares,
+    which `what`, such as "the crates", is published from.
+
+    The release's version stays in the tree from one release until the next is
+    prepared, so the version alone does not say that a tree is the release.
+    The release is the commit that its tag names: any other commit, or a tree
+    with changes, holds other sources under that version.
+    """
+    identity = read(root)
+    head = query(root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+    if head is None:
+        return [f"{root} is not a git checkout with a commit"]
+    errors = []
+    tagged = query(
+        root, "rev-parse", "--verify", "--quiet", f"refs/tags/{identity.tag}^{{commit}}"
+    )
+    if tagged is None:
+        errors.append(
+            f"tag {identity.tag} is not in this checkout: {what} of release "
+            f"{identity} are published from the commit that its tag names"
+        )
+    elif head != tagged:
+        errors.append(
+            f"the checkout is at {head}, not at {tagged}, the commit of tag "
+            f"{identity.tag}: {what} of release {identity} are published "
+            "from that commit"
+        )
+    if query(root, "status", "--porcelain") != "":
+        errors.append(
+            f"the checkout holds changes or untracked files: {what} of a "
+            "release are published from its commit as it is"
+        )
+    return errors
