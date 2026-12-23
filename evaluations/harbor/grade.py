@@ -33,6 +33,7 @@ import math
 import os
 import random
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -115,6 +116,7 @@ WRAPPERS = {"sudo", "env", "time", "exec", "nohup", "command", "nice", "timeout"
 WRAPPERS |= {"xargs", "stdbuf", "builtin"}
 WRAPPER_VALUE_OPTIONS = {"-u", "-g", "-n", "-s", "-k", "-C", "-p"}
 SHELLS = {"bash", "sh", "dash", "zsh"}
+FIND_RUNS = {"-exec", "-execdir", "-ok", "-okdir"}
 HEREDOC = re.compile(r"<<(-?)\s*(['\"]?)([\w.-]+)\2")
 
 
@@ -464,7 +466,30 @@ def shell_commands(script: str) -> list[list[str]]:
             position = arguments.index("-c") + 1
             if position < len(arguments):
                 nested.extend(shell_commands(arguments[position]))
+        elif program == "eval":
+            nested.extend(shell_commands(" ".join(arguments)))
+        elif program == "find":
+            for found in _find_actions(arguments):
+                nested.extend(shell_commands(shlex.join(found)))
     return commands + nested
+
+
+def _find_actions(arguments: list[str]) -> list[list[str]]:
+    """The commands a `find` runs, each up to its own `;` or `{} +`: a later
+    word that reads like an action is that command's text."""
+    actions, position = [], 0
+    while position < len(arguments):
+        position += 1
+        if arguments[position - 1] not in FIND_RUNS:
+            continue
+        start = position
+        while position < len(arguments) and not (
+            arguments[position] == ";"
+            or arguments[position - 1 : position + 1] == ["{}", "+"]
+        ):
+            position += 1
+        actions.append(arguments[start:position])
+    return actions
 
 
 def _program(command: list[str]) -> tuple[str, list[str]]:

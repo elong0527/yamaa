@@ -101,13 +101,10 @@ def api(monkeypatch):
             assert leaderboard_id == BOARD
             return state.board
 
-        async def list_rows(self, leaderboard_id, page=1, page_size=1000):
+        async def list_rows(self, *, leaderboard_id, page_size):
             assert leaderboard_id == BOARD
-            start = (page - 1) * page_size
-            return state.board, SimpleNamespace(
-                items=state.rows[start : start + page_size],
-                total_pages=max(1, (len(state.rows) + page_size - 1) // page_size),
-            )
+            for start in range(0, len(state.rows), page_size):
+                yield SimpleNamespace(items=state.rows[start : start + page_size])
 
         async def create_rows(self, body):
             assert set(body) == {"leaderboard_id", "rows"}
@@ -125,15 +122,10 @@ def api(monkeypatch):
         async def get_row(self, row_id):
             return next(r for r in state.rows if r.id == row_id)
 
-        async def list_row_trials(self, row_id, page=1, page_size=1000):
-            ids = state.links[row_id]
-            start = (page - 1) * page_size
-            return SimpleNamespace(
-                items=[
-                    SimpleNamespace(trial_id=i) for i in ids[start : start + page_size]
-                ],
-                total_pages=max(1, (len(ids) + page_size - 1) // page_size),
-            )
+        async def list_row_trials(self, row_id, *, page_size):
+            links = [SimpleNamespace(trial_id=i) for i in state.links[row_id]]
+            for start in range(0, len(links), page_size):
+                yield SimpleNamespace(items=links[start : start + page_size])
 
         async def update_definition(self, body):
             state.writes.append("update_board")
@@ -144,6 +136,7 @@ def api(monkeypatch):
             return {}
 
         async def update_rows(self, body):
+            assert body["leaderboard_id"] == BOARD
             for update in body["rows"]:
                 state.writes.append("update_row")
                 row = await self.get_row(update["id"])

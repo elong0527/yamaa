@@ -21,14 +21,23 @@ from evaluations.harbor import build
 class DockerCheck:
     """Run the installed-agent setup API against a disposable Docker container."""
 
+    default_user = "agent"
+
     def __init__(self, name: str):
         self.name = name
+
+    async def upload_file(self, source: Path, target: str) -> None:
+        await asyncio.to_thread(
+            subprocess.run,
+            ["docker", "cp", "-q", str(source), f"{self.name}:{target}"],
+            check=True,
+        )
 
     async def exec(self, command, *, user=None, env=None, cwd=None, timeout_sec=None):
         args = ["docker", "exec", "--user", user or "agent"]
         if cwd:
             args += ["--workdir", cwd]
-        for key, value in (env or {}).items():
+        for key, value in {**build.OPENCODE_ENV, **(env or {})}.items():
             args += ["--env", f"{key}={value}"]
         args += [self.name, "bash", "-c", command]
         process = await asyncio.create_subprocess_exec(
@@ -90,7 +99,7 @@ async def verify_permissions(
     environment: DockerCheck, language: str, out: Path
 ) -> None:
     """Exercise explicit deny rules with the real runner's unattended flags."""
-    from harbor.agents.installed.opencode import OpenCode
+    from harbor.agents.installed.opencode_v2 import OpenCodeV2
     from harbor.models.agent.context import AgentContext
 
     await asyncio.to_thread(
@@ -110,17 +119,12 @@ async def verify_permissions(
     if started.return_code:
         raise RuntimeError(started.stderr)
     config = {
-        "autoupdate": False,
-        "share": "disabled",
-        "lsp": False,
-        "formatter": False,
-        "snapshot": False,
-        "permission": build.tool_permissions(language),
-        "provider": {
+        **build.opencode_settings(build.tool_permissions(language)),
+        "providers": {
             "yamaa-probe": {
-                "npm": "@ai-sdk/openai-compatible",
+                "package": "@opencode/ai/providers/openai-compatible",
                 "name": "Local permission probe",
-                "options": {
+                "settings": {
                     "baseURL": "http://127.0.0.1:18765/v1",
                     "apiKey": "local-test",
                 },
@@ -128,18 +132,19 @@ async def verify_permissions(
             }
         },
     }
-    agent = OpenCode(
+    agent = OpenCodeV2(
         logs_dir=out,
         version=build.OPENCODE_VERSION,
         model_name="yamaa-probe/probe",
         opencode_config=config,
     )
+    await agent.configure(environment)
     await asyncio.wait_for(
         agent.run("Exercise the permission probe tools.", environment, AgentContext()),
         timeout=120,
     )
-    output = await environment.exec("cat /logs/agent/opencode.txt")
-    (out / "opencode.txt").write_text(output.stdout)
+    output = await environment.exec("cat /logs/agent/opencode-v2.txt")
+    (out / "opencode-v2.txt").write_text(output.stdout)
     events = []
     for line in output.stdout.splitlines():
         try:
@@ -147,17 +152,25 @@ async def verify_permissions(
         except ValueError:
             continue
     states = [e["part"]["state"] for e in events if e.get("type") == "tool_use"]
+    refused = 3
     if (
-        len(states) != 2
-        or states[0]["status"] != "error"
-        or "rule which prevents" not in states[0].get("error", "")
-        or states[1]["status"] != "completed"
-        or states[1]["input"]["command"]
+        len(states) != refused + 1
+        or any(
+            state["status"] != "error"
+            or "Permission denied: shell" not in str(state.get("error", ""))
+            for state in states[:refused]
+        )
+        or states[-1]["status"] != "completed"
+        or states[-1]["input"]["command"]
         != f"{build.LANGUAGES[language]['runner']} --version"
     ):
         raise RuntimeError(
-            "OpenCode did not deny the helper call and allow the language runtime"
+            "OpenCode did not deny the helper calls and allow the language runtime"
         )
+    offered = await environment.exec("cat /logs/agent/offered-tools.json")
+    (out / "offered-tools.json").write_text(offered.stdout)
+    if (tools := set(json.loads(offered.stdout))) != build.TOOLS_OFFERED:
+        raise RuntimeError(f"OpenCode offers other tools: {sorted(tools)}")
     sentinel = await environment.exec("test ! -e /tmp/yamaa-foreign-runtime-ran")
     if sentinel.return_code:
         raise RuntimeError("a denied helper command executed")
@@ -166,9 +179,9 @@ async def verify_permissions(
     from evaluations.harbor import grade
 
     audit = grade.scan_trajectory(out / "trajectory.json", language)
-    if not audit["checked"] or len(audit["language_violations"]) != 1:
+    if not audit["checked"] or len(audit["language_violations"]) != refused:
         raise RuntimeError(
-            "the denied attempt was not retained in the trajectory audit"
+            "the denied attempts were not retained in the trajectory audit"
         )
     (out / "permission-summary.json").write_text(json.dumps(audit, indent=2) + "\n")
 
@@ -192,9 +205,9 @@ async def verify(language: str, role: str, out: Path) -> dict:
         if initial.return_code:
             raise RuntimeError(initial.stderr + initial.stdout)
         if role == "agent":
-            from harbor.agents.installed.opencode import OpenCode
+            from harbor.agents.installed.opencode_v2 import OpenCodeV2
 
-            agent = OpenCode(logs_dir=checks, version=build.OPENCODE_VERSION)
+            agent = OpenCodeV2(logs_dir=checks, version=build.OPENCODE_VERSION)
             await agent.install(environment)
             after = await environment.exec(command)
             (checks / "after-setup.txt").write_text(after.stdout + after.stderr)

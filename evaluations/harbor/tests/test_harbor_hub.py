@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-import copy
+import importlib
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -28,138 +28,89 @@ def hub():
 
 @pytest.fixture
 def remote(monkeypatch):
-    auth = pytest.importorskip("harbor.auth.client")
-    db = pytest.importorskip("harbor.db.client")
-    client_module = pytest.importorskip("harbor.hub.client")
+    pytest.importorskip("harbor")
+    api = importlib.import_module("harbor.api.client")
+    errors = importlib.import_module("harbor_client.errors")
 
     def member(name, key):
         return SimpleNamespace(
-            task_version=SimpleNamespace(
-                content_hash=key,
-                package=SimpleNamespace(name=name, org=SimpleNamespace(name="yamaa")),
-            )
+            organization_name="yamaa", task_name=name, content_hash=key
+        )
+
+    def trial(name):
+        return SimpleNamespace(
+            id=f"trial-{name}",
+            task=SimpleNamespace(
+                name=f"yamaa/{name}",
+                source=DATASET["name"],
+                digest=f"sha256:native-version-{name}",
+            ),
         )
 
     state = SimpleNamespace(
-        members=[
-            member("one", "native-version-one"),
-            member("two", "native-version-two"),
-        ],
-        version={"id": "dataset-five", "revision": 5},
-        job={"config": {"tasks": [{"path": "/saved/one"}, {"path": "/saved/two"}]}},
-        trials=[
-            {
-                "id": f"trial-{name}",
-                "job_id": JOB_ID,
-                "task_name": f"yamaa/{name}",
-                "task_content_hash": f"native-version-{name}",
-                "config": {"task": {"path": f"/saved/{name}"}},
-                "rewards": {"reward": reward},
-            }
-            for name, reward in (("one", 1), ("two", 0))
-        ],
-        writes=[],
-        reported_datasets=None,
+        members=[member(name, f"native-version-{name}") for name in ("one", "two")],
+        version_id="dataset-five",
+        trials=[trial("one"), trial("two")],
+        archives={"trial-one": "one.tar.gz", "trial-two": "two.tar.gz"},
+        job_archive=200,
+        sources=[DATASET["name"]],
     )
 
-    class Registry:
-        async def resolve_dataset_version(self, org, name, ref):
-            assert org == "yamaa" and name == "yamaa-sdtm-adam-python" and ref == "5"
-            return {}, state.version
+    class Packages:
+        async def get_version_manifest(self, organization_name, name, ref):
+            assert (organization_name, name) == ("yamaa", "yamaa-sdtm-adam-python")
+            assert ref == "5"
+            return SimpleNamespace(id=state.version_id, revision=5, tasks=state.members)
 
-        async def get_dataset_version_tasks(self, version_id):
-            assert version_id == "dataset-five"
-            return state.members
+    class Trials:
+        async def list(self, job_id, page_size):
+            assert job_id == JOB_ID
+            for trial in state.trials:
+                yield trial
 
-    class Query:
-        def __init__(self, table):
-            self.table = table
-            self.filters = {}
-            self.update_value = None
-            self.bounds = None
-            self.is_single = False
+        async def get(self, trial_id):
+            archive = state.archives[trial_id]
+            artifacts = {"archive": archive} if archive else {}
+            return SimpleNamespace(trial=SimpleNamespace(artifacts=artifacts))
 
-        def select(self, columns):
-            return self
+    class Jobs:
+        async def get_overview(self, job_ids, force_combined):
+            assert (json.loads(job_ids), force_combined) == ([JOB_ID], "false")
+            return SimpleNamespace(
+                finished_at="2026-10-02T12:00:00Z", n_planned_trials=2.0
+            )
 
-        def eq(self, column, value):
-            self.filters[column] = value
-            return self
+        async def get(self, job_id):
+            assert job_id == JOB_ID
+            return SimpleNamespace(job=SimpleNamespace(sources=state.sources))
 
-        def order(self, column):
-            return self
-
-        def range(self, start, end):
-            self.bounds = (start, end)
-            return self
-
-        def single(self):
-            self.is_single = True
-            return self
-
-        def update(self, value):
-            self.update_value = value
-            return self
-
-        async def execute(self):
-            if self.table == "job":
-                assert self.filters["id"] == JOB_ID
-                rows = [state.job]
-            else:
-                assert self.filters["job_id"] == JOB_ID
-                rows = [
-                    t
-                    for t in state.trials
-                    if all(t.get(k) == v for k, v in self.filters.items())
-                ]
-            if self.update_value is not None:
-                state.writes.append((self.table, self.filters, self.update_value))
-                for row in rows:
-                    row.update(copy.deepcopy(self.update_value))
-            elif self.bounds:
-                start, end = self.bounds
-                rows = rows[start : end + 1]
-            result = rows[0] if self.is_single else rows
-            return SimpleNamespace(data=copy.deepcopy(result))
+        async def get_artifact_download(self, job_id, artifact_type):
+            assert (job_id, artifact_type) == (JOB_ID, "archive")
+            if state.job_archive != 200:
+                raise errors.ApiError(status_code=state.job_archive, body={})
 
     class Client:
-        def table(self, table):
-            return Query(table)
+        packages, trials, jobs = Packages(), Trials(), Jobs()
 
-    async def client():
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *error):
+            return None
+
+    def create_client(*, require_auth):
+        assert require_auth
         return Client()
 
-    class Viewer:
-        async def get_job_overview(self, job_ids):
-            assert job_ids == [JOB_ID]
-            names = state.reported_datasets
-            if names is None:
-                names = [d["name"] for d in state.job["config"].get("datasets", [])]
-            return SimpleNamespace(raw={"datasets": names})
-
-    monkeypatch.setattr(auth, "create_authenticated_client", client)
-    monkeypatch.setattr(db, "RegistryDB", Registry)
-    monkeypatch.setattr(client_module, "HubClient", Viewer)
+    monkeypatch.setattr(api, "create_client", create_client)
     return state
 
 
-def test_hub_links_exact_dataset_revision_and_preserves_failed_trials(hub, remote):
-    before = copy.deepcopy(remote.trials)
-    asyncio.run(hub.link_job_datasets(JOB_ID, [DATASET], 2))
-    config = remote.job["config"]
-    assert config["datasets"] == [{"name": DATASET["name"], "ref": "5"}]
-    assert "tasks" not in config
-    assert [t["path"] for t in config["local_task_snapshots"]] == [
-        "/saved/one",
-        "/saved/two",
-    ]
-    assert config["hub_datasets"][0]["version_id"] == "dataset-five"
-    assert [t["rewards"] for t in remote.trials] == [t["rewards"] for t in before]
-    assert {t["config"]["task"]["source"] for t in remote.trials} == {DATASET["name"]}
-    writes = len(remote.writes)
-    asyncio.run(hub.link_job_datasets(JOB_ID, [DATASET], 2))
-    assert len(remote.writes) == writes + 1  # Idempotent job metadata, no trial writes.
-    assert len(config["local_task_snapshots"]) == 2
+def test_hub_confirms_a_job_answers_exactly_its_datasets_task_versions(hub, remote):
+    asyncio.run(hub.confirm_job_datasets(JOB_ID, [DATASET], 2))
+    # Every attempt is checked, however many pages the Hub lists them on.
+    remote.trials += [remote.trials[0]] * 1001
+    asyncio.run(hub.confirm_job_datasets(JOB_ID, [DATASET], 1003))
 
 
 @pytest.mark.parametrize(
@@ -170,56 +121,60 @@ def test_hub_links_exact_dataset_revision_and_preserves_failed_trials(hub, remot
         "inaccessible",
         "wrong_version",
         "extra_trial",
-        "config",
+        "wrong_source",
     ],
 )
-def test_hub_refuses_mismatched_dataset_before_labeling_trials(hub, remote, mismatch):
+def test_hub_refuses_a_job_that_does_not_match_its_dataset(hub, remote, mismatch):
     if mismatch == "revision":
-        remote.version["id"] = "another-revision"
+        remote.version_id = "another-revision"
     elif mismatch == "missing_member":
         remote.members.pop()
     elif mismatch == "inaccessible":
-        remote.members[0].task_version = None
+        remote.members[0] = SimpleNamespace(task_version_id="unavailable")
     elif mismatch == "wrong_version":
-        remote.trials[0]["task_content_hash"] = "different-native-version"
+        remote.trials[0].task.digest = "sha256:different-native-version"
     elif mismatch == "extra_trial":
-        remote.trials.append(copy.deepcopy(remote.trials[0]))
+        remote.trials.append(remote.trials[0])
     else:
-        remote.job["config"]["tasks"][0]["path"] = "/other/task"
+        remote.trials[0].task.source = "yamaa/another-dataset"
     with pytest.raises(ValueError):
-        asyncio.run(hub.link_job_datasets(JOB_ID, [DATASET], 2))
-    assert not remote.writes
+        asyncio.run(hub.confirm_job_datasets(JOB_ID, [DATASET], 2))
 
 
 def test_hub_requires_the_dataset_link_in_the_job_page(hub, remote):
-    remote.reported_datasets = ["one", "two"]
+    remote.sources = ["yamaa/another-dataset"]
     with pytest.raises(RuntimeError, match="dataset links"):
-        asyncio.run(hub.link_job_datasets(JOB_ID, [DATASET], 2))
+        asyncio.run(hub.confirm_job_datasets(JOB_ID, [DATASET], 2))
 
 
 def test_hub_refuses_to_assign_one_task_to_multiple_datasets(hub, remote):
     with pytest.raises(ValueError, match="more than one"):
-        asyncio.run(hub.link_job_datasets(JOB_ID, [DATASET, DATASET], 2))
-    assert not remote.writes
+        asyncio.run(hub.confirm_job_datasets(JOB_ID, [DATASET, DATASET], 2))
 
 
 def test_hub_requires_a_declared_dataset(hub, remote):
     with pytest.raises(ValueError, match="published dataset"):
-        asyncio.run(hub.link_job_datasets(JOB_ID, [], 2))
-    assert not remote.writes
+        asyncio.run(hub.confirm_job_datasets(JOB_ID, [], 2))
 
 
-def test_hub_checks_every_attempt_past_the_api_page_limit(hub, remote):
-    first = remote.trials[0]
-    remote.trials.extend(
-        {**copy.deepcopy(first), "id": f"trial-repeat-{n}"} for n in range(1001)
-    )
-    asyncio.run(hub.link_job_datasets(JOB_ID, [DATASET], 1003))
-    assert all(t["config"]["task"]["source"] == DATASET["name"] for t in remote.trials)
+def test_hub_reports_what_it_holds_of_an_uploaded_job(hub, remote):
+    held = {
+        "archived": True,
+        "finished_at": "2026-10-02T12:00:00Z",
+        "planned_trials": 2.0,
+        "trials": {"trial-one": True, "trial-two": True},
+    }
+    assert asyncio.run(hub.uploaded_job(JOB_ID)) == held
+    remote.job_archive, remote.archives["trial-two"] = 404, None
+    assert asyncio.run(hub.uploaded_job(JOB_ID)) == {
+        **held,
+        "archived": False,
+        "trials": {"trial-one": True, "trial-two": False},
+    }
 
 
 def test_publication_uses_preserved_tasks_and_respects_custom_dataset_names(
-    hub, tmp_path, monkeypatch
+    hub, remote, tmp_path, monkeypatch
 ):
     publisher_module = pytest.importorskip("harbor.publisher.publisher")
     manifest_module = pytest.importorskip("harbor.models.dataset.manifest")
@@ -242,14 +197,11 @@ def test_publication_uses_preserved_tasks_and_respects_custom_dataset_names(
     (tmp_path / "evaluation.json").write_text(json.dumps({"tasks": tasks}))
     published_tasks, published_datasets, expected_tags = [], [], set()
 
-    class Registry:
-        async def resolve_dataset_version(self, org, name, ref):
-            assert (org, name, ref) == ("yamaa", "custom-python", "7")
-            return {}, {"id": "custom-seven", "revision": 7}
+    async def dataset_version(client, source, ref):
+        assert (source, ref) == ("yamaa/custom-python", "7")
+        return SimpleNamespace(id="custom-seven", revision=7)
 
     class Publisher:
-        registry_db = Registry()
-
         async def publish_task(self, folder, tags, visibility):
             assert (tags, visibility) == (expected_tags, "private")
             published_tasks.append(folder)
@@ -268,6 +220,7 @@ def test_publication_uses_preserved_tasks_and_respects_custom_dataset_names(
 
     monkeypatch.setattr(publisher_module, "Publisher", Publisher)
     monkeypatch.setattr(hub, "harbor_command", command)
+    monkeypatch.setattr(hub, "dataset_version", dataset_version)
     monkeypatch.setattr(
         manifest_module.DatasetManifest,
         "from_toml_file",

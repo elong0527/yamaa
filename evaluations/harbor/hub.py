@@ -56,16 +56,22 @@ def prepare_job_leaderboards(job_dir: Path, datasets: list[dict]) -> list[dict]:
     return submissions
 
 
-async def _leaderboard_rows(client, board_id: str):
-    rows, page = [], 1
-    while True:
-        board, response = await client.list_rows(
-            leaderboard_id=board_id, page=page, page_size=1000
-        )
-        rows.extend(response.items)
-        if page >= response.total_pages:
-            return board, rows
-        page += 1
+PAGE_SIZE = 100
+
+
+async def dataset_version(client, source: str, ref: str):
+    """The version of a dataset a revision or tag names, with its tasks."""
+    organization, name = source.split("/")
+    return await client.packages.get_version_manifest(
+        organization_name=organization, name=name, ref=ref
+    )
+
+
+async def _leaderboard_rows(client, board_id: str) -> list:
+    rows = []
+    async for page in client.list_rows(leaderboard_id=board_id, page_size=PAGE_SIZE):
+        rows.extend(page.items)
+    return rows
 
 
 def _own_metrics(metrics: dict) -> dict:
@@ -87,7 +93,7 @@ async def _compare_neighbours(client, board) -> None:
     any row of the board arrives or changes."""
     from evaluations.harbor.leaderboard import NEIGHBOUR_KEYS, compare_neighbours
 
-    _, rows = await _leaderboard_rows(client, board.id)
+    rows = await _leaderboard_rows(client, board.id)
     rows = [r for r in rows if "reward" in (getattr(r, "metrics", None) or {})]
     found = compare_neighbours(
         [{"metrics": r.metrics, "status": r.status} for r in rows], board.rank_by
@@ -104,7 +110,7 @@ async def _compare_neighbours(client, board) -> None:
         if any(row.metrics.get(key) != fields[key] for key in NEIGHBOUR_KEYS)
     ]
     if updates:
-        await client.update_rows({"rows": updates})
+        await client.update_rows({"leaderboard_id": board.id, "rows": updates})
 
 
 async def publish_job_leaderboards(submissions: list[dict]) -> list[dict]:
@@ -170,7 +176,7 @@ async def publish_job_leaderboards(submissions: list[dict]) -> list[dict]:
         else:
             board = await client.create(definition)
 
-        board, rows = await _leaderboard_rows(client, board.id)
+        rows = await _leaderboard_rows(client, board.id)
         matches = [
             r for r in rows if r.metadata.get("job_id") == desired["metadata"]["job_id"]
         ]
@@ -178,7 +184,7 @@ async def publish_job_leaderboards(submissions: list[dict]) -> list[dict]:
             raise RuntimeError("the job already has duplicate leaderboard rows")
         if not matches:
             await client.create_rows({"leaderboard_id": board.id, "rows": [desired]})
-            board, rows = await _leaderboard_rows(client, board.id)
+            rows = await _leaderboard_rows(client, board.id)
             matches = [
                 r
                 for r in rows
@@ -190,6 +196,7 @@ async def publish_job_leaderboards(submissions: list[dict]) -> list[dict]:
         if _differs(row, desired):
             await client.update_rows(
                 {
+                    "leaderboard_id": board.id,
                     "rows": [
                         {
                             "id": row.id,
@@ -198,17 +205,13 @@ async def publish_job_leaderboards(submissions: list[dict]) -> list[dict]:
                             "metrics": desired["metrics"],
                             "status": desired["status"],
                         }
-                    ]
+                    ],
                 }
             )
             row = await client.get_row(row.id)
-        linked, page = set(), 1
-        while True:
-            response = await client.list_row_trials(row.id, page=page, page_size=1000)
-            linked.update(t.trial_id for t in response.items)
-            if page >= response.total_pages:
-                break
-            page += 1
+        linked = set()
+        async for page in client.list_row_trials(row.id, page_size=PAGE_SIZE):
+            linked.update(t.trial_id for t in page.items)
         if linked != set(desired["trial_ids"]):
             raise RuntimeError("Harbor has not confirmed every leaderboard trial link")
         board = await client.get(leaderboard_id=board.id)
@@ -306,6 +309,7 @@ async def publish_datasets(
     A `release` tags every task and dataset with its version, such as 1.0.0,
     and the dataset's page names it.
     """
+    from harbor.api.client import create_client
     from harbor.models.dataset.manifest import DatasetManifest
     from harbor.publisher.publisher import Publisher
 
@@ -348,118 +352,117 @@ async def publish_datasets(
         published = await publisher.publish_dataset(
             folder, tags=tags, visibility="private"
         )
-        org, name = source.split("/")
-        _, version = await publisher.registry_db.resolve_dataset_version(
-            org, name, str(published.revision)
-        )
+        async with create_client(require_auth=True) as client:
+            version = await dataset_version(client, source, str(published.revision))
         datasets.append(
             {
                 "name": source,
-                "revision": version["revision"],
-                "version_id": version["id"],
+                "revision": version.revision,
+                "version_id": version.id,
                 "task_names": task_names,
                 "url": f"https://hub.harborframework.com/datasets/{source}",
             }
         )
-        print(
-            f"Published {source} revision {version['revision']}: {len(entries)} tasks"
-        )
+        print(f"Published {source} revision {version.revision}: {len(entries)} tasks")
     return datasets
 
 
-async def link_job_datasets(job_id: str, datasets: list[dict], expected: int) -> None:
-    """Check native registry membership before setting the Hub's source labels."""
-    from harbor.auth.client import create_authenticated_client
-    from harbor.db.client import RegistryDB
-    from harbor.hub.client import HubClient
+async def uploaded_job(job_id: str) -> dict:
+    """What the Hub holds of a job: whether it is finished and archived, how
+    many trials it plans, and whether each trial has its archive."""
+    from harbor.api.client import create_client
+    from harbor_client.errors import ApiError
+
+    async with create_client(require_auth=True) as client:
+        overview = await client.jobs.get_overview(
+            job_ids=json.dumps([job_id]), force_combined="false"
+        )
+        try:
+            await client.jobs.get_artifact_download(
+                job_id=job_id, artifact_type="archive"
+            )
+            archived = True
+        except ApiError as error:
+            if error.status_code != 404:
+                raise
+            archived = False
+        semaphore = asyncio.Semaphore(12)
+
+        async def trial_archived(trial_id: str) -> bool:
+            async with semaphore:
+                detail = (await client.trials.get(trial_id=trial_id)).trial
+            return bool(detail.artifacts.get("archive"))
+
+        ids = [
+            trial.id
+            async for trial in client.trials.list(
+                job_id=job_id, page_size=str(PAGE_SIZE)
+            )
+        ]
+        archives = await asyncio.gather(*(trial_archived(i) for i in ids))
+    return {
+        "archived": archived,
+        "finished_at": overview.finished_at,
+        "planned_trials": overview.n_planned_trials,
+        "trials": dict(zip(ids, archives, strict=True)),
+    }
+
+
+async def confirm_job_datasets(
+    job_id: str, datasets: list[dict], expected: int
+) -> None:
+    """Require every uploaded trial to answer a task version its dataset pins.
+
+    A trial names its dataset before it runs (`run.preserve_tasks`), and the
+    Hub reads the job's datasets from its trials.
+    """
+    from harbor.api.client import create_client
 
     if not datasets:
         raise ValueError("a model job must have a published dataset")
-    registry = RegistryDB()
-    versions, sources = {}, {}
-    for dataset in datasets:
-        org, name = dataset["name"].split("/")
-        _, version = await registry.resolve_dataset_version(
-            org, name, str(dataset["revision"])
-        )
-        if version["id"] != dataset["version_id"]:
-            raise ValueError("Harbor resolved a different dataset revision")
-        members = await registry.get_dataset_version_tasks(dataset["version_id"])
-        own = {}
-        for member in members:
-            task = member.task_version
-            if task is None:
+    async with create_client(require_auth=True) as client:
+        pinned = {}
+        for dataset in datasets:
+            version = await dataset_version(
+                client, dataset["name"], str(dataset["revision"])
+            )
+            if version.id != dataset["version_id"]:
+                raise ValueError("Harbor resolved a different dataset revision")
+            if any(not hasattr(task, "content_hash") for task in version.tasks):
                 raise ValueError("a dataset task version is missing or inaccessible")
-            task_name = f"{task.package.org.name}/{task.package.name}"
             # Compare Harbor's native version keys without deriving new identities.
-            own[task_name] = task.content_hash
-        if sorted(own) != dataset["task_names"] or len(own) != len(members):
-            raise ValueError("published dataset does not match the job's task set")
-        if set(own) & set(versions):
-            raise ValueError("a job task belongs to more than one declared dataset")
-        versions.update(own)
-        sources.update({task_name: dataset["name"] for task_name in own})
-    client = await create_authenticated_client()
-    trials = []
-    start = 0
-    while True:
-        page = (
-            await client.table("trial")
-            .select("id,task_name,task_content_hash,config")
-            .eq("job_id", job_id)
-            .order("id")
-            .range(start, start + 999)
-            .execute()
-        ).data or []
-        trials.extend(page)
-        if len(page) < 1000:
-            break
-        start += 1000
-    if (
-        len(trials) != expected
-        or {t["task_name"] for t in trials} != set(versions)
-        or any(versions.get(t["task_name"]) != t["task_content_hash"] for t in trials)
-    ):
-        raise ValueError("uploaded trials do not match every published task version")
-    response = (
-        await client.table("job").select("config").eq("id", job_id).single().execute()
-    )
-    config = response.data["config"]
-    by_path = {name.split("/", 1)[1]: source for name, source in sources.items()}
-    for entry in config.get("tasks", []):
-        name = Path(entry["path"]).name
-        if name not in by_path:
-            raise ValueError("job config refers to a task outside its dataset")
-        entry["source"] = by_path[name]
-    # The Hub job page reads datasets from the job config. This equivalent
-    # definition pins the published tasks already checked above; retain the
-    # execution's local paths separately so replay never selects both sources.
-    if "tasks" in config:
-        config["local_task_snapshots"] = config.pop("tasks")
-    config["datasets"] = [
-        {"name": d["name"], "ref": str(d["revision"])} for d in datasets
-    ]
-    config["hub_datasets"] = [
-        {key: d[key] for key in ("name", "revision", "version_id")} for d in datasets
-    ]
-    semaphore = asyncio.Semaphore(12)
-
-    async def label_trial(trial):
-        task = trial["config"]["task"]
-        source = sources[trial["task_name"]]
-        if task.get("source") != source:
-            task["source"] = source
-            async with semaphore:
-                await (
-                    client.table("trial")
-                    .update({"config": trial["config"]})
-                    .eq("id", trial["id"])
-                    .eq("job_id", job_id)
-                    .execute()
+            own = {
+                f"{task.organization_name}/{task.task_name}": (
+                    dataset["name"],
+                    _version_key(task.content_hash),
                 )
-
-    await asyncio.gather(*(label_trial(trial) for trial in trials))
-    await client.table("job").update({"config": config}).eq("id", job_id).execute()
-    overview = await HubClient().get_job_overview([job_id])
-    if set(overview.raw.get("datasets") or []) != {d["name"] for d in datasets}:
+                for task in version.tasks
+            }
+            if sorted(own) != dataset["task_names"] or len(own) != len(version.tasks):
+                raise ValueError("published dataset does not match the job's task set")
+            if set(own) & set(pinned):
+                raise ValueError("a job task belongs to more than one declared dataset")
+            pinned.update(own)
+        answered = [
+            (trial.task.name, trial.task.source, _version_key(trial.task.digest))
+            async for trial in client.trials.list(
+                job_id=job_id, page_size=str(PAGE_SIZE)
+            )
+        ]
+        if (
+            len(answered) != expected
+            or {name for name, _, _ in answered} != set(pinned)
+            or any(pinned[name] != (source, key) for name, source, key in answered)
+        ):
+            raise ValueError(
+                "uploaded trials do not match every published task version"
+            )
+        # The overview's own dataset list names the task folders of a local job.
+        sources = (await client.jobs.get(job_id=job_id)).job.sources
+    if set(sources or []) != {d["name"] for d in datasets}:
         raise RuntimeError("Harbor Hub has not confirmed the job's dataset links")
+
+
+def _version_key(key: str) -> str:
+    """Harbor writes one version key with or without its algorithm's prefix."""
+    return key.rpartition(":")[2]

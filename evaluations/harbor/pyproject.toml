@@ -8,7 +8,7 @@ version = "0.0.0"
 description = "The Harbor agent evaluation environment; not a released yamaa package"
 requires-python = ">=3.12"
 dependencies = [
-  "harbor==0.23.0",
+  "harbor==0.31.0",
   # The harness and its tests import the engine, its test readers and the
   # repository tools; an engine run over a benchmark finds the benchmarks'
   # project functions, as in the development environment.
@@ -20,6 +20,9 @@ dependencies = [
 [tool.uv]
 # Dependency cooldown: skip package files uploaded in the last 7 days.
 exclude-newer = "7 days"
+# Harbor itself is pinned above and taken at its release, with its own client
+# and trajectory packages; everything they bring keeps the cooldown.
+exclude-newer-package = { harbor = false, harbor-framework-client = false, atif = false }
 # Only the dependencies are installed; the modules run from the checkout.
 package = false
 

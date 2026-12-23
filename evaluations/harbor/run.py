@@ -15,6 +15,7 @@ import json
 import shlex
 import shutil
 import sys
+import tempfile
 import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
@@ -28,33 +29,27 @@ def is_model_job(config: dict) -> bool:
     )
 
 
-async def confirm_uploaded_job(uploader, receipt: dict) -> None:
+async def confirm_uploaded_job(receipt: dict) -> None:
     """Require the finalized job archive and every declared trial on the Hub."""
-    job_id = UUID(receipt["job_id"])
-    remote, trials = await asyncio.gather(
-        uploader.db.get_job(job_id), uploader.db.list_trials_for_job(job_id)
-    )
+    from evaluations.harbor.hub import confirm_job_datasets, uploaded_job
+
+    job_id, expected = str(UUID(receipt["job_id"])), receipt["expected_trials"]
+    remote = await uploaded_job(job_id)
     if (
-        not remote
-        or not remote.get("archive_path")
-        or not remote.get("finished_at")
-        or remote.get("n_planned_trials") != receipt["expected_trials"]
-        or len(trials) != receipt["expected_trials"]
-        or {t["id"] for t in trials} != set(receipt["trial_ids"])
-        or any(not t.get("archive_path") for t in trials)
+        not remote["archived"]
+        or not remote["finished_at"]
+        or remote["planned_trials"] != expected
+        or len(remote["trials"]) != expected
+        or set(remote["trials"]) != set(receipt["trial_ids"])
+        or not all(remote["trials"].values())
     ):
         raise RuntimeError(
             "Harbor Hub has not confirmed the complete job and trial archives"
         )
-    from evaluations.harbor.hub import link_job_datasets
-
-    await link_job_datasets(
-        str(job_id), receipt["datasets"], receipt["expected_trials"]
-    )
+    await confirm_job_datasets(job_id, receipt["datasets"], expected)
     receipt.update(
         verified_at=datetime.now(UTC).isoformat(),
         dataset_verified_at=datetime.now(UTC).isoformat(),
-        archive_path=remote["archive_path"],
     )
 
 
@@ -174,7 +169,7 @@ async def upload_completed_job(job_dir: Path) -> bool:
                 or uploaded.n_trials_uploaded + uploaded.n_trials_skipped != expected
             ):
                 raise RuntimeError("Harbor Hub did not receive every trial")
-        await confirm_uploaded_job(uploader, receipt)
+        await confirm_uploaded_job(receipt)
         from evaluations.harbor.hub import (
             prepare_job_leaderboards,
             publish_job_leaderboards,
@@ -255,15 +250,52 @@ def preserve_tasks(config: dict, job_dir: Path) -> dict:
     return config
 
 
-async def run(config: dict) -> None:
+def set_aside(job_dir: Path, error_types: set[str]) -> list[dict]:
+    """Move out of a stopped job the attempts that the named error types ended.
+
+    They run again on resume. Each stays in `<job>-set-aside` as the record of
+    what was repeated and why; a score never decides, only the error's type.
+    """
+    kept_at = job_dir.with_name(f"{job_dir.name}-set-aside")
+    moved = []
+    for path in sorted(job_dir.glob("*/result.json")):
+        error = json.loads(path.read_text()).get("exception_info") or {}
+        if error.get("exception_type") in error_types:
+            target = kept_at / f"{path.parent.name}-{datetime.now(UTC):%Y%m%dT%H%M%S}"
+            kept_at.mkdir(exist_ok=True)
+            shutil.move(path.parent, target)
+            moved.append({"trial": target.name, "error": error["exception_type"]})
+    return moved
+
+
+async def open_job(config: dict, resume: Path | None):
+    """A new job with its own copy of the tasks, or a stopped job to finish."""
     from harbor.job import Job
     from harbor.models.job.config import JobConfig
+
+    if resume is None:
+        parsed = JobConfig.model_validate(config)
+        job_dir = (parsed.jobs_dir / parsed.job_name).resolve()
+        saved = preserve_tasks(json.loads(parsed.model_dump_json()), job_dir)
+        return await Job.create(JobConfig.model_validate(saved)), saved, job_dir
+    # Harbor deletes every directory of a job that holds no trial result when it
+    # opens the job again, and the preserved tasks are one.
+    tasks = resume / "task-snapshots"
+    with tempfile.TemporaryDirectory(dir=resume.parent) as scratch:
+        copy = Path(scratch) / tasks.name
+        shutil.copytree(tasks, copy)
+        try:
+            job = await Job.create(JobConfig.model_validate(config))
+        finally:
+            shutil.copytree(copy, tasks, dirs_exist_ok=True)
+    return job, config, resume
+
+
+async def run(config: dict, resume: Path | None = None) -> None:
     from harbor.trial.hooks import TrialEvent
 
-    parsed = JobConfig.model_validate(config)
-    job_dir = (parsed.jobs_dir / parsed.job_name).resolve()
-    saved = preserve_tasks(json.loads(parsed.model_dump_json()), job_dir)
-    job = await Job.create(JobConfig.model_validate(saved))
+    job, saved, job_dir = await open_job(config, resume)
+    n_attempts = saved.get("n_attempts", 1)
     manifest = json.loads((job_dir / "evaluation.json").read_text())
 
     async def save_trial_evidence(event):
@@ -280,7 +312,7 @@ async def run(config: dict) -> None:
                 {
                     "task": entry,
                     "expected_tasks": sorted(manifest["tasks"]),
-                    "n_attempts": parsed.n_attempts,
+                    "n_attempts": n_attempts,
                 },
                 sort_keys=True,
             )
@@ -304,8 +336,28 @@ def main() -> None:
     action.add_argument(
         "--upload-only", type=Path, help="retry a completed job's upload"
     )
+    action.add_argument(
+        "--resume",
+        type=Path,
+        help="finish a stopped job: its directory, with the attempts it has",
+    )
+    parser.add_argument(
+        "--redo",
+        nargs="*",
+        metavar="ERROR_TYPE",
+        default=[],
+        help="with --resume, also repeat attempts these errors ended, such as a "
+        "provider's usage limit; cancelled attempts always repeat",
+    )
     args = parser.parse_args()
-    if args.upload_only:
+    if args.redo and not args.resume:
+        parser.error("--redo needs --resume")
+    if args.resume:
+        job_dir = args.resume.resolve()
+        for attempt in set_aside(job_dir, {"CancelledError", *args.redo}):
+            print(f"Repeats {attempt['trial']}: {attempt['error']}")
+        asyncio.run(run(json.loads((job_dir / "config.json").read_text()), job_dir))
+    elif args.upload_only:
         if not asyncio.run(upload_completed_job(args.upload_only.resolve())):
             raise SystemExit(1)
     else:

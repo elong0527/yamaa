@@ -73,26 +73,29 @@ def publication_errors(root: Path = build.ROOT) -> list[str]:
     return release_identity.checkout_errors("the Harbor tasks", root)
 
 
-async def frozen(registry, source: str, release: str) -> bool:
+async def frozen(client, source: str, release: str) -> bool:
     """Whether the dataset already has a version tagged with the release."""
-    org, name = source.split("/")
+    from harbor_client.errors import ApiError
+
     try:
-        await registry.resolve_dataset_version(org, name, release)
-    except ValueError:
+        await hub.dataset_version(client, source, release)
+    except ApiError as error:
+        if error.status_code != 404:
+            raise
         return False
     return True
 
 
 async def publish(groups: dict, out: Path, release: str) -> list[dict]:
-    from harbor.publisher.publisher import Publisher
+    from harbor.api.client import create_client
 
-    registry = Publisher().registry_db
     remaining = {}
-    for source, entries in sorted(groups.items()):
-        if await frozen(registry, source, release):
-            print(f"{source}@{release} is already published and stays as it is")
-        else:
-            remaining[source] = entries
+    async with create_client(require_auth=True) as client:
+        for source, entries in sorted(groups.items()):
+            if await frozen(client, source, release):
+                print(f"{source}@{release} is already published and stays as it is")
+            else:
+                remaining[source] = entries
     if not remaining:
         return []
     return await hub.publish_datasets(remaining, out / "hub-datasets", release)
