@@ -298,17 +298,18 @@ Crate: zmij 1.0.23
     License: MIT
     Texts: [19] LICENSE-MIT
 
-Crate: zstd 0.14.3
+Crate: zstd 0.14.5
     License: BSD-3-Clause
     Texts: [39] LICENSE
 
-Crate: zstd-safe 8.2.0
+Crate: zstd-safe 8.4.0
     License: BSD-3-Clause
     Texts: [39] LICENSE
 
-Crate: zstd-sys 2.1.2+zstd.1.5.7
-    License: BSD-3-Clause
-    Texts: [39] LICENSE, [40] LICENSE.BSD-3-Clause, [41] zstd/LICENSE
+Crate: zstd-sys 2.2.0+zstd.1.6.0
+    License: BSD-3-Clause AND BSD-2-Clause
+    Texts: [39] LICENSE, [40] LICENSE.BSD-2-Clause, [41] LICENSE.BSD-3-Clause,
+        [42] zstd/LICENSE
 
 Rust standard library
 ---------------------
@@ -354,7 +355,7 @@ File/Directory: .
             Copyright: 2016 The Fuchsia Authors
             Copyright: The Rust Project Developers (see https://thanks.rust-lang.org)
 
-License texts: [42] Apache-2.0, [43] BSD-2-Clause, [44] MIT, [45] Unicode-3.0
+License texts: [43] Apache-2.0, [44] BSD-2-Clause, [45] MIT, [46] Unicode-3.0
 
 From the rust-src component of Rust 1.100.0, lib/rustlib/src/rust/library, the
 crates that the standard library links, and those of its in-tree crates that
@@ -362,7 +363,7 @@ declare a license of their own:
 
 Crate: addr2line 0.27.1
     License: MIT
-    Texts: [46] LICENSE-MIT
+    Texts: [47] LICENSE-MIT
 
 Crate: adler2 2.0.1
     License: MIT
@@ -375,12 +376,12 @@ Crate: cfg-if 1.0.4
 Crate: compiler_builtins 0.1.160
     Source: in-tree, compiler-builtins/compiler-builtins
     License: MIT AND Apache-2.0 WITH LLVM-exception
-    Texts: [47] compiler-builtins/LICENSE.txt,
+    Texts: [48] compiler-builtins/LICENSE.txt,
         [21] compiler-builtins/libm/LICENSE.txt
 
 Crate: gimli 0.34.0
     License: MIT
-    Texts: [48] LICENSE-MIT
+    Texts: [49] LICENSE-MIT
 
 Crate: hashbrown 0.17.1
     License: MIT
@@ -396,11 +397,11 @@ Crate: memchr 2.8.3
 
 Crate: miniz_oxide 0.9.1
     License: MIT
-    Texts: [49] LICENSE, [50] LICENSE-MIT.md
+    Texts: [50] LICENSE, [51] LICENSE-MIT.md
 
 Crate: object 0.39.1
     License: MIT
-    Texts: [51] LICENSE-MIT
+    Texts: [52] LICENSE-MIT
 
 Crate: rustc-demangle 0.1.28
     License: MIT
@@ -2369,8 +2370,8 @@ freely, subject to the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 
 ==============================================================================
-[39] Shipped by: zstd 0.14.3 (LICENSE), zstd-safe 8.2.0 (LICENSE),
-    zstd-sys 2.1.2+zstd.1.5.7 (LICENSE)
+[39] Shipped by: zstd 0.14.5 (LICENSE), zstd-safe 8.4.0 (LICENSE),
+    zstd-sys 2.2.0+zstd.1.6.0 (LICENSE)
 ==============================================================================
 
 BSD 3-Clause License
@@ -2403,7 +2404,41 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
-[40] Shipped by: zstd-sys 2.1.2+zstd.1.5.7 (LICENSE.BSD-3-Clause)
+[40] Shipped by: zstd-sys 2.2.0+zstd.1.6.0 (LICENSE.BSD-2-Clause)
+==============================================================================
+
+The decoders for legacy formats, in zstd/lib/legacy/, include code under the
+2-clause BSD license:
+
+BSD 2-Clause License
+
+Copyright (C) 2013-2016, Yann Collet.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+    * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+==============================================================================
+[41] Shipped by: zstd-sys 2.2.0+zstd.1.6.0 (LICENSE.BSD-3-Clause)
 ==============================================================================
 
 The auto-generated bindings are under the 3-clause BSD license:
@@ -2440,7 +2475,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
-[41] Shipped by: zstd-sys 2.1.2+zstd.1.5.7 (zstd/LICENSE)
+[42] Shipped by: zstd-sys 2.2.0+zstd.1.6.0 (zstd/LICENSE)
 ==============================================================================
 
 BSD License
@@ -2475,7 +2510,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
-[42] Shipped by: Rust 1.100.0 (share/doc/rust/licenses/Apache-2.0.txt)
+[43] Shipped by: Rust 1.100.0 (share/doc/rust/licenses/Apache-2.0.txt)
 ==============================================================================
 
 Apache License
@@ -2553,7 +2588,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ==============================================================================
-[43] Shipped by: Rust 1.100.0 (share/doc/rust/licenses/BSD-2-Clause.txt)
+[44] Shipped by: Rust 1.100.0 (share/doc/rust/licenses/BSD-2-Clause.txt)
 ==============================================================================
 
 Copyright (c) <year> <owner> 
@@ -2567,7 +2602,7 @@ Redistribution and use in source and binary forms, with or without modification,
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
-[44] Shipped by: Rust 1.100.0 (share/doc/rust/licenses/MIT.txt)
+[45] Shipped by: Rust 1.100.0 (share/doc/rust/licenses/MIT.txt)
 ==============================================================================
 
 MIT License
@@ -2581,7 +2616,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
-[45] Shipped by: Rust 1.100.0 (share/doc/rust/licenses/Unicode-3.0.txt)
+[46] Shipped by: Rust 1.100.0 (share/doc/rust/licenses/Unicode-3.0.txt)
 ==============================================================================
 
 UNICODE LICENSE V3
@@ -2625,7 +2660,7 @@ dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 
 ==============================================================================
-[46] Shipped by: addr2line 0.27.1 (LICENSE-MIT)
+[47] Shipped by: addr2line 0.27.1 (LICENSE-MIT)
 ==============================================================================
 
 Copyright (c) 2016-2018 The gimli Developers
@@ -2655,7 +2690,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
-[47] Shipped by: compiler_builtins 0.1.160 (compiler-builtins/LICENSE.txt)
+[48] Shipped by: compiler_builtins 0.1.160 (compiler-builtins/LICENSE.txt)
 ==============================================================================
 
 The compiler-builtins crate is available for use under both the MIT license
@@ -2935,7 +2970,7 @@ Additionally, some source files may contain comments with specific copyrights
 or licenses.
 
 ==============================================================================
-[48] Shipped by: gimli 0.34.0 (LICENSE-MIT)
+[49] Shipped by: gimli 0.34.0 (LICENSE-MIT)
 ==============================================================================
 
 Copyright (c) 2015 The Rust Project Developers
@@ -2965,7 +3000,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
-[49] Shipped by: miniz_oxide 0.9.1 (LICENSE)
+[50] Shipped by: miniz_oxide 0.9.1 (LICENSE)
 ==============================================================================
 
 MIT License
@@ -2995,7 +3030,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-[50] Shipped by: miniz_oxide 0.9.1 (LICENSE-MIT.md)
+[51] Shipped by: miniz_oxide 0.9.1 (LICENSE-MIT.md)
 ==============================================================================
 
 MIT License
@@ -3024,7 +3059,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-[51] Shipped by: object 0.39.1 (LICENSE-MIT)
+[52] Shipped by: object 0.39.1 (LICENSE-MIT)
 ==============================================================================
 
 Copyright (c) 2015 The Gimli Developers

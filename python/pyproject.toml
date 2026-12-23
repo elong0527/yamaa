@@ -13,7 +13,7 @@ requires-python = ">=3.12"
 # library's compiler_builtins, relied on under Apache-2.0 WITH LLVM-exception
 # (#3030 D185). tools.packaging.generate_third_party_notices derives this
 # expression.
-license = "MIT AND Apache-2.0 AND BSD-3-Clause AND Unicode-3.0 AND Apache-2.0 WITH LLVM-exception AND Zlib"
+license = "MIT AND Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND Unicode-3.0 AND Apache-2.0 WITH LLVM-exception AND Zlib"
 # LICENSE-THIRD-PARTY.txt and the component inventory, COMPONENTS.tsv, list
 # the Python binding's components; the R package's copies list the R
 # binding's. The source archive's inventory leaves out the wheels' rust-std.

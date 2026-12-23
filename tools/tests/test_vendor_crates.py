@@ -405,7 +405,7 @@ class FeatureFilesTests(unittest.TestCase):
         self.assertEqual(
             directories,
             {
-                "zstd-sys-2.1.2+zstd.1.5.7": {
+                "zstd-sys-2.2.0+zstd.1.6.0": {
                     "zstd/build/cmake": "cmake",
                     "zstd/contrib/seekable_format": "seekable",
                     "zstd/lib/dictBuilder": "zdict_builder",

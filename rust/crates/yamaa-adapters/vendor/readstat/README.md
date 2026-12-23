@@ -5,7 +5,7 @@ upstream commit `104ba03a8da116eb8c094abc18bc2530b733eda9` from
 <https://github.com/WizardMac/ReadStat>, with the later upstream fixes listed
 under [Upstream changes after 1.1.9](#upstream-changes-after-119), ported by
 hand. Upstream `dev` was last reviewed through commit
-`dec82a9da87598ac05a3a137b1dfc7155fad82df` (2026-12-07), the review baseline:
+`392c1530729049f557c24e6d7873ca511b0981f3` (2026-12-22), the review baseline:
 every upstream commit up to it that changes a vendored file is listed there.
 The upstream license is in `LICENSE`.
 SAS writer/header-construction helpers are omitted from the shared upstream
@@ -189,6 +189,7 @@ reviews the commits after the baseline and moves it.
 | `f1f68265` | RDC decompression moves out of the SAS7BDAT reader into a shared RDC unit beside a new RDC compressor for the SAS writer; `readstat.h` documents the writer's RDC option. | Not ported: the move preserves the decompressor's behaviour, and the compressor and writer are not built. |
 | `758a6b68` | SAS writer fixes for 32-bit files and row compression, with a new error code, its message and an index-leaf page type in the shared headers. | Not ported: the writer helpers are omitted, and the SAS readers use neither the error code nor the page type. |
 | `dec82a9d` | In a 64-bit file, a page's unused-byte count or row bytes beyond the page size is refused before the deleted-row bitmap's offset is summed, so the sum cannot wrap. | Already covered by the local bounds, which hold each term to what remains of the page |
+| `3c56562f` | A double outside an integer type's range, or a NaN, is clamped before a value is read as an 8-, 16- or 32-bit integer, where the cast was undefined. | Not ported: the bridge reads every number as a double, and nothing in the vendored subset calls the integer conversions; the writer change is in a file it does not hold. |
 
 ## Tests
 
