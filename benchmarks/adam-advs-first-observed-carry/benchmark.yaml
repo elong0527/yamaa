@@ -3,12 +3,16 @@ standard: ADaM
 domain: ADVS
 review:
   concerns:
-    - Some analyses take the first observed value as the baseline, so each
-      visit can be compared with it.
+    - Some statistical analysis plans take the first observed pre-treatment
+      value as the baseline, so each visit after the first dose can be
+      compared with it; a value measured after the first dose is never one.
     - Four subjects cover two parameters, a missing result after the first
-      value, a first visit with no result, a single visit, and a subject with
-      no results.
-    - The baseline record is the first visit with a result, flagged ABLFL, and
-      its value is BASE on every record of the subject and parameter, so
-      subject 102's visit 1, which has no result, still carries BASE 140; it
-      never crosses parameters.
+      value, a first visit with no result, a value after the first dose below
+      the baseline (subject 101's systolic 115), a single visit, and a subject
+      whose only result comes after the first dose. Records arrive in no
+      particular visit order.
+    - Subject 102 has no screening result, so its result on the first-dose
+      day (ADT equal to TRTSDT, 2025-01-10) is the baseline, since dates carry
+      no time; its visit 1 still carries BASE 140. Subject 104's only result
+      is after the first dose, so it has no baseline and BASE is empty on
+      every record.
