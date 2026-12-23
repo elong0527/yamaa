@@ -22,7 +22,7 @@ import tomllib
 from collections import defaultdict
 from pathlib import Path
 
-from evaluations.harbor import build, hub
+from evaluations.harbor import build, hub, leaderboard
 from tools.packaging import release_identity
 
 
@@ -56,6 +56,13 @@ def build_groups(out: Path, names: list[str] | None = None) -> dict:
                 (config["task"]["name"], {"path": str(task), "task": config})
             )
     return dict(groups)
+
+
+def ranking_board(entries: list, boards: list[dict]) -> str | None:
+    """The leaderboard whose tasks are exactly a dataset's: a model job over
+    the dataset is ranked there, and nowhere without one."""
+    tasks = sorted(name.split("/", 1)[1] for name, _ in entries)
+    return next((b["harbor"]["name"] for b in boards if b["tasks"] == tasks), None)
 
 
 def publication_errors(root: Path = build.ROOT) -> list[str]:
@@ -109,8 +116,11 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit("\n".join(errors))
     release = build.task_version()
     groups = build_groups(out)
+    boards = leaderboard.load_leaderboards()
     for source, entries in sorted(groups.items()):
-        print(f"built {source}@{release}: {len(entries)} tasks")
+        board = ranking_board(entries, boards)
+        ranked = f"ranked on {board}" if board else "no leaderboard ranks all of them"
+        print(f"built {source}@{release}: {len(entries)} tasks, {ranked}")
     if args.publish:
         asyncio.run(publish(groups, out, release))
 

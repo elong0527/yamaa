@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from evaluations.harbor import build, hub, snapshot
+from evaluations.harbor import build, hub, leaderboard, snapshot
 from tools.packaging import release_identity
 
 NAMES = ["adam-adsl-age-group", "sdtm-dm-basic"]
@@ -40,6 +40,14 @@ def test_a_snapshot_holds_every_language_and_tier_at_the_release_version(
         for entries in groups.values()
         for _, entry in entries
     } == {release_identity.read().cargo}
+
+
+def test_a_dataset_is_ranked_only_where_a_board_holds_exactly_its_tasks():
+    boards = leaderboard.load_leaderboards()
+    board = next(b for b in boards if b["harbor"]["name"] == "sdtm-adam-v7-brief-r")
+    entries = [(f"yamaa/{task}", {}) for task in reversed(board["tasks"])]
+    assert snapshot.ranking_board(entries, boards) == "sdtm-adam-v7-brief-r"
+    assert snapshot.ranking_board(entries[1:], boards) is None
 
 
 def test_only_the_final_release_at_its_tag_is_published(monkeypatch):

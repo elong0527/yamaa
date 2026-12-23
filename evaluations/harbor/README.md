@@ -133,7 +133,9 @@ builds the snapshot and publishes nothing. With `--publish`, from a clean
 checkout of the release's tag and after `harbor auth login`, it also publishes
 it; any other checkout, and a candidate, is refused. A dataset that already
 carries the tag is left as it is, so an interrupted publication is run again.
-A snapshot holds tasks, not results: it runs no model.
+A snapshot holds tasks, not results: it runs no model. The command names the
+leaderboard that ranks each dataset, or says that none does: a release whose
+prompted benchmarks changed needs a new population version first.
 
 ## Grading contract
 
@@ -187,7 +189,10 @@ prompt tier. Task names, dataset packages and runtime references come from
 `build.py`; Hub schemas and ranking come from `leaderboards/config.yaml`.
 Historical populations in `task-populations.json` stay frozen. New tasks can
 be evaluated immediately, then admitted to a new population version without
-changing previous scores.
+changing previous scores. Version 7 is the population of yamaa 1.0.0: every
+SDTM and ADaM benchmark of the release, 205 in all, so a model job over a
+dataset of its [snapshot](#release-snapshots) is ranked. A benchmark that any
+population names stays on main.
 
 A row represents one job with one agent, model, variant and source commit.
 Export requires every board task, equal attempts, finished trials, uniform
