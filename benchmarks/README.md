@@ -29,6 +29,26 @@ Each `benchmark.yaml` declares the review state; dashboards render its badge:
 - `reviewed`: has discussion comments or GitHub issues.
 - `finalized`: human decision to finalize.
 
+## Frozen sets
+
+From 1.0.0, each final release freezes this folder at its tag: `benchmarks/` at
+`yamaa-v1.0.0` is the benchmark set of 1.0.0. The set holds every case in the
+state its `benchmark.yaml` declares, drafts included, so being in it does not
+mean that a case has been reviewed. The tag is the only record; no copy is kept
+in the repository.
+
+Continuous integration runs the set of the newest 1.x release, from its tag, on
+the current engine in Python and R, and requires the results that release
+expected (`tools/conformance/released.py`). The cases on main stay free to
+change. A reviewed defect fix that changes a frozen result is listed in
+`tools/validation/interface_exceptions.yaml`.
+
+To save a release's set as an archive:
+
+```sh
+git archive --output yamaa-1.0.0-benchmarks.zip yamaa-v1.0.0 benchmarks
+```
+
 ## Benchmarks
 
 No index table is committed; the case directories are the index. The
