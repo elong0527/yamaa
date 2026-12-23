@@ -1,8 +1,6 @@
 lifecycle: reviewed
 standard: ADaM
 domain: ADSL
-harbor:
-  opensas_exclusion: opensas has no native Parquet reader
 review:
   concerns:
     - Randomization date and study day are key subject-level dates for

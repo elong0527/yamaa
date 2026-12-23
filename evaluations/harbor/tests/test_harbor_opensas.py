@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from evaluations.harbor.tests.test_harbor_evaluation import _exclude_from_opensas
+
 ROOT = Path(__file__).parents[3]
 HARBOR = ROOT / "evaluations" / "harbor"
 
@@ -51,11 +53,14 @@ def test_opensas_selection_builds_all_supported_native_input_cases(tmp_path):
         assert all(p.suffix == ".csv" for p in (task / "environment/input").iterdir())
 
 
-@pytest.mark.parametrize("name", list(build.opensas_exclusions()))
 def test_explicit_unsupported_opensas_case_fails_instead_of_silently_staging(
-    name, tmp_path
+    tmp_path, monkeypatch
 ):
-    with pytest.raises(build.BuildError, match=build.opensas_exclusions()[name]):
+    # Seam: no committed case declares an exclusion, so the metadata does here.
+    name, reason = "adam-adsl-age-group", "opensas cannot run this case"
+    _exclude_from_opensas(monkeypatch, name, reason)
+    assert build.opensas_exclusions() == {name: reason}
+    with pytest.raises(build.BuildError, match=f"{name}: {reason}"):
         build.build_task(build.BENCHMARKS / name, tmp_path, None, "test", "opensas")
 
 

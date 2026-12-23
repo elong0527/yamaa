@@ -4,11 +4,11 @@
 (`BRTHDTC`), age (`AGE`, `AGEU`) and sex (`SEX`) collected on the
 demographics form.
 
-**Input:** the electronic data capture (EDC) system's export as an
-Operational Data Model (ODM) 1.3 XML file, saved as a snapshot: the current
-value of every collected item, with the audit trail of each change, the
-investigator's electronic signature and the site's comments kept beside the
-data.
+**Input:** the electronic data capture (EDC) system's snapshot export in
+Operational Data Model (ODM) form, as a table with one row per collected
+item: the study, subject, visit and form it belongs to, and its value as it
+stood when the snapshot was taken. An item recorded as not collected has a
+row with no value.
 
 **Variables:**
 
@@ -19,9 +19,4 @@ data.
   not collected.
 - `AGE` is the collected age in whole years, and `AGEU` is `YEARS` whenever
   `AGE` is present.
-- `SEX` is the collected sex code, `F` or `M`, as the form holds it now: a
-  value corrected after it was first entered gives the corrected value.
-
-**Note:** each variable reads the subject's current answer on the form. The
-audit trail, the signature and the comments describe the data and add no
-answers, so a corrected answer is read once, as it now stands.
+- `SEX` is the collected sex code, `F` or `M`, as the form holds it.

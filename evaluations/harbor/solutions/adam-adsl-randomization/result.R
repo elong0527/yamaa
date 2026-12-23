@@ -7,7 +7,15 @@
 library(dplyr, warn.conflicts = FALSE)
 library(readr)
 
-dm <- nanoparquet::read_parquet("/app/input/dm.parquet")
+dm <- read_csv(
+  "/app/input/dm.csv",
+  col_types = cols(
+    .default = col_character(),
+    RFSTDTC = col_date(),
+    RANDDT = col_date(),
+    RANDDTTM = col_datetime()
+  )
+)
 
 # Study day from the reference start: the reference day itself is day 1,
 # later dates count forward inclusively, earlier dates count backward with

@@ -4,8 +4,8 @@ model: SDTM
 domain: DM
 keys: [STUDYID, USUBJID]
 input:
-  # The EDC system's ODM snapshot, read as it was exported.
-  ODM: input/odm.xml
+  # The EDC system's ODM snapshot, one row per collected item.
+  ODM: input/odm.csv
 
 output:
   path: dm.csv
@@ -32,8 +32,8 @@ columns:
     label: Subject Identifier for the Study
     derivation: ODM.SubjectKey
 
-  # As collected: a partial date stays partial, and an item recorded as
-  # not collected reads missing.
+  # As collected: a partial date stays partial, and an item without a value
+  # reads missing.
   - name: BRTHDTC
     type: str
     label: Date/Time of Birth
@@ -53,7 +53,6 @@ columns:
           then: "'YEARS'"
         - otherwise: null
 
-  # The current value: the audit trail of a correction adds no record.
   - name: SEX
     type: str
     label: Sex

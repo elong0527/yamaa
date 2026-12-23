@@ -389,7 +389,7 @@ submission:
     #[test]
     fn an_odm_xml_input_counts_the_items_its_run_read() {
         let snapshot = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../benchmarks/sdtm-dm-odm-snapshot/input/odm.xml");
+            .join("../../../benchmarks/schema-source-odm-xml/input/odm.xml");
         let spec = SPEC
             .edit("  RAW: raw.csv\n", "  RAW: odm.xml\n")
             .edit("RAW.STUDYID", "RAW.StudyOID")

@@ -126,9 +126,10 @@ A benchmark's inputs come from the true upstream stage of the pipeline,
 never from a halfway shape:
 
 - `sdtm-*` benchmarks map collected data, so their inputs are ODM
-  exports (or the collected form the EDC produces). A benchmark whose
-  pattern is a derivation rather than a mapping (age from a birth
-  date, a coding dictionary applied to a term) takes whatever upstream
+  exports (or the collected form the EDC produces), as an `odm.csv` table of
+  the item fields [NAME-8](../rules/names.md#name-8) fixes, not as ODM XML.
+  A benchmark whose pattern is a derivation rather than a mapping (age from a
+  birth date, a coding dictionary applied to a term) takes whatever upstream
   input feeds it; forcing ODM there only bloats the fixture.
 - `adam-*` benchmarks derive from SDTM domains, plus ADSL for
   subject-level inputs other ADaM datasets need. Pre-ADaM `*_raw`
@@ -142,6 +143,11 @@ never from a halfway shape:
   construct.
 - `negative-*` benchmarks pin a failure; their inputs are whatever
   smallest fixture triggers it.
+
+Every `sdtm-*` and `adam-*` input is a CSV file, so a case never adds a file
+format to its derivation, in yamaa or in an evaluated language. A `schema-*`
+benchmark tests reading another format, such as `schema-source-odm-xml` and
+`schema-source-xpt`.
 
 One derivation idea per benchmark still holds: staging the input at
 the true upstream stage must not smuggle in extra derivation steps.

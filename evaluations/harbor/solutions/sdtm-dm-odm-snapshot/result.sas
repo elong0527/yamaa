@@ -2,15 +2,18 @@
    Reads the benchmark inputs and derives the requested output.
    Execute with the existing opensas runtime: opensas /app/output/result.sas. */
 
-/* opensas v0.7.5 reads no XML. The runner must stage odm.xml as odm.csv,
-   one row per collected item in file order, without deriving any values:
-   the item's study OID, subject key, item OID and value, and IsNull as
-   true or false. Audit records, signatures and comments give no rows. */
+/* One row per collected item; an item recorded as not collected has no value. */
 data items;
-  length StudyOID SubjectKey ItemOID Value IsNull $1024;
+  length StudyOID MetaDataVersionOID SubjectKey StudyEventOID
+         StudyEventRepeatKey FormOID FormRepeatKey ItemGroupOID
+         ItemGroupRepeatKey ItemOID Value $1024;
   infile '/app/input/odm.csv' dsd dlm=',' firstobs=2 truncover lrecl=32767;
-  input StudyOID : $char1024. SubjectKey : $char1024. ItemOID : $char1024.
-        Value : $char1024. IsNull : $char1024.;
+  input StudyOID : $char1024. MetaDataVersionOID : $char1024.
+        SubjectKey : $char1024. StudyEventOID : $char1024.
+        StudyEventRepeatKey : $char1024. FormOID : $char1024.
+        FormRepeatKey : $char1024. ItemGroupOID : $char1024.
+        ItemGroupRepeatKey : $char1024. ItemOID : $char1024.
+        Value : $char1024.;
 run;
 
 data dm;
@@ -23,11 +26,9 @@ data dm;
     AGE = .;
     SEX = '';
   end;
-  if IsNull ne 'true' then do;
-    if ItemOID = 'IT.DM.BRTHDAT' then BRTHDTC = Value;
-    if ItemOID = 'IT.DM.AGE' then AGE = input(Value, best32.);
-    if ItemOID = 'IT.DM.SEX' then SEX = Value;
-  end;
+  if ItemOID = 'IT.DM.BRTHDAT' then BRTHDTC = Value;
+  if ItemOID = 'IT.DM.AGE' then AGE = input(Value, best32.);
+  if ItemOID = 'IT.DM.SEX' then SEX = Value;
   if last.SubjectKey then do;
     DOMAIN = 'DM';
     STUDYID = StudyOID;

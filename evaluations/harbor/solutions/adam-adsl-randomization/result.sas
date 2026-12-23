@@ -2,8 +2,7 @@
    Reads the benchmark inputs and derives the requested output.
    Execute with the existing opensas runtime: opensas /app/output/result.sas. */
 
-/* opensas v0.7.5 has no Parquet reader. The runner must stage dm.parquet
-   as dm.csv without deriving any values, preserving ISO dates/timestamps. */
+/* Dates and the collected moment are read as their ISO 8601 text. */
 data dm;
   length STUDYID USUBJID $1024 RANDDT RFSTDTC $10 RANDDTTM $32;
   infile '/app/input/dm.csv' dsd dlm=',' firstobs=2 truncover;

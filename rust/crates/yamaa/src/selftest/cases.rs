@@ -68,6 +68,20 @@ pub(super) const CASES: &[Case] = &[
         ],
     },
     Case {
+        name: "schema-source-odm-xml",
+        features: &["odm", "yaml"],
+        adapters: &["csv", "odm"],
+        entries: &[Entry { specification: "spec.yaml", project: None }],
+        define: None,
+        files: &[
+            ("input/odm.xml", case_file!("schema-source-odm-xml/input/odm.xml")),
+            ("spec.yaml", case_file!("schema-source-odm-xml/spec.yaml")),
+        ],
+        expected: &[
+            ("dm.csv", case_file!("schema-source-odm-xml/expected/dm.csv")),
+        ],
+    },
+    Case {
         name: "schema-source-xpt",
         features: &["readstat", "yaml"],
         adapters: &["csv", "readstat"],
@@ -79,20 +93,6 @@ pub(super) const CASES: &[Case] = &[
         ],
         expected: &[
             ("adsl.csv", case_file!("schema-source-xpt/expected/adsl.csv")),
-        ],
-    },
-    Case {
-        name: "sdtm-dm-odm-snapshot",
-        features: &["odm", "yaml"],
-        adapters: &["csv", "odm"],
-        entries: &[Entry { specification: "spec.yaml", project: None }],
-        define: None,
-        files: &[
-            ("input/odm.xml", case_file!("sdtm-dm-odm-snapshot/input/odm.xml")),
-            ("spec.yaml", case_file!("sdtm-dm-odm-snapshot/spec.yaml")),
-        ],
-        expected: &[
-            ("dm.csv", case_file!("sdtm-dm-odm-snapshot/expected/dm.csv")),
         ],
     },
 ];

@@ -6,7 +6,7 @@ input:
   ODM: odm.csv
 
 output:
-  path: dm.parquet
+  path: dm.csv
   columns: [STUDYID, USUBJID, RFSTDTC, RANDDT, RANDDTTM]
 
 columns:

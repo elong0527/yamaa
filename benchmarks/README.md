@@ -5,6 +5,9 @@ expected output or error. The fixtures support human review, automated tests,
 and AI-assisted implementation.
 
 Fixtures use CSV to stay easy to review and are not duplicated in Parquet.
+Every `sdtm-*` and `adam-*` input is CSV, so those cases test a derivation and
+not a file format; reading Parquet, ODM XML or a SAS file is tested by a
+`schema-*` case, and refusing one by a `negative-*` case.
 Production artifacts should use `parquet` unless they must be reviewable as CSV.
 
 `odm.csv` is a tabular projection of ODM clinical data, not an ODM exchange
@@ -12,7 +15,7 @@ document itself. Its fields map to the official
 [CDISC ODM 2.0 clinical-data schema](https://github.com/cdisc-org/DataExchange-ODM/tree/main).
 An `odm.xml` input is an ODM 1.3 or 2.0 document itself, which a 1.0
 specification reads directly into the same fields, as
-[`sdtm-dm-odm-snapshot`](sdtm-dm-odm-snapshot/) shows.
+[`schema-source-odm-xml`](schema-source-odm-xml/) shows.
 
 Start with [`sdtm-dm-basic`](sdtm-dm-basic/) for direct mapping,
 [`sdtm-lb-findings`](sdtm-lb-findings/) for row construction, and

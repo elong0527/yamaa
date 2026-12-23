@@ -325,7 +325,7 @@ class DashboardTests(unittest.TestCase):
         )
 
     def test_other_and_malformed_xml_remain_literal(self):
-        cases = ("sdtm-dm-odm-snapshot", "negative-odm-unescaped-ampersand")
+        cases = ("schema-source-odm-xml", "negative-odm-unescaped-ampersand")
         for name in cases:
             with self.subTest(benchmark=name):
                 benchmark = generate.BENCHMARKS / name
