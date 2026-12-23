@@ -1,6 +1,5 @@
 """Language runtime pairs and provenance must stay aligned throughout a job."""
 
-import json
 import tomllib
 
 import pytest
@@ -42,16 +41,21 @@ def test_task_uses_the_correct_agent_and_verifier_pair(tmp_path, language):
         jobs_dir=tmp_path,
     )
     agent = config["agents"][0]
-    assert agent["kwargs"]["opencode_config"]["permission"] == json.loads(
-        agent["env"]["OPENCODE_PERMISSION"]
-    )
-    assert agent["kwargs"]["opencode_config"]["permission"]["bash"]["node *"] == "deny"
-    assert (
-        agent["kwargs"]["opencode_config"]["permission"]["bash"].get(
-            build.LANGUAGES[language]["runner"] + " *"
-        )
-        != "deny"
-    )
+    assert (agent["name"], agent["kwargs"]["version"]) == ("opencode-v2", "2.6.7")
+    settings = agent["kwargs"]["opencode_config"]
+    rules = [(r["action"], r["resource"], r["effect"]) for r in settings["permissions"]]
+    # Each rule is also a policy, so neither list can lose one alone.
+    assert settings["policies"] == [
+        {"action": "tool.use", "resource": f"{action}:{resource}", "effect": effect}
+        for action, resource, effect in rules
+    ]
+    # The last match decides: nothing, then these tools, then no other language.
+    tools = ("shell", "read", "edit", "glob", "grep", "external_directory")
+    assert rules[:7] == [("*", "*", "deny"), *((t, "*", "allow") for t in tools)]
+    assert {(action, effect) for action, _, effect in rules[7:]} == {("shell", "deny")}
+    denied = {resource for _, resource, _ in rules[7:]}
+    assert {"node *", "*/node *", "eval *", "pip install *"} <= denied
+    assert build.LANGUAGES[language]["runner"] + " *" not in denied
 
 
 @pytest.mark.parametrize("replacement", [None, "another-verifier:1"])
@@ -91,13 +95,24 @@ def test_export_pins_both_runtime_references(tmp_path):
 @pytest.mark.parametrize("language", list(build.LANGUAGES))
 @pytest.mark.parametrize(
     "command",
-    ["node --version", "bun -e '1'", "env perl -v", "timeout 10 gcc --version"],
+    [
+        "node --version",
+        "bun -e '1'",
+        "env perl -v",
+        "timeout 10 gcc --version",
+        "eval 'cd /tmp; node --version'",
+        "find . -name a.js -exec node {} \\;",
+        "find . -execdir bash -c 'node a.js' +",
+    ],
 )
 def test_helper_runtime_policy_is_consistent_across_tracks(language, command):
     assert grade.other_language_calls(command, language)
-    assert not grade.other_language_calls(
-        "grep 'node python R opensas' /app/input/dm.csv", language
-    )
+    for mention in (
+        "grep 'node python R opensas' /app/input/dm.csv",
+        "find /app -name node -type f",
+        "echo eval node",
+    ):
+        assert not grade.other_language_calls(mention, language)
 
 
 @pytest.mark.parametrize(

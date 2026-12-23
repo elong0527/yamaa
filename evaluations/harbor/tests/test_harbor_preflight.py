@@ -45,7 +45,7 @@ def hub(monkeypatch):
         assert job_id == JOB_ID and datasets == DATASETS and expected == 2
 
     monkeypatch.setattr(module, "publish_job_datasets", publish)
-    monkeypatch.setattr(module, "link_job_datasets", link)
+    monkeypatch.setattr(module, "confirm_job_datasets", link)
 
     async def rank(submissions):
         assert submissions == [
@@ -292,7 +292,9 @@ def test_invalid_benchmark_selection_is_rejected_before_building(
 @pytest.fixture
 def completed_job(tmp_path):
     (tmp_path / "config.json").write_text(
-        json.dumps({"agents": [{"name": "opencode", "model_name": "provider/model"}]})
+        json.dumps(
+            {"agents": [{"name": "opencode-v2", "model_name": "provider/model"}]}
+        )
     )
     (tmp_path / "result.json").write_text(
         json.dumps(
@@ -323,28 +325,21 @@ def completed_job(tmp_path):
 
 
 @pytest.fixture
-def hub_db():
-    class FakeDB:
-        def __init__(self):
-            self.job = {
-                "archive_path": f"jobs/{JOB_ID}/job.tar.gz",
-                "finished_at": "2026-10-02T12:00:00Z",
-                "n_planned_trials": 2,
-            }
-            self.trials = [
-                {"id": trial_id, "archive_path": f"trials/{trial_id}/trial.tar.gz"}
-                for trial_id in TRIAL_IDS
-            ]
+def held(hub, monkeypatch):
+    """What the Hub holds of the completed job once it is uploaded."""
+    state = {
+        "archived": True,
+        "finished_at": "2026-10-02T12:00:00Z",
+        "planned_trials": 2.0,
+        "trials": dict.fromkeys(TRIAL_IDS, True),
+    }
 
-        async def get_job(self, job_id):
-            assert str(job_id) == JOB_ID
-            return self.job
+    async def uploaded_job(job_id):
+        assert job_id == JOB_ID
+        return state
 
-        async def list_trials_for_job(self, job_id):
-            assert str(job_id) == JOB_ID
-            return self.trials
-
-    return FakeDB()
+    monkeypatch.setattr(hub, "uploaded_job", uploaded_job)
+    return state
 
 
 @pytest.mark.parametrize("name", ["", "..", "../outside"])
@@ -397,15 +392,13 @@ def test_cleanup_requires_verified_leaderboard_scores_and_trial_links(completed_
 
 
 def test_failed_leaderboard_publication_keeps_evidence_and_retries_without_reupload(
-    completed_job, monkeypatch, hub_db, hub
+    completed_job, monkeypatch, held, hub
 ):
     uploader = pytest.importorskip("harbor.upload.uploader")
     runner = _load("run")
     uploads = []
 
     class FakeUploader:
-        db = hub_db
-
         async def upload_job(self, job_dir, **kwargs):
             uploads.append(job_dir)
             return SimpleNamespace(
@@ -444,14 +437,12 @@ def test_failed_leaderboard_publication_keeps_evidence_and_retries_without_reupl
 
 @pytest.mark.parametrize("mismatch", ["job", "missing_attempt", "duplicate_attempt"])
 def test_cleanup_refuses_a_cached_submission_for_another_job_or_attempt_set(
-    completed_job, monkeypatch, hub_db, hub, mismatch
+    completed_job, monkeypatch, held, hub, mismatch
 ):
     uploader = pytest.importorskip("harbor.upload.uploader")
     runner = _load("run")
 
     class FakeUploader:
-        db = hub_db
-
         async def upload_job(self, *args, **kwargs):
             return SimpleNamespace(
                 job_id=JOB_ID,
@@ -477,15 +468,13 @@ def test_cleanup_refuses_a_cached_submission_for_another_job_or_attempt_set(
 
 
 def test_upload_keeps_failed_attempts_and_uses_private_yamaa_org(
-    completed_job, monkeypatch, hub_db
+    completed_job, monkeypatch, held
 ):
     uploader = pytest.importorskip("harbor.upload.uploader")
     runner = _load("run")
     calls = []
 
     class FakeUploader:
-        db = hub_db
-
         async def upload_job(self, job_dir, **kwargs):
             assert (job_dir / "failed/result.json").is_file()
             calls.append((job_dir, kwargs))
@@ -520,7 +509,6 @@ def test_upload_keeps_failed_attempts_and_uses_private_yamaa_org(
 @pytest.mark.parametrize(
     "missing",
     [
-        "job",
         "job_archive",
         "job_finished",
         "planned_count",
@@ -530,27 +518,24 @@ def test_upload_keeps_failed_attempts_and_uses_private_yamaa_org(
     ],
 )
 def test_cleanup_waits_for_remote_job_and_every_trial_archive(
-    completed_job, monkeypatch, hub_db, missing
+    completed_job, monkeypatch, held, missing
 ):
     uploader = pytest.importorskip("harbor.upload.uploader")
     runner = _load("run")
-    if missing == "job":
-        hub_db.job = None
-    elif missing.startswith("job_"):
-        key = "archive_path" if missing == "job_archive" else "finished_at"
-        hub_db.job[key] = None
+    if missing == "job_archive":
+        held["archived"] = False
+    elif missing == "job_finished":
+        held["finished_at"] = None
     elif missing == "planned_count":
-        hub_db.job["n_planned_trials"] = 3
+        held["planned_trials"] = 3.0
     elif missing == "trial":
-        hub_db.trials.pop()
+        del held["trials"][TRIAL_IDS[0]]
     elif missing == "trial_archive":
-        hub_db.trials[0]["archive_path"] = None
+        held["trials"][TRIAL_IDS[0]] = False
     else:
-        hub_db.trials[0]["id"] = "different-trial"
+        held["trials"] = {"different-trial": True, TRIAL_IDS[1]: True}
 
     class FakeUploader:
-        db = hub_db
-
         async def upload_job(self, job_dir, **kwargs):
             return SimpleNamespace(
                 job_id=JOB_ID,
@@ -568,15 +553,13 @@ def test_cleanup_waits_for_remote_job_and_every_trial_archive(
 
 
 def test_cleanup_can_retry_without_uploading_or_rerunning_the_job(
-    completed_job, monkeypatch, hub_db
+    completed_job, monkeypatch, held, hub
 ):
     uploader = pytest.importorskip("harbor.upload.uploader")
     runner = _load("run")
     calls = []
 
     class FakeUploader:
-        db = hub_db
-
         async def upload_job(self, job_dir, **kwargs):
             calls.append(job_dir)
             return SimpleNamespace(
@@ -600,15 +583,15 @@ def test_cleanup_can_retry_without_uploading_or_rerunning_the_job(
     assert receipt["status"] == "uploaded" and receipt["local_cleanup"] == "failed"
     assert (completed_job / "passed/artifact.txt").is_file()
     assert not (completed_job / "failed").exists()
-    get_job = hub_db.get_job
+    uploaded_job = hub.uploaded_job
 
     async def unavailable(job_id):
         raise RuntimeError("Hub temporarily unavailable")
 
-    monkeypatch.setattr(hub_db, "get_job", unavailable)
+    monkeypatch.setattr(hub, "uploaded_job", unavailable)
     assert not asyncio.run(runner.upload_completed_job(completed_job))
     assert (completed_job / "passed/artifact.txt").is_file()
-    monkeypatch.setattr(hub_db, "get_job", get_job)
+    monkeypatch.setattr(hub, "uploaded_job", uploaded_job)
     monkeypatch.setattr(runner.shutil, "rmtree", remove_tree)
     assert asyncio.run(runner.upload_completed_job(completed_job))
     assert len(calls) == 1
@@ -619,7 +602,51 @@ def test_cleanup_can_retry_without_uploading_or_rerunning_the_job(
     )
 
 
-@pytest.mark.parametrize("agent", ["opencode", "oracle", "nop"])
+def test_resume_sets_aside_only_attempts_the_named_errors_ended(tmp_path):
+    runner = _load("run")
+    job = tmp_path / "job"
+    endings = {
+        "passed": None,
+        "timed-out": "AgentTimeoutError",
+        "limited": "RateLimitError",
+        "stopped": "CancelledError",
+    }
+    for name, error in endings.items():
+        (job / name).mkdir(parents=True)
+        info = error and {"exception_type": error}
+        (job / name / "result.json").write_text(json.dumps({"exception_info": info}))
+    moved = runner.set_aside(job, {"CancelledError", "RateLimitError"})
+    assert [m["error"] for m in moved] == ["RateLimitError", "CancelledError"]
+    # A failed attempt stays; a repeated one is kept beside the job.
+    assert sorted(p.name for p in job.iterdir()) == ["passed", "timed-out"]
+    assert sorted(p.name for p in (tmp_path / "job-set-aside").iterdir()) == sorted(
+        m["trial"] for m in moved
+    )
+
+
+def test_resume_keeps_the_preserved_tasks_harbor_would_delete(tmp_path, monkeypatch):
+    job_module = pytest.importorskip("harbor.job")
+    runner = _load("run")
+    job = tmp_path / "job"
+    snapshot = job / "task-snapshots" / "one" / "task.toml"
+    snapshot.parent.mkdir(parents=True)
+    snapshot.write_text("preserved task")
+    task = {"path": str(snapshot.parent)}
+    config = {"jobs_dir": str(tmp_path), "job_name": "job", "tasks": [task]}
+
+    async def create(parsed):
+        assert snapshot.is_file()
+        shutil.rmtree(job / "task-snapshots")
+        return "opened"
+
+    monkeypatch.setattr(job_module.Job, "create", create)
+    opened = asyncio.run(runner.open_job(config, job))
+    assert opened == ("opened", config, job)
+    assert snapshot.read_text() == "preserved task"
+    assert [p.name for p in tmp_path.iterdir()] == ["job"]
+
+
+@pytest.mark.parametrize("agent", ["opencode-v2", "oracle", "nop"])
 def test_runner_uploads_only_model_jobs_after_execution(tmp_path, monkeypatch, agent):
     job_module = pytest.importorskip("harbor.job")
     runner = _load("run")
@@ -659,7 +686,7 @@ def test_runner_uploads_only_model_jobs_after_execution(tmp_path, monkeypatch, a
             }
         )
     )
-    assert calls == (["run", "upload"] if agent == "opencode" else ["run"])
+    assert calls == (["run", "upload"] if agent == "opencode-v2" else ["run"])
 
 
 @pytest.mark.parametrize(
@@ -733,14 +760,12 @@ def test_upload_failure_preserves_results_and_records_retry(
 
 @pytest.mark.parametrize("failure", ["publish", "link"])
 def test_dataset_failures_preserve_local_results(
-    completed_job, monkeypatch, hub, hub_db, failure
+    completed_job, monkeypatch, hub, held, failure
 ):
     uploader = pytest.importorskip("harbor.upload.uploader")
     runner = _load("run")
 
     class FakeUploader:
-        db = hub_db
-
         async def upload_job(self, job_dir, **kwargs):
             return SimpleNamespace(
                 job_id=JOB_ID,
@@ -753,7 +778,7 @@ def test_dataset_failures_preserve_local_results(
         raise RuntimeError("dataset association unavailable")
 
     monkeypatch.setattr(uploader, "Uploader", FakeUploader)
-    method = "publish_job_datasets" if failure == "publish" else "link_job_datasets"
+    method = "publish_job_datasets" if failure == "publish" else "confirm_job_datasets"
     monkeypatch.setattr(hub, method, unavailable)
     assert not asyncio.run(runner.upload_completed_job(completed_job))
     assert (completed_job / "passed/artifact.txt").is_file()

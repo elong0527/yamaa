@@ -71,9 +71,13 @@ VERIFIER_IMAGES = {
 }
 # What the verifier checks, recorded in every task and required by the
 # leaderboards: 3 adds changed derivation values, replayed partial credit and
-# complete job evidence; 4 isolates language images and records both runtime references.
-GRADING_PROTOCOL = "4"
-OPENCODE_VERSION = "1.18.33"
+# complete job evidence; 4 isolates language images and records both runtime
+# references; 5 runs OpenCode 2 and audits commands inside `eval` and `find -exec`.
+GRADING_PROTOCOL = "5"
+OPENCODE_VERSION = "2.6.7"
+# List prices in US dollars per million uncached input, cached input and output
+# tokens (reasoning included), for models a subscription reports as free.
+LIST_PRICES = {"opencode-go/muse-ember-1.1": (0.07, 0.002, 0.35)}
 # Build output and Harbor job directories stay outside the repository, whose
 # validators read every file in the tree.
 OUT = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "yamaa-harbor"
@@ -116,7 +120,16 @@ SETUP_HOSTS = (
     "nodejs.org",
     "registry.npmjs.org",
 )
-WEB_TOOLS_DENIED = {"webfetch": "deny", "websearch": "deny"}
+# The only tools an agent gets: `edit` also covers `write`, and
+# `external_directory` lets the others reach paths outside /app. OpenCode offers
+# many more, and a release can add one: the web, Code Mode (JavaScript with its
+# own network access), and subagents, sessions and automations, which can call
+# another model and whose calls the audited trajectory leaves out.
+TOOLS_ALLOWED = ("shell", "read", "edit", "glob", "grep", "external_directory")
+# What a model sees of them. Removing a git worktree counts as an edit; a task
+# has none.
+TOOLS_OFFERED = {"shell", "read", "edit", "write", "glob", "grep"}
+TOOLS_OFFERED |= {"opencode_worktree_remove"}
 FOREIGN_COMMANDS = {
     "r": ("python*", "pip*", "ipython*", "jupyter*", "uv", "uvx", "opensas", "sas"),
     "python": ("R", "Rscript", "r", "opensas", "sas"),
@@ -160,18 +173,59 @@ OTHER_RUNTIMES = (
 
 
 def tool_permissions(language: str | None) -> dict:
-    """Prevent common foreign-runtime calls; the independent audit remains required."""
-    permissions = dict(WEB_TOOLS_DENIED)
+    """Prevent common foreign-runtime calls; the independent audit remains required.
+
+    OpenCode checks every command of a pipeline or list, but not the text an
+    `eval` runs, so `eval` itself is denied. The denials are written twice: a
+    policy is one that nothing overrides, and as permission rules they make
+    OpenCode refuse a command it cannot take apart instead of running it. A
+    pattern ending in ` *` also matches the program without arguments.
+    """
+    denied = []
     if language is not None:
-        commands = {"*": "allow"}
         for program in (*FOREIGN_COMMANDS[language], *OTHER_RUNTIMES):
-            for prefix in (program, f"*/{program}"):
-                commands[prefix] = "deny"
-                commands[f"{prefix} *"] = "deny"
-        for install in ("pip install*", "pip3 install*", "uv pip install*", "npm *"):
-            commands[install] = "deny"
-        permissions["bash"] = commands
-    return permissions
+            denied += [("shell", f"{program} *"), ("shell", f"*/{program} *")]
+        for command in ("eval", "pip install", "pip3 install", "uv pip install"):
+            denied.append(("shell", f"{command} *"))
+    # The last rule that matches a call decides it.
+    rules = [
+        ("*", "*", "deny"),
+        *((tool, "*", "allow") for tool in TOOLS_ALLOWED),
+        *((tool, resource, "deny") for tool, resource in denied),
+    ]
+    return {
+        "permissions": [
+            {"action": action, "resource": resource, "effect": effect}
+            for action, resource, effect in rules
+        ],
+        "policies": [
+            {
+                "action": "tool.use",
+                "resource": f"{action}:{resource}",
+                "effect": effect,
+            }
+            for action, resource, effect in rules
+        ],
+    }
+
+
+def opencode_settings(permissions: dict) -> dict:
+    """OpenCode's configuration for a trial: nothing outside the task changes it."""
+    return {
+        "update": "disable",
+        "formatter": False,
+        "snapshots": False,
+        **permissions,
+    }
+
+
+# Settings OpenCode reads from its environment only: the model list, prices and
+# effort levels are the ones its pinned release ships.
+OPENCODE_ENV = {
+    "OPENCODE_DISABLE_MODELS_FETCH": "1",
+    "OPENCODE_DISABLE_AUTOUPDATE": "1",
+    "OPENCODE_DISABLE_CLAUDE_CODE": "1",
+}
 
 
 SETUP_TIMEOUT_SEC = 900.0
@@ -860,14 +914,7 @@ def job_config(
         )
     kwargs: dict = {
         "version": OPENCODE_VERSION,
-        "opencode_config": {
-            "autoupdate": False,
-            "share": "disabled",
-            "lsp": False,
-            "formatter": False,
-            "snapshot": False,
-            "permission": permissions,
-        },
+        "opencode_config": opencode_settings(permissions),
     }
     if variant:
         kwargs["variant"] = variant
@@ -885,16 +932,12 @@ def job_config(
         "verifier": {"env": {"YAMAA_REQUIRE_TRAJECTORY": "1"}},
         "agents": [
             {
-                "name": "opencode",
+                "name": "opencode-v2",
                 "model_name": model,
                 "kwargs": kwargs,
                 "env": {
                     key: "${" + key + "}",
-                    "OPENCODE_PERMISSION": json.dumps(permissions),
-                    "OPENCODE_DISABLE_MODELS_FETCH": "1",
-                    "OPENCODE_DISABLE_AUTOUPDATE": "1",
-                    "OPENCODE_DISABLE_LSP_DOWNLOAD": "1",
-                    "OPENCODE_DISABLE_CLAUDE_CODE": "1",
+                    **OPENCODE_ENV,
                 },
                 "extra_allowed_hosts": [host],
                 # Installing OpenCode is slow when many trials download at

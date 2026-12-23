@@ -71,7 +71,8 @@ packages and runs opensas oracle checks in the built image.
 
 `images verify` checks approved packages, foreign-runtime isolation and
 OpenCode permissions before and after Harbor's pinned installer. A local
-provider tests both allowed and denied calls without a model credential.
+provider tests both allowed and denied calls, and the exact set of tools the
+agent is offered, without a model credential.
 The `Harbor` workflow runs on manual dispatch.
 Its `solutions` job checks references and prompts; its `oracle` job runs the
 harness controls, image checks and real oracle/nop trials; its `advisories`
@@ -114,6 +115,28 @@ the associations, then cleans uploaded local artifacts. Log in with
 a committed tree so the stored source revision names the prompts answered.
 Restore a cleaned job with `harbor job download <job-id>`.
 
+`--variant` is the model's reasoning effort, such as `max`; OpenCode refuses
+one the model does not have. OpenCode is Harbor's `opencode-v2` agent at the
+release `build.py` pins, with the model list that release ships, so a model
+newer than the pin needs a new pin.
+
+Finish a stopped job from its directory:
+
+```bash
+uv run --project evaluations/harbor --no-sync python -m evaluations.harbor.run \
+    --resume /tmp/yamaa-harbor-model/jobs/<job>
+```
+
+Resume keeps every finished attempt, failed ones included, and runs the
+missing and cancelled ones. `--redo <ErrorType>` also repeats the attempts that
+error ended, for an outage or a provider's usage limit; name the error before
+looking at scores. Repeated attempts are kept in `<job>-set-aside`.
+
+Try new settings on a few benchmarks under another dataset name, so the
+published datasets keep every task: `--benchmarks <names> --dataset-prefix
+yamaa/yamaa-pilot`. No leaderboard ranks such a job; its upload ends with that
+error and keeps the local results.
+
 ## Release snapshots
 
 A task's version is the yamaa release that its tree prepares, which
@@ -149,7 +172,9 @@ Each track requires its own program (`result.R`, `result.py` or
 the language policy, including denied attempts, shell wrappers and bridges
 inside a program. Merely naming a runtime in text is allowed. OpenCode
 permissions provide an early guard; the independent trajectory audit
-makes the scoring decision.
+makes the scoring decision. An agent gets the shell and the file tools only:
+no subagent, second session or Code Mode, whose work the trajectory would not
+show.
 
 A passing result must match every requested dataset and reproduce it from
 a clean output directory. The verifier also reruns both the reference and
@@ -214,7 +239,8 @@ of its installation layer, can rerun its jobs. Later commits pin
 v0.7.5, and their jobs form new boards.
 
 Boards rank by mean per-task reward, then cell accuracy and cost per
-attempt. An errored trial counts as zero. A rank is a claim that a row
+attempt. A model that a subscription covers reports no charge, so its cost is
+the list price in `build.py`, reasoning tokens included. An errored trial counts as zero. A rank is a claim that a row
 scored below the first row of the rank above it, on the tasks both ran.
 Each displayed row carries its paired difference from the row above (the
 row above's mean per-task reward minus its own, over their shared tasks)

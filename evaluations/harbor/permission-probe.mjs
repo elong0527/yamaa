@@ -1,10 +1,15 @@
-// Trusted preflight infrastructure. This local provider requests one denied
-// helper call and one allowed benchmark-runtime call, without a model API.
+// Trusted preflight infrastructure. This local provider requests three denied
+// helper calls (alone, inside a pipeline, and hidden in an eval) and one allowed
+// benchmark-runtime call, without a model API. It records the tools it is offered.
+import fs from 'node:fs';
 import http from 'node:http';
 
 let count = 0;
+const foreign = `node -e "require('fs').writeFileSync('/tmp/yamaa-foreign-runtime-ran', 'bad')"`;
 const commands = [
-  `node -e "require('fs').writeFileSync('/tmp/yamaa-foreign-runtime-ran', 'bad')"`,
+  foreign,
+  `cd /tmp && echo x | ${foreign}`,
+  `eval '${foreign.replaceAll("'", `'"'"'`)}'`,
   `${process.argv[2]} --version`,
 ];
 
@@ -14,6 +19,10 @@ http.createServer(async (req, res) => {
   const body = JSON.parse(raw);
   // OpenCode also requests a session title, without tools. That request must
   // not consume a test command or look like a tool-enabled model response.
+  if (body.tools?.length) {
+    const tools = body.tools.map((tool) => tool.function.name).sort();
+    fs.writeFileSync('/logs/agent/offered-tools.json', JSON.stringify(tools));
+  }
   const command = body.tools?.length ? commands[count++] : undefined;
   const delta = command
     ? {
@@ -22,7 +31,7 @@ http.createServer(async (req, res) => {
           id: `call_${count}`,
           type: 'function',
           function: {
-            name: 'bash',
+            name: 'shell',
             arguments: JSON.stringify({
               command,
               description: 'Runtime permission probe',

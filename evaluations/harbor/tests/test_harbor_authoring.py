@@ -587,7 +587,7 @@ def test_only_writing_and_candidate_tasks_run_without_publication(tmp_path):
         author.runnable({"tasks": []})
 
 
-def test_a_writing_job_denies_web_tools_and_no_runtime(tmp_path):
+def test_a_writing_job_allows_every_runtime_and_no_other_tool(tmp_path):
     job_config = pytest.importorskip("harbor.models.job.config")
     tasks = [
         author.writing_task(DEATH, tmp_path / "tasks", "test", tier)
@@ -606,10 +606,14 @@ def test_a_writing_job_denies_web_tools_and_no_runtime(tmp_path):
         permissions=build.tool_permissions(None),
     )
     job = job_config.JobConfig.model_validate(config)
-    assert job.agents[0].kwargs["opencode_config"]["permission"] == {
-        "webfetch": "deny",
-        "websearch": "deny",
-    }
+    rules = job.agents[0].kwargs["opencode_config"]["permissions"]
+    assert rules == [
+        {"action": "*", "resource": "*", "effect": "deny"},
+        *(
+            {"action": tool, "resource": "*", "effect": "allow"}
+            for tool in build.TOOLS_ALLOWED
+        ),
+    ]
     assert all("source" not in task for task in config["tasks"])
 
 

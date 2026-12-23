@@ -7,8 +7,9 @@ here, and no test reaches the network.
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import importlib
 import re
-from types import SimpleNamespace
 
 import pytest
 
@@ -74,14 +75,14 @@ def test_a_refused_checkout_builds_and_publishes_nothing(tmp_path, monkeypatch):
 
 
 def test_a_dataset_already_frozen_is_left_as_it_is(tmp_path, monkeypatch):
-    publisher_module = pytest.importorskip("harbor.publisher.publisher")
+    pytest.importorskip("harbor")
+    api = importlib.import_module("harbor.api.client")
+    errors = importlib.import_module("harbor_client.errors")
 
-    class Registry:
-        async def resolve_dataset_version(self, org, name, ref):
-            assert (org, ref) == ("yamaa", "1.0.0")
-            if name != "done":
-                raise ValueError(f"Tag '{ref}' not found for dataset '{org}/{name}'")
-            return {}, {"id": "frozen", "revision": 9}
+    async def dataset_version(client, source, ref):
+        assert (client, ref) == ("client", "1.0.0")
+        if source != "yamaa/done":
+            raise errors.ApiError(status_code=404, body={})
 
     published = []
 
@@ -90,8 +91,9 @@ def test_a_dataset_already_frozen_is_left_as_it_is(tmp_path, monkeypatch):
         return []
 
     monkeypatch.setattr(
-        publisher_module, "Publisher", lambda: SimpleNamespace(registry_db=Registry())
+        api, "create_client", lambda *, require_auth: contextlib.nullcontext("client")
     )
+    monkeypatch.setattr(hub, "dataset_version", dataset_version)
     monkeypatch.setattr(hub, "publish_datasets", publish_datasets)
     groups = {"yamaa/done": ["old"], "yamaa/open": ["new"]}
     asyncio.run(snapshot.publish(groups, tmp_path, "1.0.0"))

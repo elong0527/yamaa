@@ -33,6 +33,7 @@ import math
 import os
 import random
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -115,6 +116,7 @@ WRAPPERS = {"sudo", "env", "time", "exec", "nohup", "command", "nice", "timeout"
 WRAPPERS |= {"xargs", "stdbuf", "builtin"}
 WRAPPER_VALUE_OPTIONS = {"-u", "-g", "-n", "-s", "-k", "-C", "-p"}
 SHELLS = {"bash", "sh", "dash", "zsh"}
+FIND_RUNS = {"-exec", "-execdir", "-ok", "-okdir"}
 HEREDOC = re.compile(r"<<(-?)\s*(['\"]?)([\w.-]+)\2")
 
 
@@ -464,6 +466,13 @@ def shell_commands(script: str) -> list[list[str]]:
             position = arguments.index("-c") + 1
             if position < len(arguments):
                 nested.extend(shell_commands(arguments[position]))
+        elif program == "eval":
+            nested.extend(shell_commands(" ".join(arguments)))
+        elif program == "find":
+            for position, word in enumerate(arguments):
+                if word in FIND_RUNS:
+                    found = shlex.join(arguments[position + 1 :])
+                    nested.extend(shell_commands(found))
     return commands + nested
 
 

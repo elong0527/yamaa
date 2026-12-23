@@ -197,6 +197,31 @@ def _task_commit(config: dict, trial: Path) -> str | None:
     return commit
 
 
+def trial_cost(model: str | None, usage: dict, trial: Path) -> float | None:
+    """What a trial cost, at list price when a subscription reports no charge.
+
+    The trajectory's steps hold the reasoning tokens, which are billed as
+    output and which Harbor's output total leaves out.
+    """
+    reported = usage.get("cost_usd")
+    price = build.LIST_PRICES.get(model or "")
+    if reported or price is None:
+        return reported
+    steps = _read_json(trial / "agent" / "trajectory.json").get("steps") or []
+    metrics = [step["metrics"] for step in steps if step.get("metrics")]
+    if not metrics:
+        return reported
+    cached = sum(m.get("cached_tokens") or 0 for m in metrics)
+    fresh = sum(m.get("prompt_tokens") or 0 for m in metrics) - cached
+    output = sum(
+        (m.get("completion_tokens") or 0)
+        + ((m.get("extra") or {}).get("reasoning_tokens") or 0)
+        for m in metrics
+    )
+    tokens = (fresh, cached, output)
+    return sum(n * rate for n, rate in zip(tokens, price, strict=True)) / 1_000_000
+
+
 def collect(job_dir: Path) -> dict:
     """The facts of one Harbor job that a leaderboard row is built from."""
     trials = []
@@ -290,7 +315,7 @@ def collect(job_dir: Path) -> dict:
                 "web_tool_calls": float(rewards.get("web_tool_calls", 0.0)),
                 "input_tokens": usage.get("n_input_tokens"),
                 "output_tokens": usage.get("n_output_tokens"),
-                "cost_usd": usage.get("cost_usd"),
+                "cost_usd": trial_cost(model, usage, path.parent),
                 "agent_seconds": _seconds(result.get("agent_execution")),
                 "error": error.get("exception_type"),
             }
