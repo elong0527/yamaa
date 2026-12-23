@@ -209,16 +209,14 @@ def trial_cost(model: str | None, usage: dict, trial: Path) -> float | None:
     if reported or price is None:
         return reported
     steps = _read_json(trial / "agent" / "trajectory.json").get("steps") or []
-    metrics = [s.get("metrics") for s in steps if s.get("source") == "agent"]
-    if not metrics or not all(metrics):
-        return reported
+    metrics = [s.get("metrics") or {} for s in steps if s.get("source") == "agent"]
+    counts = [(m.get("prompt_tokens"), m.get("completion_tokens")) for m in metrics]
+    if not counts or any(None in count for count in counts):
+        return None
     cached = sum(m.get("cached_tokens") or 0 for m in metrics)
-    fresh = sum(m.get("prompt_tokens") or 0 for m in metrics) - cached
-    output = sum(
-        (m.get("completion_tokens") or 0)
-        + ((m.get("extra") or {}).get("reasoning_tokens") or 0)
-        for m in metrics
-    )
+    fresh = sum(prompt for prompt, _ in counts) - cached
+    output = sum(completion for _, completion in counts)
+    output += sum((m.get("extra") or {}).get("reasoning_tokens") or 0 for m in metrics)
     tokens = (fresh, cached, output)
     return sum(n * rate for n, rate in zip(tokens, price, strict=True)) / 1_000_000
 

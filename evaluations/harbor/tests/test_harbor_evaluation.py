@@ -676,7 +676,10 @@ def test_a_trial_a_subscription_covers_costs_its_list_price(tmp_path):
                 "extra": {"reasoning_tokens": 900_000},
             },
         },
-        {"source": "agent", "metrics": {"prompt_tokens": 1_000_000}},
+        {
+            "source": "agent",
+            "metrics": {"prompt_tokens": 1_000_000, "completion_tokens": 0},
+        },
     ]
     (tmp_path / "agent").mkdir()
     (tmp_path / "agent/trajectory.json").write_text(json.dumps({"steps": steps}))
@@ -687,9 +690,11 @@ def test_a_trial_a_subscription_covers_costs_its_list_price(tmp_path):
     assert leaderboard.trial_cost(model, {"cost_usd": 0.02}, tmp_path) == 0.02
     assert leaderboard.trial_cost("acme/model-1", {"cost_usd": None}, tmp_path) is None
     assert leaderboard.trial_cost(model, {}, tmp_path / "no-trajectory") is None
+    # The subscription's zero charge is not the cost of a trial whose usage is
+    # incomplete.
     steps.append({"source": "agent", "message": "a step without usage"})
     (tmp_path / "agent/trajectory.json").write_text(json.dumps({"steps": steps}))
-    assert leaderboard.trial_cost(model, {"cost_usd": None}, tmp_path) is None
+    assert leaderboard.trial_cost(model, {"cost_usd": 0}, tmp_path) is None
 
 
 def test_collect_reads_a_harbor_job(tmp_path):
