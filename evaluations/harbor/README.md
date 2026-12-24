@@ -280,4 +280,6 @@ and rows before running them. Export compares only the jobs it is given,
 so give it every job of the board; a job the evaluation run publishes
 instead rewrites the ranks and paired differences of every row on its Hub
 board. Preserve a published board's population,
-source commit and runtime contract when adding compatible rows.
+source commit and runtime contract when adding compatible rows. A checkout
+ranks only jobs of its own grading protocol, so add a row to a board of an
+earlier protocol from a checkout of that board's source commit.
