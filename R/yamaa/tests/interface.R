@@ -15,6 +15,12 @@ source(file.path(host_fixture_root, "assert.R"), local = TRUE)
 truth <- read_host_fixture(host_fixture_root, "interface")
 fields <- c("accepted", "requested_version", "supported_version", "reason", "missing_features")
 
+# R finds the engine's routines by registered symbol only, which R CMD check
+# asks of a package from R 4.7 and extendr turns off as it registers them.
+expect_identical(
+  tryCatch(.Call("wrap__core_version", PACKAGE = "yamaa"), error = function(error) "refused"),
+  "refused", "a native routine is not found by its name as text")
+
 handshake <- function(request) yamaa:::.reply(yamaa:::.native_interface_handshake(request))
 version <- handshake(list())$supported_version
 
