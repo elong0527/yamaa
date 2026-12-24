@@ -183,8 +183,11 @@ identifiers, ages, measurements and complete dates. `measurements.json`
 adds benchmark-specific numeric measurements and exact text substitutions.
 Substitutions cycle through their declared replacements, including empty
 units; categorical codes and counts are not measurements. Partial dates
-remain unchanged. These checks exercise supported counterfactuals and do not
-prove generalization to every input.
+remain unchanged, and so does a completed date stored beside one
+(`CMSTDTC_IMP` beside `CMSTDTC`). A subject the full prompt names keeps its
+records and its identifier, since a rule of the prompt depends on it. These
+checks exercise supported counterfactuals and do not prove generalization to
+every input.
 
 Reruns execute as an unprivileged user with no access to expected files or
 references. Only the program and the original inputs stay in `/app`, R
@@ -277,4 +280,6 @@ and rows before running them. Export compares only the jobs it is given,
 so give it every job of the board; a job the evaluation run publishes
 instead rewrites the ranks and paired differences of every row on its Hub
 board. Preserve a published board's population,
-source commit and runtime contract when adding compatible rows.
+source commit and runtime contract when adding compatible rows. A checkout
+ranks only jobs of its own grading protocol, so add a row to a board of an
+earlier protocol from a checkout of that board's source commit.

@@ -43,7 +43,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from evaluations.harbor import scaffold
+from evaluations.harbor import grade, scaffold
 from evaluations.harbor.brief import brief
 from tools.benchmark import directories, load_metadata
 from tools.packaging import release_identity
@@ -72,8 +72,9 @@ VERIFIER_IMAGES = {
 # What the verifier checks, recorded in every task and required by the
 # leaderboards: 3 adds changed derivation values, replayed partial credit and
 # complete job evidence; 4 isolates language images and records both runtime
-# references; 5 runs OpenCode 2 and audits commands inside `eval` and `find -exec`.
-GRADING_PROTOCOL = "5"
+# references; 5 runs OpenCode 2 and audits commands inside `eval` and `find -exec`;
+# 6 keeps the subjects a prompt names, and a completed date with its partial one.
+GRADING_PROTOCOL = "6"
 OPENCODE_VERSION = "2.6.7"
 # List prices in US dollars per million uncached input, cached input and output
 # tokens (reasoning included), for models a subscription reports as free.
@@ -323,6 +324,20 @@ def _output_contract(benchmark: Path, spec: dict) -> dict:
     return {"file": name, "columns": columns, "keys": keys, "types": types}
 
 
+def named_subjects(benchmark: Path) -> list[str]:
+    """The input subjects the full prompt names, because a rule of theirs does.
+
+    The reruns on changed inputs leave them alone. Every tier shares the list,
+    so its tasks are graded on the same inputs.
+    """
+    prompt = PROMPTS / benchmark.name / "full.md"
+    if not prompt.is_file():
+        return []
+    said = set(re.findall(r"[\w.-]*\w", prompt.read_text(encoding="utf-8")))
+    _, subjects = grade._input_subjects(benchmark / "input")
+    return [s for s in subjects if not s.isdecimal() and s in said]
+
+
 def contract_for(benchmark: Path, language: str) -> dict:
     """Outputs, columns, keys and column types, checked against the golden."""
     if language not in LANGUAGES:
@@ -339,6 +354,7 @@ def contract_for(benchmark: Path, language: str) -> dict:
         # Outputs keyed by subject are rechecked on inputs whose subject
         # identifiers and supported derivation inputs are changed at runtime.
         "challenge_required": any("USUBJID" in o["columns"] for o in outputs),
+        "named_subjects": named_subjects(benchmark),
     }
 
 

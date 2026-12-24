@@ -26,7 +26,7 @@ assessor (`INDEPENDENT ASSESSOR`) assessment leave none.
 - `ADTF` is `D` when the day of `ADT` was completed and `M` when the
   month and day were; empty for a fully collected date.
 - `ADY` is the study day of the assessment, counting the treatment
-  start as day one.
+  start as day one with no day zero, so the day before it is day `-1`.
 - `AVALC` is the collected response: complete response (`CR`),
   partial response (`PR`), stable disease (`SD`), neither complete
   response nor progressive disease (`NON-CR/NON-PD`), progressive

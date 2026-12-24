@@ -15,9 +15,9 @@ date is the 15th of that month; a full recorded start date stands as
 recorded. NACTDT is the earlier of the subject's earliest qualifying
 medication start date and earliest qualifying procedure start date.
 NACTDT has no value when no qualifying record counts for the subject.
-NACTDY is the study day of NACTDT counted from TRTSDT, and has no value
-when NACTDT has no value. NACTFL is "Y" when NACTDT has a value and has
-no value otherwise.
+NACTDY is the study day of NACTDT counted from TRTSDT as day 1, with no
+day 0, and has no value when NACTDT has no value. NACTFL is "Y" when
+NACTDT has a value and has no value otherwise.
 
 Read the source datasets from /app/input and save the completed dataset as
 /app/output/adsl.csv.

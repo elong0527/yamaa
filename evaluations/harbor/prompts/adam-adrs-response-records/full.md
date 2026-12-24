@@ -24,9 +24,10 @@ ANL01FL
 - A completed date counts exactly as a collected one in every
   comparison, so the study day and the per-date flag never depend on how
   much of the date was collected.
-- ADY is the study day of the assessment, counting the treatment start
-  as day one, so an assessment dated exactly on the treatment start
-  lands on study day one.
+- ADY is the study day of the assessment, counting the treatment start as
+  day one, so an assessment dated exactly on the treatment start lands on
+  study day one. There is no day 0: an assessment on the day before the
+  treatment start lands on study day -1.
 - AVALC is the collected response, one of "CR", "PR", "SD",
   "NON-CR/NON-PD", "PD", or "NE".
 - The codes stand for complete response ("CR"), partial response

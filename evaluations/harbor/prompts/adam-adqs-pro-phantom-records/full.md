@@ -36,10 +36,11 @@ FATTOT record at a visit where neither item was collected.
 - PROEX1FL, PROEX2FL and PROSCMFL have no value where they are not "Y".
 
 A visit is planned after an event when its VISITDY is later than the event's
-day, both counted from RANDDT as day 1, with EOTDT the end of treatment and
-DTHDT the death. No visit is planned after an event with no date, and a visit
-planned on the event's day is still expected. Items collected at a visit
-planned after the end of treatment are reported with their responses.
+day, both counted from RANDDT as day 1 with no day 0, with EOTDT the end of
+treatment and DTHDT the death. No visit is planned after an event with no
+date, and a visit planned on the event's day is still expected. Items
+collected at a visit planned after the end of treatment are reported with
+their responses.
 
 Read the source datasets from /app/input and save the completed dataset as
 /app/output/adqs.csv.

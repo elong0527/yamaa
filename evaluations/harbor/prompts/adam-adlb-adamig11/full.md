@@ -7,7 +7,8 @@ STUDYID, USUBJID, PARAMCD, PARAM, ADT, TRT01A, ADY, AVAL, ABLFL, BASE, CHG
 Use ADaMIG 1.1.
 PARAM is "Alanine Aminotransferase (U/L)".
 ADT is the date part of the collection date and time, LBDTC.
-ADY is relative to the subject's first treatment date in ADSL.
+ADY is the study day of ADT, counted from the subject's first treatment date in
+ADSL as day 1, with no day 0: the day before it is day -1.
 ABLFL is "Y" on the latest record with a result on or before the subject's
 first treatment date, for the same study, subject, and parameter, and has no
 value on every other record.

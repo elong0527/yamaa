@@ -57,7 +57,9 @@ and the language is fixed by the task's system prompt (`system-r.md`,
 `result.py` or `result.sas`), so the same benchmark prompt must work
 unchanged for each language. The prompt plus the input files must be enough
 to reproduce every golden cell. The grader also reruns the script from a
-clean state and grades what it writes.
+clean state and grades what it writes, then reruns it with subjects removed
+and with identifiers, dates and measurements changed. A subject the prompt
+names is never removed or renamed.
 
 ## 3. Structure
 
@@ -189,8 +191,10 @@ Before committing, review the prompt as the agent would read it:
    choice a CDISC programmer could reasonably make another way, such as
    how STUDYID and USUBJID come from the ODM study OID and subject key
    (as given, or joined with a hyphen). Leave out what the standard
-   already fixes, such as the study day rule (day 1 is the reference
-   date, no day 0): a reader who knows CDISC applies it unprompted.
+   already fixes and a reader who knows CDISC applies unprompted, with one
+   exception: wherever the output derives a study day (`--DY`, `ADY`), say
+   which date is day 1 and that there is no day 0. The inputs may hold no
+   date before the reference date, but the grader's changed inputs can.
 8. **Let solvers try it.** Solvers that see only the full prompt and the
    inputs, with only the packages the track's system prompt
    (`evaluations/harbor/system-*.md`) lists, write the R, Python and
