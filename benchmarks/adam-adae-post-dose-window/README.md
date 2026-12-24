@@ -19,8 +19,8 @@ onset (`AESTDTC`, a date with or without a time of day), plus one exposure
   start is inside, one exactly 24 hours later is outside. An onset
   recorded as a date alone is inside when some moment of that day falls
   in the 24 hours: the day of the dose start, or the next day unless the
-  dose started at midnight. An onset before the first dose and a missing
-  onset stay empty.
+  dose started at midnight. Any other onset, before the first dose or
+  outside the 24 hours of every dose, and a missing onset stay empty.
 - `DOSENUM` is the number of the dose whose 24 hours hold the onset,
   counting the subject's doses 1, 2, 3 in order of start; empty when
   `DOSE24FL` is empty. When two doses start less than 24 hours apart and

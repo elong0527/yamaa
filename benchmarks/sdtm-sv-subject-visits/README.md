@@ -31,9 +31,8 @@ flow with plausible ODM naming, not records from a real study.
 - `SVENDTC` is the end date of the visit, the latest form date; a visit
   whose forms were collected on different days spans them.
 - `SVSTDY` is the study day of the visit start, counted from the
-  subject's RFSTDTC.
-- `SVENDY` is the study day of the visit end, counted from the subject's
-  RFSTDTC.
+  subject's RFSTDTC as day 1, with no day zero.
+- `SVENDY` is the study day of the visit end, counted the same way.
 - `TAETORD` is the planned order of the element within the arm; it stays
   empty for unscheduled visits.
 - `EPOCH` is the epoch carried on the study event, e.g. TREATMENT.

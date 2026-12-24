@@ -22,10 +22,11 @@ is the subject's first dosing date when EPOCH is "SCREENING", the
 subject's last dosing date when EPOCH is "TREATMENT", and the subject's
 end of study participation date in DM for any other epoch or when EPOCH
 has no value. SESTDY is the study day of SESTDTC counted from the
-subject's reference start date in DM, and has no value when either date
-has no value. SEENDY is the study day of SEENDTC counted the same way,
-and has no value when either date has no value. SEUPDES has no value on
-every record.
+subject's reference start date in DM as day 1, with no day 0: the day
+before it is day -1. SESTDY has no value when either date has no value.
+SEENDY is the study day of SEENDTC counted the same way, and has no
+value when either date has no value. SEUPDES has no value on every
+record.
 
 Read the source datasets from /app/input and save the completed dataset as
 /app/output/se.csv.

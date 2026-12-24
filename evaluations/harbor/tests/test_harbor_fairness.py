@@ -7,12 +7,14 @@ import json
 import shutil
 import sys
 import tarfile
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
 
 import yaml
 from evaluations.harbor.tests.test_harbor_evaluation import (
+    ROOT,
     _board,
     _fake_job,
     _golden,
@@ -467,6 +469,97 @@ def test_date_challenges_preserve_authored_precision_and_timezone(
         assert path.read_bytes() == before
     else:
         assert changes == [{"file": "vs.csv", "columns": {"VSDTC": 1}}]
+
+
+def test_a_completed_date_stays_with_the_partial_date_it_completes(tmp_path):
+    # The seam is the date shift itself: one shift of one day for every case.
+    import random
+
+    cases = [
+        ("a complete date moves with its copy", "2025-04-15", "2025-04-15", 1, 1),
+        ("a month completed to a day", "2025-04", "2025-04-15", 0, 0),
+        ("a year completed to a day", "2025", "2025-01-01", 0, 0),
+        ("no collected date to stay with", "", "2025-04-15", 0, 1),
+    ]
+    for number, (label, collected, completed, moved, moved_copy) in enumerate(cases):
+        folder = tmp_path / str(number)
+        folder.mkdir()
+        (folder / "cm.csv").write_text(
+            f"USUBJID,CMSTDTC,CMSTDTC_IMP\nSUBJ1,{collected},{completed}\n"
+        )
+        randomizer = random.Random(0)
+        shift = random.Random(0).randint(1, 7)
+        grade._perturb_values(folder, randomizer)
+        _, [row] = grade.read_rows(folder / "cm.csv")
+
+        def later(value: str, moves: int) -> str:
+            if not moves:
+                return value
+            return (date.fromisoformat(value) + timedelta(days=shift)).isoformat()
+
+        assert row == {
+            "USUBJID": "SUBJ1",
+            "CMSTDTC": later(collected, moved),
+            "CMSTDTC_IMP": later(completed, moved_copy),
+        }, label
+
+
+def test_reading_a_completed_date_or_completing_it_scores_the_same(tmp_path):
+    # The prompt states the completion and the inputs also store its result, so
+    # a program may use either; the reference completes the date itself.
+    benchmark = "adam-adsl-new-therapy"
+    reference = (build.SOLUTIONS / benchmark / "result.py").read_text()
+    stored = reference.replace('row.get("CMSTDTC", "")', 'row.get("CMSTDTC_IMP", "")')
+    assert stored != reference
+    result = _held_out_case(
+        tmp_path,
+        "reference",
+        "reference",
+        benchmark,
+        challenge_required=True,
+        submitted_script=stored,
+    )
+    assert result["challenge"]["checked"] and result["passed"], result["challenge"]
+
+
+def test_the_reruns_keep_the_subjects_a_prompt_names(tmp_path):
+    # The prompt corrects two events by subject, so a program may stop when it
+    # cannot find them.
+    benchmark = "adam-adae-severity-override"
+    named = ["CATH-01-001", "CATH-01-003"]
+    assert (
+        build.contract_for(ROOT / "benchmarks" / benchmark, "python")["named_subjects"]
+        == named
+    )
+    guard = f"""import csv
+with open("/app/input/ae.csv", newline="") as handle:
+    present = {{row["USUBJID"] for row in csv.DictReader(handle)}}
+if not present.issuperset({named!r}):
+    raise SystemExit("a corrected event is not in AE")
+"""
+    reference = (build.SOLUTIONS / benchmark / "result.py").read_text()
+    result = _held_out_case(
+        tmp_path,
+        "reference",
+        "reference",
+        benchmark,
+        challenge_required=True,
+        submitted_script=guard + reference,
+    )
+    assert result["held_out"]["dropped"] == ["CATH-01-002"]
+    assert result["held_out"]["checked"] and result["challenge"]["checked"]
+    assert result["passed"], (result["held_out"], result["challenge"])
+
+
+def test_a_renamed_subject_never_takes_an_id_the_prompt_names(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "dm.csv").write_text("USUBJID\nS-001\nS-002\n")
+    # An offset of zero steps every padded id by one, S-001 onto S-002.
+    with pytest.raises(RuntimeError, match="renamed subject 'S-002'"):
+        grade._rename_subjects(
+            source, tmp_path / "renamed", 0, "-x", {"named_subjects": ["S-002"]}
+        )
 
 
 @pytest.mark.parametrize("line_ending", ["\n", "\r\n"])

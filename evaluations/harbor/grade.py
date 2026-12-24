@@ -65,6 +65,8 @@ HOLDOUT_SUBJECT = "USUBJID"
 HOLDOUT_INPUT_SUBJECTS = ("USUBJID", "SubjectKey", "SUBJID", "PATNUM", "Subject")
 HOLDOUT_EVERY = 3
 CHALLENGE_SEED = 20261001
+# Collected date text that stops before a complete day.
+PARTIAL_DATE = re.compile(r"\d{4}(?!-\d{2}-\d{2})")
 _DECLARED_INPUT_CHANGES: (
     dict[str, tuple[frozenset[str], dict[str, dict[str, list[str]]]]] | None
 ) = None
@@ -720,6 +722,12 @@ def _same_subject(value: str, drop: set[str]) -> bool:
     )
 
 
+def _named(value: object, contract: dict) -> bool:
+    """Whether the prompt names this subject, so a rule there depends on it."""
+    named = set(contract.get("named_subjects", ()))
+    return value not in (None, "") and _same_subject(str(value), named)
+
+
 def _csv_line_ending(path: Path) -> str:
     """Keep the authored line ending when rewriting a CSV input."""
     with path.open("rb") as handle:
@@ -835,6 +843,11 @@ def held_out_rerun(
         return skip("the inputs carry no subject id")
     if len(subjects) < 2:
         return skip("fewer than two subjects")
+    # A rule the prompt writes for a named subject has nothing to apply to once
+    # that subject is gone, so a program that checks it would rightly stop.
+    subjects = [s for s in subjects if not _named(s, contract)]
+    if not subjects:
+        return skip("the prompt names every subject")
     drop, restricted = None, {}
     if all(HOLDOUT_SUBJECT in o["columns"] for o in contract["outputs"]):
         drop, restricted = _drop_set(contract, expected_dir, subjects)
@@ -946,8 +959,15 @@ def _renamed_subject(
     return text + suffix
 
 
-def _rename_subjects(source: Path, target: Path, offset: int, suffix: str) -> bool:
-    """Change subject ids, keeping zero-padded widths and numeric parquet types."""
+def _rename_subjects(
+    source: Path, target: Path, offset: int, suffix: str, contract: dict | None = None
+) -> bool:
+    """Change subject ids, keeping zero-padded widths and numeric parquet types.
+
+    A subject the contract's prompt names keeps its id: the prompt still says
+    the old one, so a renamed subject would no longer be the one it means.
+    """
+    contract = contract or {}
     shutil.copytree(source, target)
     tables = {
         path: [c for c in HOLDOUT_INPUT_SUBJECTS if c in _columns(path)]
@@ -984,6 +1004,15 @@ def _rename_subjects(source: Path, target: Path, offset: int, suffix: str) -> bo
         else:
             # The one-character padded domain contains only "0".
             padded_offsets[width] = (0, domain)
+
+    def rename(value: object) -> object:
+        if _named(value, contract):
+            return value
+        renamed = _renamed_subject(value, offset, suffix, padded_offsets)
+        if _named(renamed, contract):
+            raise RuntimeError(f"renamed subject {renamed!r} is one the prompt names")
+        return renamed
+
     changed = False
     for path, columns in tables.items():
         if not columns:
@@ -998,12 +1027,7 @@ def _rename_subjects(source: Path, target: Path, offset: int, suffix: str) -> bo
                 )
                 writer.writeheader()
                 writer.writerows(
-                    {
-                        k: _renamed_subject(v, offset, suffix, padded_offsets)
-                        if k in columns
-                        else v
-                        for k, v in row.items()
-                    }
+                    {k: rename(v) if k in columns else v for k, v in row.items()}
                     for row in rows
                 )
         else:
@@ -1011,10 +1035,7 @@ def _rename_subjects(source: Path, target: Path, offset: int, suffix: str) -> bo
             table = parquet.read_table(path)
             for column in columns:
                 field = table.schema.field(column)
-                values = [
-                    _renamed_subject(v, offset, suffix, padded_offsets)
-                    for v in table[column].to_pylist()
-                ]
+                values = [rename(v) for v in table[column].to_pylist()]
                 table = table.set_column(
                     table.schema.get_field_index(column),
                     field,
@@ -1090,6 +1111,12 @@ def _declared_input_changes() -> dict[
     return _DECLARED_INPUT_CHANGES
 
 
+def _completes_partial(row: dict, column: str) -> bool:
+    """Whether `<name>_IMP` completes a partial date that `<name>` collected."""
+    collected = row.get(column[:-4]) if column.upper().endswith("_IMP") else None
+    return isinstance(collected, str) and bool(PARTIAL_DATE.match(collected))
+
+
 def _perturb_values(
     input_dir: Path, randomizer: random.Random, benchmark: str | None = None
 ) -> list[dict]:
@@ -1098,7 +1125,9 @@ def _perturb_values(
     One date shift is shared by every table, preserving chronology and joins
     among complete dates. Partial dates, separate year/month/day items and
     interval strings stay intact, so their alignment with complete dates can
-    change. Identifiers, missing values and categorical codes stay intact.
+    change. A completed date stored beside its partial one stays with it, or the
+    inputs would disagree on one date. Identifiers, missing values and
+    categorical codes stay intact.
     The reference computes the answers; changes are recorded for replay.
 
     A benchmark may declare extra measurement columns and exact text
@@ -1254,6 +1283,9 @@ def _perturb_values(
             updated = {}
             for column in columns:
                 before = row[column]
+                if _completes_partial(row, column):
+                    updated[column] = before
+                    continue
                 after = change(column, before, kinds.get(column))
                 if column in kinds:
                     after = arrow.scalar(after, type=kinds[column]).as_py()
@@ -1336,7 +1368,11 @@ def challenge_rerun(
             result["seed"] = seed
             result["identifier_offset"], result["identifier_suffix"] = offset, suffix
             if not _rename_subjects(
-                work / "original-input", work / "renamed-input", offset, suffix
+                work / "original-input",
+                work / "renamed-input",
+                offset,
+                suffix,
+                contract,
             ):
                 raise RuntimeError(
                     "required challenges have no subject identifiers to rename"

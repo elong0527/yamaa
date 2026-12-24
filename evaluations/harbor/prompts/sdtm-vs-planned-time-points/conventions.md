@@ -13,7 +13,8 @@ schedule order. VSELTM is in ISO 8601 duration form: "-PT15M", "PT30M", "PT1H",
 or "PT4H". VSTPTREF is "FIRST DOSE". VSTESTCD is "PULSE", "SYSBP", or "DIABP".
 VSSTRESC has no decimal point for a whole number.
 VSDY is the study day of the collection datetime, counted from the subject's
-reference start date in DM, or has no value.
+reference start date in DM as day 1, with no day 0 (the day before it is day
+-1), or has no value.
 
 Read the source datasets from /app/input and save the completed dataset as
 /app/output/vs.csv.

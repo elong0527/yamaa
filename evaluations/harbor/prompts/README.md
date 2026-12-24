@@ -53,8 +53,9 @@ stay verbatim; part 3 keeps only:
   <18`, `M for Male`, `"Subject refused" gives UNKNOWN`), and a catch-all
   or sentinel code as one of the values, without the condition that
   gives it (`SEX is M for Male, F for Female, or U`).
-- **Counting.** How a duration or an age counts (`counting both days`,
-  a February 29 birthday), and a fixed constant such as a target day.
+- **Counting.** How a duration, an age or a study day counts (`counting
+  both days`, a February 29 birthday, `as day 1, with no day 0`), and a
+  fixed constant such as a target day.
 - **Named references.** A named method or dictionary version the values
   follow (the Mosteller value, MedDRA version 26.1), without its formula.
 - **Precision.** The rounding of a value, or that it is not rounded.

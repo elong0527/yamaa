@@ -180,6 +180,27 @@ def test_every_prompt_tier_keeps_to_the_recipe(benchmark, tier):
     assert check.unsaid_problems(text, _check_data(benchmark)["unsaid"]) == []
 
 
+def test_every_derived_study_day_says_there_is_no_day_zero():
+    # The grader's changed inputs can move a date before the reference date
+    # even where the inputs hold none, so the prompts state the rule
+    # (evaluations/harbor/prompts/recipe.md, section 5, item 7).
+    derives = {
+        name
+        for name in PROMPTED
+        for path in (ROOT / "benchmarks" / name).glob("spec*.yaml")
+        if re.search(r"^\s*study_day:", path.read_text(encoding="utf-8"), re.MULTILINE)
+    }
+    assert derives, "no benchmark derives a study day"
+    silent = [
+        f"{name}/{tier}"
+        for name in sorted(derives)
+        for tier in ("full.md", "conventions.md")
+        if "no day 0"
+        not in " ".join((build.PROMPTS / name / tier).read_text("utf-8").split())
+    ]
+    assert silent == []
+
+
 @pytest.mark.parametrize("benchmark", PILOTS)
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_the_golden_scores_one(tmp_path, benchmark, language):

@@ -12,10 +12,11 @@ item record.
 
 **Variables:**
 
-- `VISITNUM` is the visit number: `1` screening, `2` baseline, `3`
-  day 21; each unscheduled visit is numbered after the baseline visit
-  per occurrence (`2.01`, `2.02`), so repeated unscheduled visits stay
-  distinct. `VISIT` is the matching visit name.
+- `VISITNUM` is the visit number: `1` screening, `2` baseline, `3` day
+  21; each occurrence of a form at the unscheduled event is a visit of
+  its own, numbered after the baseline visit (`2.01`, `2.02`), so
+  repeated unscheduled visits stay distinct. `VISIT` is the matching
+  visit name.
 - `LBTESTCD` is the short test code for the collected item:
   `VITD25OH`, `IL13`, or `CAMPPRO`.
 - `LBTEST` is the full test name for that code: `25-Hydroxyvitamin
