@@ -238,7 +238,14 @@ reference start date. The reference date is day 1 and there is no day zero: a
 date on or after the reference counts forward from 1, and an earlier date
 counts back from -1. A missing date or reference yields a missing result.
 
-Evidence: `sdtm-vs-study-day`, `schema-birth-date`, `adam-adsl-randomization`.
+Evidence: `sdtm-vs-study-day`, `schema-birth-date`, `adam-adsl-randomization`, `rust/crates/yamaa-core/tests/scalar_declarative_temporal.rs::study_day_has_no_zero_and_epoch_counts_use_complete_civil_dates`.
+
+A `diff` in `day` from `reference` to `source` is not a study day. Under
+`right` it gives 0 on the reference date. Under `both` it equals `study_day`
+on and after the reference date, but is one less on every earlier date, whose
+reversed range counts both endpoints ([TIME-5](#time-5)): against the
+reference `2025-03-10`, `2025-03-09` is study day -1, while the count under
+`both` is -2.
 
 ## Collected dates and times
 
