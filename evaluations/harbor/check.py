@@ -92,7 +92,9 @@ def procedure_problems(text: str) -> list[str]:
 
 
 def recipe_problems(text: str) -> list[str]:
-    problems = [f"names the harness: {m.group(0)!r}" for m in UNSAID.finditer(text)]
+    # A quoted value is data the output holds, such as "Trial Blinding Schema".
+    wording = re.sub(r'"[^"]*"', '""', text)
+    problems = [f"names the harness: {m.group(0)!r}" for m in UNSAID.finditer(wording)]
     problems += procedure_problems(text)
     problems += [
         f"line {number} is wider than {WIDTH} columns"

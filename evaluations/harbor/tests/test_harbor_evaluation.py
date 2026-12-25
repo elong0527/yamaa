@@ -180,6 +180,15 @@ def test_every_prompt_tier_keeps_to_the_recipe(benchmark, tier):
     assert check.unsaid_problems(text, _check_data(benchmark)["unsaid"]) == []
 
 
+def test_a_quoted_value_may_hold_a_word_the_wording_may_not():
+    # The check reads the wording, so a prompt can state the CDISC name
+    # "Trial Blinding Schema" even where a line breaks inside it.
+    assert check.recipe_problems('TSPARM is "Trial Blinding\nSchema".') == []
+    assert check.recipe_problems('Follow the schema for "TBLIND".') == [
+        "names the harness: 'schema'"
+    ]
+
+
 def test_every_derived_study_day_says_there_is_no_day_zero():
     # The grader's changed inputs can move a date before the reference date
     # even where the inputs hold none, so the prompts state the rule
