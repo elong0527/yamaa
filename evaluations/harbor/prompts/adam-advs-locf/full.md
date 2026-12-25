@@ -9,6 +9,9 @@ USUBJID, ASEQ, PARAMCD, PARAM, AVISITN, AVAL, DTYPE
 PARAM is "Systolic Blood Pressure (mmHg)" for PARAMCD SYSBP and "Diastolic
 Blood Pressure (mmHg)" for PARAMCD DIABP.
 
+VS holds one record for each visit planned for a subject and parameter, with
+or without a collected value. A visit it does not hold gets no record.
+
 Every collected record is kept: AVAL is its collected value, and has no
 value when nothing was collected, and DTYPE has no value. A visit with no
 collected value also gets an LOCF record, with DTYPE "LOCF", whose AVAL is

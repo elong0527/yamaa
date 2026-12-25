@@ -15,8 +15,8 @@ Randomized"; Randomized "Yes" has TSVAL "Y" and TSVALCD "C49488".
 For planned enrollment, TSSEQ is 4, TSPARMCD is "PLANSUB", and TSPARM is
 "Planned Number of Subjects"; TSVAL is PlannedSubjects as integer text with no
 decimal point.
-For blinding, TSSEQ is 5, TSPARMCD is "TBLIND", and TSPARM is its CDISC
-parameter name; Blinding "Double-blind" has TSVAL "DOUBLE BLIND" and TSVALCD
+For blinding, TSSEQ is 5, TSPARMCD is "TBLIND", and TSPARM is "Trial Blinding
+Schema"; Blinding "Double-blind" has TSVAL "DOUBLE BLIND" and TSVALCD
 "C15228".
 For the sponsor, TSSEQ is 6, TSPARMCD is "SPONSOR", and TSPARM is "Clinical
 Study Sponsor"; TSVAL is Sponsor, TSVALCD is SponsorDUNS, and TSVCDREF is

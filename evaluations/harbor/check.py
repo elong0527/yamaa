@@ -28,6 +28,8 @@ UNSAID = re.compile(
     r"|derivations?)\b|\bR0\d\d\b|\bREQ-\d+",
     re.IGNORECASE,
 )
+# The one CDISC name that holds such a word: the TSPARM of TBLIND.
+CDISC_NAME = re.compile(r'"Trial\s+Blinding\s+Schema"')
 # Wording that tells the agent how to compute rather than what a value is.
 # Literal values are set aside first (`_prose`), so a "FILTER" label is not
 # wording, and a join that names both inputs, `Join AE to DM on USUBJID`,
@@ -92,7 +94,8 @@ def procedure_problems(text: str) -> list[str]:
 
 
 def recipe_problems(text: str) -> list[str]:
-    problems = [f"names the harness: {m.group(0)!r}" for m in UNSAID.finditer(text)]
+    wording = CDISC_NAME.sub('""', text)
+    problems = [f"names the harness: {m.group(0)!r}" for m in UNSAID.finditer(wording)]
     problems += procedure_problems(text)
     problems += [
         f"line {number} is wider than {WIDTH} columns"
