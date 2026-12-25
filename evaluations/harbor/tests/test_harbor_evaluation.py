@@ -726,6 +726,16 @@ def test_a_trial_a_subscription_covers_costs_its_list_price(tmp_path):
     assert leaderboard.trial_cost(model, {"cost_usd": 0.02}, tmp_path) == 0.02
     assert leaderboard.trial_cost("acme/model-1", {"cost_usd": None}, tmp_path) is None
     assert leaderboard.trial_cost(model, {}, tmp_path / "no-trajectory") is None
+    # An answer cut off by a dropped connection reports no usage, and the agent
+    # asks again; without that second answer the cost stays unknown.
+    cut_off = {"source": "agent", "message": "", "reasoning_content": "Checking"}
+    for case, answers, expected in (
+        ("asked again", [*steps[:2], cut_off, *steps[2:]], cost),
+        ("never answered", [*steps, cut_off], None),
+    ):
+        (tmp_path / "agent/trajectory.json").write_text(json.dumps({"steps": answers}))
+        found = leaderboard.trial_cost(model, {"cost_usd": 0}, tmp_path)
+        assert found == (expected and pytest.approx(expected)), case
     # The subscription's zero charge is not the cost of a trial whose usage is
     # incomplete.
     steps.append({"source": "agent", "message": "a step without usage"})
