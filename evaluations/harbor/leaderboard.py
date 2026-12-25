@@ -197,19 +197,28 @@ def _task_commit(config: dict, trial: Path) -> str | None:
     return commit
 
 
+def _cut_off(step: dict) -> bool:
+    """Whether the connection dropped before the model said or did anything."""
+    return not any(step.get(key) for key in ("metrics", "message", "tool_calls"))
+
+
 def trial_cost(model: str | None, usage: dict, trial: Path) -> float | None:
     """What a trial cost, at list price when a subscription reports no charge.
 
     The trajectory's steps hold the reasoning tokens, which are billed as
-    output and which Harbor's output total leaves out. A trial with a model
-    step whose usage is missing has no known cost.
+    output and which Harbor's output total leaves out. The provider reports no
+    usage for an answer cut off by a dropped connection, so once the agent has
+    asked again the cost, like the token totals, leaves that answer out. A trial
+    with any other model step whose usage is missing has no known cost.
     """
     reported = usage.get("cost_usd")
     price = build.LIST_PRICES.get(model or "")
     if reported or price is None:
         return reported
     steps = _read_json(trial / "agent" / "trajectory.json").get("steps") or []
-    metrics = [s.get("metrics") or {} for s in steps if s.get("source") == "agent"]
+    answers = [s for s in steps if s.get("source") == "agent"]
+    answers = [s for s in answers[:-1] if not _cut_off(s)] + answers[-1:]
+    metrics = [s.get("metrics") or {} for s in answers]
     counts = [(m.get("prompt_tokens"), m.get("completion_tokens")) for m in metrics]
     if not counts or any(None in count for count in counts):
         return None

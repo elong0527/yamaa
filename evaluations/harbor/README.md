@@ -243,7 +243,10 @@ v0.7.5, and their jobs form new boards.
 
 Boards rank by mean per-task reward, then cell accuracy and cost per
 attempt. A model that a subscription covers reports no charge, so its cost is
-the list price in `build.py`, reasoning tokens included. An errored trial counts as zero. A rank is a claim that a row
+the list price in `build.py`, reasoning tokens included. When the connection
+drops in the middle of an answer and the agent asks again, the provider
+reports no tokens for the part it cut off, so the token and cost totals leave
+that part out. An errored trial counts as zero. A rank is a claim that a row
 scored below the first row of the rank above it, on the tasks both ran.
 Each displayed row carries its paired difference from the row above (the
 row above's mean per-task reward minus its own, over their shared tasks)
