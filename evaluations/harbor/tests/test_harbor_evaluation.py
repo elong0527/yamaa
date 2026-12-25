@@ -180,12 +180,18 @@ def test_every_prompt_tier_keeps_to_the_recipe(benchmark, tier):
     assert check.unsaid_problems(text, _check_data(benchmark)["unsaid"]) == []
 
 
-def test_a_quoted_value_may_hold_a_word_the_wording_may_not():
-    # The check reads the wording, so a prompt can state the CDISC name
-    # "Trial Blinding Schema" even where a line breaks inside it.
+def test_a_prompt_may_state_the_cdisc_name_that_holds_a_refused_word():
+    # A line may break inside the name; no other quoted text is exempt.
     assert check.recipe_problems('TSPARM is "Trial Blinding\nSchema".') == []
-    assert check.recipe_problems('Follow the schema for "TBLIND".') == [
-        "names the harness: 'schema'"
+    for text, word in (
+        ('Follow the schema for "TBLIND".', "schema"),
+        ('TSPARM is "Blinding Schema".', "Schema"),
+        ('Value is "A\nFollow the schema for "B".', "schema"),
+    ):
+        assert check.recipe_problems(text) == [f"names the harness: {word!r}"], text
+    assert check.recipe_problems('Use "spec.yaml".') == [
+        "names the harness: 'spec'",
+        "names the harness: 'yaml'",
     ]
 
 

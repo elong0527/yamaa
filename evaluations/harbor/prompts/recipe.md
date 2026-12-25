@@ -138,8 +138,7 @@ Do not:
 
 - mention yamaa, YAML, specifications, rule IDs, or operation names, or use
   the words *handler*, *verification*, *derivation*, or *schema* (*derive*
-  as a verb is fine, and so is a quoted value that holds one of them, such
-  as "Trial Blinding Schema");
+  as a verb is fine, and so is the CDISC name "Trial Blinding Schema");
 - give an algorithm, pseudo-code, join, or code;
 - describe pass-through columns or ask for them to be carried or copied:
   the column list already asks for them;
