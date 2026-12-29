@@ -1199,6 +1199,11 @@ OTHER_LANGUAGE_CALLS = {
         "python3() { :; }; X=1 command unset python3; python3 x.py",
         "python3() { :; }; builtin eval 'unset python3'; python3 x.py",
         "python3() { :; } && eval 'unset python3'; python3 x.py",
+        "python3() { :; }; if true; then unset -f python3; fi; python3 x.py",
+        "python3() { :; }; for i in 1; do eval 'unset python3'; done; python3 x.py",
+        "python3() { :; }; if unset python3; then :; fi; python3 x.py",
+        "false && { if :; then { :; }; fi; python3() { :; }; }; python3 x.py",
+        "if { false; }; then :; python3() { :; }; fi; python3 x.py",
         "python3() { unset -f python3; }; python3; python3 x.py",
         "function check { python3 x.py; }; check",
         # Neither does one that may not have been defined.

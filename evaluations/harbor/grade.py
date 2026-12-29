@@ -132,6 +132,7 @@ SUBSHELL_SEPARATORS = {"|", "|&", "&"}
 COMPOUND_STARTS = {"if", "while", "until", "for", "select", "case"}
 COMPOUND_ENDS = {"fi", "done", "esac"}
 COMPOUND_PARTS = {"then", "do", "else", "elif", "!", "time"}
+COMPOUND_PREFIXES = COMPOUND_PARTS | {"if", "while", "until"}
 HEREDOC = re.compile(r"<<(-?)\s*(['\"]?)([\w.-]+)\2")
 
 
@@ -448,14 +449,20 @@ def shell_commands(script: str, functions: set[str] | None = None) -> list[list[
 
     def open_blocks() -> None:
         """Take a `function name` and each opening `{` off the command."""
-        nonlocal words
-        while words[:1] == ["{"] or (words[:1] == ["function"] and words[1:]):
-            if words[0] == "function":
-                define(words[1])
-                words = words[2:]
+        nonlocal words, conditions
+        while True:
+            start = _compound_prefix(words)
+            rest = words[start:]
+            if rest[:1] != ["{"] and not (rest[:1] == ["function"] and rest[1:]):
+                return
+            conditions += len(COMPOUND_STARTS.intersection(words[:start]))
+            if rest[0] == "function":
+                define(rest[1])
+                rest = rest[2:]
             else:
                 open_block(blocks, own=False)
-                words = words[1:]
+                rest = rest[1:]
+            words = ["then", *rest] if start else rest
 
     def end_command(separator: str = "") -> None:
         nonlocal words, functions, conditions, closed
@@ -492,7 +499,7 @@ def shell_commands(script: str, functions: set[str] | None = None) -> list[list[
             conditions += 1
         elif keyword in COMPOUND_ENDS:
             conditions = max(0, conditions - 1)
-        program, arguments = _program(command)
+        program, arguments = _program(command[_compound_prefix(command) :])
         if program == "unset" and "-v" not in arguments:
             forget(set(arguments))
         if command[0] in functions:
@@ -505,8 +512,10 @@ def shell_commands(script: str, functions: set[str] | None = None) -> list[list[
                 and separator not in SUBSHELL_SEPARATORS
             )
             after = set(functions)
-            nested.extend(shell_commands(" ".join(arguments), after))
+            evaluated = shell_commands(" ".join(arguments), after)
             forget(functions - after)
+            if _compound_prefix(command) == 0:
+                nested.extend(evaluated)
             if certain:
                 functions.update(after)
 
@@ -609,6 +618,14 @@ def shell_commands(script: str, functions: set[str] | None = None) -> list[list[
             for found in _find_actions(arguments):
                 nested.extend(shell_commands(shlex.join(found)))
     return commands + nested
+
+
+def _compound_prefix(words: list[str]) -> int:
+    """How many words such as `then` or `if` stand before a command."""
+    count = 0
+    while words[count : count + 1] and words[count] in COMPOUND_PREFIXES:
+        count += 1
+    return count
 
 
 def _find_actions(arguments: list[str]) -> list[list[str]]:
