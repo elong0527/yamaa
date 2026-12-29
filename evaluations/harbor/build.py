@@ -73,8 +73,10 @@ VERIFIER_IMAGES = {
 # leaderboards: 3 adds changed derivation values, replayed partial credit and
 # complete job evidence; 4 isolates language images and records both runtime
 # references; 5 runs OpenCode 2 and audits commands inside `eval` and `find -exec`;
-# 6 keeps the subjects a prompt names, and a completed date with its partial one.
-GRADING_PROTOCOL = "6"
+# 6 keeps the subjects a prompt names, and a completed date with its partial one;
+# 7 keeps the length of a renamed subject, matches numbers within 1e-5, and tells
+# a variable or shell function from the program or command that shares its name.
+GRADING_PROTOCOL = "7"
 OPENCODE_VERSION = "2.6.7"
 # List prices in US dollars per million uncached input, cached input and output
 # tokens (reasoning included), for models a subscription reports as free.

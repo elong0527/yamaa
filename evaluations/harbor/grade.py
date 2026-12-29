@@ -55,6 +55,10 @@ from pathlib import Path
 NULL_TOKENS = frozenset({"", "NA", "NaN", "nan", ".", "NULL", "None"})
 WEB_TOOLS = frozenset({"webfetch", "websearch", "web_fetch", "web_search"})
 RELATIVE_TOLERANCE = 1e-9
+# Programs print different numbers of digits for one answer, so numbers this
+# close are the same, whether a column holds them as numbers or as text.
+NUMBER_TOLERANCE = 1e-5
+DECIMAL_TEXT = re.compile(r"-?(?:0|[1-9][0-9]*)\.[0-9]+")
 MAX_REPORTED = 200
 RERUN_TIMEOUT_SEC = 300.0
 # The held-out rerun drops every third subject from the inputs, by the first
@@ -109,7 +113,9 @@ OTHER_LANGUAGE_IN_SCRIPT = {
     "opensas": re.compile(
         r"\bproc\s+(?:python|lua)\b|\b(?:call\s+)?system\s*\("
         r"|\b(?:systask\s+command|filename\s+\w+\s+pipe)\b"
-        r"|(?:^|;)\s*x\b(?!\s*(?:=|\+|\[|\{))|%sysexec\b",
+        # A variable or an array may be named `x`: `x = 1`, `x + 1`, `x(n) = 1`.
+        r"|(?:^|;)\s*x\b(?!\s*(?:\((?:[^();]|\([^();]*\))*\)\s*[=+]|=|\+|\[|\{))"
+        r"|%sysexec\b",
         re.IGNORECASE,
     ),
 }
@@ -119,6 +125,14 @@ WRAPPERS |= {"xargs", "stdbuf", "builtin"}
 WRAPPER_VALUE_OPTIONS = {"-u", "-g", "-n", "-s", "-k", "-C", "-p"}
 SHELLS = {"bash", "sh", "dash", "zsh"}
 FIND_RUNS = {"-exec", "-execdir", "-ok", "-okdir"}
+FUNCTION_PARENTHESES = re.compile(r"\([ \t]*\)")
+# What joins a command to one that decides whether, or in which shell, it runs.
+CONDITIONAL_SEPARATORS = {"&&", "||", "|", "|&"}
+SUBSHELL_SEPARATORS = {"|", "|&", "&"}
+COMPOUND_STARTS = {"if", "while", "until", "for", "select", "case"}
+COMPOUND_ENDS = {"fi", "done", "esac"}
+COMPOUND_PARTS = {"then", "do", "else", "elif", "!", "time"}
+COMPOUND_PREFIXES = COMPOUND_PARTS | {"if", "while", "until"}
 HEREDOC = re.compile(r"<<(-?)\s*(['\"]?)([\w.-]+)\2")
 
 
@@ -176,9 +190,24 @@ def normalize(value: str, kind: str) -> object:
 
 def same(expected: object, actual: object) -> bool:
     if isinstance(expected, float) and isinstance(actual, float):
-        scale = max(1.0, abs(expected), abs(actual))
-        return abs(expected - actual) <= RELATIVE_TOLERANCE * scale
+        scale = max(abs(expected), abs(actual))
+        return abs(expected - actual) <= max(
+            NUMBER_TOLERANCE, RELATIVE_TOLERANCE * scale
+        )
+    if isinstance(expected, str) and isinstance(actual, str):
+        return expected == actual or _same_decimal(expected, actual)
     return expected == actual
+
+
+def _same_decimal(expected: str, actual: str) -> bool:
+    """Whether two texts are decimals of one number, such as "5.10" and "5.1".
+
+    A whole number in text may be a code, so it stays exact: "701" is not
+    "701.0" and "007" is not "7".
+    """
+    if not all(DECIMAL_TEXT.fullmatch(text) for text in (expected, actual)):
+        return False
+    return abs(Decimal(expected) - Decimal(actual)) <= Decimal(str(NUMBER_TOLERANCE))
 
 
 def read_rows(path: Path) -> tuple[list[str], list[dict[str, str]]]:
@@ -363,15 +392,31 @@ def _matching(text: str, start: int, opening: str, closing: str) -> int:
     return i
 
 
-def shell_commands(script: str) -> list[list[str]]:
+def shell_commands(script: str, functions: set[str] | None = None) -> list[list[str]]:
     """The simple commands of a shell script, each as its words.
 
     Quotes keep their contents in one word, so a separator or a program name
     inside them is text. A comment and a heredoc body are not commands.
     `$(...)` and backticks are commands of their own, and so is the script a
-    shell runs with `-c`.
+    shell runs with `-c`. A function the script has defined by then is the
+    script's own, so neither its definition nor a call by its bare name is a
+    command; `command name` and `/usr/bin/name` still run the program. A
+    subshell, a pipeline, a substitution or a function's body sees the
+    functions around it and keeps its own, and a definition that a condition or
+    a loop may skip does not count outside its own block.
     """
+    functions = set() if functions is None else functions
+    # The functions and conditions around each open `(` and `{`, and what is left
+    # of the functions if it ran in a pipeline, or its whole list with `&`.
+    outer: list[tuple[set[str], int, set[str], set[str]]] = []
+    blocks: list[tuple[set[str], int, set[str], set[str]]] = []
+    closed: set[str] | None = None
+    before_list: set[str] = set(functions)
+    before_definition: set[str] | None = None
+    conditions = 0
+    joined_by = ""
     commands: list[list[str]] = []
+    nested: list[list[str]] = []
     words: list[str] = []
     word: list[str] = []
     in_word = False
@@ -385,12 +430,94 @@ def shell_commands(script: str) -> list[list[str]]:
             words.append("".join(word))
         word, in_word = [], False
 
-    def end_command() -> None:
-        nonlocal words
+    def define(name: str) -> None:
+        nonlocal before_definition
+        before_definition = set(functions)
+        if not conditions and joined_by not in CONDITIONAL_SEPARATORS:
+            functions.add(name)
+
+    def open_block(around: list, own: bool) -> None:
+        """Enter a `(` or `{`, with functions of its own in a subshell, in a
+        function's body and in a block that may not run."""
+        nonlocal functions, conditions, joined_by, before_definition, before_list
+        before = set(functions) if before_definition is None else before_definition
+        around.append((functions, conditions, before, before_list))
+        may_not_run = conditions or joined_by in CONDITIONAL_SEPARATORS
+        if own or may_not_run or before_definition is not None:
+            functions, conditions = set(functions), 0
+        joined_by, before_definition, before_list = "", None, set(functions)
+
+    def open_blocks() -> None:
+        """Take a `function name` and each opening `{` off the command."""
+        nonlocal words, conditions
+        while True:
+            start = _compound_prefix(words)
+            rest = words[start:]
+            if rest[:1] != ["{"] and not (rest[:1] == ["function"] and rest[1:]):
+                return
+            conditions += len(COMPOUND_STARTS.intersection(words[:start]))
+            if rest[0] == "function":
+                define(rest[1])
+                rest = rest[2:]
+            else:
+                open_block(blocks, own=False)
+                rest = rest[1:]
+            words = ["then", *rest] if start else rest
+
+    def end_command(separator: str = "") -> None:
+        nonlocal words, functions, conditions, closed
+        nonlocal joined_by, before_definition, before_list
         end_word()
-        if words:
-            commands.append(words)
-        words = []
+        open_blocks()
+        command, words = words, []
+        if command:
+            before_definition = None
+            if command[0] == "}" and blocks:
+                functions, conditions, closed, before_list = blocks.pop()
+            else:
+                add_command(command, separator)
+        if closed is not None and separator in SUBSHELL_SEPARATORS:
+            functions.intersection_update(closed)
+        if separator == "&":
+            functions.intersection_update(before_list)
+        if separator:
+            closed = None
+        if command or separator != "\n":
+            joined_by = separator
+            if separator in (";", "&", "\n") and not conditions:
+                before_list = set(functions)
+
+    def forget(names: set[str]) -> None:
+        """Drop removed functions here and in the shell around each block."""
+        for known in (functions, *(around[0] for around in blocks)):
+            known.difference_update(names)
+
+    def add_command(command: list[str], separator: str) -> None:
+        nonlocal conditions
+        keyword = next((word for word in command if word not in COMPOUND_PARTS), "")
+        if keyword in COMPOUND_STARTS:
+            conditions += 1
+        elif keyword in COMPOUND_ENDS:
+            conditions = max(0, conditions - 1)
+        program, arguments = _program(command[_compound_prefix(command) :])
+        if program == "unset" and "-v" not in arguments:
+            forget(set(arguments))
+        if command[0] in functions:
+            return
+        commands.append(command)
+        if program == "eval":
+            certain = (
+                not conditions
+                and joined_by not in CONDITIONAL_SEPARATORS
+                and separator not in SUBSHELL_SEPARATORS
+            )
+            after = set(functions)
+            evaluated = shell_commands(" ".join(arguments), after)
+            forget(functions - after)
+            if _compound_prefix(command) == 0:
+                nested.extend(evaluated)
+            if certain:
+                functions.update(after)
 
     while i < len(script):
         char = script[i]
@@ -409,13 +536,13 @@ def shell_commands(script: str) -> list[list[str]]:
             continue
         if script.startswith("$(", i) and not script.startswith("$((", i):
             end = _matching(script, i + 2, "(", ")")
-            commands.extend(shell_commands(script[i + 2 : end - 1]))
+            commands.extend(shell_commands(script[i + 2 : end - 1], set(functions)))
             in_word, i = True, end
             continue
         if char == "`":
             end = script.find("`", i + 1)
             end = len(script) if end < 0 else end
-            commands.extend(shell_commands(script[i + 1 : end]))
+            commands.extend(shell_commands(script[i + 1 : end], set(functions)))
             in_word, i = True, end + 1
             continue
         if quote == '"':
@@ -440,7 +567,7 @@ def shell_commands(script: str) -> list[list[str]]:
             i = heredoc.end()
             continue
         if char == "\n":
-            end_command()
+            end_command("\n")
             i += 1
             for strip_tabs, delimiter in heredocs:
                 while i < len(script):
@@ -452,8 +579,28 @@ def shell_commands(script: str) -> list[list[str]]:
                         break
             heredocs = []
             continue
+        definition = FUNCTION_PARENTHESES.match(script, i) if char == "(" else None
+        if definition:
+            end_word()
+            open_blocks()
+            if len(words) == 1:
+                define(words[0])
+                words = []
+            if before_definition is not None and not words:
+                i = definition.end()
+                continue
         if char in ";&|()":
-            end_command()
+            pair = script[i : i + 2]
+            separator = pair if pair in ("&&", "||", "|&") else char
+            if char == "&" and (script[i - 1 : i] in ("<", ">") or pair == "&>"):
+                separator = ""  # a redirection such as `2>&1`
+            end_command(separator)
+            if char == "(":
+                open_block(outer, own=True)
+            elif char == ")" and outer and not conditions:  # not a `case` pattern
+                functions, conditions, closed, before_list = outer.pop()
+            i += len(separator) or 1
+            continue
         elif char in "<> \t\r":
             end_word()
         else:
@@ -461,19 +608,24 @@ def shell_commands(script: str) -> list[list[str]]:
             in_word = True
         i += 1
     end_command()
-    nested = []
     for command in commands:
         program, arguments = _program(command)
         if program in SHELLS and "-c" in arguments:
             position = arguments.index("-c") + 1
             if position < len(arguments):
                 nested.extend(shell_commands(arguments[position]))
-        elif program == "eval":
-            nested.extend(shell_commands(" ".join(arguments)))
         elif program == "find":
             for found in _find_actions(arguments):
                 nested.extend(shell_commands(shlex.join(found)))
     return commands + nested
+
+
+def _compound_prefix(words: list[str]) -> int:
+    """How many words such as `then` or `if` stand before a command."""
+    count = 0
+    while words[count : count + 1] and words[count] in COMPOUND_PREFIXES:
+        count += 1
+    return count
 
 
 def _find_actions(arguments: list[str]) -> list[list[str]]:
@@ -930,42 +1082,77 @@ def held_out_rerun(
         shutil.rmtree(work, ignore_errors=True)
 
 
-def _subject_number(value: object) -> str | None:
+def _counter(value: object) -> tuple[str, str, str]:
+    """An id split around its counter, the part that tells subjects apart: the
+    digits it ends in, or its last letter when it ends in none."""
     text = str(value)
-    tail = text.rpartition("-")[2]
-    return tail if re.fullmatch(r"[0-9]+", tail) else None
+    found = re.search(r"([0-9]+|[A-Za-z])[^0-9A-Za-z]*$", text)
+    if found is None:
+        raise RuntimeError(f"subject {text!r} has no digit or letter to change")
+    return text[: found.start(1)], found[1], text[found.end(1) :]
 
 
-def _renamed_subject(
-    value: object,
-    offset: int,
-    suffix: str,
-    padded_offsets: dict[int, tuple[int, int]] | None = None,
-) -> object:
+def _counter_domain(counter: str) -> range:
+    """Every counter of this one's length and kind: the letters of its case, or
+    the numbers of as many digits, zero-padded when it is."""
+    if counter.isalpha():
+        first = ord("A" if counter.isupper() else "a")
+        return range(first, first + 26)
+    low = 10 ** (len(counter) - 1)
+    if low == 1:
+        return range(10)
+    return range(low) if counter.startswith("0") else range(low, 10 * low)
+
+
+def _size(numbers: range) -> int:
+    """`len`, which refuses a range past the largest C integer."""
+    return max(0, numbers.stop - numbers.start)
+
+
+def _renamed_subject(value: object, steps: dict[range, int]) -> object:
+    """An id of the same length and type, its counter moved by its domain's step."""
     if value in (None, ""):
         return value
-    if isinstance(value, int):
-        return value + offset
-    text = str(value)
-    number = _subject_number(value)
-    if number is not None:
-        width = len(number)
-        if number.startswith("0") and padded_offsets and width in padded_offsets:
-            step, domain = padded_offsets[width]
-            renamed = str((int(number) + step) % domain).zfill(width)
-        else:
-            renamed = str(int(number) + offset)
-        return text[:-width] + renamed
-    return text + suffix
+    before, counter, after = _counter(value)
+    domain = _counter_domain(counter)
+    letter = counter.isalpha()
+    position = (ord(counter) if letter else int(counter)) - domain.start
+    moved = domain[(position + steps[domain]) % _size(domain)]
+    changed = chr(moved) if letter else str(moved).zfill(len(counter))
+    return type(value)(before + changed + after)
+
+
+def _counter_step(domain: range, values: set, offset: int, contract: dict) -> int:
+    """How far to move one domain's counters: past every id the inputs hold if
+    there is room, else keeping their order, else around the whole domain."""
+    counters = [_counter(value)[1] for value in values]
+    used = [ord(c) if c.isalpha() else int(c) for c in counters]
+    up, down = domain[-1] - max(used), min(used) - domain[0]
+    span = max(used) - min(used)
+    for choices in (
+        range(span + 1, up + 1),
+        range(-down, -span),
+        range(1, up + 1),
+        range(-down, 0),
+        range(1, _size(domain)),
+    ):
+        for attempt in range(min(_size(choices), 1000)):
+            step = choices[(offset + attempt) % _size(choices)]
+            renamed = (_renamed_subject(value, {domain: step}) for value in values)
+            if not any(_named(value, contract) for value in renamed):
+                return step
+    raise RuntimeError("every renamed subject would be one the prompt names")
 
 
 def _rename_subjects(
-    source: Path, target: Path, offset: int, suffix: str, contract: dict | None = None
+    source: Path, target: Path, offset: int, contract: dict | None = None
 ) -> bool:
-    """Change subject ids, keeping zero-padded widths and numeric parquet types.
+    """Change subject ids, each to one of its own length and type.
 
-    A subject the contract's prompt names keeps its id: the prompt still says
-    the old one, so a renamed subject would no longer be the one it means.
+    A program may size a text column for the ids it was given, so a longer id
+    would test that size and not the derivation. A subject the contract's
+    prompt names keeps its id: the prompt still says the old one, so a renamed
+    subject would no longer be the one it means.
     """
     contract = contract or {}
     shutil.copytree(source, target)
@@ -974,44 +1161,29 @@ def _rename_subjects(
         for path in sorted(target.rglob("*"))
         if path.is_file()
     }
-    maxima: dict[int, int] = {}
+    domains: dict[range, set] = {}
     for path, columns in tables.items():
         if not columns:
             continue
         if path.suffix == ".csv":
             _, rows = read_rows(path)
-            values = (row[c] for row in rows for c in columns)
+            values = {row[c] for row in rows for c in columns}
         else:
             _, parquet, _ = _parquet()
             table = parquet.read_table(path, columns=columns)
-            values = (v for c in columns for v in table[c].to_pylist())
+            values = {v for c in columns for v in table[c].to_pylist()}
         for value in values:
-            number = _subject_number(value)
-            if isinstance(value, str) and number and number.startswith("0"):
-                width = len(number)
-                maxima[width] = max(maxima.get(width, 0), int(number))
-    padded_offsets = {}
-    for width, maximum in maxima.items():
-        domain = 10 ** (width - 1)
-        room = domain - 1 - maximum
-        if room > 0:
-            # Prefer an order-preserving shift within the padded domain.
-            padded_offsets[width] = (1 + offset % room, domain)
-        elif domain > 1:
-            # When the largest padded value leaves no room, rotate the domain
-            # to preserve width, leading zeros, distinctness and joins.
-            padded_offsets[width] = (1 + offset % (domain - 1), domain)
-        else:
-            # The one-character padded domain contains only "0".
-            padded_offsets[width] = (0, domain)
+            if value not in (None, "") and not _named(value, contract):
+                domains.setdefault(_counter_domain(_counter(value)[1]), set()).add(
+                    value
+                )
+    steps = {
+        domain: _counter_step(domain, values, offset, contract)
+        for domain, values in domains.items()
+    }
 
     def rename(value: object) -> object:
-        if _named(value, contract):
-            return value
-        renamed = _renamed_subject(value, offset, suffix, padded_offsets)
-        if _named(renamed, contract):
-            raise RuntimeError(f"renamed subject {renamed!r} is one the prompt names")
-        return renamed
+        return value if _named(value, contract) else _renamed_subject(value, steps)
 
     changed = False
     for path, columns in tables.items():
@@ -1364,14 +1536,14 @@ def challenge_rerun(
             seed = contract.get("challenge_seed", CHALLENGE_SEED)
             randomizer = random.Random(f"{seed}:{contract['benchmark']}")
             offset = randomizer.randrange(1000000, 9000000)
-            suffix = f"-evaluation-{randomizer.randrange(10000000, 99999999)}"
-            result["seed"] = seed
-            result["identifier_offset"], result["identifier_suffix"] = offset, suffix
+            # Protocol 6 drew a second number here. Drawing it still gives each
+            # benchmark the same changed measurements and dates.
+            randomizer.randrange(10000000, 99999999)
+            result["seed"], result["identifier_offset"] = seed, offset
             if not _rename_subjects(
                 work / "original-input",
                 work / "renamed-input",
                 offset,
-                suffix,
                 contract,
             ):
                 raise RuntimeError(

@@ -555,11 +555,105 @@ def test_a_renamed_subject_never_takes_an_id_the_prompt_names(tmp_path):
     source = tmp_path / "source"
     source.mkdir()
     (source / "dm.csv").write_text("USUBJID\nS-001\nS-002\n")
-    # An offset of zero steps every padded id by one, S-001 onto S-002.
-    with pytest.raises(RuntimeError, match="renamed subject 'S-002'"):
+    # An offset of zero would step S-001 onto S-002, the nearest free id.
+    grade._rename_subjects(
+        source, tmp_path / "renamed", 0, {"named_subjects": ["S-002"]}
+    )
+    assert (tmp_path / "renamed/dm.csv").read_text() == "USUBJID\nS-003\nS-002\n"
+
+
+def test_a_rename_that_can_only_reach_named_subjects_is_an_error(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "dm.csv").write_text("USUBJID\nS-0\n")
+    named = [f"S-{number}" for number in range(1, 10)]
+    with pytest.raises(RuntimeError, match="one the prompt names"):
         grade._rename_subjects(
-            source, tmp_path / "renamed", 0, "-x", {"named_subjects": ["S-002"]}
+            source, tmp_path / "renamed", 0, {"named_subjects": named}
         )
+
+
+@pytest.mark.parametrize(
+    "subjects",
+    [
+        ["YAMAA-01-101", "YAMAA-01-102", "YAMAA-01-201"],
+        ["CATH-UCSD-0001", "CATH-MCGILL-0003"],
+        ["SAD-01-S01", "SAD-01-S02", "SAD-01-S06"],
+        ["S1", "S2", "S3", "S4", "S5"],
+        ["CONTROL", "PAPER01"],
+        ["VAX01-1001", "VAX01-1002"],
+        ["CATH-01", "CATH-02"],
+        ["P7-998", "P7-999"],
+        ["7", "8", "9"],
+        ["S-10000000000000000000", "S-10000000000000000007"],
+    ],
+)
+@pytest.mark.parametrize("offset", [0, 4123456, 8999999])
+def test_a_renamed_subject_keeps_its_length_and_order(tmp_path, subjects, offset):
+    # A program that sizes USUBJID for the ids it was given is not wrong.
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "dm.csv").write_text("USUBJID\n" + "\n".join(subjects) + "\n")
+    grade._rename_subjects(source, tmp_path / "renamed", offset)
+    _, rows = grade.read_rows(tmp_path / "renamed/dm.csv")
+    renamed = [row["USUBJID"] for row in rows]
+    assert [len(value) for value in renamed] == [len(value) for value in subjects]
+    assert all(new != old for new, old in zip(renamed, subjects, strict=True))
+    assert len(set(renamed)) == len(subjects)
+    order = sorted(range(len(subjects)), key=subjects.__getitem__)
+    assert sorted(range(len(renamed)), key=renamed.__getitem__) == order
+
+
+@pytest.mark.parametrize(
+    "subjects", [["S-101", "S-206"], ["S-0001", "S-0009"], ["S-997", "S-999"]]
+)
+def test_renamed_subjects_are_new_ids_where_the_length_has_room(tmp_path, subjects):
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "dm.csv").write_text("USUBJID\n" + "\n".join(subjects) + "\n")
+    for offset in range(1000000, 1000050):
+        target = tmp_path / str(offset)
+        grade._rename_subjects(source, target, offset)
+        _, rows = grade.read_rows(target / "dm.csv")
+        assert not {row["USUBJID"] for row in rows} & set(subjects)
+
+
+def test_a_subject_with_no_digit_or_letter_is_an_error(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "dm.csv").write_text("USUBJID\n\u00b2\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="no digit or letter"):
+        grade._rename_subjects(source, tmp_path / "renamed", 1)
+
+
+@pytest.mark.parametrize(
+    ("kind", "expected", "actual", "match"),
+    [
+        ("str", "37.5477777778", "37.54777778", True),
+        ("str", "80.1724513975", "80.1724514", True),
+        ("str", "37.5477777778", "37.5478", False),
+        ("str", "36.6", "36.60000000000001", True),
+        ("str", "-0.1234567", "-0.12345", True),
+        ("str", "-0.1234567", "-0.12344", False),
+        ("str", "123.6", "123.60", True),
+        ("str", "701", "701.0", False),
+        ("str", "7", "007", False),
+        ("str", "1", "1.0", False),
+        ("str", "YAMAA-01-101", "YAMAA-01-102", False),
+        ("str", "1.2.3456789", "1.2.3456788", False),
+        ("float", "1.6669999999999732", "1.667", True),
+        ("float", "79.37866475", "79.378674", True),
+        ("float", "79.37866475", "79.37868", False),
+        ("float", "0", "0.00002", False),
+        ("float", "123456789.12", "123456789.13", True),
+        ("int", "3", "3.000001", False),
+    ],
+)
+def test_numbers_match_within_the_tolerance_as_numbers_or_decimal_text(
+    kind, expected, actual, match
+):
+    values = grade.normalize(expected, kind), grade.normalize(actual, kind)
+    assert grade.same(*values) is match
 
 
 @pytest.mark.parametrize("line_ending", ["\n", "\r\n"])
@@ -574,19 +668,17 @@ def test_subject_rewrites_preserve_padded_shape_and_line_endings(tmp_path, line_
         "STUDY-SITE-0002,0002,2024-12-28T09:15",
         "STUDY-SITE-003,003,2024-12-29T10:00",
         "STUDY-SITE-00004,00004,2024-12-30T10:00",
-        "STUDY-SITE-\u00b2,\u00b2,2024-12-30T10:00",
     ]
     (source / "dm.csv").write_bytes((line_ending.join(rows) + line_ending).encode())
     renamed = tmp_path / "renamed"
-    assert grade._rename_subjects(source, renamed, 4123456, "-evaluation")
+    assert grade._rename_subjects(source, renamed, 4123456)
     _, changed = grade.read_rows(renamed / "dm.csv")
-    for before, after in zip(rows[1:4], changed[:3]):
+    for before, after in zip(rows[1:], changed, strict=True):
         original = before.split(",")[1]
         assert len(after["SUBJID"]) == len(original)
         assert after["SUBJID"].startswith("0")
         assert after["USUBJID"] == "STUDY-SITE-" + after["SUBJID"]
     assert int(changed[1]["SUBJID"]) - int(changed[0]["SUBJID"]) == 1
-    assert changed[-1]["SUBJID"] == "\u00b2-evaluation"
     grade._perturb_values(renamed, random.Random(1))
     assert (
         (renamed / "dm.csv")
@@ -616,13 +708,15 @@ def test_padded_offsets_are_shared_across_tables_and_parquet(tmp_path):
         source / "subjects.parquet",
     )
     target = tmp_path / "target"
-    grade._rename_subjects(source, target, 4123456, "-evaluation")
+    grade._rename_subjects(source, target, 4123456)
     _, rows = grade.read_rows(target / "dm.csv")
     assert rows[0]["USUBJID"] == "S-0002"
     assert rows[0]["SUBJID"] == "0002"
     table = parquet.read_table(target / "subjects.parquet")
     assert table["SubjectKey"].to_pylist() == ["S-0002", "S-0999"]
-    assert table["PATNUM"].to_pylist() == [4123457, 4124454]
+    # A numeric id keeps its type and its number of digits.
+    assert [len(str(v)) for v in table["PATNUM"].to_pylist()] == [1, 3]
+    assert not {1, 998} & set(table["PATNUM"].to_pylist())
 
 
 def test_full_padded_domain_rotates_without_losing_shape_or_joins(tmp_path):
@@ -633,13 +727,14 @@ def test_full_padded_domain_rotates_without_losing_shape_or_joins(tmp_path):
     )
     (source / "vs.csv").write_text("USUBJID,VSORRES\nS-099,70\nS-000,80\n")
     target = tmp_path / "target"
-    grade._rename_subjects(source, target, 4123456, "-evaluation")
+    grade._rename_subjects(source, target, 4123456)
     _, rows = grade.read_rows(target / "dm.csv")
     identifiers = [r["SUBJID"] for r in rows[:3]]
     assert len(set(identifiers)) == 3
     assert all(len(value) == 3 and value.startswith("0") for value in identifiers)
     assert identifiers[2] < identifiers[0]  # The full domain wraps at its limit.
-    assert rows[-1]["SUBJID"] == "0" and rows[-1]["USUBJID"] == "ZERO-0"
+    assert rows[-1]["SUBJID"] in set("123456789")
+    assert rows[-1]["USUBJID"] == "ZERO-" + rows[-1]["SUBJID"]
     _, vs = grade.read_rows(target / "vs.csv")
     assert vs[0]["USUBJID"] == rows[2]["USUBJID"]
     assert vs[1]["USUBJID"] == rows[0]["USUBJID"]
@@ -648,7 +743,7 @@ def test_full_padded_domain_rotates_without_losing_shape_or_joins(tmp_path):
 def test_site_parse_reference_still_exercises_four_digit_subjects(tmp_path):
     benchmark = build.BENCHMARKS / "adam-adsl-site-parse"
     app = tmp_path / "app"
-    grade._rename_subjects(benchmark / "input", app / "input", 6473686, "-evaluation")
+    grade._rename_subjects(benchmark / "input", app / "input", 6473686)
     (app / "output").mkdir()
     reference = tmp_path / "reference.py"
     reference.write_text(
