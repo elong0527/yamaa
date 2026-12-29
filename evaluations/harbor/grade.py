@@ -480,6 +480,11 @@ def shell_commands(script: str, functions: set[str] | None = None) -> list[list[
             if separator in (";", "&", "\n") and not conditions:
                 before_list = set(functions)
 
+    def forget(names: set[str]) -> None:
+        """Drop removed functions here and in the shell around each block."""
+        for known in (functions, *(around[0] for around in blocks)):
+            known.difference_update(names)
+
     def add_command(command: list[str], separator: str) -> None:
         nonlocal conditions
         keyword = next((word for word in command if word not in COMPOUND_PARTS), "")
@@ -487,21 +492,23 @@ def shell_commands(script: str, functions: set[str] | None = None) -> list[list[
             conditions += 1
         elif keyword in COMPOUND_ENDS:
             conditions = max(0, conditions - 1)
-        if command[0] == "unset" and "-v" not in command:
-            for known in (functions, *(around[0] for around in blocks)):
-                known.difference_update(command[1:])
+        program, arguments = _program(command)
+        if program == "unset" and "-v" not in arguments:
+            forget(set(arguments))
         if command[0] in functions:
             return
         commands.append(command)
-        program, arguments = _program(command)
         if program == "eval":
             certain = (
                 not conditions
                 and joined_by not in CONDITIONAL_SEPARATORS
                 and separator not in SUBSHELL_SEPARATORS
             )
-            scope = functions if certain else set(functions)
-            nested.extend(shell_commands(" ".join(arguments), scope))
+            after = set(functions)
+            nested.extend(shell_commands(" ".join(arguments), after))
+            forget(functions - after)
+            if certain:
+                functions.update(after)
 
     while i < len(script):
         char = script[i]
