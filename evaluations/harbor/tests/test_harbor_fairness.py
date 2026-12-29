@@ -585,6 +585,7 @@ def test_a_rename_that_can_only_reach_named_subjects_is_an_error(tmp_path):
         ["CATH-01", "CATH-02"],
         ["P7-998", "P7-999"],
         ["7", "8", "9"],
+        ["S-10000000000000000000", "S-10000000000000000007"],
     ],
 )
 @pytest.mark.parametrize("offset", [0, 4123456, 8999999])

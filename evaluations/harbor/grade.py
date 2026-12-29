@@ -126,6 +126,12 @@ WRAPPER_VALUE_OPTIONS = {"-u", "-g", "-n", "-s", "-k", "-C", "-p"}
 SHELLS = {"bash", "sh", "dash", "zsh"}
 FIND_RUNS = {"-exec", "-execdir", "-ok", "-okdir"}
 FUNCTION_PARENTHESES = re.compile(r"\([ \t]*\)")
+# What joins a command to one that decides whether, or in which shell, it runs.
+CONDITIONAL_SEPARATORS = {"&&", "||", "|", "|&"}
+SUBSHELL_SEPARATORS = {"|", "|&", "&"}
+COMPOUND_STARTS = {"if", "while", "until", "for", "select", "case"}
+COMPOUND_ENDS = {"fi", "done", "esac"}
+COMPOUND_PARTS = {"then", "do", "else", "elif", "!", "time"}
 HEREDOC = re.compile(r"<<(-?)\s*(['\"]?)([\w.-]+)\2")
 
 
@@ -394,13 +400,20 @@ def shell_commands(script: str, functions: set[str] | None = None) -> list[list[
     shell runs with `-c`. A function the script has defined by then is the
     script's own, so neither its definition nor a call by its bare name is a
     command; `command name` and `/usr/bin/name` still run the program. A
-    subshell, a substitution or a function's body sees the functions around it
-    and keeps its own.
+    subshell, a pipeline, a substitution or a function's body sees the
+    functions around it and keeps its own, and a definition that a condition or
+    a loop may skip does not count outside its own block.
     """
     functions = set() if functions is None else functions
-    outer: list[set[str]] = []
-    blocks: list[set[str]] = []
-    body_next = False
+    # The functions and conditions around each open `(` and `{`, and what is left
+    # of the functions if it ran in a pipeline, or its whole list with `&`.
+    outer: list[tuple[set[str], int, set[str], set[str]]] = []
+    blocks: list[tuple[set[str], int, set[str], set[str]]] = []
+    closed: set[str] | None = None
+    before_list: set[str] = set(functions)
+    before_definition: set[str] | None = None
+    conditions = 0
+    joined_by = ""
     commands: list[list[str]] = []
     nested: list[list[str]] = []
     words: list[str] = []
@@ -416,37 +429,79 @@ def shell_commands(script: str, functions: set[str] | None = None) -> list[list[
             words.append("".join(word))
         word, in_word = [], False
 
+    def define(name: str) -> None:
+        nonlocal before_definition
+        before_definition = set(functions)
+        if not conditions and joined_by not in CONDITIONAL_SEPARATORS:
+            functions.add(name)
+
+    def open_block(around: list, own: bool) -> None:
+        """Enter a `(` or `{`, with functions of its own in a subshell, in a
+        function's body and in a block that may not run."""
+        nonlocal functions, conditions, joined_by, before_definition, before_list
+        before = set(functions) if before_definition is None else before_definition
+        around.append((functions, conditions, before, before_list))
+        may_not_run = conditions or joined_by in CONDITIONAL_SEPARATORS
+        if own or may_not_run or before_definition is not None:
+            functions, conditions = set(functions), 0
+        joined_by, before_definition, before_list = "", None, set(functions)
+
     def open_blocks() -> None:
         """Take a `function name` and each opening `{` off the command."""
-        nonlocal words, functions, body_next
+        nonlocal words
         while words[:1] == ["{"] or (words[:1] == ["function"] and words[1:]):
             if words[0] == "function":
-                functions.add(words[1])
-                words, body_next = words[2:], True
-                continue
-            blocks.append(functions)
-            functions = set(functions) if body_next else functions
-            words, body_next = words[1:], False
+                define(words[1])
+                words = words[2:]
+            else:
+                open_block(blocks, own=False)
+                words = words[1:]
 
-    def end_command() -> None:
-        nonlocal words, functions, body_next
+    def end_command(separator: str = "") -> None:
+        nonlocal words, functions, conditions, closed
+        nonlocal joined_by, before_definition, before_list
         end_word()
         open_blocks()
         command, words = words, []
-        if not command:
-            return
-        body_next = False
-        if command[0] == "}":
-            functions = blocks.pop() if blocks else functions
-            return
+        if command:
+            before_definition = None
+            if command[0] == "}" and blocks:
+                functions, conditions, closed, before_list = blocks.pop()
+            else:
+                add_command(command, separator)
+        if closed is not None and separator in SUBSHELL_SEPARATORS:
+            functions.intersection_update(closed)
+        if separator == "&":
+            functions.intersection_update(before_list)
+        if separator:
+            closed = None
+        if command or separator != "\n":
+            joined_by = separator
+            if separator in (";", "&", "\n") and not conditions:
+                before_list = set(functions)
+
+    def add_command(command: list[str], separator: str) -> None:
+        nonlocal conditions
+        keyword = next((word for word in command if word not in COMPOUND_PARTS), "")
+        if keyword in COMPOUND_STARTS:
+            conditions += 1
+        elif keyword in COMPOUND_ENDS:
+            conditions = max(0, conditions - 1)
         if command[0] == "unset" and "-v" not in command:
-            functions.difference_update(command[1:])
+            for known in (functions, *(around[0] for around in blocks)):
+                known.difference_update(command[1:])
         if command[0] in functions:
             return
         commands.append(command)
         program, arguments = _program(command)
         if program == "eval":
-            nested.extend(shell_commands(" ".join(arguments), functions))
+            certain = (
+                not conditions
+                and joined_by not in CONDITIONAL_SEPARATORS
+                and separator not in SUBSHELL_SEPARATORS
+            )
+            scope = functions if certain else set(functions)
+            nested.extend(shell_commands(" ".join(arguments), scope))
 
     while i < len(script):
         char = script[i]
@@ -496,7 +551,7 @@ def shell_commands(script: str, functions: set[str] | None = None) -> list[list[
             i = heredoc.end()
             continue
         if char == "\n":
-            end_command()
+            end_command("\n")
             i += 1
             for strip_tabs, delimiter in heredocs:
                 while i < len(script):
@@ -513,18 +568,23 @@ def shell_commands(script: str, functions: set[str] | None = None) -> list[list[
             end_word()
             open_blocks()
             if len(words) == 1:
-                functions.add(words[0])
-                words, body_next = [], True
-            if body_next and not words:
+                define(words[0])
+                words = []
+            if before_definition is not None and not words:
                 i = definition.end()
                 continue
         if char in ";&|()":
-            end_command()
+            pair = script[i : i + 2]
+            separator = pair if pair in ("&&", "||", "|&") else char
+            if char == "&" and (script[i - 1 : i] in ("<", ">") or pair == "&>"):
+                separator = ""  # a redirection such as `2>&1`
+            end_command(separator)
             if char == "(":
-                outer.append(functions)
-                functions = set(functions)
-            elif char == ")" and outer:
-                functions = outer.pop()
+                open_block(outer, own=True)
+            elif char == ")" and outer and not conditions:  # not a `case` pattern
+                functions, conditions, closed, before_list = outer.pop()
+            i += len(separator) or 1
+            continue
         elif char in "<> \t\r":
             end_word()
         else:
@@ -1020,6 +1080,11 @@ def _counter_domain(counter: str) -> range:
     return range(low) if counter.startswith("0") else range(low, 10 * low)
 
 
+def _size(numbers: range) -> int:
+    """`len`, which refuses a range past the largest C integer."""
+    return max(0, numbers.stop - numbers.start)
+
+
 def _renamed_subject(value: object, steps: dict[range, int]) -> object:
     """An id of the same length and type, its counter moved by its domain's step."""
     if value in (None, ""):
@@ -1028,7 +1093,7 @@ def _renamed_subject(value: object, steps: dict[range, int]) -> object:
     domain = _counter_domain(counter)
     letter = counter.isalpha()
     position = (ord(counter) if letter else int(counter)) - domain.start
-    moved = domain[(position + steps[domain]) % len(domain)]
+    moved = domain[(position + steps[domain]) % _size(domain)]
     changed = chr(moved) if letter else str(moved).zfill(len(counter))
     return type(value)(before + changed + after)
 
@@ -1045,10 +1110,10 @@ def _counter_step(domain: range, values: set, offset: int, contract: dict) -> in
         range(-down, -span),
         range(1, up + 1),
         range(-down, 0),
-        range(1, len(domain)),
+        range(1, _size(domain)),
     ):
-        for attempt in range(min(len(choices), 1000)):
-            step = choices[(offset + attempt) % len(choices)]
+        for attempt in range(min(_size(choices), 1000)):
+            step = choices[(offset + attempt) % _size(choices)]
             renamed = (_renamed_subject(value, {domain: step}) for value in values)
             if not any(_named(value, contract) for value in renamed):
                 return step

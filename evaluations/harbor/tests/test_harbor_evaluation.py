@@ -1195,7 +1195,28 @@ OTHER_LANGUAGE_CALLS = {
         "setup() { python3() { :; }; }; python3 x.py",
         "function setup { python3() { :; }; }; python3 x.py",
         "python3() { :; }; unset python3; python3 x.py",
+        "python3() { unset -f python3; }; python3; python3 x.py",
         "function check { python3 x.py; }; check",
+        # Neither does one that may not have been defined.
+        "false && python3() { :; }; python3 x.py",
+        "true || python3() { :; }; python3 x.py",
+        "false && { :; python3() { :; }; }; python3 x.py",
+        "cd a && { python3() { :; }; python3 1; } > b && python3 x.py",
+        "false &&\n  python3() { :; }\npython3 x.py",
+        "if false; then\n  python3() { :; }\nfi\npython3 x.py",
+        "for i in; do :; python3() { :; }; done; python3 x.py",
+        "python3() { :; } | cat; python3 x.py",
+        "{ python3() { :; }; } | cat; python3 x.py",
+        "python3() { :; } 2>&1 | cat; python3 x.py",
+        "echo | { :; python3() { :; }; }; python3 x.py",
+        "python3() { :; } & python3 x.py",
+        "python3() { :; } && ls & python3 x.py",
+        "{ python3() { :; }; } || ls & python3 x.py",
+        "python3()\n{\n  :\n} && ls &\npython3 x.py",
+        "python3() { :; } && if true; then ls; fi &\npython3 x.py",
+        "python3() { :; }; (unset -f python3; case a in a) :; python3 x.py;; esac)",
+        "python3() ( : ) | cat; python3 x.py",
+        "false && eval 'python3() { :; }'; python3 x.py",
         "check()\n{\n  python3 x.py\n}\ncheck",
     ],
     "python": [
@@ -1227,13 +1248,22 @@ OTHER_LANGUAGE_MENTIONS = {
         'grep -i -E "subprocess|Rscript|rpy" /app/output/result.py || echo none',
         "python3 /app/output/result.py && echo 'R is not used'",
         # From a real answer: a helper named r that writes one test row.
-        "{\nr() { printf 'S1,%s,%s\\r\\n' \"$@\"; }\nr 007 LATE\n} > odm.csv",
+        (
+            "mkdir -p edge && cd edge && {\nprintf 'A,B\\n'\n} > dm.csv && {\n"
+            "r() { printf 'S1,%s,%s\\r\\n' \"$@\"; }\nr 007 LATE\nr 008 FUP\n"
+            "} > odm.csv && ls"
+        ),
         'function r { echo "$1"; }; r 1; echo "$(r 2)"',
         "{ r() { :; }; r 1; }; { r 2; }; (r 3); eval 'r 4'",
         "eval 'r() { :; }'; r 1",
         "function r() { :; }; r 1; r()\n{\n  :\n}\nr 2",
         "setup() { r() { :; }; r 1; }; setup",
         "{ r() { :; }; }; r 1; unset -v r; r 2",
+        "if [ -f a ]; then echo a; fi\nr() { :; }\nr 1 | cat && r 2",
+        "cd a && ls; r() { :; }; if true; then :; r 1; fi",
+        "r() { :; } 2>&1; r 1; r() ( : ); r 2",
+        "( ls )\nr() { :; }\nls | cat; r 1",
+        "r() { :; }; ls & r 1; ls && ls &\nr 2",
     ],
 }
 
