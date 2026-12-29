@@ -156,9 +156,11 @@ Do not:
 - prescribe file formatting, types, or sort order, or explain
   floating-point summation order. The grader matches rows by key and reads
   an empty cell, `NA`, or `.` as no value. In number and date columns it
-  compares numbers as numbers within a relative 1e-9 (`1.0` equals `1`) and
-  reads dates as `YYYY-MM-DD` (a midnight datetime too). Text columns are
-  compared exactly, surrounding spaces included.
+  compares numbers as numbers within 1e-5, or a relative 1e-9 when that is
+  larger (`1.0` equals `1`), and reads dates as `YYYY-MM-DD` (a midnight
+  datetime too). Text columns are compared exactly, surrounding spaces
+  included, except that two texts with a decimal point match as numbers
+  within 1e-5 (`5.10` equals `5.1`, and `701.0` is not `701`).
 
 Write "has no value" for a value the output leaves empty.
 

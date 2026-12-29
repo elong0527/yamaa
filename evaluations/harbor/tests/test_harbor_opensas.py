@@ -96,6 +96,8 @@ def test_every_opensas_board_ranks_the_same_confident_set():
         "%sysexec Rscript x.R;",
         "filename x pipe 'python3 x.py';",
         "x 'Rscript x.R';",
+        "data y; run; x python3 x.py;",
+        "x (python3 x.py);",
         "systask command 'python3 x.py';",
     ],
 )
@@ -113,6 +115,8 @@ def test_opensas_language_bridges_fail(tmp_path, text):
         "* call system('python3 x.py'); data x; label='x'; run;",
         "%* proc lua; data x; label='proc python'; run;",
         "data record; x=1; x+1; run;",
+        # From a real answer: an array named x, filled one element at a time.
+        "data y; array x(200); n = n + 1; x(n) = aval; x(dim(x)) + 1; run;",
     ],
 )
 def test_opensas_mentions_are_not_language_calls(tmp_path, text):

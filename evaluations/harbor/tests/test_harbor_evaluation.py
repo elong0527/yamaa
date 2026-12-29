@@ -1179,6 +1179,13 @@ OTHER_LANGUAGE_CALLS = {
         "uv run python -V",
         "timeout 60 python3 x.py",
         "cat <<EOF > notes.txt\nnot a call\nEOF\npython3 -V",
+        # A function of the program's name does not hide the program.
+        'python3() { command python3 "$@"; }; python3 x.py',
+        "python3() { :; }; /usr/bin/python3 x.py",
+        "python3 x.py; python3() { :; }",
+        "python3() { :; }; unset -f python3; python3 x.py",
+        "python3() { :; }; bash -c 'python3 x.py'",
+        "check() { python3 x.py; }; check",
     ],
     "python": [
         "Rscript -e 'library(dplyr)'",
@@ -1199,6 +1206,7 @@ OTHER_LANGUAGE_MENTIONS = {
         "cat > /tmp/notes.md <<'EOF'\npython3 is not used\nEOF\nRscript x.R",
         "echo 'python3 x.py'",
         "ls /opt/yamaa-eval/venv/bin/python3",
+        "python3() { printf '%s\\n' \"$@\"; }\npython3 a b",
     ],
     "python": [
         (
@@ -1207,6 +1215,9 @@ OTHER_LANGUAGE_MENTIONS = {
         ),
         'grep -i -E "subprocess|Rscript|rpy" /app/output/result.py || echo none',
         "python3 /app/output/result.py && echo 'R is not used'",
+        # From a real answer: a helper named r that writes one test row.
+        "{\nr() { printf 'S1,%s,%s\\r\\n' \"$@\"; }\nr 007 LATE\n} > odm.csv",
+        'function r { echo "$1"; }; r 1; echo "$(r 2)"',
     ],
 }
 
