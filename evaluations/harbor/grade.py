@@ -393,10 +393,13 @@ def shell_commands(script: str, functions: set[str] | None = None) -> list[list[
     `$(...)` and backticks are commands of their own, and so is the script a
     shell runs with `-c`. A function the script has defined by then is the
     script's own, so neither its definition nor a call by its bare name is a
-    command; `command name` and `/usr/bin/name` still run the program.
+    command; `command name` and `/usr/bin/name` still run the program. A
+    subshell or a substitution sees the functions around it and keeps its own.
     """
     functions = set() if functions is None else functions
+    outer: list[set[str]] = []
     commands: list[list[str]] = []
+    nested: list[list[str]] = []
     words: list[str] = []
     word: list[str] = []
     in_word = False
@@ -413,13 +416,18 @@ def shell_commands(script: str, functions: set[str] | None = None) -> list[list[
     def end_command() -> None:
         nonlocal words
         end_word()
-        if words[:1] == ["function"]:
-            functions.update(words[1:2])
-        elif words[:2] == ["unset", "-f"]:
-            functions.difference_update(words[2:])
-        if words and words[0] not in functions:
-            commands.append(words)
+        command = _past_braces(words)
         words = []
+        if command[:1] == ["function"]:
+            functions.update(command[1:2])
+        elif command[:2] == ["unset", "-f"]:
+            functions.difference_update(command[2:])
+        if not command or command[0] in functions:
+            return
+        commands.append(command)
+        program, arguments = _program(command)
+        if program == "eval":
+            nested.extend(shell_commands(" ".join(arguments), functions))
 
     while i < len(script):
         char = script[i]
@@ -438,13 +446,13 @@ def shell_commands(script: str, functions: set[str] | None = None) -> list[list[
             continue
         if script.startswith("$(", i) and not script.startswith("$((", i):
             end = _matching(script, i + 2, "(", ")")
-            commands.extend(shell_commands(script[i + 2 : end - 1], functions))
+            commands.extend(shell_commands(script[i + 2 : end - 1], set(functions)))
             in_word, i = True, end
             continue
         if char == "`":
             end = script.find("`", i + 1)
             end = len(script) if end < 0 else end
-            commands.extend(shell_commands(script[i + 1 : end], functions))
+            commands.extend(shell_commands(script[i + 1 : end], set(functions)))
             in_word, i = True, end + 1
             continue
         if quote == '"':
@@ -484,12 +492,18 @@ def shell_commands(script: str, functions: set[str] | None = None) -> list[list[
         definition = FUNCTION_PARENTHESES.match(script, i) if char == "(" else None
         if definition:
             end_word()
-            if len(words) == 1 or (len(words) == 2 and words[0] == "function"):
-                functions.add(words[-1])
+            name = _past_braces(words)
+            if len(name) == 1 or (len(name) == 2 and name[0] == "function"):
+                functions.add(name[-1])
                 words, i = [], definition.end()
                 continue
         if char in ";&|()":
             end_command()
+            if char == "(":
+                outer.append(functions)
+                functions = set(functions)
+            elif char == ")" and outer:
+                functions = outer.pop()
         elif char in "<> \t\r":
             end_word()
         else:
@@ -497,19 +511,24 @@ def shell_commands(script: str, functions: set[str] | None = None) -> list[list[
             in_word = True
         i += 1
     end_command()
-    nested = []
     for command in commands:
         program, arguments = _program(command)
         if program in SHELLS and "-c" in arguments:
             position = arguments.index("-c") + 1
             if position < len(arguments):
                 nested.extend(shell_commands(arguments[position]))
-        elif program == "eval":
-            nested.extend(shell_commands(" ".join(arguments), functions))
         elif program == "find":
             for found in _find_actions(arguments):
                 nested.extend(shell_commands(shlex.join(found)))
     return commands + nested
+
+
+def _past_braces(words: list[str]) -> list[str]:
+    """A command's words past each `{` that opens a block or a function's body."""
+    start = 0
+    while words[start : start + 1] == ["{"]:
+        start += 1
+    return words[start:]
 
 
 def _find_actions(arguments: list[str]) -> list[list[str]]:
@@ -531,13 +550,12 @@ def _find_actions(arguments: list[str]) -> list[list[str]]:
 
 
 def _program(command: list[str]) -> tuple[str, list[str]]:
-    """The program a simple command runs, past the brace that opens a block or a
-    function's body, variable assignments and wrappers such as `env` or
-    `timeout 60`, and its arguments."""
+    """The program a simple command runs, past variable assignments and
+    wrappers such as `env` or `timeout 60`, and its arguments."""
     words = list(command)
     while words:
         name = words[0].rsplit("/", 1)[-1]
-        if words[0] == "{" or re.fullmatch(r"[A-Za-z_]\w*=.*", words[0]):
+        if re.fullmatch(r"[A-Za-z_]\w*=.*", words[0]):
             words.pop(0)
         elif name in WRAPPERS:
             words.pop(0)

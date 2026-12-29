@@ -1186,6 +1186,12 @@ OTHER_LANGUAGE_CALLS = {
         "python3() { :; }; unset -f python3; python3 x.py",
         "python3() { :; }; bash -c 'python3 x.py'",
         "check() { python3 x.py; }; check",
+        "{ { python3 x.py; }; }",
+        # Neither does one that another shell defines, or that comes later.
+        'echo "$(python3() { :; })"; python3 x.py',
+        "echo `python3() { :; }`; python3 x.py",
+        "(python3() { :; }); python3 x.py",
+        "eval 'python3 x.py'; python3() { :; }",
     ],
     "python": [
         "Rscript -e 'library(dplyr)'",
@@ -1218,6 +1224,8 @@ OTHER_LANGUAGE_MENTIONS = {
         # From a real answer: a helper named r that writes one test row.
         "{\nr() { printf 'S1,%s,%s\\r\\n' \"$@\"; }\nr 007 LATE\n} > odm.csv",
         'function r { echo "$1"; }; r 1; echo "$(r 2)"',
+        "{ r() { :; }; r 1; }; { r 2; }; (r 3); eval 'r 4'",
+        "eval 'r() { :; }'; r 1",
     ],
 }
 
