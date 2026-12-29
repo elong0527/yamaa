@@ -1192,6 +1192,11 @@ OTHER_LANGUAGE_CALLS = {
         "echo `python3() { :; }`; python3 x.py",
         "(python3() { :; }); python3 x.py",
         "eval 'python3 x.py'; python3() { :; }",
+        "setup() { python3() { :; }; }; python3 x.py",
+        "function setup { python3() { :; }; }; python3 x.py",
+        "python3() { :; }; unset python3; python3 x.py",
+        "function check { python3 x.py; }; check",
+        "check()\n{\n  python3 x.py\n}\ncheck",
     ],
     "python": [
         "Rscript -e 'library(dplyr)'",
@@ -1226,6 +1231,9 @@ OTHER_LANGUAGE_MENTIONS = {
         'function r { echo "$1"; }; r 1; echo "$(r 2)"',
         "{ r() { :; }; r 1; }; { r 2; }; (r 3); eval 'r 4'",
         "eval 'r() { :; }'; r 1",
+        "function r() { :; }; r 1; r()\n{\n  :\n}\nr 2",
+        "setup() { r() { :; }; r 1; }; setup",
+        "{ r() { :; }; }; r 1; unset -v r; r 2",
     ],
 }
 

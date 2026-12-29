@@ -394,10 +394,13 @@ def shell_commands(script: str, functions: set[str] | None = None) -> list[list[
     shell runs with `-c`. A function the script has defined by then is the
     script's own, so neither its definition nor a call by its bare name is a
     command; `command name` and `/usr/bin/name` still run the program. A
-    subshell or a substitution sees the functions around it and keeps its own.
+    subshell, a substitution or a function's body sees the functions around it
+    and keeps its own.
     """
     functions = set() if functions is None else functions
     outer: list[set[str]] = []
+    blocks: list[set[str]] = []
+    body_next = False
     commands: list[list[str]] = []
     nested: list[list[str]] = []
     words: list[str] = []
@@ -413,16 +416,32 @@ def shell_commands(script: str, functions: set[str] | None = None) -> list[list[
             words.append("".join(word))
         word, in_word = [], False
 
+    def open_blocks() -> None:
+        """Take a `function name` and each opening `{` off the command."""
+        nonlocal words, functions, body_next
+        while words[:1] == ["{"] or (words[:1] == ["function"] and words[1:]):
+            if words[0] == "function":
+                functions.add(words[1])
+                words, body_next = words[2:], True
+                continue
+            blocks.append(functions)
+            functions = set(functions) if body_next else functions
+            words, body_next = words[1:], False
+
     def end_command() -> None:
-        nonlocal words
+        nonlocal words, functions, body_next
         end_word()
-        command = _past_braces(words)
-        words = []
-        if command[:1] == ["function"]:
-            functions.update(command[1:2])
-        elif command[:2] == ["unset", "-f"]:
-            functions.difference_update(command[2:])
-        if not command or command[0] in functions:
+        open_blocks()
+        command, words = words, []
+        if not command:
+            return
+        body_next = False
+        if command[0] == "}":
+            functions = blocks.pop() if blocks else functions
+            return
+        if command[0] == "unset" and "-v" not in command:
+            functions.difference_update(command[1:])
+        if command[0] in functions:
             return
         commands.append(command)
         program, arguments = _program(command)
@@ -492,10 +511,12 @@ def shell_commands(script: str, functions: set[str] | None = None) -> list[list[
         definition = FUNCTION_PARENTHESES.match(script, i) if char == "(" else None
         if definition:
             end_word()
-            name = _past_braces(words)
-            if len(name) == 1 or (len(name) == 2 and name[0] == "function"):
-                functions.add(name[-1])
-                words, i = [], definition.end()
+            open_blocks()
+            if len(words) == 1:
+                functions.add(words[0])
+                words, body_next = [], True
+            if body_next and not words:
+                i = definition.end()
                 continue
         if char in ";&|()":
             end_command()
@@ -521,14 +542,6 @@ def shell_commands(script: str, functions: set[str] | None = None) -> list[list[
             for found in _find_actions(arguments):
                 nested.extend(shell_commands(shlex.join(found)))
     return commands + nested
-
-
-def _past_braces(words: list[str]) -> list[str]:
-    """A command's words past each `{` that opens a block or a function's body."""
-    start = 0
-    while words[start : start + 1] == ["{"]:
-        start += 1
-    return words[start:]
 
 
 def _find_actions(arguments: list[str]) -> list[list[str]]:
