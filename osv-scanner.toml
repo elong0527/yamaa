@@ -24,6 +24,11 @@ ignoreUntil = 2027-01-31
 reason = "thrift 0.17.0 (CVE-2026-43868, fixed in 0.23.0) arrives only through parquet 55.2.0, which requires thrift 0.17 and is a dev-dependency of yamaa-adapters and yamaa-application alone: the differential oracle of their tests, which decodes only the Parquet bytes those tests write or save (#3878). No package, host binding, facade or command-line build compiles parquet or thrift (#3954), so cargo tree --workspace --all-features --target all -e normal,build -i thrift lists nothing."
 
 [[IgnoredVulns]]
+id = "GHSA-jx7g-767m-86hp"
+ignoreUntil = 2027-01-31
+reason = "thrift 0.17.0 (CVE-2026-58389, fixed in 0.24.0) can allocate without a limit. It arrives only through parquet 55.2.0, which requires thrift 0.17 and is a dev-dependency of yamaa-adapters and yamaa-application alone: the differential oracle of their tests, which decodes only the Parquet bytes those tests write or save (#3878). No parquet release takes thrift 0.24: 59.0.0 is the first without thrift and needs Rust 1.85, above the workspace's minimum Rust 1.82, which stays the minimum through 1.0.0 for CRAN's two-year-old cargo rule (#3154). No package, host binding, facade or command-line build compiles parquet or thrift (#3954), so cargo tree --workspace --all-features --target all -e normal,build -i thrift lists nothing (#5738)."
+
+[[IgnoredVulns]]
 id = "RUSTSEC-2026-0595"
 ignoreUntil = 2027-01-31
 reason = "parquet 55.2.0 (fixed in 57.3.3, which needs a newer Rust than the workspace minimum) writes a column's bloom filter as plaintext when it writes an encrypted Parquet file. parquet is a dev-dependency of yamaa-adapters and yamaa-application alone: the differential oracle of their tests, which writes only the Parquet files those tests read (#3878). Both build it without its encryption feature, so it never writes an encrypted file, and no package, host binding, facade or command-line build compiles parquet (#3954), so from rust/, cargo tree --workspace --all-features --target all -e normal,build -i parquet lists nothing. Arrow and Parquet 55.2.0 are the newest releases that build with the workspace's minimum Rust 1.82, which stays the minimum through 1.0.0 for CRAN's two-year-old cargo rule (#3154) (#4886)."
